@@ -7,7 +7,7 @@ import { usePrivateStudent } from "@/hooks/usePrivateStudent";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Video, Play, Search, Clock, User, CheckCircle, Trash2, Edit, Save, Pause, Download, DownloadCloud } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "@/hooks/use-toast";
 import { useRecordingPlayer } from "@/contexts/RecordingPlayerContext";
 import { useViewingTermId } from "@/hooks/useCurrentTermId";
@@ -30,17 +30,6 @@ const SubjectRecordings = ({ subjectId, programId }: { subjectId: string; progra
   const [search, setSearch]       = useState("");
   const [resolvedUrls, setResolvedUrls] = useState<Record<string, string>>({});
 
-  // Pre-resolve storage paths to signed/public URLs when recordings load
-  const resolveUrls = async (recs: any[]) => {
-    const toResolve = recs.filter(r => r.file_url && !r.file_url.startsWith("http"));
-    if (!toResolve.length) return;
-    const resolved: Record<string, string> = {};
-    await Promise.all(toResolve.map(async r => {
-      const url = await getSignedUrl(r.file_url, 7200).catch(() => null);
-      if (url) resolved[r.id] = url;
-    }));
-    setResolvedUrls(prev => ({ ...prev, ...resolved }));
-  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm]   = useState<{ teacher_name: string; duration_seconds: number; lesson_id: string | null }>({ teacher_name: "", duration_seconds: 0, lesson_id: null });
   const [deleteId, setDeleteId]   = useState<string | null>(null);
@@ -123,15 +112,34 @@ const SubjectRecordings = ({ subjectId, programId }: { subjectId: string; progra
     },
   });
 
-  // Resolve URLs whenever recordings change
-  const prevRecIdsRef = { current: "" };
-  if (recordings) {
-    const key = (recordings || []).map((r: any) => r.id).join(",");
-    if (key !== prevRecIdsRef.current) {
-      prevRecIdsRef.current = key;
-      resolveUrls(recordings || []);
-    }
-  }
+  // Resolve recording URLs after data loads. Keep attempted paths across renders
+  // so setResolvedUrls() cannot trigger the same signing requests again.
+  const attemptedRecordingPathsRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!recordings?.length) return;
+
+    const pending = recordings.filter((recording: any) => {
+      const path = recording.file_url;
+      if (!path || path.startsWith("http")) return false;
+      const requestKey = `${recording.id}:${path}`;
+      if (attemptedRecordingPathsRef.current.has(requestKey)) return false;
+      attemptedRecordingPathsRef.current.add(requestKey);
+      return true;
+    });
+
+    if (!pending.length) return;
+
+    void Promise.all(pending.map(async (recording: any) => {
+      const url = await getSignedUrl(recording.file_url, 7200).catch(() => null);
+      return url ? [recording.id, url] as const : null;
+    })).then(results => {
+      const resolved = Object.fromEntries(results.filter((entry): entry is readonly [string, string] => entry !== null));
+      if (Object.keys(resolved).length) {
+        setResolvedUrls(previous => ({ ...previous, ...resolved }));
+      }
+    });
+
+  }, [recordings]);
 
   // Which lesson (if any) each recording's class was linked to
   const { data: lessonList = [] } = useSubjectLessons(subjectId);
