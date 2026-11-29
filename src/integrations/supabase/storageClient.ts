@@ -20,18 +20,54 @@ function isRecordingPath(fileUrl: string): boolean {
   return fileUrl.startsWith("sessions/") || fileUrl.startsWith("recordings/");
 }
 
-async function getR2SignedUrl(fileUrl: string, expiresInSeconds: number): Promise<string | null> {
+// Cache signed R2 URLs in memory and deduplicate concurrent requests. The cache
+// is scoped to the signed-in user so one account cannot reuse another account's
+// cached URL after a logout/login switch.
+type CachedRecordingUrl = { url: string; expiresAt: number };
+const recordingUrlCache = new Map<string, CachedRecordingUrl>();
+const recordingUrlRequests = new Map<string, Promise<string | null>>();
+
+async function getR2SignedUrl(
+  fileUrl: string,
+  expiresInSeconds: number,
+  action: "sign" | "download" = "sign",
+  filename?: string,
+): Promise<string | null> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return null;
 
-  const { data, error } = await supabase.functions.invoke("recording-url", {
-    body: { path: fileUrl, action: "sign", expiresIn: expiresInSeconds },
-  });
-  if (error || !data?.url) {
-    console.error("[StorageClient] R2 sign failed:", error || data);
-    return null;
+  const cacheKey = [session.user.id, action, fileUrl, expiresInSeconds, filename || ""].join(":");
+  const now = Date.now();
+  const cached = recordingUrlCache.get(cacheKey);
+  if (cached && cached.expiresAt > now + 30_000) return cached.url;
+  if (cached) recordingUrlCache.delete(cacheKey);
+
+  const inFlight = recordingUrlRequests.get(cacheKey);
+  if (inFlight) return inFlight;
+
+  const request = (async (): Promise<string | null> => {
+    const { data, error } = await supabase.functions.invoke("recording-url", {
+      body: { path: fileUrl, action, expiresIn: expiresInSeconds, ...(filename ? { filename } : {}) },
+    });
+    if (error || !data?.url) {
+      console.error(`[StorageClient] R2 ${action} signing failed:`, error || data);
+      return null;
+    }
+
+    // Keep the URL only until shortly before its requested expiry.
+    const safeLifetimeMs = Math.max(0, expiresInSeconds * 1000 - 60_000);
+    if (safeLifetimeMs > 0) {
+      recordingUrlCache.set(cacheKey, { url: data.url as string, expiresAt: now + safeLifetimeMs });
+    }
+    return data.url as string;
+  })();
+
+  recordingUrlRequests.set(cacheKey, request);
+  try {
+    return await request;
+  } finally {
+    recordingUrlRequests.delete(cacheKey);
   }
-  return data.url as string;
 }
 
 async function resolveInBucket(bucket: string, fileUrl: string, expiresInSeconds: number): Promise<string | null> {
@@ -61,16 +97,7 @@ export async function getDownloadUrl(
   if (fileUrl.startsWith("http://") || fileUrl.startsWith("https://")) return fileUrl;
 
   if (isRecordingPath(fileUrl)) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return null;
-    const { data, error } = await supabase.functions.invoke("recording-url", {
-      body: { path: fileUrl, action: "download", expiresIn: expiresInSeconds, filename },
-    });
-    if (error || !data?.url) {
-      console.error("[StorageClient] R2 download sign failed:", error || data);
-      return null;
-    }
-    return data.url as string;
+    return getR2SignedUrl(fileUrl, expiresInSeconds, "download", filename);
   }
 
   return getSignedUrl(fileUrl, expiresInSeconds);
