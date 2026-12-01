@@ -47,8 +47,8 @@ export async function idbDeleteBlob(key: string): Promise<void> {
 // ── A recording that is paused / interrupted is kept on the device so the student can carry on later ──
 // meta (localStorage): { secs, segs, paused, page, savedAt }.  Audio (IndexedDB): earlier pieces `_seg_<i>` + the
 // piece being recorded `_partial`.  Each piece is a complete MediaRecorder file; they are joined when the student finishes.
-const recMetaKey = (u: string, d: string) => `hifdh_rec_${u}_${d}`;
-const recSegKey  = (u: string, d: string, i: number) => `${u}_${d}_seg_${i}`;
+export const recMetaKey = (u: string, d: string) => `hifdh_rec_${u}_${d}`;
+export const recSegKey  = (u: string, d: string, i: number) => `${u}_${d}_seg_${i}`;
 export async function clearSavedRecording(u: string, d: string): Promise<void> {
   let n = 0;
   try {
