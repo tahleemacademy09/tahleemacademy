@@ -262,7 +262,8 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
   // rest of the Timetable page when timetable_module_enabled is off.
   if (!isExamsModuleEnabled) return null;
 
-  const loadingAll = isLoading || (!isPrivileged && enrQ.isLoading);   // don't flash optional courses before enrollments load
+  const loadingAll = isLoading || (!isPrivileged && enrQ.isLoading);
+  const hasExamDataError = isError || (!isPrivileged && enrQ.isError);   // don't flash optional courses before enrollments load
 
   const slots = (allSlots || []).filter((s: any) => {
     if (isPrivileged) return true;
@@ -298,6 +299,11 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
 
       {loadingAll ? (
         <div style={{ textAlign: "center", padding: 30, color: "#9ca3af", fontSize: 12 }}>{t("Loading…", "جارٍ التحميل…")}</div>
+      ) : hasExamDataError ? (
+        <div role="alert" style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 14, padding: 18, textAlign: "center" }}>
+          <p style={{ color: "#991b1b", fontSize: 12, margin: "0 0 10px" }}>{t("We couldn’t load the exam schedule. Please try again.", "تعذر تحميل جدول الامتحانات. يرجى المحاولة مرة أخرى.")}</p>
+          <button onClick={() => { refetch(); if (!isPrivileged) enrQ.refetch(); }} style={{ border: 0, borderRadius: 9, padding: "8px 14px", background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>{t("Retry", "إعادة المحاولة")}</button>
+        </div>
       ) : distinctDates.length === 0 ? (
         <div style={{ background: "#fff", borderRadius: 16, padding: "24px 18px", textAlign: "center", border: "1px solid #e5e7eb" }}>
           <p style={{ color: "#9ca3af", fontSize: 12, margin: 0 }}>{t("No exams or tests scheduled right now.", "لا توجد امتحانات أو اختبارات مجدولة حالياً.")}</p>
@@ -521,6 +527,7 @@ function PrivateTimetable({ profile, navigate }: any) {
   const hasAnything     = hasWeeklySlots || hasPrivateSess;
 
   if (isLoading) return <div style={{ textAlign: "center", padding: 50, color: "#9ca3af" }}>Loading…</div>;
+  if (hasDataError) return <div role="alert" style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 16, padding: 24, textAlign: "center" }}><p style={{ color: "#991b1b", fontSize: 13, margin: "0 0 12px" }}>We couldn’t load your timetable. Please try again.</p><button onClick={() => { refetchAssigned(); refetchSessions(); }} style={{ border: 0, borderRadius: 9, padding: "9px 16px", background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>Retry</button></div>;
 
   if (!hasAnything) {
     return (
@@ -747,6 +754,8 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
       {/* Slots */}
       {isLoading ? (
         <div style={{ textAlign: "center", padding: 50, color: "#9ca3af" }}>Loading…</div>
+      ) : isError ? (
+        <div role="alert" style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 16, padding: 24, textAlign: "center" }}><p style={{ color: "#991b1b", fontSize: 13, margin: "0 0 12px" }}>{t("We couldn’t load your timetable. Please try again.", "تعذر تحميل جدولك الدراسي. يرجى المحاولة مرة أخرى.")}</p><button onClick={() => refetch()} style={{ border: 0, borderRadius: 9, padding: "9px 16px", background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>{t("Retry", "إعادة المحاولة")}</button></div>
       ) : slotsForDay.length === 0 ? (
         <div style={{ background: "#fff", borderRadius: 18, padding: "50px 20px", textAlign: "center", border: "1px solid #e5e7eb" }}>
           <Calendar style={{ width: 40, height: 40, color: "#d1d5db", margin: "0 auto 12px" }} />
