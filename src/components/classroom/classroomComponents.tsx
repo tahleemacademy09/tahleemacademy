@@ -7057,9 +7057,9 @@ export const PagedGrid=({participants,localIdentity,isMobile}:{participants:any[
       </div>
       {pageCount>1&&(
         <div style={{position:"absolute",bottom:8,left:"50%",transform:"translateX(-50%)",display:"flex",alignItems:"center",gap:7,zIndex:5,padding:"5px 9px",background:"rgba(0,0,0,.48)",borderRadius:14}}>
-          <button type="button" aria-label="Previous participants" disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} style={{border:0,background:"transparent",color:"#fff",opacity:page===0?.35:1,padding:"2px 5px",cursor:page===0?"default":"pointer"}}>‹</button>
+          <button type="button" aria-label="Previous participants" disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} style={{border:0,background:"transparent",color:"#fff",opacity:page===0?0.35:1,padding:"2px 5px",cursor:page===0?"default":"pointer"}}>‹</button>
           <span style={{fontSize:11,color:"#fff",fontWeight:600}}>{page+1} / {pageCount}</span>
-          <button type="button" aria-label="Next participants" disabled={page===pageCount-1} onClick={()=>setPage(p=>Math.min(pageCount-1,p+1))} style={{border:0,background:"transparent",color:"#fff",opacity:page===pageCount-1?.35:1,padding:"2px 5px",cursor:page===pageCount-1?"default":"pointer"}}>›</button>
+          <button type="button" aria-label="Next participants" disabled={page===pageCount-1} onClick={()=>setPage(p=>Math.min(pageCount-1,p+1))} style={{border:0,background:"transparent",color:"#fff",opacity:page===pageCount-1?0.35:1,padding:"2px 5px",cursor:page===pageCount-1?"default":"pointer"}}>›</button>
         </div>
       )}
     </div>
