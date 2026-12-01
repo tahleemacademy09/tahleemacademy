@@ -1050,16 +1050,6 @@ const ClassControls = ({
           </>)}
         </div>
 
-        {/* Screen share */}
-        {canShare && (
-          <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
-            <button onClick={toggleScreenShare} title={screenSharing ? "Stop sharing" : "Share screen"}
-              style={sqBtn(screenSharing ? { background: "#8ab4f8", color: "#202124" } : {})}>
-              {screenSharing ? <MonitorOff className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
-            </button>
-          </div>
-        )}
-
         {/* Chat — sits right after the mic, away from the camera button, so video is not tapped by mistake */}
         <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
           <button onClick={onToggleChat} title={chatButtonTitle || "Chat"} style={sqBtn()}>
@@ -1136,13 +1126,14 @@ const ClassControls = ({
                 </>
               )}
 
-              {/* ── General options ──
-                   Decluttered per request: Video Quality now lives only inside
-                   Settings → Video tab, and Turn On Captions / Blur Background /
-                   Share Screen have been removed entirely (for students AND
-                   admin/teacher) to keep this menu short. Settings is the only
-                   item left here. */}
+              {/* ── General options ── */}
               <div style={{padding:"6px 6px"}}>
+                {canShare && (
+                  <DropdownMenuItem onClick={toggleScreenShare} style={{margin:"0 4px",borderRadius:10,padding:"9px 10px",fontSize:13,fontFamily:"'Google Sans',sans-serif"}}>
+                    {screenSharing ? <MonitorOff className="h-4 w-4 mr-2" /> : <Monitor className="h-4 w-4 mr-2" />}
+                    {screenSharing ? t("Stop sharing screen","إيقاف مشاركة الشاشة") : t("Share screen","مشاركة الشاشة")}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => { setSettingsTab("video"); setShowSettings(true); }} style={{margin:"0 4px",borderRadius:10,padding:"9px 10px",fontSize:13,fontFamily:"'Google Sans',sans-serif"}}>
                   <Settings className="h-4 w-4 mr-2" /> {t("Settings","الإعدادات")}
                 </DropdownMenuItem>
@@ -1168,11 +1159,6 @@ const ClassControls = ({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          {/* End / Leave button */}
-          <button onClick={isPrivileged ? onEndClass : onLeaveClass} title={isPrivileged ? "End class for all" : "Leave class"}
-            style={sqBtn({background:"#d93025",flex:"1.35 1 0",maxWidth:96,minWidth:52,width:"auto"})}>
-            <Phone className="h-5 w-5 rotate-[135deg]" />
-          </button>
       </div>
       </div>
     </>
