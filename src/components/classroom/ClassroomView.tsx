@@ -102,7 +102,6 @@ import {
   VolumeBooster,
   MediaAutoPublish,
   RoomDataListener,
-  fireTileEmoji,
   FloatingEmojiLayer,
   RaisedHandsOverlay,
   JoinLeaveOverlay,
@@ -1267,6 +1266,16 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
     setFloatingEmojis(prev=>[...prev,{id,emoji,x,sender}]);
     setTimeout(()=>setFloatingEmojis(prev=>prev.filter(fe=>fe.id!==id)),2800);
   };
+  // Local reactions use the same portal layer as remote reactions, so they remain
+  // visible even while a shared PDF or lesson is covering the video stage.
+  useEffect(()=>{
+    const onLocalReaction=(event:Event)=>{
+      const detail=(event as CustomEvent<{emoji?:string;sender?:string}>).detail;
+      if(detail?.emoji)addFloatingEmoji(detail.emoji,detail.sender||"");
+    };
+    window.addEventListener("classroom:floating-emoji",onLocalReaction);
+    return()=>window.removeEventListener("classroom:floating-emoji",onLocalReaction);
+  },[]);
   const handleHandRaise=(identity:string,name:string,raised:boolean)=>{
     setRaisedHands(prev=>{
       if(raised)return prev.some(h=>h.identity===identity)?prev:[...prev,{identity,name,raisedAt:Date.now()}];
@@ -1783,7 +1792,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
           {/* Feature 9: data channel queue flusher — replays queued messages on reconnect */}
           <DataQueueFlusher roomRef={roomRef}/>
           <JoinLeaveOverlay/>
-          <RoomDataListener onWbOpen={()=>setWbOpen(true)} onWbClose={()=>setWbOpen(false)} strokesBuffer={wbBuffer} onMatOpen={mat=>{setMatOpen(mat);setMatMinimized(false);}} onMatClose={()=>{setMatOpen(null);setMatMinimized(false);}} onWbAllowWrite={allow=>setCanStudentWrite(allow)} onRecAllowed={allow=>setCanStudentRec(allow)} onEmojiReact={(emoji:string,sender:string,identity?:string)=>{if(!fireTileEmoji(identity,emoji,sender))addFloatingEmoji(emoji,sender);}} onGroupRecite={handleGroupReciteFromTeacher} onHandRaise={handleHandRaise} onAdminMuteAll={()=>{}} onForceAudioOnly={(active:boolean)=>{setForcedAudioOnly(active);setAudioOnlyActive(active);}} onAllowVideo={onAllowVideoMsg} onWorkShow={(w:any)=>setSharedWork(w)} onWorkHide={()=>setSharedWork(null)}
+          <RoomDataListener onWbOpen={()=>setWbOpen(true)} onWbClose={()=>setWbOpen(false)} strokesBuffer={wbBuffer} onMatOpen={mat=>{setMatOpen(mat);setMatMinimized(false);}} onMatClose={()=>{setMatOpen(null);setMatMinimized(false);}} onWbAllowWrite={allow=>setCanStudentWrite(allow)} onRecAllowed={allow=>setCanStudentRec(allow)} onEmojiReact={(emoji:string,sender:string)=>addFloatingEmoji(emoji,sender)} onGroupRecite={handleGroupReciteFromTeacher} onHandRaise={handleHandRaise} onAdminMuteAll={()=>{}} onForceAudioOnly={(active:boolean)=>{setForcedAudioOnly(active);setAudioOnlyActive(active);}} onAllowVideo={onAllowVideoMsg} onWorkShow={(w:any)=>setSharedWork(w)} onWorkHide={()=>setSharedWork(null)}
             onClassEnded={!isPrivileged?()=>setPhase("ended"):undefined} roomRef={roomRef}/>{/* FIX BUG 10: pass roomRef */}
           {reconnecting&&!overlayExpired&&<ReconnectingOverlay attempt={autoReconnectCountRef.current}/>}
           {reconnecting&&overlayExpired&&(
