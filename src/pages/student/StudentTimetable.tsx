@@ -428,7 +428,7 @@ function AssignedSlotCard({ slot, isSelectedToday, navigate }: { slot: any; isSe
 // ─── Private View ─────────────────────────────────────────────────────────────
 function PrivateTimetable({ profile, navigate }: any) {
   const viewingTermId = useViewingTermId(profile);
-  const today      = new Date().toISOString().split("T")[0];
+  const today      = localDateStr(new Date());
   const todayIndex = new Date().getDay();
   const [selectedDay, setSelectedDay] = useState(todayIndex);
 
@@ -469,10 +469,11 @@ function PrivateTimetable({ profile, navigate }: any) {
       }).filter(Boolean))];
       let teacherMap: Record<string, string> = {};
       if (allTeacherIds.length) {
-        const { data: teachers } = await supabase
+        const { data: teachers, error: teachersError } = await supabase
           .from("profiles")
           .select("user_id, full_name")
           .in("user_id", allTeacherIds as string[]);
+        if (teachersError) throw teachersError;
         (teachers || []).forEach((t: any) => { teacherMap[t.user_id] = t.full_name; });
       }
 
@@ -500,7 +501,8 @@ function PrivateTimetable({ profile, navigate }: any) {
       if (error) throw error;
       if (!data?.length) return [];
       const teacherIds = [...new Set(data.map((s: any) => s.teacher_id))];
-      const { data: teachers } = await supabase.from("profiles").select("user_id, full_name").in("user_id", teacherIds);
+      const { data: teachers, error: teachersError } = await supabase.from("profiles").select("user_id, full_name").in("user_id", teacherIds);
+      if (teachersError) throw teachersError;
       const tm = new Map((teachers || []).map((t: any) => [t.user_id, t]));
       return data.map((s: any) => ({ ...s, teacher_profile: tm.get(s.teacher_id) }));
     },
@@ -645,6 +647,7 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
           .from("profiles")
           .select("user_id, full_name")
           .in("user_id", allTIds as string[]);
+        if (teachersError) throw teachersError;
         (teachers || []).forEach((t: any) => { teacherMap[t.user_id] = t.full_name; });
       }
 
