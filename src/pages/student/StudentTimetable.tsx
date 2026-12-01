@@ -650,7 +650,7 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
       }).filter(Boolean))];
       let teacherMap: Record<string, string> = {};
       if (allTIds.length) {
-        const { data: teachers } = await supabase
+        const { data: teachers, error: teachersError } = await supabase
           .from("profiles")
           .select("user_id, full_name")
           .in("user_id", allTIds as string[]);
