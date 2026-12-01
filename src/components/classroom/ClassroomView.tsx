@@ -1260,12 +1260,12 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
     if(type==="write"){setCanStudentWrite(allow);try{room?.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify({type:"wb_allow_write",allow})),{reliable:true});}catch{}toast({title:allow?"✅ Students can now write on the board":"🔒 Write access revoked"});}
     else{setCanStudentRec(allow);try{room?.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify({type:"rec_allowed",allow})),{reliable:true});}catch{}toast({title:allow?"✅ Students can now record":"🔒 Record permission revoked"});}
   };
-  const addFloatingEmoji=(emoji:string,sender:string="")=>{
+  const addFloatingEmoji=useCallback((emoji:string,sender:string="")=>{
     const id=++emojiIdRef.current;
     const x=5+Math.random()*70;
     setFloatingEmojis(prev=>[...prev,{id,emoji,x,sender}]);
     setTimeout(()=>setFloatingEmojis(prev=>prev.filter(fe=>fe.id!==id)),2800);
-  };
+  },[]);
   // Local reactions use the same portal layer as remote reactions, so they remain
   // visible even while a shared PDF or lesson is covering the video stage.
   useEffect(()=>{
@@ -1275,7 +1275,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
     };
     window.addEventListener("classroom:floating-emoji",onLocalReaction);
     return()=>window.removeEventListener("classroom:floating-emoji",onLocalReaction);
-  },[]);
+  },[addFloatingEmoji]);
   const handleHandRaise=(identity:string,name:string,raised:boolean)=>{
     setRaisedHands(prev=>{
       if(raised)return prev.some(h=>h.identity===identity)?prev:[...prev,{identity,name,raisedAt:Date.now()}];
