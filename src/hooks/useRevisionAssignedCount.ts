@@ -24,6 +24,7 @@ function parseExtra(notes: any): any {
 function daysOffOf(a: any, extra: any): number[] {
   if (Array.isArray(extra?.daysOff)) return extra.daysOff;
   if (Array.isArray(a.days_off)) return a.days_off;
+  if (Array.isArray(a.rest_days)) return a.rest_days;
   return a.weekend_off ? [0] : [];
 }
 
@@ -51,7 +52,7 @@ export function useRevisionAssignedCount(userId: string | undefined, _refreshKey
       if (!userId) return 0;
       const [{ data: asgn, error: assignmentsError }, { data: logs, error: logsError }] = await Promise.all([
         (supabase as any).from("hifdh_daily_assignments")
-          .select("id, notes, days_off, weekend_off, program_start, starts_on, program_days")
+          .select("id, notes, rest_days, weekend_off, program_start_date, starts_on, program_days, program_duration_days")
           .eq("student_id", userId).eq("active", true),
         (supabase as any).from("hifdh_daily_logs")
           .select("assignment_id, completed, session_data")
@@ -71,13 +72,13 @@ export function useRevisionAssignedCount(userId: string | undefined, _refreshKey
       let pending = 0;
       for (const a of (asgn ?? []) as any[]) {
         const extra = parseExtra(a.notes);
-        const start: string | undefined = extra.programStart ?? a.program_start ?? a.starts_on;
+        const start: string | undefined = extra.programStart ?? a.program_start ?? a.program_start_date ?? a.starts_on;
         if (!start || start > today) continue;
 
         const off = daysOffOf(a, extra);
         if (off.includes(new Date(today + "T00:00:00").getDay())) continue;
 
-        const totalDays = extra.programDays ?? a.program_days ?? 30;
+        const totalDays = extra.programDays ?? a.program_days ?? a.program_duration_days ?? 30;
         if (workingDaysBeforeToday(start, off) >= totalDays) continue;
 
         if (doneIds.has(a.id) || doneUnlinked) continue;
