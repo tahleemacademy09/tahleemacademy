@@ -836,6 +836,8 @@ export const ConnectionStateBanner = () => {
 export const AudioOnlyBridge = ({ active }: { active: boolean }) => {
   const room = useRoomContext();
   const prevRef = useRef(false);
+  const cameraWasEnabledRef = useRef(false);
+  const cameraWasAutoDisabledRef = useRef(false);
   useEffect(() => {
     if (!room?.localParticipant) return;
     if (prevRef.current === active) return;
@@ -844,11 +846,9 @@ export const AudioOnlyBridge = ({ active }: { active: boolean }) => {
     (async () => {
       try {
         if (active) {
+          cameraWasEnabledRef.current = lp.isCameraEnabled;
+          cameraWasAutoDisabledRef.current = cameraAutoDisabledByNetwork.current;
           await queueMediaOp(room, () => lp.setCameraEnabled(false));
-          // Lean voice stream: 24kbps Opus is still clear for speech (16kbps was thin enough to
-          // blur tajweed detail) but a fraction of the default 64kbps+RED, so on a weak
-          // connection the voice goes through instead of being starved. Marked high network
-          // priority so the browser sends it ahead of any other traffic.
           const micPub = lp.getTrackPublication(Track.Source.Microphone);
           const sender = (micPub?.track as any)?.sender as RTCRtpSender | undefined;
           if (sender) {
@@ -861,12 +861,21 @@ export const AudioOnlyBridge = ({ active }: { active: boolean }) => {
             }
           }
         } else {
-          await queueMediaOp(room, () => lp.setCameraEnabled(true));
+          // Network recovery may restore only a camera that the network logic
+          // switched off and that the user has not manually changed meanwhile.
+          const restoreCamera = cameraWasEnabledRef.current &&
+            (!cameraWasAutoDisabledRef.current || cameraAutoDisabledByNetwork.current);
+          if (restoreCamera) {
+            await queueMediaOp(room, () => lp.setCameraEnabled(true));
+          }
+          cameraWasEnabledRef.current = false;
+          cameraWasAutoDisabledRef.current = false;
+          cameraAutoDisabledByNetwork.current = false;
           const micPub = lp.getTrackPublication(Track.Source.Microphone);
           const sender = (micPub?.track as any)?.sender as RTCRtpSender | undefined;
           if (sender) {
             const p = sender.getParameters();
-            if (p.encodings?.[0]) { p.encodings[0].maxBitrate = 64000; await sender.setParameters(p); } // back to the publish default (was 32000, which left voice quieter/thinner after recovering)
+            if (p.encodings?.[0]) { p.encodings[0].maxBitrate = 64000; await sender.setParameters(p); }
           }
         }
       } catch {}
@@ -7266,7 +7275,10 @@ export const BottomBar=({sessionId,onToggleChat,onToggleParticipants,onEndClass,
   const toggleCam=async()=>{
     if(!room?.localParticipant||camBusy.current)return;
     camBusy.current=true;
-    try{await queueMediaOp(room, () => room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled));}
+    try{
+      // A deliberate camera tap overrides any pending network auto-restore.
+      cameraAutoDisabledByNetwork.current=false;
+      await queueMediaOp(room, () => room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled));
     catch(e){console.error("toggleCam:",e);}finally{camBusy.current=false;}
   };
   const toggleHand=async()=>{
