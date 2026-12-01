@@ -1903,7 +1903,7 @@ export function fireTileEmoji(identity:string|undefined|null,emoji:string,sender
 export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>{
   if(!emojis.length||typeof document==="undefined")return null;
   return createPortal(
-    <div style={{position:"fixed",top:"calc(56px + env(safe-area-inset-top, 0px))",left:0,right:0,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",pointerEvents:"none",zIndex:700,overflow:"hidden"}}>
+    <div data-classroom-reaction-overlay="true" style={{position:"fixed",top:"calc(60px + env(safe-area-inset-top, 0px))",left:0,right:0,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",pointerEvents:"none",zIndex:8500,overflow:"hidden",isolation:"isolate"}}>
       {emojis.map(fe=>(
         <div key={fe.id} style={{
           position:"absolute",bottom:"12%",left:`${fe.x}%`,
@@ -1924,14 +1924,19 @@ export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>{
 export const RaisedHandsOverlay=({hands}:{hands:RaisedHand[]})=>{
   if(!hands.length||typeof document==="undefined")return null;
   return createPortal(
-    <div style={{position:"fixed",top:"calc(68px + env(safe-area-inset-top, 0px))",left:12,right:12,pointerEvents:"none",zIndex:701,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,maxHeight:"35vh",overflow:"hidden"}}>
-      {hands.slice(0,5).map(h=>(
+    <div data-classroom-raised-hands-overlay="true" style={{position:"fixed",top:"calc(68px + env(safe-area-inset-top, 0px))",left:12,right:12,pointerEvents:"none",zIndex:8501,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,maxHeight:"35vh",overflow:"hidden"}}>
+      <div style={{display:"inline-flex",alignItems:"center",gap:7,background:"rgba(32,33,36,.94)",border:"1px solid rgba(251,191,36,.42)",borderRadius:18,padding:"5px 10px",boxShadow:"0 3px 16px rgba(0,0,0,.42)",color:"#fbbf24",fontSize:11,fontWeight:800}}>
+        <span style={{fontSize:15,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
+        <span>{hands.length} {hands.length===1?"hand raised":"hands raised"}</span>
+      </div>
+      {hands.slice().sort((a,b)=>a.raisedAt-b.raisedAt).slice(0,4).map((h,i)=>(
         <div key={h.identity} style={{display:"flex",alignItems:"center",gap:7,background:"rgba(251,191,36,.96)",border:"1px solid rgba(255,255,255,.3)",borderRadius:20,padding:"6px 12px 6px 9px",boxShadow:"0 3px 16px rgba(0,0,0,.48)",animation:"fade-in .18s ease"}}>
+          <span style={{fontSize:10,fontWeight:900,color:"#6b4b00",minWidth:12}}>{i+1}</span>
           <span style={{fontSize:17,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
           <span style={{fontSize:12,fontWeight:800,color:"#1a1a1a",whiteSpace:"nowrap",maxWidth:150,overflow:"hidden",textOverflow:"ellipsis"}}>{h.name}</span>
         </div>
       ))}
-      {hands.length>5&&<div style={{fontSize:11,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.72)",borderRadius:14,padding:"4px 9px"}}>+{hands.length-5} more hands raised</div>}
+      {hands.length>4&&<div style={{fontSize:11,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.78)",borderRadius:14,padding:"4px 9px"}}>+{hands.length-4} more in hand queue</div>}
     </div>,
     document.body
   );
