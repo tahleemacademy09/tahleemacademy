@@ -12,12 +12,11 @@
                  student->teacher messages are not the admin's to answer, so they
                  are not counted here.
 
-    The badge refreshes every 8s (same as the support pages), on window focus,
-    on every route change, and instantly when support_tickets changes (realtime).
+    The badge refreshes periodically, on window focus, and instantly when
+    support_tickets changes (realtime). Route changes do not trigger a duplicate fetch.
 */
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -25,15 +24,14 @@ export type SupportRole = "student" | "teacher" | "admin";
 
 export const useSupportUnreadCount = (role: SupportRole): number => {
   const { user } = useAuth();
-  const { pathname } = useLocation();
   const uid = user?.id;
 
   const { data = 0, refetch } = useQuery({
     queryKey: ["support-unread", role, uid],
     enabled: !!uid,
-    refetchInterval: 8000,
+    refetchInterval: 30_000,
     refetchOnWindowFocus: true,
-    staleTime: 4000,
+    staleTime: 10_000,
     queryFn: async () => {
       let q: any = supabase
         .from("support_tickets" as any)
@@ -54,10 +52,7 @@ export const useSupportUnreadCount = (role: SupportRole): number => {
     },
   });
 
-  // Re-check whenever the user navigates (e.g. after opening the support page).
-  useEffect(() => { if (uid) refetch(); }, [pathname, uid]);
-
-  // Instant update when a ticket row changes (falls back to the 8s poll if realtime is off).
+  // Instant update when a ticket row changes (the 30s poll is a fallback).
   useEffect(() => {
     if (!uid) return;
     let ch: any;
