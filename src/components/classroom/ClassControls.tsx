@@ -22,7 +22,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Capacitor } from "@capacitor/core";
 import { useLiveClass } from "@/contexts/LiveClassContext";
-import { queueMediaOp, fireTileEmoji } from "./classroomComponents";
+import { queueMediaOp } from "./classroomComponents";
 import { micTail } from "@/lib/micTail";
 import { playJoinSound, playLeaveSound } from "@/lib/soundUtils";
 import { Button } from "@/components/ui/button";
@@ -394,7 +394,6 @@ const ClassControls = ({
   const [showMoreEmojis, setShowMoreEmojis] = useState(false);
   const [showSettings,  setShowSettings]  = useState(false);
   const [settingsTab,   setSettingsTab]   = useState<"audio" | "video" | "tips">("audio");
-  const [floatingEmoji, setFloatingEmoji] = useState<{ emoji: string; id: number } | null>(null);
   const [raisedHandName, setRaisedHandName] = useState<string | null>(null);
 
   // Restore the participant's hand state after a refresh or reconnect.
@@ -763,11 +762,10 @@ const ClassControls = ({
     setMoreMenuOpen(false);
     setEngageMenuOpen(false);
     setShowMoreEmojis(false);
-    // Show it rising up on MY OWN card; only if my card isn't on screen fall back to the big centre emoji.
-    if (!fireTileEmoji(myId, emoji, myName)) {
-      setFloatingEmoji({ emoji, id: Date.now() });
-      setTimeout(() => setFloatingEmoji(null), 2000);
-    }
+    // Use the shared stage overlay so reactions remain visible above PDFs and lessons.
+    try {
+      window.dispatchEvent(new CustomEvent("classroom:floating-emoji", { detail: { emoji, sender: myName } }));
+    } catch { /* the remote broadcast below still delivers the reaction */ }
     // Broadcast to everyone else — they show it on my card too (identity tells their tiles whose card it is).
     try {
       room?.localParticipant?.publishData(
@@ -901,13 +899,6 @@ const ClassControls = ({
 
   return (
     <>
-      {/* ── Floating emoji ── */}
-      {floatingEmoji && (
-        <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
-          <span className="text-6xl animate-bounce opacity-80">{floatingEmoji.emoji}</span>
-        </div>
-      )}
-
       {/* ── Raise hand notification banner ── */}
       {handRaised && raisedHandName && (
         <div style={{
