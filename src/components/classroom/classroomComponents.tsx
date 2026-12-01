@@ -2189,7 +2189,7 @@ export const GroupReciteAutoMic=({active,isPrivileged}:{active:boolean;isPrivile
    undo/redo · zoom/pan · grid · export · colour picker · line thickness
    Real-time broadcast via LiveKit DataChannel + Supabase persistence
    ══════════════════════════════════════════════════════════════════════ */
-import { drawElement, canvasCache, type WBTool, type WBStroke, type WBShape, type WBText, type WBImage, type WBElement } from "./whiteboardElements";
+import { drawElement, canvasCache, type WBTool, type WBStroke, type WBElement } from "./whiteboardElements";
 export { drawElement, canvasCache } from "./whiteboardElements";
 export type { WBTool, WBStroke, WBShape, WBText, WBImage, WBElement } from "./whiteboardElements";
 
