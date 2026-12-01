@@ -325,12 +325,13 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     queryKey: ["course-subjects", selCourse?.id],
     enabled: !!selCourse,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("subjects")
         .select("*")
         .eq("course_id", selCourse!.id)
         .eq("is_active", true)
         .order("title");
+      if (error) throw error;
       return data || [];
     },
   });
@@ -423,7 +424,8 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
   const { data: allSubjects } = useQuery({
     queryKey: ["all-subjects-flat"],
     queryFn: async () => {
-      const { data } = await supabase.from("subjects").select("*").eq("is_active", true);
+      const { data, error } = await supabase.from("subjects").select("*").eq("is_active", true);
+      if (error) throw error;
       return data || [];
     },
   });
@@ -475,7 +477,8 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     queryKey: ["course", courseId],
     enabled: !!courseId,
     queryFn: async () => {
-      const { data } = await supabase.from("courses").select("*").eq("id", courseId!).single();
+      const { data, error } = await supabase.from("courses").select("*").eq("id", courseId!).single();
+      if (error) throw error;
       return data;
     },
   });
