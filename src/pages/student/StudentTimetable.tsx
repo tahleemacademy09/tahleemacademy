@@ -683,11 +683,19 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
     if (slot.live_url) { window.open(slot.live_url, "_blank", "noopener"); return; }
     if (!slot.subject_id) return;
     const today2 = new Date().toISOString().split("T")[0];
-    const { data: existing } = await supabase.from("live_sessions").select("id").eq("subject_id", slot.subject_id).in("status", ["live", "scheduled", "active"]).order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
-    if (!existing) {
-      await supabase.from("live_sessions").insert({ subject_id: slot.subject_id, topic: slot.notes || null, scheduled_at: `${today2}T${slot.start_time}`, duration_minutes: slot.duration_minutes || 60, status: "scheduled", recording_enabled: true, chat_enabled: true, hand_raise_enabled: true, waiting_room_enabled: false, whiteboard_enabled: false } as any);
+    try {
+      const { data: existing, error: lookupError } = await supabase.from("live_sessions").select("id").eq("subject_id", slot.subject_id).in("status", ["live", "scheduled", "active"]).order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing) {
+        const { data: created, error: createError } = await supabase.from("live_sessions").insert({ subject_id: slot.subject_id, topic: slot.notes || null, scheduled_at: `${today2}T${slot.start_time}`, duration_minutes: slot.duration_minutes || 60, status: "scheduled", recording_enabled: true, chat_enabled: true, hand_raise_enabled: true, waiting_room_enabled: false, whiteboard_enabled: false } as any).select("id").single();
+        if (createError) throw createError;
+        if (!created?.id) throw new Error("The class session could not be created.");
+      }
+      navigate(`/student/live-classes?subject=${slot.subject_id}`);
+    } catch (error) {
+      console.error("[StudentTimetable] Unable to join scheduled class:", error);
+      window.alert(t("We couldn’t open this class. Please try again or contact your teacher.", "تعذر فتح هذا الفصل. يرجى المحاولة مرة أخرى أو التواصل مع المعلم."));
     }
-    navigate(`/student/live-classes?subject=${slot.subject_id}`);
   };
 
   return (
