@@ -23,6 +23,7 @@ import { useRoomContext } from "@livekit/components-react";
 import { ConnectionQuality, RoomEvent, Track } from "livekit-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { isSlowLink, onLinkChange } from "@/lib/slowNetwork";
+import { cameraAutoDisabledByNetwork } from "./classroomComponents";
 
 type Level = "ok" | "poor" | "lost";
 
@@ -128,6 +129,7 @@ export default function NetworkGuard({ isPrivileged, audioOnlyActive, forcedAudi
     // 2) free the upload for audio: pause own camera (AudioOnlyBridge also trims mic bitrate)
     if (!audioOnlyRef.current && !forcedRef.current && Date.now() >= backoffUntilRef.current) {
       autoSetRef.current = true;
+      cameraAutoDisabledByNetwork.current = room.localParticipant.isCameraEnabled;
       onAutoAudioOnly(true);
     }
     void prioritiseMic();
