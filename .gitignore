@@ -12,8 +12,6 @@ dist
 dist-ssr
 *.local
 
-# Package lock files (regenerated from package.json)
-package-lock.json
 yarn.lock
 pnpm-lock.yaml
 
