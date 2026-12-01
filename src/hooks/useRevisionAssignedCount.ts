@@ -1,6 +1,7 @@
 // src/hooks/useRevisionAssignedCount.ts
 // Number shown on the student's Hifdh nav item / dashboard tile:
 // how many of today's Murājaʿah assignments are still waiting to be done.
+// Assignment/date rules mirror HifdhDailyRevisionPage so the badge and page agree.
 //
 // An assignment counts as "assigned today" when:
 //   • it is active and its programme has started,
@@ -19,13 +20,6 @@ const todayISO = () => new Date().toISOString().split("T")[0];
 
 function parseExtra(notes: any): any {
   try { return JSON.parse(notes || "{}"); } catch { return {}; }
-}
-
-function daysOffOf(a: any, extra: any): number[] {
-  if (Array.isArray(extra?.daysOff)) return extra.daysOff;
-  if (Array.isArray(a.days_off)) return a.days_off;
-  if (Array.isArray(a.rest_days)) return a.rest_days;
-  return a.weekend_off ? [0] : [];
 }
 
 /** Working days from start up to (not including) today. */
