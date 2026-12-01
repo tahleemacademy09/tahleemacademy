@@ -11,7 +11,8 @@
 // Uses the same date convention as HifdhDailyRevisionPage (todayISO = UTC date)
 // so the badge clears at the same moment the page marks the day as done.
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 const todayISO = () => new Date().toISOString().split("T")[0];
@@ -23,6 +24,7 @@ function parseExtra(notes: any): any {
 function daysOffOf(a: any, extra: any): number[] {
   if (Array.isArray(extra?.daysOff)) return extra.daysOff;
   if (Array.isArray(a.days_off)) return a.days_off;
+  if (Array.isArray(a.rest_days)) return a.rest_days;
   return a.weekend_off ? [0] : [];
 }
 
@@ -38,20 +40,26 @@ function workingDaysBeforeToday(start: string, daysOff: number[]): number {
   return n;
 }
 
-export function useRevisionAssignedCount(userId: string | undefined, refreshKey?: string) {
-  const [count, setCount] = useState(0);
-
-  const load = useCallback(async () => {
-    if (!userId) { setCount(0); return; }
-    try {
-      const today = todayISO();
-      const [{ data: asgn }, { data: logs }] = await Promise.all([
+export function useRevisionAssignedCount(userId: string | undefined, _refreshKey?: string) {
+  const today = todayISO();
+  const query = useQuery({
+    queryKey: ["revision-assigned-count", userId, today],
+    enabled: !!userId,
+    staleTime: 15_000,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+    queryFn: async () => {
+      if (!userId) return 0;
+      const [{ data: asgn, error: assignmentsError }, { data: logs, error: logsError }] = await Promise.all([
         (supabase as any).from("hifdh_daily_assignments")
-          .select("*").eq("student_id", userId).eq("active", true),
+          .select("id, notes, rest_days, weekend_off, program_start_date, starts_on, program_days, program_duration_days")
+          .eq("student_id", userId).eq("active", true),
         (supabase as any).from("hifdh_daily_logs")
           .select("assignment_id, completed, session_data")
           .eq("student_id", userId).eq("log_date", today),
       ]);
+      if (assignmentsError) throw assignmentsError;
+      if (logsError) throw logsError;
 
       const doneIds = new Set<string>();
       let doneUnlinked = false;
@@ -64,33 +72,31 @@ export function useRevisionAssignedCount(userId: string | undefined, refreshKey?
       let pending = 0;
       for (const a of (asgn ?? []) as any[]) {
         const extra = parseExtra(a.notes);
-        const start: string | undefined = extra.programStart ?? a.program_start ?? a.starts_on;
-        if (!start || start > today) continue;                       // not started yet
+        const start: string | undefined = extra.programStart ?? a.program_start ?? a.program_start_date ?? a.starts_on;
+        if (!start || start > today) continue;
 
         const off = daysOffOf(a, extra);
-        if (off.includes(new Date(today + "T00:00:00").getDay())) continue; // rest day
+        if (off.includes(new Date(today + "T00:00:00").getDay())) continue;
 
-        const totalDays = extra.programDays ?? a.program_days ?? 30;
-        if (workingDaysBeforeToday(start, off) >= totalDays) continue;      // programme finished
+        const totalDays = extra.programDays ?? a.program_days ?? a.program_duration_days ?? 30;
+        if (workingDaysBeforeToday(start, off) >= totalDays) continue;
 
-        if (doneIds.has(a.id) || doneUnlinked) continue;             // already done today
+        if (doneIds.has(a.id) || doneUnlinked) continue;
         pending++;
       }
-      setCount(pending);
-    } catch {
-      setCount(0);
-    }
-  }, [userId]);
+      return pending;
+    },
+  });
 
-  // Re-check on mount and whenever the route changes (so it clears after finishing).
-  useEffect(() => { load(); }, [load, refreshKey]);
-
-  // Re-check when the app returns to the foreground (e.g. a new day started).
+  // React Query keeps this shared across route changes instead of issuing the
+  // same two database reads every time the dashboard path changes.
   useEffect(() => {
-    const onVis = () => { if (document.visibilityState === "visible") load(); };
+    const onVis = () => {
+      if (document.visibilityState === "visible") void query.refetch();
+    };
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [load]);
+  }, [query.refetch]);
 
-  return count;
+  return query.data ?? 0;
 }

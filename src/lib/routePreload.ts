@@ -14,7 +14,16 @@ export const lazyRoute = (group: string, loader: Loader) => {
 
 const slowConnection = () => {
   const c = (navigator as any).connection;
-  return !!c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ""));
+  if (!c) return false;
+  const type = String(c.effectiveType || "").toLowerCase();
+  const downlink = Number(c.downlink);
+  const rtt = Number(c.rtt);
+  // Avoid warming dozens of route chunks over 2G/3G, Data Saver, or high RTT.
+  return c.saveData === true ||
+    /(^|-)2g$/.test(type) ||
+    /(^|-)3g$/.test(type) ||
+    (Number.isFinite(downlink) && downlink > 0 && downlink < 1.5) ||
+    (Number.isFinite(rtt) && rtt > 700);
 };
 
 const idle = (fn: () => void) =>

@@ -24,6 +24,9 @@ function normalise(href: string): string | null {
 }
 
 export function prefetchRoute(href: string): Promise<unknown> | undefined {
+  // Pointer/touch intent can fire before every navigation. Skip speculative
+  // downloads on slow or metered connections to avoid delaying real requests.
+  if (slowConnection()) return;
   const path = normalise(href);
   if (!path || done.has(path)) return;
   const loader = routeLoaders[path];
@@ -34,7 +37,17 @@ export function prefetchRoute(href: string): Promise<unknown> | undefined {
 
 function slowConnection(): boolean {
   const c = (navigator as any).connection;
-  return !!c && (c.saveData === true || /(^|-)2g$/.test(c.effectiveType || ""));
+  if (!c) return false;
+  const type = String(c.effectiveType || "").toLowerCase();
+  const downlink = Number(c.downlink);
+  const rtt = Number(c.rtt);
+  // Don't spend a user's limited data/bandwidth downloading pages they have
+  // not opened yet. The requested page itself still loads normally on click.
+  return c.saveData === true ||
+    /(^|-)2g$/.test(type) ||
+    /(^|-)3g$/.test(type) ||
+    (Number.isFinite(downlink) && downlink > 0 && downlink < 1.5) ||
+    (Number.isFinite(rtt) && rtt > 700);
 }
 
 const idle = (fn: () => void) =>
