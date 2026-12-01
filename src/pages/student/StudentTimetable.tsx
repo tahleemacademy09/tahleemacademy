@@ -238,7 +238,7 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
   const today = localDateStr(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const { data: allSlots, isLoading } = useQuery({
+  const { data: allSlots, isLoading, isError, refetch } = useQuery({
     queryKey: ["exam-timetable-student"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -248,7 +248,7 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
         .gte("exam_date", today)
         .order("exam_date")
         .order("start_time");
-      if (error) return [];
+      if (error) throw error;
       return data || [];
     },
     enabled: isExamsModuleEnabled,
@@ -262,7 +262,8 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
   // rest of the Timetable page when timetable_module_enabled is off.
   if (!isExamsModuleEnabled) return null;
 
-  const loadingAll = isLoading || (!isPrivileged && enrQ.isLoading);   // don't flash optional courses before enrollments load
+  const loadingAll = isLoading || (!isPrivileged && enrQ.isLoading);
+  const hasExamDataError = isError || (!isPrivileged && enrQ.isError);   // don't flash optional courses before enrollments load
 
   const slots = (allSlots || []).filter((s: any) => {
     if (isPrivileged) return true;
@@ -298,6 +299,11 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
 
       {loadingAll ? (
         <div style={{ textAlign: "center", padding: 30, color: "#9ca3af", fontSize: 12 }}>{t("Loading…", "جارٍ التحميل…")}</div>
+      ) : hasExamDataError ? (
+        <div role="alert" style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 14, padding: 18, textAlign: "center" }}>
+          <p style={{ color: "#991b1b", fontSize: 12, margin: "0 0 10px" }}>{t("We couldn’t load the exam schedule. Please try again.", "تعذر تحميل جدول الامتحانات. يرجى المحاولة مرة أخرى.")}</p>
+          <button onClick={() => { refetch(); if (!isPrivileged) enrQ.refetch(); }} style={{ border: 0, borderRadius: 9, padding: "8px 14px", background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>{t("Retry", "إعادة المحاولة")}</button>
+        </div>
       ) : distinctDates.length === 0 ? (
         <div style={{ background: "#fff", borderRadius: 16, padding: "24px 18px", textAlign: "center", border: "1px solid #e5e7eb" }}>
           <p style={{ color: "#9ca3af", fontSize: 12, margin: 0 }}>{t("No exams or tests scheduled right now.", "لا توجد امتحانات أو اختبارات مجدولة حالياً.")}</p>
@@ -428,12 +434,12 @@ function AssignedSlotCard({ slot, isSelectedToday, navigate }: { slot: any; isSe
 // ─── Private View ─────────────────────────────────────────────────────────────
 function PrivateTimetable({ profile, navigate }: any) {
   const viewingTermId = useViewingTermId(profile);
-  const today      = new Date().toISOString().split("T")[0];
+  const today      = localDateStr(new Date());
   const todayIndex = new Date().getDay();
   const [selectedDay, setSelectedDay] = useState(todayIndex);
 
   // ── 1. Assigned weekly slots from private_student_timetable ──────────────
-  const { data: assignedSlots, isLoading: loadingSlots } = useQuery({
+  const { data: assignedSlots, isLoading: loadingSlots, isError: assignedSlotsError, refetch: refetchAssigned } = useQuery({
     queryKey: ["private-assigned-slots", profile?.user_id, viewingTermId],
     queryFn: async () => {
       // Fetch the junction rows for this student
@@ -442,12 +448,13 @@ function PrivateTimetable({ profile, navigate }: any) {
         .select("slot_id")
         .eq("student_id", profile.user_id);
 
-      if (error || !rows?.length) return [];
+      if (error) throw error;
+      if (!rows?.length) return [];
 
       const slotIds = rows.map((r: any) => r.slot_id);
 
       // Fetch the actual timetable slots
-      const { data: slots } = await supabase
+      const { data: slots, error: slotsError } = await supabase
         .from("subject_timetable")
         .select("*, subjects(id, title, title_ar)")
         .in("id", slotIds)
@@ -456,6 +463,7 @@ function PrivateTimetable({ profile, navigate }: any) {
         .order("day_of_week")
         .order("start_time");
 
+      if (slotsError) throw slotsError;
       if (!slots?.length) return [];
 
       // Attach teacher names — support both teacher_ids[] and legacy teacher_id
@@ -467,10 +475,11 @@ function PrivateTimetable({ profile, navigate }: any) {
       }).filter(Boolean))];
       let teacherMap: Record<string, string> = {};
       if (allTeacherIds.length) {
-        const { data: teachers } = await supabase
+        const { data: teachers, error: teachersError } = await supabase
           .from("profiles")
           .select("user_id, full_name")
           .in("user_id", allTeacherIds as string[]);
+        if (teachersError) throw teachersError;
         (teachers || []).forEach((t: any) => { teacherMap[t.user_id] = t.full_name; });
       }
 
@@ -486,18 +495,20 @@ function PrivateTimetable({ profile, navigate }: any) {
   });
 
   // ── 2. One-off private sessions ──────────────────────────────────────────
-  const { data: sessions, isLoading: loadingSessions } = useQuery({
+  const { data: sessions, isLoading: loadingSessions, isError: sessionsError, refetch: refetchSessions } = useQuery({
     queryKey: ["private-sessions-student", profile?.user_id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("private_sessions")
         .select("*, subjects(id, title, title_ar)")
         .eq("student_id", profile.user_id)
         .gte("session_date", today)
         .order("session_date").order("start_time");
+      if (error) throw error;
       if (!data?.length) return [];
       const teacherIds = [...new Set(data.map((s: any) => s.teacher_id))];
-      const { data: teachers } = await supabase.from("profiles").select("user_id, full_name").in("user_id", teacherIds);
+      const { data: teachers, error: teachersError } = await supabase.from("profiles").select("user_id, full_name").in("user_id", teacherIds);
+      if (teachersError) throw teachersError;
       const tm = new Map((teachers || []).map((t: any) => [t.user_id, t]));
       return data.map((s: any) => ({ ...s, teacher_profile: tm.get(s.teacher_id) }));
     },
@@ -505,6 +516,7 @@ function PrivateTimetable({ profile, navigate }: any) {
   });
 
   const isLoading = loadingSlots || loadingSessions;
+  const hasDataError = assignedSlotsError || sessionsError;
 
   const slotsForDay   = (assignedSlots || []).filter((s: any) => s.day_of_week === selectedDay);
   const todaySessions  = (sessions || []).filter((s: any) => s.session_date === today);
@@ -515,6 +527,7 @@ function PrivateTimetable({ profile, navigate }: any) {
   const hasAnything     = hasWeeklySlots || hasPrivateSess;
 
   if (isLoading) return <div style={{ textAlign: "center", padding: 50, color: "#9ca3af" }}>Loading…</div>;
+  if (hasDataError) return <div role="alert" style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 16, padding: 24, textAlign: "center" }}><p style={{ color: "#991b1b", fontSize: 13, margin: "0 0 12px" }}>We couldn’t load your timetable. Please try again.</p><button onClick={() => { refetchAssigned(); refetchSessions(); }} style={{ border: 0, borderRadius: 9, padding: "9px 16px", background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>Retry</button></div>;
 
   if (!hasAnything) {
     return (
@@ -618,7 +631,7 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
     return () => clearInterval(iv);
   }, []);
 
-  const { data: allSlots, isLoading } = useQuery({
+  const { data: allSlots, isLoading, isError, refetch } = useQuery({
     queryKey: ["timetable-student", viewingTermId],
     enabled: !!viewingTermId,
     queryFn: async () => {
@@ -626,7 +639,8 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
         .from("subject_timetable")
         .select(`*, subjects(id, title, title_ar, image_url, is_compulsory)`)
         .eq("is_active", true).eq("term_id", viewingTermId).order("day_of_week").order("start_time");
-      if (error || !slots?.length) return [];
+      if (error) throw error;
+      if (!slots?.length) return [];
 
       const allTIds = [...new Set(slots.flatMap((s: any) => {
         const ids: string[] = [];
@@ -636,10 +650,11 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
       }).filter(Boolean))];
       let teacherMap: Record<string, string> = {};
       if (allTIds.length) {
-        const { data: teachers } = await supabase
+        const { data: teachers, error: teachersError } = await supabase
           .from("profiles")
           .select("user_id, full_name")
           .in("user_id", allTIds as string[]);
+        if (teachersError) throw teachersError;
         (teachers || []).forEach((t: any) => { teacherMap[t.user_id] = t.full_name; });
       }
 
@@ -668,11 +683,19 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
     if (slot.live_url) { window.open(slot.live_url, "_blank", "noopener"); return; }
     if (!slot.subject_id) return;
     const today2 = new Date().toISOString().split("T")[0];
-    const { data: existing } = await supabase.from("live_sessions").select("id").eq("subject_id", slot.subject_id).in("status", ["live", "scheduled", "active"]).order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
-    if (!existing) {
-      await supabase.from("live_sessions").insert({ subject_id: slot.subject_id, topic: slot.notes || null, scheduled_at: `${today2}T${slot.start_time}`, duration_minutes: slot.duration_minutes || 60, status: "scheduled", recording_enabled: true, chat_enabled: true, hand_raise_enabled: true, waiting_room_enabled: false, whiteboard_enabled: false } as any);
+    try {
+      const { data: existing, error: lookupError } = await supabase.from("live_sessions").select("id").eq("subject_id", slot.subject_id).in("status", ["live", "scheduled", "active"]).order("scheduled_at", { ascending: false }).limit(1).maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!existing) {
+        const { data: created, error: createError } = await supabase.from("live_sessions").insert({ subject_id: slot.subject_id, topic: slot.notes || null, scheduled_at: `${today2}T${slot.start_time}`, duration_minutes: slot.duration_minutes || 60, status: "scheduled", recording_enabled: true, chat_enabled: true, hand_raise_enabled: true, waiting_room_enabled: false, whiteboard_enabled: false } as any).select("id").single();
+        if (createError) throw createError;
+        if (!created?.id) throw new Error("The class session could not be created.");
+      }
+      navigate(`/student/live-classes?subject=${slot.subject_id}`);
+    } catch (error) {
+      console.error("[StudentTimetable] Unable to join scheduled class:", error);
+      window.alert(t("We couldn’t open this class. Please try again or contact your teacher.", "تعذر فتح هذا الفصل. يرجى المحاولة مرة أخرى أو التواصل مع المعلم."));
     }
-    navigate(`/student/live-classes?subject=${slot.subject_id}`);
   };
 
   return (
@@ -739,6 +762,8 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
       {/* Slots */}
       {isLoading ? (
         <div style={{ textAlign: "center", padding: 50, color: "#9ca3af" }}>Loading…</div>
+      ) : isError ? (
+        <div role="alert" style={{ background: "#fff", border: "1px solid #fecaca", borderRadius: 16, padding: 24, textAlign: "center" }}><p style={{ color: "#991b1b", fontSize: 13, margin: "0 0 12px" }}>{t("We couldn’t load your timetable. Please try again.", "تعذر تحميل جدولك الدراسي. يرجى المحاولة مرة أخرى.")}</p><button onClick={() => refetch()} style={{ border: 0, borderRadius: 9, padding: "9px 16px", background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>{t("Retry", "إعادة المحاولة")}</button></div>
       ) : slotsForDay.length === 0 ? (
         <div style={{ background: "#fff", borderRadius: 18, padding: "50px 20px", textAlign: "center", border: "1px solid #e5e7eb" }}>
           <Calendar style={{ width: 40, height: 40, color: "#d1d5db", margin: "0 auto 12px" }} />
