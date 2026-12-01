@@ -1903,7 +1903,7 @@ export function fireTileEmoji(identity:string|undefined|null,emoji:string,sender
 export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>{
   if(!emojis.length||typeof document==="undefined")return null;
   return createPortal(
-    <div style={{position:"fixed",top:"calc(56px + env(safe-area-inset-top, 0px))",left:0,right:0,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",pointerEvents:"none",zIndex:9100,overflow:"hidden"}}>
+    <div style={{position:"fixed",top:"calc(56px + env(safe-area-inset-top, 0px))",left:0,right:0,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",pointerEvents:"none",zIndex:700,overflow:"hidden"}}>
       {emojis.map(fe=>(
         <div key={fe.id} style={{
           position:"absolute",bottom:"12%",left:`${fe.x}%`,
@@ -1924,7 +1924,7 @@ export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>{
 export const RaisedHandsOverlay=({hands}:{hands:RaisedHand[]})=>{
   if(!hands.length||typeof document==="undefined")return null;
   return createPortal(
-    <div style={{position:"fixed",top:"calc(68px + env(safe-area-inset-top, 0px))",left:12,right:12,pointerEvents:"none",zIndex:9101,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,maxHeight:"35vh",overflow:"hidden"}}>
+    <div style={{position:"fixed",top:"calc(68px + env(safe-area-inset-top, 0px))",left:12,right:12,pointerEvents:"none",zIndex:701,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,maxHeight:"35vh",overflow:"hidden"}}>
       {hands.slice(0,5).map(h=>(
         <div key={h.identity} style={{display:"flex",alignItems:"center",gap:7,background:"rgba(251,191,36,.96)",border:"1px solid rgba(255,255,255,.3)",borderRadius:20,padding:"6px 12px 6px 9px",boxShadow:"0 3px 16px rgba(0,0,0,.48)",animation:"fade-in .18s ease"}}>
           <span style={{fontSize:17,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
