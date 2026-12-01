@@ -42,7 +42,8 @@ export const useSupportUnreadCount = (role: SupportRole): number => {
       if (role === "student") q = q.eq("student_id", uid);
       else if (role === "teacher") q = q.eq("teacher_id", uid);
       const { data: rows, error } = await q;
-      if (error || !rows) return 0;
+      if (error) throw error;
+      if (!rows) return 0;
       return (rows as any[]).filter((tk) => {
         if (!tk.last_sender_id || tk.last_sender_id === uid || !tk.last_message_at) return false;
         if (role === "admin" && tk.recipient_type === "teacher") return false;
