@@ -199,11 +199,12 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
   const { data: allCourses, isLoading: loadCourse } = useQuery({
     queryKey: ["all-courses-published"],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("courses")
         .select("*")
         .eq("is_published", true)
         .order("sort_order");
+      if (error) throw error;
       return data || [];
     },
   });
@@ -214,7 +215,10 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     if (!isPrivateStudent || !user?.id) { setPrivateCourseIds(null); return; }
     supabase.from("private_student_courses" as any)
       .select("course_id").eq("student_id", user.id)
-      .then(({ data }) => setPrivateCourseIds(new Set((data || []).map((r: any) => r.course_id))));
+      .then(({ data, error }) => {
+        if (error) { console.error("[LearningHub] Failed to load assigned courses:", error); setPrivateCourseIds(new Set()); return; }
+        setPrivateCourseIds(new Set((data || []).map((r: any) => r.course_id)));
+      });
   }, [isPrivateStudent, user?.id]);
 
   const isCourseVisible = (courseId: string): boolean => {
@@ -251,7 +255,8 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     queryKey: ["all-subjects-for-enrollment-settings"],
     enabled: !isPrivileged,
     queryFn: async () => {
-      const { data } = await supabase.from("subjects").select("*").eq("is_active", true).order("title");
+      const { data, error } = await supabase.from("subjects").select("*").eq("is_active", true).order("title");
+      if (error) throw error;
       return data || [];
     },
   });
@@ -291,17 +296,20 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     enabled: isTeacherScope && !!user?.id,
     queryFn: async () => {
       const ids = new Set<string>();
-      const { data: owned } = await supabase.from("subjects").select("id").eq("teacher_id", user!.id);
+      const { data: owned, error: ownedError } = await supabase.from("subjects").select("id").eq("teacher_id", user!.id);
+      if (ownedError) throw ownedError;
       (owned || []).forEach((r: any) => ids.add(r.id));
       let tt = supabase.from("subject_timetable" as any).select("subject_id, teacher_id, teacher_ids");
       if (staffTermId) tt = tt.eq("term_id", staffTermId);
-      const { data: slots } = await tt;
+      const { data: slots, error: slotsError } = await tt;
+      if (slotsError) throw slotsError;
       (slots || []).forEach((r: any) => {
         if (r.subject_id && (r.teacher_id === user!.id || (Array.isArray(r.teacher_ids) && r.teacher_ids.includes(user!.id)))) ids.add(r.subject_id);
       });
       const courseIds = new Set<string>();
       if (ids.size > 0) {
-        const { data: subs } = await supabase.from("subjects").select("id, course_id").in("id", [...ids]);
+        const { data: subs, error: subsError } = await supabase.from("subjects").select("id, course_id").in("id", [...ids]);
+        if (subsError) throw subsError;
         (subs || []).forEach((r: any) => { if (r.course_id) courseIds.add(r.course_id); });
       }
       return { subjectIds: ids, courseIds };
@@ -334,7 +342,8 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     queryKey: ["subject-terms-visible", viewingTermId],
     enabled: !!viewingTermId,
     queryFn: async () => {
-      const { data } = await supabase.from("subject_terms" as any).select("subject_id").eq("term_id", viewingTermId);
+      const { data, error } = await supabase.from("subject_terms" as any).select("subject_id").eq("term_id", viewingTermId);
+      if (error) throw error;
       return new Set((data || []).map((r: any) => r.subject_id));
     },
   });
@@ -368,7 +377,7 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     enabled: !!selectedSubject && !!viewingTermId,
     queryFn: async () => {
       // Only this term's lessons (plus legacy lessons with no term yet).
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("lessons")
         .select("*")
         .or(`term_id.eq.${viewingTermId},term_id.is.null`)
@@ -378,6 +387,7 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
         // actually saved with, so no lesson ever appeared here.
         .eq("subject_id", selectedSubject!.id)
         .order("sort_order");
+      if (error) throw error;
       return data || [];
     },
   });
@@ -386,11 +396,12 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     queryKey: ["my-progress", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("lesson_progress")
         .select("lesson_id,completed")
         .eq("user_id", user!.id)
         .eq("completed", true);
+      if (error) throw error;
       return data || [];
     },
   });
@@ -398,7 +409,8 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
   const { data: liveSessions } = useQuery({
     queryKey: ["live-sessions"],
     queryFn: async () => {
-      const { data } = await supabase.from("live_sessions").select("*").eq("status", "live");
+      const { data, error } = await supabase.from("live_sessions").select("*").eq("status", "live");
+      if (error) throw error;
       return data || [];
     },
     // Live status does not need a 5-second full-table poll; keep it responsive
