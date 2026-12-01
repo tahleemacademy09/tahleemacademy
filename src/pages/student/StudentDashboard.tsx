@@ -125,6 +125,8 @@ async function loadAssignments(uid: string, level: string | null, termId: string
     prefetchedEnrollments ? Promise.resolve({ data: prefetchedEnrollments }) : supabase.from("enrollments").select("course_id").eq("user_id", uid),
     supabase.from("subject_timetable" as any).select("subject_id, levels").eq("is_active", true),
   ]);
+  if ((enrRes as any).error) throw (enrRes as any).error;
+  if ((ttRes as any).error) throw (ttRes as any).error;
   const enrollments: any[] | null = (enrRes as any).data;
   const ttSlots: any[] | null = (ttRes as any).data;
   const ttIds = (ttSlots || []).filter((s: any) => {
@@ -137,7 +139,8 @@ async function loadAssignments(uid: string, level: string | null, termId: string
   // This term's assignments plus legacy rows with no term_id yet — same rule as the Assignments page.
   let q = supabase.from("subject_assignments").select("*, subjects(id,title,title_ar,level,levels)").in("subject_id", ids).neq("status", "draft");
   if (termId) q = q.or(`term_id.eq.${termId},term_id.is.null`);
-  const { data: asgn } = await q.order("deadline", { ascending: true });
+  const { data: asgn, error: assignmentsError } = await q.order("deadline", { ascending: true });
+  if (assignmentsError) throw assignmentsError;
   const list = (asgn || []).filter((a: any) => {
     const subj = a.subjects;
     if (!subj) return true;
@@ -147,15 +150,16 @@ async function loadAssignments(uid: string, level: string | null, termId: string
   });
   const subs: Record<string, any> = {};
   if (list.length) {
-    const { data: s } = await supabase.from("assignment_submissions").select("*").eq("user_id", uid).in("assignment_id", list.map((a: any) => a.id));
+    const { data: s, error: submissionsError } = await supabase.from("assignment_submissions").select("*").eq("user_id", uid).in("assignment_id", list.map((a: any) => a.id));
+    if (submissionsError) throw submissionsError;
     (s || []).forEach((sub: any) => { subs[sub.assignment_id] = sub; });
   }
   return { list, subs };
 }
 
 /* ── Assignments widget ────────────────────────────────────────────────── */
-const AssignmentPreview = ({ items, subs, loading, t, language, navigate }: {
-  items: any[]; subs: Record<string, any>; loading: boolean; t: any; language: string; navigate: any;
+const AssignmentPreview = ({ items, subs, loading, error, onRetry, t, language, navigate }: {
+  items: any[]; subs: Record<string, any>; loading: boolean; error: string | null; onRetry: () => void; t: any; language: string; navigate: any;
 }) => {
   const now = new Date();
   const open = items.filter(a => !subs[a.id]);
@@ -167,7 +171,12 @@ const AssignmentPreview = ({ items, subs, loading, t, language, navigate }: {
   return (
     <SectionCard icon={ClipboardCheck} title={t("Assignments", "الواجبات")}
       right={<LinkButton onClick={() => navigate("/student/assignments")}>{t("View all", "عرض الكل")} <ArrowRight style={{ width:12, height:12 }} /></LinkButton>}>
-      {loading ? <RowSkeleton /> : shown.length === 0 ? (
+      {loading ? <RowSkeleton /> : error ? (
+        <div style={{ padding:"14px 12px", textAlign:"center" }}>
+          <p role="alert" style={{ margin:"0 0 10px", fontSize:12, color:"#b45309" }}>{error}</p>
+          <Button size="sm" variant="outline" onClick={onRetry}>{t("Retry","إعادة المحاولة")}</Button>
+        </div>
+      ) : shown.length === 0 ? (
         <EmptyState icon={ClipboardCheck} text={t("No assignments this term", "لا توجد واجبات لهذا الفصل")} />
       ) : (
         <>
@@ -438,6 +447,7 @@ const StudentDashboard = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);          // core data (notifications, exams, stats)
   const [asgLoading, setAsgLoading] = useState(true);     // assignments arrive separately, so they never block the page
+  const [asgError, setAsgError] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [attempts, setAttempts] = useState<any[]>([]);
@@ -629,7 +639,16 @@ const StudentDashboard = () => {
         if (!termId) termId = (currentTermRes?.data as any)?.id || null;
 
         // Assignments only need level + term, so start them now and let them finish in the background.
-        const asgPromise = withTimeout(loadAssignments(uid, level, termId, (enrollRes.data as any[]) || [])).catch(() => null);
+        setAsgLoading(true);
+        setAsgError(null);
+        const asgPromise = withTimeout(loadAssignments(uid, level, termId, (enrollRes.data as any[]) || [])).catch((error) => {
+          console.error("[StudentDashboard] Assignment data fetch error:", error);
+          if (!cancelled) setAsgError(t(
+            "Unable to load assignments. Please retry.",
+            "تعذّر تحميل الواجبات. يرجى إعادة المحاولة."
+          ));
+          return null;
+        });
 
         // ── Exam eligibility — identical rules to the Exams page ──
         const sessionLabel = (yearRes?.data as any)?.label as string | undefined;
@@ -665,7 +684,10 @@ const StudentDashboard = () => {
 
         const asg = await asgPromise;
         if (cancelled) return;
-        if (asg) setAssignments(asg);
+        if (asg) {
+          setAssignments(asg);
+          setAsgError(null);
+        }
         setAsgLoading(false);
       } catch (err) {
         if (cancelled) return;
@@ -1049,7 +1071,9 @@ const StudentDashboard = () => {
         {dashTab === "assignments" && (
           <>
         {/* ── Assignments ── */}
-        <AssignmentPreview items={assignments.list} subs={assignments.subs} loading={asgLoading} t={t} language={language} navigate={navigate} />
+        <AssignmentPreview items={assignments.list} subs={assignments.subs} loading={asgLoading} error={asgError}
+          onRetry={() => { setAsgError(null); setAsgLoading(true); setReloadKey(k => k + 1); }}
+          t={t} language={language} navigate={navigate} />
           </>
         )}
         {dashTab === "notifications" && (
