@@ -34,11 +34,12 @@ export function useTermInfo(termId?: string | null) {
     enabled: !!termId,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const { data } = await (supabase as any)
+      const { data, error } = await (supabase as any)
         .from("academic_terms")
         .select("id, term_number, name, name_ar, start_date, end_date, is_current")
         .eq("id", termId)
         .maybeSingle();
+      if (error) throw error;
       return (data ?? null) as TermInfo | null;
     },
   });
@@ -75,7 +76,7 @@ export function useSubjectEnrollmentMap(userId?: string | null, enabled = true) 
  *  - no record                → only if the subject is compulsory (an optional course they never joined is hidden)
  */
 export const slotMatchesEnrollment = (slot: any, enrollments: SubjectEnrollmentMap | null | undefined) => {
-  if (!enrollments) return true; // enrollments unavailable → don't hide anything
+  if (!enrollments) return slot?.subjects?.is_compulsory !== false; // fail closed for optional subjects
   const e = enrollments[slot?.subject_id];
   if (e) return e.status === "active";
   return slot?.subjects?.is_compulsory !== false;
@@ -93,7 +94,8 @@ const teacherNames = async (slots: any[]) => {
   ] as string[];
   const map: Record<string, string> = {};
   if (ids.length) {
-    const { data } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+    const { data, error } = await supabase.from("profiles").select("user_id, full_name").in("user_id", ids);
+    if (error) throw error;
     (data || []).forEach((p: any) => { map[p.user_id] = p.full_name; });
   }
   return slots.map((s: any) => {
@@ -121,22 +123,25 @@ export function useStudentSchedule({ userId, termId, level, isPrivateStudent, en
     refetchInterval: 120_000,
     queryFn: async () => {
       if (isPrivateStudent) {
-        const { data: rows } = await (supabase as any)
+        const { data: rows, error: rowsError } = await (supabase as any)
           .from("private_student_timetable").select("slot_id").eq("student_id", userId);
+        if (rowsError) throw rowsError;
         const slotIds = (rows || []).map((r: any) => r.slot_id);
         if (!slotIds.length) return [];
-        const { data: slots } = await (supabase as any)
+        const { data: slots, error: slotsError } = await (supabase as any)
           .from("subject_timetable")
           .select("*, subjects(id, title, title_ar, image_url)")
           .in("id", slotIds).eq("is_active", true).eq("term_id", termId)
           .order("day_of_week").order("start_time");
+        if (slotsError) throw slotsError;
         return teacherNames(slots || []);
       }
-      const { data: slots } = await (supabase as any)
+      const { data: slots, error: slotsError } = await (supabase as any)
         .from("subject_timetable")
         .select("*, subjects(id, title, title_ar, image_url, is_compulsory)")
         .eq("is_active", true).eq("term_id", termId)
         .order("day_of_week").order("start_time");
+      if (slotsError) throw slotsError;
       return teacherNames((slots || []).filter((s: any) => slotMatchesLevel(s, studentLevel)));
     },
   });
@@ -151,12 +156,14 @@ export function useStudentSchedule({ userId, termId, level, isPrivateStudent, en
     enabled: enabled && !!userId && isPrivateStudent,
     refetchInterval: 120_000,
     queryFn: async () => {
-      const today = new Date().toISOString().split("T")[0];
-      const { data } = await (supabase as any)
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      const { data, error } = await (supabase as any)
         .from("private_sessions")
         .select("*, subjects(id, title, title_ar)")
         .eq("student_id", userId).gte("session_date", today)
         .order("session_date").order("start_time");
+      if (error) throw error;
       return data || [];
     },
   });
@@ -165,6 +172,6 @@ export function useStudentSchedule({ userId, termId, level, isPrivateStudent, en
     slots,
     privateSessions: (sessionsQ.data || []) as any[],
     isLoading: slotsQ.isLoading || (!isPrivateStudent && enrQ.isLoading) || (isPrivateStudent && sessionsQ.isLoading),
-    isError: slotsQ.isError,
+    isError: slotsQ.isError || enrQ.isError || sessionsQ.isError,
   };
 }
