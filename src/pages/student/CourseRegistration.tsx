@@ -40,6 +40,7 @@ const CourseRegistration = () => {
   const { config: portal, loading: portalLoading } = useCourseRegistrationSettings();
 
   const [loading, setLoading]             = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [courses, setCourses]             = useState<any[]>([]);
   const [subjectTitles, setSubjectTitles] = useState<Record<string, string>>({});
   const [registeredIds, setRegisteredIds] = useState<Set<string>>(new Set());
@@ -53,18 +54,21 @@ const CourseRegistration = () => {
 
   const load = async () => {
     setLoading(true);
+    setLoadError(false);
     try {
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from("profiles").select("level").eq("user_id", user!.id).maybeSingle();
+      if (profileError) throw profileError;
       const myLevel = profile?.level || "";
       setStudentLevel(myLevel);
 
       // Courses matching the student's own level (or open to "all")
-      const { data: allCourses } = await supabase
+      const { data: allCourses, error: coursesError } = await supabase
         .from("courses")
         .select("id, title, title_ar, description, description_ar, subject_id, level, visibility")
         .eq("is_published", true)
         .order("sort_order");
+      if (coursesError) throw coursesError;
 
       const list = (allCourses || []).filter((c: any) => {
         if ((c.visibility || "all") === "private") return false;
@@ -75,15 +79,20 @@ const CourseRegistration = () => {
 
       const subjectIds = Array.from(new Set(list.map((c: any) => c.subject_id).filter(Boolean)));
       if (subjectIds.length) {
-        const { data: subjects } = await supabase.from("subjects").select("id, title, title_ar").in("id", subjectIds);
+        const { data: subjects, error: subjectsError } = await supabase.from("subjects").select("id, title, title_ar").in("id", subjectIds);
+        if (subjectsError) throw subjectsError;
         const map: Record<string, string> = {};
         (subjects || []).forEach((s: any) => { map[s.id] = language === "ar" ? (s.title_ar || s.title) : s.title; });
         setSubjectTitles(map);
       }
 
-      const { data: existing } = await supabase
+      const { data: existing, error: enrollmentError } = await supabase
         .from("enrollments").select("course_id").eq("user_id", user!.id);
+      if (enrollmentError) throw enrollmentError;
       setRegisteredIds(new Set((existing || []).map((r: any) => r.course_id)));
+    } catch (error) {
+      console.error("[CourseRegistration] Failed to load registration data:", error);
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -160,6 +169,11 @@ const CourseRegistration = () => {
           <div style={{ textAlign: "center", padding: 48 }}>
             <div style={{ width: 40, height: 40, border: `4px solid ${G}`, borderTopColor: "transparent", borderRadius: "50%", animation: "spin .8s linear infinite", margin: "0 auto" }} />
             <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
+          </div>
+        ) : loadError ? (
+          <div role="alert" style={{ textAlign: "center", padding: "32px 20px", background: "#fff", borderRadius: 18, border: "1px solid #fecaca" }}>
+            <p style={{ fontSize: 14, color: "#991b1b", margin: "0 0 14px" }}>{t("We couldn't load course registration. Please try again.", "تعذر تحميل تسجيل الدورات. يرجى المحاولة مرة أخرى.")}</p>
+            <button onClick={load} style={{ padding: "10px 18px", border: 0, borderRadius: 10, background: G, color: "#fff", fontWeight: 700, cursor: "pointer" }}>{t("Try again", "حاول مرة أخرى")}</button>
           </div>
         ) : courses.length === 0 ? (
           <div style={{ textAlign: "center", padding: "48px 20px", background: "#fff", borderRadius: 18, border: `1px dashed ${BORDER}` }}>
