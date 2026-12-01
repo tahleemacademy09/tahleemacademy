@@ -608,6 +608,11 @@ const StudentDashboard = () => {
           supabase.from("academic_terms").select("id").eq("is_current", true).maybeSingle(),
         ]));
 
+        // Surface failed reads instead of silently displaying missing dashboard sections as empty.
+        const requiredResults = [enrollRes, attemptsRes, notifsRes, assignedRes, studentProfileRes, regsRes];
+        const failedResult = requiredResults.find((result: any) => result?.error);
+        if (failedResult?.error) throw failedResult.error;
+
         const sp: any = studentProfileRes?.data ?? null;
         const level: string | null = sp?.level || (displayProfile as any)?.level || null;
         let termId: string | null = viewingTermId || sp?.active_term_id || null;
@@ -622,7 +627,8 @@ const StudentDashboard = () => {
         const subjectIds = [...new Set(asn.map(a => a.exams?.subject_id).filter(Boolean))] as string[];
         let privateSubjects = new Set<string>();
         if (subjectIds.length) {
-          const { data: rows } = await supabase.from("subjects").select("id, visibility").in("id", subjectIds);
+          const { data: rows, error: subjectsError } = await supabase.from("subjects").select("id, visibility").in("id", subjectIds);
+          if (subjectsError) throw subjectsError;
           privateSubjects = new Set((rows || []).filter((s: any) => s.visibility === "private").map((s: any) => s.id));
         }
         const registered = new Set((regsRes.data || []).map((r: any) => r.subject_id));

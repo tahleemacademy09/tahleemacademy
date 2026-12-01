@@ -80,7 +80,6 @@ export const routeLoaders: Record<string, () => Promise<unknown>> = {
   "/student/attendance": () => import("@/pages/student/ProgressHub"),
   "/student/awaiting-level": () => import("@/pages/student/TasjeelAwaitingLevel"),
   "/student/courses": () => import("@/pages/student/LearningHub"),
-  "/student/dashboard-v2": () => import("@/pages/student/StudentDashboardV2"),
   "/student/enrollment-payment": () => import("@/pages/student/EnrollmentPayment"),
   "/student/entrance-exam": () => import("@/pages/student/EntranceExamResume"),
   "/student/exams": () => import("@/pages/student/StudentExams"),

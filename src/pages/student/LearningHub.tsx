@@ -401,7 +401,11 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
       const { data } = await supabase.from("live_sessions").select("*").eq("status", "live");
       return data || [];
     },
-    refetchInterval: 5000,
+    // Live status does not need a 5-second full-table poll; keep it responsive
+    // while reducing repeated mobile data usage.
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: allSubjects } = useQuery({

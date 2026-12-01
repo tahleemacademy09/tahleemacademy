@@ -60,7 +60,6 @@ const LiveClasses          = lazy(() => import("./pages/public/LiveClasses"));
 
 // ── Student pages ──────────────────────────────────────────────────────────
 const StudentDashboard    = lazyRoute("student", () => import("./pages/student/StudentDashboard"));
-const StudentDashboardV2  = lazyRoute("student", () => import("./pages/student/StudentDashboardV2"));
 const StudentExams        = lazyRoute("student", () => import("./pages/student/StudentExams"));
 const StudentOralExams    = lazyRoute("student", () => import("./pages/student/StudentOralExams"));
 const ExamRegistration    = lazyRoute("student", () => import("./pages/student/ExamRegistration"));
@@ -281,14 +280,6 @@ const AppMain = () => (
                   <Route path="/public/classroom/:roomCode" element={<GuestClassroom />} />
 
                   <Route path="/recordings/:recordingId" element={<ProtectedRoute><RecordingPlayer /></ProtectedRoute>} />
-
-                  {/* TEST ROUTE — fully standalone, deliberately disconnected from
-                      ProtectedRoute / TasjeelGuard / DashboardLayout so it cannot be
-                      affected by any of their spinners, remounts, or resume logic.
-                      It does its own minimal auth check internally. Not linked in
-                      navigation; visit directly. Safe to remove — touches nothing
-                      else in the app. */}
-                  <Route path="/student/dashboard-v2" element={<StudentDashboardV2 />} />
 
                   {/* ── Student routes (inside DashboardLayout) ─────────── */}
                   {/* TasjeelGuard blocks dashboard access for mid-registration students */}
