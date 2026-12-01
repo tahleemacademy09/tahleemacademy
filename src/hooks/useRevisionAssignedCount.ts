@@ -1,6 +1,7 @@
 // src/hooks/useRevisionAssignedCount.ts
 // Number shown on the student's Hifdh nav item / dashboard tile:
 // how many of today's Murājaʿah assignments are still waiting to be done.
+// Assignment/date rules mirror HifdhDailyRevisionPage so the badge and page agree.
 //
 // An assignment counts as "assigned today" when:
 //   • it is active and its programme has started,
@@ -19,13 +20,6 @@ const todayISO = () => new Date().toISOString().split("T")[0];
 
 function parseExtra(notes: any): any {
   try { return JSON.parse(notes || "{}"); } catch { return {}; }
-}
-
-function daysOffOf(a: any, extra: any): number[] {
-  if (Array.isArray(extra?.daysOff)) return extra.daysOff;
-  if (Array.isArray(a.days_off)) return a.days_off;
-  if (Array.isArray(a.rest_days)) return a.rest_days;
-  return a.weekend_off ? [0] : [];
 }
 
 /** Working days from start up to (not including) today. */
@@ -52,7 +46,7 @@ export function useRevisionAssignedCount(userId: string | undefined, _refreshKey
       if (!userId) return 0;
       const [{ data: asgn, error: assignmentsError }, { data: logs, error: logsError }] = await Promise.all([
         (supabase as any).from("hifdh_daily_assignments")
-          .select("id, notes, rest_days, weekend_off, program_start_date, starts_on, program_days, program_duration_days")
+          .select("id, notes, program_start, starts_on, days_off, weekend_off, program_days")
           .eq("student_id", userId).eq("active", true),
         (supabase as any).from("hifdh_daily_logs")
           .select("assignment_id, completed, session_data")
@@ -62,11 +56,9 @@ export function useRevisionAssignedCount(userId: string | undefined, _refreshKey
       if (logsError) throw logsError;
 
       const doneIds = new Set<string>();
-      let doneUnlinked = false;
       for (const l of (logs ?? []) as any[]) {
         const done = l.completed || l.session_data?.teacher_override;
-        if (!done) continue;
-        if (l.assignment_id) doneIds.add(l.assignment_id); else doneUnlinked = true;
+        if (done && l.assignment_id) doneIds.add(l.assignment_id);
       }
 
       let pending = 0;
@@ -75,13 +67,15 @@ export function useRevisionAssignedCount(userId: string | undefined, _refreshKey
         const start: string | undefined = extra.programStart ?? a.program_start ?? a.program_start_date ?? a.starts_on;
         if (!start || start > today) continue;
 
-        const off = daysOffOf(a, extra);
+        const off: number[] = Array.isArray(extra?.daysOff)
+          ? extra.daysOff
+          : (Array.isArray(a.days_off) ? a.days_off : (a.weekend_off ? [0] : []));
         if (off.includes(new Date(today + "T00:00:00").getDay())) continue;
 
-        const totalDays = extra.programDays ?? a.program_days ?? a.program_duration_days ?? 30;
+        const totalDays = extra.programDays ?? a.program_days ?? 30;
         if (workingDaysBeforeToday(start, off) >= totalDays) continue;
 
-        if (doneIds.has(a.id) || doneUnlinked) continue;
+        if (doneIds.has(a.id)) continue;
         pending++;
       }
       return pending;

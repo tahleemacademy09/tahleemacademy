@@ -727,6 +727,7 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
   const [assignments, setAssignments]   = useState<any[]>([]);
   const [submissions, setSubmissions]   = useState<Record<string, any>>({});
   const [loading, setLoading]           = useState(true);
+  const [loadError, setLoadError]       = useState(false);
   const [filter, setFilter]             = useState<AStatus>("all");
   const [search, setSearch]             = useState("");
   const [subjectFilter, setSubjectFilter] = useState("all");
@@ -749,11 +750,12 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
     if (!activeTermId || list.length === 0) return list;
     const ids = [...new Set(list.map((a: any) => a.subjects?.id).filter(Boolean))];
     if (ids.length === 0) return list;
-    const { data: snaps } = await supabase
+    const { data: snaps, error: snapshotsError } = await supabase
       .from("subject_term_snapshots")
       .select("subject_id, title, level, levels")
       .eq("term_id", activeTermId)
       .in("subject_id", ids);
+    if (snapshotsError) throw snapshotsError;
     const snapMap: Record<string, any> = {};
     (snaps || []).forEach((snap: any) => { snapMap[snap.subject_id] = snap; });
     return list.map((a: any) => {
@@ -766,6 +768,7 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
   const load = useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setLoadError(false);
     try {
       let list: any[] = [];
 
@@ -782,20 +785,24 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
         // one in Term 2, students viewing Term 1 stop seeing it.
         q = q.neq("status", "draft"); // drafts stay hidden until a teacher opens them
         if (termFilterId) q = q.or(`term_id.eq.${termFilterId},term_id.is.null`);
-        const { data: asgn } = await q.order("deadline", { ascending: true });
+        const { data: asgn, error: assignmentsError } = await q.order("deadline", { ascending: true });
+        if (assignmentsError) throw assignmentsError;
         list = await applyTermSnapshots(asgn || []);
       } else {
         // Legacy standalone use — every assignment across enrolled subjects.
-        const { data: profileData } = await supabase
+        const { data: profileData, error: profileError } = await supabase
           .from("profiles").select("level").eq("user_id", user.id).single();
+        if (profileError) throw profileError;
         const studentLevel: string | null = (profileData as any)?.level || null;
 
-        const { data: enrollments } = await supabase
+        const { data: enrollments, error: enrollmentsError } = await supabase
           .from("enrollments").select("subject_id").eq("user_id", user.id);
+        if (enrollmentsError) throw enrollmentsError;
         const subjectIds = (enrollments || []).map((e: any) => e.subject_id).filter(Boolean);
 
-        const { data: ttSlots } = await supabase
+        const { data: ttSlots, error: timetableError } = await supabase
           .from("subject_timetable" as any).select("subject_id, levels").eq("is_active", true);
+        if (timetableError) throw timetableError;
         const ttSubjectIds = (ttSlots || [])
           .filter((s: any) => {
             if (!s.levels || s.levels.length === 0) return true;
@@ -814,7 +821,8 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
           .in("subject_id", allSubjectIds);
         q2 = q2.neq("status", "draft");
         if (termFilterId) q2 = q2.or(`term_id.eq.${termFilterId},term_id.is.null`);
-        const { data: asgn } = await q2.order("deadline", { ascending: true });
+        const { data: asgn, error: assignmentsError } = await q2.order("deadline", { ascending: true });
+        if (assignmentsError) throw assignmentsError;
 
         const withSnapshots = await applyTermSnapshots(asgn || []);
         list = withSnapshots.filter((a: any) => {
@@ -839,11 +847,12 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
 
       if (list.length > 0) {
         const assignmentIds = list.map((a: any) => a.id);
-        const { data: subs } = await supabase
+        const { data: subs, error: submissionsError } = await supabase
           .from("assignment_submissions")
           .select("*")
           .eq("user_id", user.id)
           .in("assignment_id", assignmentIds);
+        if (submissionsError) throw submissionsError;
 
         const subMap: Record<string, any> = {};
         (subs || []).forEach((s: any) => { subMap[s.assignment_id] = s; });
@@ -853,8 +862,10 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
       }
     } catch (err) {
       console.error("Failed to load assignments:", err);
+      setLoadError(true);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [user, subjectId, applyTermSnapshots, termFilterId]);
 
   useEffect(() => { load(); }, [load]);
@@ -994,6 +1005,13 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
         {loading ? (
           <div style={{ display: "flex", justifyContent: "center", padding: 60 }}>
             <div style={{ width: 36, height: 36, borderRadius: "50%", border: `3px solid ${G}`, borderTopColor: "transparent", animation: "spin .7s linear infinite" }} />
+          </div>
+        ) : loadError ? (
+          <div role="alert" style={{ ...card, padding: "36px 20px", textAlign: "center", border: "1px solid #fecaca" }}>
+            <AlertTriangle style={{ width: 38, height: 38, color: "#b91c1c", margin: "0 auto 10px" }} />
+            <p style={{ fontSize: 15, fontWeight: 800, color: "#991b1b", margin: "0 0 6px" }}>{t("We couldn't load your assignments", "تعذر تحميل واجباتك")}</p>
+            <p style={{ fontSize: 13, color: TLIT, margin: "0 0 14px" }}>{t("Please check your connection and try again.", "يرجى التحقق من الاتصال والمحاولة مرة أخرى.")}</p>
+            <button onClick={load} style={{ padding: "10px 18px", borderRadius: 10, border: 0, background: G, color: "#fff", fontWeight: 800, cursor: "pointer" }}>{t("Try again", "حاول مرة أخرى")}</button>
           </div>
         ) : filtered.length === 0 ? (
           <div style={{ ...card, padding: "48px 20px", textAlign: "center" }}>
