@@ -578,8 +578,18 @@ const StudentDashboard = () => {
     if (slot.live_url) { window.open(slot.live_url, "_blank", "noopener"); return; }
     if (!slot.subject_id || isImpersonating) return;
     const todayStr = localISODate(new Date());
-    const { data: existing } = await supabase.from("live_sessions").select("id").eq("subject_id", slot.subject_id).in("status", ["live","scheduled","active"]).limit(1).maybeSingle();
-    if (!existing) await supabase.from("live_sessions").insert({ subject_id: slot.subject_id, scheduled_at: `${todayStr}T${slot.start_time}`, duration_minutes: slot.duration_minutes||60, status: "scheduled", chat_enabled: true, hand_raise_enabled: true, recording_enabled: true, whiteboard_enabled: false, waiting_room_enabled: false } as any);
+    const { data: existing, error: lookupError } = await supabase.from("live_sessions").select("id").eq("subject_id", slot.subject_id).in("status", ["live","scheduled","active"]).limit(1).maybeSingle();
+    if (lookupError) {
+      console.error("[StudentDashboard] Unable to check live session:", lookupError);
+      return;
+    }
+    if (!existing) {
+      const { error: createError } = await supabase.from("live_sessions").insert({ subject_id: slot.subject_id, scheduled_at: `${todayStr}T${slot.start_time}`, duration_minutes: slot.duration_minutes||60, status: "scheduled", chat_enabled: true, hand_raise_enabled: true, recording_enabled: true, whiteboard_enabled: false, waiting_room_enabled: false } as any);
+      if (createError) {
+        console.error("[StudentDashboard] Unable to prepare live session:", createError);
+        return;
+      }
+    }
     navigate(`/student/live-classes?subject=${slot.subject_id}&autoJoin=true`);
   };
 
@@ -802,13 +812,23 @@ const StudentDashboard = () => {
   // An admin viewing-as-student must never mark the student's notifications as read.
   const markAsRead = async (id: string) => {
     if (isImpersonating) return;
+    const previous = notifications;
     setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
-    await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    const { error } = await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    if (error) {
+      console.error("[StudentDashboard] Unable to mark notification as read:", error);
+      setNotifications(previous);
+    }
   };
   const markAllAsRead = async () => {
     if (isImpersonating) return;
+    const previous = notifications;
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    await supabase.from("notifications").update({ is_read: true }).eq("user_id", effectiveUserId).eq("is_read", false);
+    const { error } = await supabase.from("notifications").update({ is_read: true }).eq("user_id", effectiveUserId).eq("is_read", false);
+    if (error) {
+      console.error("[StudentDashboard] Unable to mark all notifications as read:", error);
+      setNotifications(previous);
+    }
   };
   const unreadCount = notifications.filter(n => !n.is_read).length;
   const circumference = 2 * Math.PI * 45;
