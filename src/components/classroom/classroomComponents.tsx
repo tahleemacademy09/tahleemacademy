@@ -1896,35 +1896,44 @@ export function fireTileEmoji(identity:string|undefined|null,emoji:string,sender
   return detail.handled;
 }
 
-/* ══ FLOATING EMOJI LAYER ══ */
-export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>(
-  <div style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:40,overflow:"visible"}}>
-    {emojis.map(fe=>(
-      <div key={fe.id} style={{
-        position:"absolute", bottom:90, left:`${fe.x}%`,
-        display:"flex",flexDirection:"column",alignItems:"center",gap:3,
-        animation:"emoji-float 2.6s ease-out forwards",
-        userSelect:"none",
-      }}>
-        <span style={{fontSize:38,filter:"drop-shadow(0 2px 6px rgba(0,0,0,.55))",lineHeight:1}}>{fe.emoji}</span>
-        {fe.sender&&<span style={{fontSize:10,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.55)",borderRadius:8,padding:"1px 6px",whiteSpace:"nowrap",maxWidth:100,overflow:"hidden",textOverflow:"ellipsis"}}>{fe.sender}</span>}
-      </div>
-    ))}
-  </div>
-);
+/* ══ FLOATING CLASSROOM ENGAGEMENT OVERLAYS ══
+   These layers are portaled to document.body and sit above the shared-material
+   viewer. The reserved top/bottom strips keep the class header and control bar
+   tappable while reactions and raised hands remain visible over PDFs and lessons. */
+export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>{
+  if(!emojis.length||typeof document==="undefined")return null;
+  return createPortal(
+    <div style={{position:"fixed",top:"calc(56px + env(safe-area-inset-top, 0px))",left:0,right:0,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",pointerEvents:"none",zIndex:9100,overflow:"hidden"}}>
+      {emojis.map(fe=>(
+        <div key={fe.id} style={{
+          position:"absolute",bottom:"12%",left:`${fe.x}%`,
+          display:"flex",flexDirection:"column",alignItems:"center",gap:4,
+          animation:"emoji-float 2.6s ease-out forwards",
+          userSelect:"none",
+        }}>
+          <span style={{fontSize:"clamp(34px, 6vw, 48px)",filter:"drop-shadow(0 3px 10px rgba(0,0,0,.8))",lineHeight:1}}>{fe.emoji}</span>
+          {fe.sender&&<span style={{fontSize:10,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.72)",border:"1px solid rgba(255,255,255,.16)",borderRadius:10,padding:"2px 8px",whiteSpace:"nowrap",maxWidth:120,overflow:"hidden",textOverflow:"ellipsis"}}>{fe.sender}</span>}
+        </div>
+      ))}
+    </div>,
+    document.body
+  );
+};
 
 /* ══ RAISED HANDS OVERLAY ══ */
 export const RaisedHandsOverlay=({hands}:{hands:RaisedHand[]})=>{
-  if(!hands.length)return null;
-  return(
-    <div style={{position:"absolute",top:10,left:10,zIndex:45,display:"flex",flexDirection:"column",gap:5,pointerEvents:"none"}}>
-      {hands.map(h=>(
-        <div key={h.identity} style={{display:"flex",alignItems:"center",gap:6,background:"rgba(251,191,36,.92)",borderRadius:20,padding:"5px 12px 5px 8px",boxShadow:"0 2px 12px rgba(0,0,0,.4)"}}>
-          <span style={{fontSize:16,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
-          <span style={{fontSize:12,fontWeight:800,color:"#1a1a1a",whiteSpace:"nowrap",maxWidth:130,overflow:"hidden",textOverflow:"ellipsis"}}>{h.name}</span>
+  if(!hands.length||typeof document==="undefined")return null;
+  return createPortal(
+    <div style={{position:"fixed",top:"calc(68px + env(safe-area-inset-top, 0px))",left:12,right:12,pointerEvents:"none",zIndex:9101,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,maxHeight:"35vh",overflow:"hidden"}}>
+      {hands.slice(0,5).map(h=>(
+        <div key={h.identity} style={{display:"flex",alignItems:"center",gap:7,background:"rgba(251,191,36,.96)",border:"1px solid rgba(255,255,255,.3)",borderRadius:20,padding:"6px 12px 6px 9px",boxShadow:"0 3px 16px rgba(0,0,0,.48)",animation:"fade-in .18s ease"}}>
+          <span style={{fontSize:17,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
+          <span style={{fontSize:12,fontWeight:800,color:"#1a1a1a",whiteSpace:"nowrap",maxWidth:150,overflow:"hidden",textOverflow:"ellipsis"}}>{h.name}</span>
         </div>
       ))}
-    </div>
+      {hands.length>5&&<div style={{fontSize:11,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.72)",borderRadius:14,padding:"4px 9px"}}>+{hands.length-5} more hands raised</div>}
+    </div>,
+    document.body
   );
 };
 
