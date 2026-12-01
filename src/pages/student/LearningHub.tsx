@@ -487,12 +487,13 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
     queryKey: ["url-course-subjects", courseId],
     enabled: !!courseId,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("subjects")
         .select("*")
         .eq("course_id", courseId!)
         .eq("is_active", true)
         .order("title");
+      if (error) throw error;
       return data || [];
     },
   });
