@@ -1015,6 +1015,51 @@ const ClassControls = ({
           </DropdownMenu>
         </div>
 
+        {/* Cam — greyed out and locked while admin has forced audio-only mode room-wide.
+            Tap toggles the camera, long-press opens the camera device picker. */}
+        <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
+          <button
+            {...(camLocked
+              ? { onClick: toggleCam }
+              : longPressProps(camLP, () => { refreshDevices(); setCamMenuOpen(true); }, toggleCam))}
+            style={{ ...sqBtn(camLocked ? { background: "rgba(255,255,255,.06)", color: "rgba(255,255,255,.35)", cursor: "not-allowed" } : onOffBtn(camEnabled)), ...noSelect }}
+            aria-disabled={camLocked || undefined}
+            title={camLocked ? (camLockedReason === "no_video" ? t("Video is turned off by the teacher", "الفيديو متوقف من قبل المعلم") : t("Camera disabled by teacher", "الكاميرا معطّلة من قبل المعلم")) : undefined}
+          >
+            {camEnabled && !camLocked ? <Video className="h-5 w-5" style={{ color: GREEN }} /> : <VideoOff className="h-5 w-5" style={camLocked ? undefined : { color: "#fca5a5" }} />}
+          </button>
+          {!camLocked && (<>
+            <MenuBackdrop open={camMenuOpen} onClose={() => setCamMenuOpen(false)} />
+            <DropdownMenu open={camMenuOpen} onOpenChange={(open) => { setCamMenuOpen(open); if (open) refreshDevices(); }}>
+              <DropdownMenuTrigger asChild>
+                <span aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-64 p-1" style={{background:"#0a0a0c",border:"1px solid rgba(255,255,255,.08)",borderRadius:14,zIndex:9999,maxHeight:320,overflowY:"auto",boxShadow:"0 16px 48px rgba(0,0,0,.55)","--popover-foreground":"0 0% 92%"} as React.CSSProperties}>
+                <div style={{padding:"6px 10px 4px",fontSize:10,fontWeight:700,letterSpacing:1,color:"rgba(255,255,255,.4)",textTransform:"uppercase"}}>{t("Camera","الكاميرا")}</div>
+                {videoInDevices.length === 0
+                  ? <div style={{padding:"6px 10px 10px",fontSize:12,color:"rgba(255,255,255,.35)"}}>{t("No cameras found","لم يُعثر على كاميرا")}</div>
+                  : videoInDevices.map(d => (
+                    <DropdownMenuItem key={d.deviceId} onClick={() => quickSwitchDevice("videoinput", d.deviceId)} style={{display:"flex",alignItems:"center",gap:8,borderRadius:8}}>
+                      {activeVideoIn === d.deviceId ? <Check className="h-3.5 w-3.5 shrink-0 text-green-500" /> : <span style={{width:14}} />}
+                      <span style={{flex:1,fontSize:13}}>{d.label || t("Camera","كاميرا")}</span>
+                    </DropdownMenuItem>
+                  ))
+                }
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>)}
+        </div>
+
+        {/* Screen share */}
+        {canShare && (
+          <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
+            <button onClick={toggleScreenShare} title={screenSharing ? "Stop sharing" : "Share screen"}
+              style={sqBtn(screenSharing ? { background: "#8ab4f8", color: "#202124" } : {})}>
+              {screenSharing ? <MonitorOff className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
+            </button>
+          </div>
+        )}
+
         {/* Chat — sits right after the mic, away from the camera button, so video is not tapped by mistake */}
         <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
           <button onClick={onToggleChat} title={chatButtonTitle || "Chat"} style={sqBtn()}>
@@ -1058,56 +1103,11 @@ const ClassControls = ({
 
         {!isPrivileged && handRaiseEnabled && (
           <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
-            <button type="button" title={handRaised ? t("Lower hand", "إنزال اليد") : t("Raise hand", "رفع اليد")} aria-label={handRaised ? t("Lower hand", "إنزال اليد") : t("Raise hand", "رفع اليد")}
+            <button type="button" aria-pressed={handRaised} title={handRaised ? t("Lower hand", "إنزال اليد") : t("Raise hand", "رفع اليد")} aria-label={handRaised ? t("Lower hand", "إنزال اليد") : t("Raise hand", "رفع اليد")}
               onClick={toggleHand}
               style={{ ...sqBtn(handRaised ? { background: "rgba(251,191,36,.18)", border: "1.5px solid #fbbf24" } : {}), color: handRaised ? "#fbbf24" : "#fff" }}>
               <Hand className="h-5 w-5" />
               {handRaised && <span style={{ position: "absolute", top: -4, right: -4, width: 10, height: 10, borderRadius: "50%", background: "#fbbf24", border: "2px solid #14161b" }} />}
-            </button>
-          </div>
-        )}
-
-        {/* Cam — greyed out and locked while admin has forced audio-only mode room-wide.
-            Tap toggles the camera, long-press opens the camera device picker. */}
-        <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
-          <button
-            {...(camLocked
-              ? { onClick: toggleCam }
-              : longPressProps(camLP, () => { refreshDevices(); setCamMenuOpen(true); }, toggleCam))}
-            style={{ ...sqBtn(camLocked ? { background: "rgba(255,255,255,.06)", color: "rgba(255,255,255,.35)", cursor: "not-allowed" } : onOffBtn(camEnabled)), ...noSelect }}
-            aria-disabled={camLocked || undefined}
-            title={camLocked ? (camLockedReason === "no_video" ? t("Video is turned off by the teacher", "الفيديو متوقف من قبل المعلم") : t("Camera disabled by teacher", "الكاميرا معطّلة من قبل المعلم")) : undefined}
-          >
-            {camEnabled && !camLocked ? <Video className="h-5 w-5" style={{ color: GREEN }} /> : <VideoOff className="h-5 w-5" style={camLocked ? undefined : { color: "#fca5a5" }} />}
-          </button>
-          {!camLocked && (<>
-            <MenuBackdrop open={camMenuOpen} onClose={() => setCamMenuOpen(false)} />
-            <DropdownMenu open={camMenuOpen} onOpenChange={(open) => { setCamMenuOpen(open); if (open) refreshDevices(); }}>
-              <DropdownMenuTrigger asChild>
-                <span aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none" }} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64 p-1" style={{background:"#0a0a0c",border:"1px solid rgba(255,255,255,.08)",borderRadius:14,zIndex:9999,maxHeight:320,overflowY:"auto",boxShadow:"0 16px 48px rgba(0,0,0,.55)","--popover-foreground":"0 0% 92%"} as React.CSSProperties}>
-                <div style={{padding:"6px 10px 4px",fontSize:10,fontWeight:700,letterSpacing:1,color:"rgba(255,255,255,.4)",textTransform:"uppercase"}}>{t("Camera","الكاميرا")}</div>
-                {videoInDevices.length === 0
-                  ? <div style={{padding:"6px 10px 10px",fontSize:12,color:"rgba(255,255,255,.35)"}}>{t("No cameras found","لم يُعثر على كاميرا")}</div>
-                  : videoInDevices.map(d => (
-                    <DropdownMenuItem key={d.deviceId} onClick={() => quickSwitchDevice("videoinput", d.deviceId)} style={{display:"flex",alignItems:"center",gap:8,borderRadius:8}}>
-                      {activeVideoIn === d.deviceId ? <Check className="h-3.5 w-3.5 shrink-0 text-green-500" /> : <span style={{width:14}} />}
-                      <span style={{flex:1,fontSize:13}}>{d.label || t("Camera","كاميرا")}</span>
-                    </DropdownMenuItem>
-                  ))
-                }
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </>)}
-        </div>
-
-        {/* Screen share */}
-        {canShare && (
-          <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
-            <button onClick={toggleScreenShare} title={screenSharing ? "Stop sharing" : "Share screen"}
-              style={sqBtn(screenSharing ? { background: "#8ab4f8", color: "#202124" } : {})}>
-              {screenSharing ? <MonitorOff className="h-5 w-5" /> : <Monitor className="h-5 w-5" />}
             </button>
           </div>
         )}
