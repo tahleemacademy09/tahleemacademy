@@ -1276,12 +1276,25 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
     window.addEventListener("classroom:floating-emoji",onLocalReaction);
     return()=>window.removeEventListener("classroom:floating-emoji",onLocalReaction);
   },[addFloatingEmoji]);
-  const handleHandRaise=(identity:string,name:string,raised:boolean)=>{
+  const handleHandRaise=useCallback((identity:string,name:string,raised:boolean)=>{
+    if(!identity)return;
     setRaisedHands(prev=>{
-      if(raised)return prev.some(h=>h.identity===identity)?prev:[...prev,{identity,name,raisedAt:Date.now()}];
+      if(raised)return prev.some(h=>h.identity===identity)
+        ?prev.map(h=>h.identity===identity?{...h,name:name||h.name}:h)
+        :[...prev,{identity,name:name||"Student",raisedAt:Date.now()}];
       return prev.filter(h=>h.identity!==identity);
     });
-  };
+  },[]);
+  // LiveKit does not echo a participant's own data messages to their device.
+  // Mirror local hand changes into the same overlay used for remote hands.
+  useEffect(()=>{
+    const onLocalHand=(event:Event)=>{
+      const detail=(event as CustomEvent<{identity?:string;name?:string;raised?:boolean}>).detail;
+      if(detail?.identity)handleHandRaise(detail.identity,detail.name||"Student",!!detail.raised);
+    };
+    window.addEventListener("classroom:hand-state",onLocalHand);
+    return()=>window.removeEventListener("classroom:hand-state",onLocalHand);
+  },[handleHandRaise]);
   const handleGroupRecite=async(room?:any)=>{
     const n=!groupRecite;
     setGroupRecite(n);
