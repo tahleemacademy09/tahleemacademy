@@ -22,7 +22,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Capacitor } from "@capacitor/core";
 import { useLiveClass } from "@/contexts/LiveClassContext";
-import { queueMediaOp, fireTileEmoji } from "./classroomComponents";
+import { queueMediaOp } from "./classroomComponents";
 import { micTail } from "@/lib/micTail";
 import { playJoinSound, playLeaveSound } from "@/lib/soundUtils";
 import { Button } from "@/components/ui/button";
@@ -74,10 +74,11 @@ interface ClassControlsProps {
   chatButtonIcon?:       React.ReactNode;
 }
 
-const REACTION_EMOJIS = ["👏", "🤲", "❤️", "😂", "🌟", "👍"];
+const REACTION_EMOJIS = ["👏", "👍", "❤️", "🤲", "🙏", "😂", "💡", "🎉"];
 const MORE_EMOJIS = [
-  "😍","🥰","😊","🤩","🎉","🔥","💯","✨","🙌","💪",
-  "🤔","😮","😢","😅","🤣","😇","🙏","⭐","💎","🌺",
+  "😍","🥰","😊","🤩","🔥","💯","✨","🙌","💪","🫡",
+  "🤔","😮","😢","😅","🤣","😇","⭐","🌟","🌺","💎",
+  "📚","🧠","🎯","🌙","☀️","🕊️","💐","👏","🤝","🥳",
 ];
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -390,12 +391,27 @@ const ClassControls = ({
 
   // ── Other UI state ────────────────────────────────────────────────────
   const [handRaised,    setHandRaised]    = useState(false);
-  const [showReactions, setShowReactions] = useState(false);
+  const [engageMenuOpen, setEngageMenuOpen] = useState(false);
   const [showMoreEmojis, setShowMoreEmojis] = useState(false);
   const [showSettings,  setShowSettings]  = useState(false);
   const [settingsTab,   setSettingsTab]   = useState<"audio" | "video" | "tips">("audio");
-  const [floatingEmoji, setFloatingEmoji] = useState<{ emoji: string; id: number } | null>(null);
   const [raisedHandName, setRaisedHandName] = useState<string | null>(null);
+  const handBusy = useRef(false);
+
+  // Restore the participant's hand state after a refresh or reconnect.
+  useEffect(() => {
+    if (!user?.id || !sessionId) return;
+    let active = true;
+    supabase.from("class_participants")
+      .select("hand_raised")
+      .eq("session_id", sessionId)
+      .eq("student_id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (active && !error) setHandRaised(Boolean(data?.hand_raised));
+      });
+    return () => { active = false; };
+  }, [user?.id, sessionId]);
 
   // ── Quick device picker (mic/cam chevrons) ─────────────────────────────
   // Lightweight list of audio-in / audio-out / video-in devices — the
@@ -706,26 +722,42 @@ const ClassControls = ({
 
   // ── Raise Hand ────────────────────────────────────────────────────────
   const toggleHand = useCallback(async () => {
-    if (!user || !sessionId) return;
+    if (!user || !sessionId || !handRaiseEnabled || isPrivileged || handBusy.current) return;
+    handBusy.current = true;
     const next = !handRaised;
+    const identity = room?.localParticipant?.identity;
+    const displayName = room?.localParticipant?.name || (user as any).user_metadata?.full_name || (user as any).email?.split("@")[0] || "Student";
     setHandRaised(next);
-    await supabase.from("class_participants")
-      .update({ hand_raised: next, hand_raised_at: next ? new Date().toISOString() : null })
-      .eq("session_id", sessionId).eq("student_id", user.id);
     try {
+      const { error } = await supabase.from("class_participants")
+        .update({ hand_raised: next, hand_raised_at: next ? new Date().toISOString() : null })
+        .eq("session_id", sessionId).eq("student_id", user.id);
+      if (error) throw error;
+      // Send a reliable room event so the teacher's queue and every participant stay in sync.
       room?.localParticipant?.publishData(
-        new TextEncoder().encode(JSON.stringify({ type: "hand_raise", identity: room.localParticipant.identity, name: room.localParticipant.name || (user as any).user_metadata?.full_name || "Student", raised: next })),
+        new TextEncoder().encode(JSON.stringify({ type: "hand_raise", identity, name: displayName, raised: next })),
         { reliable: true }
       );
-    } catch {}
-    if (next) {
-      // Show a floating notification with the user's name
-      const displayName = (user as any).user_metadata?.full_name || (user as any).email?.split("@")[0] || "You";
-      setRaisedHandName(displayName);
-      toast({ title: `✋ ${displayName} is raising their hand` });
-      setTimeout(() => setRaisedHandName(null), 4000);
+      // Also update this device's overlay immediately; LiveKit does not echo a
+      // participant's own data message back to that same participant.
+      if (identity && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("classroom:hand-state", { detail: { identity, name: displayName, raised: next } }));
+      }
+      if (next) {
+        setRaisedHandName(displayName);
+        toast({ title: `✋ ${displayName} raised a hand` });
+        window.setTimeout(() => setRaisedHandName(null), 4000);
+      } else {
+        setRaisedHandName(null);
+      }
+    } catch (error) {
+      setHandRaised(!next);
+      toast({ title: "Could not update raised hand", description: "Please try again.", variant: "destructive" });
+      console.error("[hand-raise]", error);
+    } finally {
+      handBusy.current = false;
     }
-  }, [handRaised, user, sessionId, room]);
+  }, [handRaised, user, sessionId, room, handRaiseEnabled, isPrivileged]);
 
   // ── Teacher lowered my hand → reset my button ─────────────────────────
   useEffect(() => {
@@ -746,13 +778,12 @@ const ClassControls = ({
     const myId = room?.localParticipant?.identity;
     // Close the ⋮ menu straight away so the emoji is seen on the video card, not behind the overlay.
     setMoreMenuOpen(false);
-    setShowReactions(false);
+    setEngageMenuOpen(false);
     setShowMoreEmojis(false);
-    // Show it rising up on MY OWN card; only if my card isn't on screen fall back to the big centre emoji.
-    if (!fireTileEmoji(myId, emoji, myName)) {
-      setFloatingEmoji({ emoji, id: Date.now() });
-      setTimeout(() => setFloatingEmoji(null), 2000);
-    }
+    // Use the shared stage overlay so reactions remain visible above PDFs and lessons.
+    try {
+      window.dispatchEvent(new CustomEvent("classroom:floating-emoji", { detail: { emoji, sender: myName } }));
+    } catch { /* the remote broadcast below still delivers the reaction */ }
     // Broadcast to everyone else — they show it on my card too (identity tells their tiles whose card it is).
     try {
       room?.localParticipant?.publishData(
@@ -886,13 +917,6 @@ const ClassControls = ({
 
   return (
     <>
-      {/* ── Floating emoji ── */}
-      {floatingEmoji && (
-        <div className="fixed inset-0 pointer-events-none z-50 flex items-center justify-center">
-          <span className="text-6xl animate-bounce opacity-80">{floatingEmoji.emoji}</span>
-        </div>
-      )}
-
       {/* ── Raise hand notification banner ── */}
       {handRaised && raisedHandName && (
         <div style={{
@@ -991,18 +1015,6 @@ const ClassControls = ({
           </DropdownMenu>
         </div>
 
-        {/* Chat — sits right after the mic, away from the camera button, so video is not tapped by mistake */}
-        <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
-          <button onClick={onToggleChat} title={chatButtonTitle || "Chat"} style={sqBtn()}>
-            {chatButtonIcon ?? <MessageSquareText className="h-5 w-5" />}
-            {chatUnread > 0 && (
-              <span style={{position:"absolute",top:-6,right:-6,minWidth:18,height:18,padding:"0 5px",borderRadius:9,background:"#ea4335",color:"#fff",fontSize:10,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",border:"2px solid #111b21",boxSizing:"content-box"}}>
-                {chatUnread > 99 ? "99+" : chatUnread}
-              </span>
-            )}
-          </button>
-        </div>
-
         {/* Cam — greyed out and locked while admin has forced audio-only mode room-wide.
             Tap toggles the camera, long-press opens the camera device picker. */}
         <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
@@ -1048,6 +1060,58 @@ const ClassControls = ({
           </div>
         )}
 
+        {/* Chat — sits right after the mic, away from the camera button, so video is not tapped by mistake */}
+        <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
+          <button onClick={onToggleChat} title={chatButtonTitle || "Chat"} style={sqBtn()}>
+            {chatButtonIcon ?? <MessageSquareText className="h-5 w-5" />}
+            {chatUnread > 0 && (
+              <span style={{position:"absolute",top:-6,right:-6,minWidth:18,height:18,padding:"0 5px",borderRadius:9,background:"#ea4335",color:"#fff",fontSize:10,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",border:"2px solid #111b21",boxSizing:"content-box"}}>
+                {chatUnread > 99 ? "99+" : chatUnread}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Engage — quick reactions and hand raising live here, separate from admin tools. */}
+        <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
+          <DropdownMenu open={engageMenuOpen} onOpenChange={setEngageMenuOpen}>
+            <DropdownMenuTrigger asChild>
+              <button title={t("Reactions", "التفاعلات")} aria-label={t("Open reactions", "فتح التفاعلات")} style={sqBtn(engageMenuOpen ? { background: "rgba(52,211,153,.16)", border: "1px solid rgba(52,211,153,.5)" } : {})}>
+                <Smile className="h-5 w-5" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" side="top" className="w-72 p-3" style={{ background: "#0a0a0c", border: "1px solid rgba(255,255,255,.1)", borderRadius: 16, zIndex: 9999, boxShadow: "0 16px 48px rgba(0,0,0,.6)", "--popover-foreground": "0 0% 92%" } as React.CSSProperties}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <span style={{ color: "#fff", fontSize: 13, fontWeight: 700 }}>{t("Quick reactions", "تفاعلات سريعة")}</span>
+                <span style={{ color: "rgba(255,255,255,.4)", fontSize: 10 }}>{t("Tap to send", "اضغط للإرسال")}</span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))", gap: 6 }}>
+                {[...REACTION_EMOJIS, ...(showMoreEmojis ? MORE_EMOJIS : [])].map((e, i) => (
+                  <button key={e} type="button" aria-label={t(`Send reaction ${e}`, `إرسال التفاعل ${e}`)} onClick={() => sendReaction(e)}
+                    style={{ minWidth: 0, aspectRatio: "1", fontSize: 23, background: i < REACTION_EMOJIS.length ? "rgba(255,255,255,.09)" : "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.07)", borderRadius: 10, cursor: "pointer" }}>
+                    {e}
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => setShowMoreEmojis(v => !v)}
+                style={{ width: "100%", marginTop: 8, padding: "7px 10px", borderRadius: 9, background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.08)", color: "rgba(255,255,255,.75)", fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
+                {showMoreEmojis ? t("Show fewer reactions", "عرض تفاعلات أقل") : t("More reactions", "المزيد من التفاعلات")}
+              </button>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {!isPrivileged && handRaiseEnabled && (
+          <div style={{ position: "relative", flex: "1 1 0", maxWidth: 64, minWidth: 40 }}>
+            <button type="button" aria-pressed={handRaised} title={handRaised ? t("Lower hand", "إنزال اليد") : t("Raise hand", "رفع اليد")} aria-label={handRaised ? t("Lower hand", "إنزال اليد") : t("Raise hand", "رفع اليد")}
+              onClick={toggleHand}
+              style={{ ...sqBtn(handRaised ? { background: "rgba(251,191,36,.18)", border: "1.5px solid #fbbf24" } : {}), color: handRaised ? "#fbbf24" : "#fff" }}>
+              <Hand className="h-5 w-5" />
+              {handRaised && <span style={{ position: "absolute", top: -4, right: -4, width: 10, height: 10, borderRadius: "50%", background: "#fbbf24", border: "2px solid #14161b" }} />}
+            </button>
+          </div>
+        )}
+
         {/* More menu */}
         <MenuBackdrop open={moreMenuOpen} onClose={() => setMoreMenuOpen(false)} />
         <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
@@ -1057,72 +1121,6 @@ const ClassControls = ({
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64 p-0" style={{background:"#0a0a0c",border:"1px solid rgba(255,255,255,.08)",borderRadius:18,zIndex:9999,maxHeight:"var(--radix-dropdown-menu-content-available-height)",overflowY:"auto",boxShadow:"0 16px 48px rgba(0,0,0,.55)","--popover-foreground":"0 0% 92%"} as React.CSSProperties}>
-
-            {/* ── Emoji Reactions Row ── */}
-              <div style={{padding:"14px 14px 10px"}}>
-                <p style={{fontSize:11,fontWeight:700,letterSpacing:1.2,color:"rgba(255,255,255,.4)",margin:"0 0 10px",textTransform:"uppercase",fontFamily:"'Google Sans',sans-serif"}}>Reactions</p>
-                {/* Reaction row — single line, horizontally scrollable so it never wraps */}
-                <div style={{display:"flex",flexWrap:"nowrap",gap:6,overflowX:"auto",overflowY:"hidden",paddingBottom:2,scrollbarWidth:"none"}}>
-                  {REACTION_EMOJIS.map(e => (
-                    <button
-                      key={e}
-                      onClick={() => sendReaction(e)}
-                      style={{flexShrink:0,fontSize:21,background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.06)",borderRadius:10,padding:"6px 8px",cursor:"pointer",transition:"transform .12s, background .1s"}}
-                      onMouseEnter={ev=>(ev.currentTarget.style.transform="scale(1.2)")}
-                      onMouseLeave={ev=>(ev.currentTarget.style.transform="scale(1)")}
-                    >{e}</button>
-                  ))}
-                  {/* Add more toggle */}
-                  <button
-                    onClick={() => setShowMoreEmojis(v => !v)}
-                    style={{flexShrink:0,fontSize:12,background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.1)",borderRadius:10,padding:"6px 10px",cursor:"pointer",color:"rgba(255,255,255,.55)",fontWeight:600,fontFamily:"'Google Sans',sans-serif"}}
-                  >{showMoreEmojis ? "Less" : "More"}</button>
-                </div>
-                {/* Extended emoji grid — also kept to one scrollable line for consistency */}
-                {showMoreEmojis && (
-                  <div style={{display:"flex",flexWrap:"nowrap",gap:6,overflowX:"auto",overflowY:"hidden",marginTop:8,padding:"8px 0 0",borderTop:"1px solid rgba(255,255,255,.06)",scrollbarWidth:"none"}}>
-                    {MORE_EMOJIS.map(e => (
-                      <button
-                        key={e}
-                        onClick={() => sendReaction(e)}
-                        style={{flexShrink:0,fontSize:21,background:"rgba(255,255,255,.05)",border:"none",borderRadius:10,padding:"6px 8px",cursor:"pointer",transition:"transform .12s"}}
-                        onMouseEnter={ev=>(ev.currentTarget.style.transform="scale(1.2)")}
-                        onMouseLeave={ev=>(ev.currentTarget.style.transform="scale(1)")}
-                      >{e}</button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div style={{height:1,background:"rgba(255,255,255,.06)",margin:"0 14px"}}/>
-
-              {/* ── Raise Hand (students only, and only when the host's "Hand
-                   raising" Class Setting is on) ── */}
-              {!isPrivileged && handRaiseEnabled && (
-                <div style={{padding:"10px 14px"}}>
-                  <button
-                    onClick={toggleHand}
-                    style={{
-                      width:"100%",display:"flex",alignItems:"center",gap:10,
-                      background: handRaised ? "rgba(251,191,36,.14)" : "rgba(255,255,255,.04)",
-                      border: handRaised ? "1px solid rgba(251,191,36,.35)" : "1px solid rgba(255,255,255,.08)",
-                      borderRadius:12,padding:"10px 12px",cursor:"pointer",
-                      color: handRaised ? "#fbbf24" : "rgba(255,255,255,.8)",
-                      fontFamily:"'Google Sans',sans-serif",fontSize:13,fontWeight:handRaised?700:500,
-                      transition:"all .15s",
-                    }}
-                  >
-                    <Hand style={{width:16,height:16,flexShrink:0}} />
-                    <div style={{flex:1,textAlign:"left"}}>
-                      <div>{handRaised ? "Hand Raised" : "Raise Hand"}</div>
-                      {handRaised && raisedHandName && (
-                        <div style={{fontSize:11,color:"rgba(251,191,36,.7)",marginTop:2,fontWeight:400}}>{raisedHandName} is raising their hand</div>
-                      )}
-                    </div>
-                    {handRaised && <span style={{fontSize:10,background:"rgba(251,191,36,.2)",color:"#fbbf24",borderRadius:6,padding:"2px 6px",fontWeight:700}}>ON</span>}
-                  </button>
-                </div>
-              )}
-              {!isPrivileged && handRaiseEnabled && <div style={{height:1,background:"rgba(255,255,255,.06)",margin:"0 14px"}}/>}
 
               {/* ── Host tools ──
                    Launch Poll and Live Quiz removed from here — decluttered per request.

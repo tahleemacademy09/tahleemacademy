@@ -1896,35 +1896,49 @@ export function fireTileEmoji(identity:string|undefined|null,emoji:string,sender
   return detail.handled;
 }
 
-/* ══ FLOATING EMOJI LAYER ══ */
-export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>(
-  <div style={{position:"absolute",inset:0,pointerEvents:"none",zIndex:40,overflow:"visible"}}>
-    {emojis.map(fe=>(
-      <div key={fe.id} style={{
-        position:"absolute", bottom:90, left:`${fe.x}%`,
-        display:"flex",flexDirection:"column",alignItems:"center",gap:3,
-        animation:"emoji-float 2.6s ease-out forwards",
-        userSelect:"none",
-      }}>
-        <span style={{fontSize:38,filter:"drop-shadow(0 2px 6px rgba(0,0,0,.55))",lineHeight:1}}>{fe.emoji}</span>
-        {fe.sender&&<span style={{fontSize:10,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.55)",borderRadius:8,padding:"1px 6px",whiteSpace:"nowrap",maxWidth:100,overflow:"hidden",textOverflow:"ellipsis"}}>{fe.sender}</span>}
-      </div>
-    ))}
-  </div>
-);
+/* ══ FLOATING CLASSROOM ENGAGEMENT OVERLAYS ══
+   These layers are portaled to document.body and sit above the shared-material
+   viewer. The reserved top/bottom strips keep the class header and control bar
+   tappable while reactions and raised hands remain visible over PDFs and lessons. */
+export const FloatingEmojiLayer=({emojis}:{emojis:FloatingEmoji[]})=>{
+  if(!emojis.length||typeof document==="undefined")return null;
+  return createPortal(
+    <div data-classroom-reaction-overlay="true" style={{position:"fixed",top:"calc(60px + env(safe-area-inset-top, 0px))",left:0,right:0,bottom:"calc(76px + env(safe-area-inset-bottom, 0px))",pointerEvents:"none",zIndex:8500,overflow:"hidden",isolation:"isolate"}}>
+      {emojis.map(fe=>(
+        <div key={fe.id} style={{
+          position:"absolute",bottom:"12%",left:`${fe.x}%`,
+          display:"flex",flexDirection:"column",alignItems:"center",gap:4,
+          animation:"emoji-float 2.6s ease-out forwards",
+          userSelect:"none",
+        }}>
+          <span style={{fontSize:"clamp(34px, 6vw, 48px)",filter:"drop-shadow(0 3px 10px rgba(0,0,0,.8))",lineHeight:1}}>{fe.emoji}</span>
+          {fe.sender&&<span style={{fontSize:10,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.72)",border:"1px solid rgba(255,255,255,.16)",borderRadius:10,padding:"2px 8px",whiteSpace:"nowrap",maxWidth:120,overflow:"hidden",textOverflow:"ellipsis"}}>{fe.sender}</span>}
+        </div>
+      ))}
+    </div>,
+    document.body
+  );
+};
 
 /* ══ RAISED HANDS OVERLAY ══ */
 export const RaisedHandsOverlay=({hands}:{hands:RaisedHand[]})=>{
-  if(!hands.length)return null;
-  return(
-    <div style={{position:"absolute",top:10,left:10,zIndex:45,display:"flex",flexDirection:"column",gap:5,pointerEvents:"none"}}>
-      {hands.map(h=>(
-        <div key={h.identity} style={{display:"flex",alignItems:"center",gap:6,background:"rgba(251,191,36,.92)",borderRadius:20,padding:"5px 12px 5px 8px",boxShadow:"0 2px 12px rgba(0,0,0,.4)"}}>
-          <span style={{fontSize:16,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
-          <span style={{fontSize:12,fontWeight:800,color:"#1a1a1a",whiteSpace:"nowrap",maxWidth:130,overflow:"hidden",textOverflow:"ellipsis"}}>{h.name}</span>
+  if(!hands.length||typeof document==="undefined")return null;
+  return createPortal(
+    <div data-classroom-raised-hands-overlay="true" style={{position:"fixed",top:"calc(68px + env(safe-area-inset-top, 0px))",left:12,right:12,pointerEvents:"none",zIndex:8501,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,maxHeight:"35vh",overflow:"hidden"}}>
+      <div style={{display:"inline-flex",alignItems:"center",gap:7,background:"rgba(32,33,36,.94)",border:"1px solid rgba(251,191,36,.42)",borderRadius:18,padding:"5px 10px",boxShadow:"0 3px 16px rgba(0,0,0,.42)",color:"#fbbf24",fontSize:11,fontWeight:800}}>
+        <span style={{fontSize:15,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
+        <span>{hands.length} {hands.length===1?"hand raised":"hands raised"}</span>
+      </div>
+      {hands.slice().sort((a,b)=>a.raisedAt-b.raisedAt).slice(0,4).map((h,i)=>(
+        <div key={h.identity} style={{display:"flex",alignItems:"center",gap:7,background:"rgba(251,191,36,.96)",border:"1px solid rgba(255,255,255,.3)",borderRadius:20,padding:"6px 12px 6px 9px",boxShadow:"0 3px 16px rgba(0,0,0,.48)",animation:"fade-in .18s ease"}}>
+          <span style={{fontSize:10,fontWeight:900,color:"#6b4b00",minWidth:12}}>{i+1}</span>
+          <span style={{fontSize:17,animation:"hand-bounce 1.2s ease-in-out infinite"}}>✋</span>
+          <span style={{fontSize:12,fontWeight:800,color:"#1a1a1a",whiteSpace:"nowrap",maxWidth:150,overflow:"hidden",textOverflow:"ellipsis"}}>{h.name}</span>
         </div>
       ))}
-    </div>
+      {hands.length>4&&<div style={{fontSize:11,fontWeight:700,color:"#fff",background:"rgba(0,0,0,.78)",borderRadius:14,padding:"4px 9px"}}>+{hands.length-4} more in hand queue</div>}
+    </div>,
+    document.body
   );
 };
 
@@ -6924,27 +6938,23 @@ export const ScreenShareTile = ({ participant, isLocal, strip }: { participant: 
   return immersive && typeof document !== "undefined" ? createPortal(view, document.body) : view;
 };
 
-/* ══ VIDEO GRID — uniform grid, everyone the same size ══
-   No self PiP bubble — the local participant is just another tile.
-   Column count is capped at 3 and grows in rows as people join:
-     1 → 1×1     2 → 2×1     3 → 3×1
-     4 → 2×2     6 → 3×2     9 → 3×3     etc.
+/* ══ VIDEO GRID — WhatsApp-style equal participant grid ══
+   Every participant, including the local user, gets an equal tile.
+   1 participant: full screen. 2–4: two columns. Larger groups: adaptive
+   two-column mobile / three-column desktop grid, paged in groups of nine.
+   Screen sharing and explicit teacher spotlight remain separate modes.
    ══════════════════════════════════════════════════════════════════════════ */
 export const VideoGrid=({layout="grid",isMobile=false,spotlightId=null}:{layout?:LayoutMode;isMobile?:boolean;spotlightId?:string|null})=>{
   const{localParticipant}=useLocalParticipant();
   const allParticipants=useParticipants();
-  // Phones sharing their screen join as a hidden "<id>::screen" helper: never draw it as a person,
-  // and never show a sharer their OWN screen back at them (it would mirror forever).
   const screenBots=allParticipants.filter(p=>isScreenBot(p.identity)&&p.identity!==`${localParticipant?.identity}::screen`);
   const remotes=allParticipants.filter(p=>p.identity!==localParticipant?.identity&&!isScreenBot(p.identity));
-  // If spotlight is set, move that participant to front
   const all=localParticipant?[localParticipant,...remotes]:remotes;
-  const orderedAll = spotlightId
-    ? [...all.filter(p=>p.identity===spotlightId), ...all.filter(p=>p.identity!==spotlightId)]
+  const orderedAll=spotlightId
+    ? [...all.filter(p=>p.identity===spotlightId),...all.filter(p=>p.identity!==spotlightId)]
     : all;
   const n=orderedAll.length;
 
-  // Screen share always takes main slot
   const screensharer=[...all,...screenBots].find(p=>{
     const pub=p.getTrackPublication?.(Track.Source.ScreenShare)||p.trackPublications?.get(Track.Source.ScreenShare);
     return pub?.track&&!pub.isMuted;
@@ -6967,9 +6977,7 @@ export const VideoGrid=({layout="grid",isMobile=false,spotlightId=null}:{layout?
     );
   }
 
-  // Spotlight layout: spotlighted participant fills screen, others in strip.
-  // (Explicit teacher/admin action — separate from the default equal grid.)
-  if(spotlightId && layout==="spotlight"){
+  if(spotlightId&&layout==="spotlight"){
     const spotParticipant=orderedAll.find(p=>p.identity===spotlightId)||orderedAll[0];
     const stripParticipants=orderedAll.filter(p=>p.identity!==spotParticipant?.identity);
     return(
@@ -6988,49 +6996,21 @@ export const VideoGrid=({layout="grid",isMobile=false,spotlightId=null}:{layout?
     );
   }
 
-  // Solo — just show yourself, full screen
+  if(n===0)return <div style={{width:"100%",height:"100%"}}/>;
   if(n===1){
-    return(
-      <div style={{width:"100%",height:"100%"}}>
-        <ParticipantTile participant={orderedAll[0]} isLocal size="large"/>
-      </div>
-    );
+    return <div style={{width:"100%",height:"100%"}}><ParticipantTile participant={orderedAll[0]} isLocal={orderedAll[0].identity===localParticipant?.identity} size="large"/></div>;
   }
-
-  // Two people — one full-screen background, one small PiP bubble on top.
-  // Owner (the local participant) starts as the PiP; tap either tile to swap
-  // who's in front and who's in the bubble.
-  if(n===2){
-    return <DuoPipLayout participants={orderedAll} localIdentity={localParticipant?.identity}/>;
-  }
-
-  // Three or more — capped-3-column grid, paginated once it would exceed 3×3 (9) tiles.
   return <PagedGrid participants={orderedAll} localIdentity={localParticipant?.identity} isMobile={isMobile}/>;
 };
 
-/* ══ DUO PiP — two-person calls ══
-   One participant fills the screen, the other floats in a small draggable-feeling
-   corner bubble. Tap either tile to swap which one is in front. The "owner" (the
-   local participant) starts in the bubble; the other person is the background. */
+/* ══ LEGACY DUO PiP — retained for backwards compatibility; the default
+   classroom grid no longer uses this layout. ══ */
 export const DuoPipLayout=({participants,localIdentity}:{participants:any[];localIdentity?:string})=>{
   const owner=participants.find(p=>p.identity===localIdentity)||participants[0];
   const other=participants.find(p=>p.identity!==owner?.identity)||participants[1];
-  const[ownerIsPip,setOwnerIsPip]=useState(true); // default: owner in the bubble, other person in the background
+  const[ownerIsPip,setOwnerIsPip]=useState(true);
   const bg=ownerIsPip?other:owner;
   const bubble=ownerIsPip?owner:other;
-  // BUG FIX ("click mic to mute — it just swaps the view instead", only in
-  // the 2-person DuoPip layout): these two wrapping divs are what make the
-  // WHOLE tile tappable-to-swap, including the area the tile's own mic
-  // button and long-press menu occupy. The controls already call
-  // e.stopPropagation() on click, but that only protects against OTHER
-  // React onClick handlers — it does nothing against a raw failed-tap
-  // landing between the button's actual clickable box and its visual
-  // bounds on a small mobile hit target, and any ambiguity there was
-  // resolving in favour of "swap" instead of the tile control underneath.
-  // Explicitly ignoring clicks whose target is (or is inside) a
-  // [data-tile-control] element removes that ambiguity outright, so the
-  // mic button and the remove/block menu are always reliably clickable
-  // even in this layout, regardless of hit-target overlap.
   const swap=(e:any)=>{
     if(e?.target?.closest?.("[data-tile-control]"))return;
     setOwnerIsPip(v=>!v);
@@ -7041,37 +7021,23 @@ export const DuoPipLayout=({participants,localIdentity}:{participants:any[];loca
       <div style={{position:"absolute",inset:0,borderRadius:20,overflow:"hidden"}}>
         <ParticipantTile participant={bg} isLocal={bg.identity===localIdentity} size="large"/>
       </div>
-      <div
-        onClick={(e:any)=>{e.stopPropagation();swap(e);}}
-        style={{
-          position:"absolute",top:14,right:14,
-          width:"32%",maxWidth:150,minWidth:96,aspectRatio:"3/4",
-          borderRadius:16,overflow:"hidden",cursor:"pointer",zIndex:5,
-          boxShadow:"0 6px 20px rgba(0,0,0,.55)",
-          border:"2px solid rgba(255,255,255,.18)",
-        }}
-      >
+      <div onClick={(e:any)=>{e.stopPropagation();swap(e);}} style={{position:"absolute",top:14,right:14,width:"32%",maxWidth:150,minWidth:96,aspectRatio:"3/4",borderRadius:16,overflow:"hidden",cursor:"pointer",zIndex:5,boxShadow:"0 6px 20px rgba(0,0,0,.55)",border:"2px solid rgba(255,255,255,.18)"}}>
         <ParticipantTile participant={bubble} isLocal={bubble.identity===localIdentity} size="normal" pip/>
       </div>
     </div>
   );
 };
 
-// 3×3 = 9 tiles is the largest a single page will hold before spilling to the next page.
 export const GRID_PAGE_SIZE=9;
-export const GRID_MOBILE_PAGE_SIZE=9; // phones now show the same 3×3 as PC (was 4 = 2×2). Tiles are tiny, so LiveKit sends each one its lowest video layer.
+export const GRID_MOBILE_PAGE_SIZE=9;
 
-/* ══ PAGED GRID — 3+ participants ══
-   3 → 2 up / 1 down (centered)     4 → 2×2
-   5..9 → capped at 3 columns, growing rows (shrinking tiles) up to 3×3
-   >9 → split into pages of 9, swipeable left/right with a page-dot indicator */
+/* ══ PAGED GRID — equal WhatsApp-style participant tiles ══ */
 export const PagedGrid=({participants,localIdentity,isMobile}:{participants:any[];localIdentity?:string;isMobile:boolean})=>{
   const n=participants.length;
-  // 3×3 = 9 tiles per screen on phones and PC alike; more than 9 people → swipe to the next page.
   const PAGE_SIZE=isMobile?GRID_MOBILE_PAGE_SIZE:GRID_PAGE_SIZE;
   const pageCount=Math.max(1,Math.ceil(n/PAGE_SIZE));
   const[page,setPage]=useState(0);
-  useEffect(()=>{ if(page>pageCount-1)setPage(0); },[pageCount,page]);
+  useEffect(()=>{if(page>pageCount-1)setPage(pageCount-1);},[pageCount,page]);
 
   const touchStartX=useRef<number|null>(null);
   const onTouchStart=(e:React.TouchEvent)=>{touchStartX.current=e.touches[0].clientX;};
@@ -7079,52 +7045,35 @@ export const PagedGrid=({participants,localIdentity,isMobile}:{participants:any[
     if(touchStartX.current==null)return;
     const dx=e.changedTouches[0].clientX-touchStartX.current;
     touchStartX.current=null;
-    if(Math.abs(dx)<50)return; // ignore taps/small jitters
-    if(dx<0&&page<pageCount-1)setPage(p=>p+1); // swiped left → next page
-    if(dx>0&&page>0)setPage(p=>p-1);           // swiped right → previous page
+    if(Math.abs(dx)<50)return;
+    if(dx<0&&page<pageCount-1)setPage(p=>p+1);
+    if(dx>0&&page>0)setPage(p=>p-1);
   };
 
   const pageParticipants=participants.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE);
   const pn=pageParticipants.length;
-  const isFirstPage=page===0;
-
-  // Special asymmetric layout only applies to the true 3-person call (first/only page)
-  if(isFirstPage&&n===3){
-    return(
-      <div style={{width:"100%",height:"100%",display:"flex",flexDirection:"column",gap:6,padding:0,background:"transparent"}}>
-        <div style={{display:"flex",gap:6,flex:1,minHeight:0}}>
-          {pageParticipants.slice(0,2).map(p=>(
-            <div key={p.identity} style={{flex:1,minWidth:0,borderRadius:isMobile?16:18,overflow:"hidden"}}>
-              <ParticipantTile participant={p} isLocal={p.identity===localIdentity} size="normal"/>
-            </div>
-          ))}
-        </div>
-        <div style={{display:"flex",flex:1,minHeight:0,justifyContent:"center"}}>
-          <div style={{width:"50%",minWidth:0,borderRadius:isMobile?16:18,overflow:"hidden"}}>
-            <ParticipantTile participant={pageParticipants[2]} isLocal={pageParticipants[2].identity===localIdentity} size="normal"/>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  const cols=(isFirstPage&&n===4)?2:Math.min(3,pn);
-  const rows = Math.ceil(pn/cols);
+  const cols=isMobile?2:(pn<=4?2:3);
+  const rows=Math.ceil(pn/cols);
 
   return(
     <div style={{width:"100%",height:"100%",position:"relative",overflow:"hidden"}} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      <div style={{width:"100%",height:"100%",display:"grid",gridTemplateColumns:`repeat(${cols},1fr)`,gridTemplateRows:`repeat(${rows},1fr)`,gap:6,padding:0,background:"transparent"}}>
-        {pageParticipants.map(p=>(
-          <div key={p.identity} style={{width:"100%",height:"100%",minWidth:0,minHeight:0,borderRadius:isMobile?16:18,overflow:"hidden"}}>
-            <ParticipantTile participant={p} isLocal={p.identity===localIdentity} size="normal"/>
-          </div>
-        ))}
+      <div style={{width:"100%",height:"100%",display:"grid",gridTemplateColumns:`repeat(${cols},minmax(0,1fr))`,gridTemplateRows:`repeat(${rows},minmax(0,1fr))`,gap:isMobile?5:8,padding:isMobile?3:6,background:"transparent",boxSizing:"border-box"}}>
+        {pageParticipants.map((p,i)=>{
+          const remainder=pn%cols;
+          const isLastIncompleteRow=remainder>0&&i>=pn-remainder;
+          const centerSingle=remainder===1&&isLastIncompleteRow;
+          return(
+            <div key={p.identity} style={{width:centerSingle?"50%":"100%",height:"100%",minWidth:0,minHeight:0,justifySelf:centerSingle?"center":"stretch",gridColumn:centerSingle?"1 / -1":undefined,borderRadius:isMobile?12:16,overflow:"hidden"}}>
+              <ParticipantTile participant={p} isLocal={p.identity===localIdentity} size="normal"/>
+            </div>
+          );
+        })}
       </div>
       {pageCount>1&&(
-        <div style={{position:"absolute",bottom:6,left:"50%",transform:"translateX(-50%)",display:"flex",gap:6,zIndex:5,padding:"4px 8px",background:"rgba(0,0,0,.4)",borderRadius:12}}>
-          {Array.from({length:pageCount}).map((_,i)=>(
-            <div key={i} onClick={()=>setPage(i)} style={{width:i===page?18:6,height:6,borderRadius:3,background:i===page?"#fff":"rgba(255,255,255,.4)",cursor:"pointer",transition:"width .2s"}}/>
-          ))}
+        <div style={{position:"absolute",bottom:8,left:"50%",transform:"translateX(-50%)",display:"flex",alignItems:"center",gap:7,zIndex:5,padding:"5px 9px",background:"rgba(0,0,0,.48)",borderRadius:14}}>
+          <button type="button" aria-label="Previous participants" disabled={page===0} onClick={()=>setPage(p=>Math.max(0,p-1))} style={{border:0,background:"transparent",color:"#fff",opacity:page===0?0.35:1,padding:"2px 5px",cursor:page===0?"default":"pointer"}}>‹</button>
+          <span style={{fontSize:11,color:"#fff",fontWeight:600}}>{page+1} / {pageCount}</span>
+          <button type="button" aria-label="Next participants" disabled={page===pageCount-1} onClick={()=>setPage(p=>Math.min(pageCount-1,p+1))} style={{border:0,background:"transparent",color:"#fff",opacity:page===pageCount-1?0.35:1,padding:"2px 5px",cursor:page===pageCount-1?"default":"pointer"}}>›</button>
         </div>
       )}
     </div>
