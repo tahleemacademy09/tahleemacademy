@@ -74,10 +74,11 @@ interface ClassControlsProps {
   chatButtonIcon?:       React.ReactNode;
 }
 
-const REACTION_EMOJIS = ["👏", "🤲", "❤️", "😂", "🌟", "👍"];
+const REACTION_EMOJIS = ["👏", "👍", "❤️", "🤲", "🙏", "😂", "💡", "🎉"];
 const MORE_EMOJIS = [
-  "😍","🥰","😊","🤩","🎉","🔥","💯","✨","🙌","💪",
-  "🤔","😮","😢","😅","🤣","😇","🙏","⭐","💎","🌺",
+  "😍","🥰","😊","🤩","🔥","💯","✨","🙌","💪","🫡",
+  "🤔","😮","😢","😅","🤣","😇","⭐","🌟","🌺","💎",
+  "📚","🧠","🎯","🌙","☀️","🕊️","💐","👏","🤝","🥳",
 ];
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -395,6 +396,7 @@ const ClassControls = ({
   const [showSettings,  setShowSettings]  = useState(false);
   const [settingsTab,   setSettingsTab]   = useState<"audio" | "video" | "tips">("audio");
   const [raisedHandName, setRaisedHandName] = useState<string | null>(null);
+  const handBusy = useRef(false);
 
   // Restore the participant's hand state after a refresh or reconnect.
   useEffect(() => {
@@ -720,26 +722,42 @@ const ClassControls = ({
 
   // ── Raise Hand ────────────────────────────────────────────────────────
   const toggleHand = useCallback(async () => {
-    if (!user || !sessionId) return;
+    if (!user || !sessionId || !handRaiseEnabled || isPrivileged || handBusy.current) return;
+    handBusy.current = true;
     const next = !handRaised;
+    const identity = room?.localParticipant?.identity;
+    const displayName = room?.localParticipant?.name || (user as any).user_metadata?.full_name || (user as any).email?.split("@")[0] || "Student";
     setHandRaised(next);
-    await supabase.from("class_participants")
-      .update({ hand_raised: next, hand_raised_at: next ? new Date().toISOString() : null })
-      .eq("session_id", sessionId).eq("student_id", user.id);
     try {
+      const { error } = await supabase.from("class_participants")
+        .update({ hand_raised: next, hand_raised_at: next ? new Date().toISOString() : null })
+        .eq("session_id", sessionId).eq("student_id", user.id);
+      if (error) throw error;
+      // Send a reliable room event so the teacher's queue and every participant stay in sync.
       room?.localParticipant?.publishData(
-        new TextEncoder().encode(JSON.stringify({ type: "hand_raise", identity: room.localParticipant.identity, name: room.localParticipant.name || (user as any).user_metadata?.full_name || "Student", raised: next })),
+        new TextEncoder().encode(JSON.stringify({ type: "hand_raise", identity, name: displayName, raised: next })),
         { reliable: true }
       );
-    } catch {}
-    if (next) {
-      // Show a floating notification with the user's name
-      const displayName = (user as any).user_metadata?.full_name || (user as any).email?.split("@")[0] || "You";
-      setRaisedHandName(displayName);
-      toast({ title: `✋ ${displayName} is raising their hand` });
-      setTimeout(() => setRaisedHandName(null), 4000);
+      // Also update this device's overlay immediately; LiveKit does not echo a
+      // participant's own data message back to that same participant.
+      if (identity && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("classroom:hand-state", { detail: { identity, name: displayName, raised: next } }));
+      }
+      if (next) {
+        setRaisedHandName(displayName);
+        toast({ title: `✋ ${displayName} raised a hand` });
+        window.setTimeout(() => setRaisedHandName(null), 4000);
+      } else {
+        setRaisedHandName(null);
+      }
+    } catch (error) {
+      setHandRaised(!next);
+      toast({ title: "Could not update raised hand", description: "Please try again.", variant: "destructive" });
+      console.error("[hand-raise]", error);
+    } finally {
+      handBusy.current = false;
     }
-  }, [handRaised, user, sessionId, room]);
+  }, [handRaised, user, sessionId, room, handRaiseEnabled, isPrivileged]);
 
   // ── Teacher lowered my hand → reset my button ─────────────────────────
   useEffect(() => {
