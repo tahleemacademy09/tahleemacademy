@@ -238,7 +238,7 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
   const today = localDateStr(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const { data: allSlots, isLoading } = useQuery({
+  const { data: allSlots, isLoading, isError, refetch } = useQuery({
     queryKey: ["exam-timetable-student"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
@@ -248,7 +248,7 @@ function ExamScheduleSection({ studentLevel, isPrivileged, navigate, t, language
         .gte("exam_date", today)
         .order("exam_date")
         .order("start_time");
-      if (error) return [];
+      if (error) throw error;
       return data || [];
     },
     enabled: isExamsModuleEnabled,
@@ -433,7 +433,7 @@ function PrivateTimetable({ profile, navigate }: any) {
   const [selectedDay, setSelectedDay] = useState(todayIndex);
 
   // ── 1. Assigned weekly slots from private_student_timetable ──────────────
-  const { data: assignedSlots, isLoading: loadingSlots } = useQuery({
+  const { data: assignedSlots, isLoading: loadingSlots, isError: assignedSlotsError, refetch: refetchAssigned } = useQuery({
     queryKey: ["private-assigned-slots", profile?.user_id, viewingTermId],
     queryFn: async () => {
       // Fetch the junction rows for this student
@@ -442,12 +442,13 @@ function PrivateTimetable({ profile, navigate }: any) {
         .select("slot_id")
         .eq("student_id", profile.user_id);
 
-      if (error || !rows?.length) return [];
+      if (error) throw error;
+      if (!rows?.length) return [];
 
       const slotIds = rows.map((r: any) => r.slot_id);
 
       // Fetch the actual timetable slots
-      const { data: slots } = await supabase
+      const { data: slots, error: slotsError } = await supabase
         .from("subject_timetable")
         .select("*, subjects(id, title, title_ar)")
         .in("id", slotIds)
@@ -456,6 +457,7 @@ function PrivateTimetable({ profile, navigate }: any) {
         .order("day_of_week")
         .order("start_time");
 
+      if (slotsError) throw slotsError;
       if (!slots?.length) return [];
 
       // Attach teacher names — support both teacher_ids[] and legacy teacher_id
@@ -486,15 +488,16 @@ function PrivateTimetable({ profile, navigate }: any) {
   });
 
   // ── 2. One-off private sessions ──────────────────────────────────────────
-  const { data: sessions, isLoading: loadingSessions } = useQuery({
+  const { data: sessions, isLoading: loadingSessions, isError: sessionsError, refetch: refetchSessions } = useQuery({
     queryKey: ["private-sessions-student", profile?.user_id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("private_sessions")
         .select("*, subjects(id, title, title_ar)")
         .eq("student_id", profile.user_id)
         .gte("session_date", today)
         .order("session_date").order("start_time");
+      if (error) throw error;
       if (!data?.length) return [];
       const teacherIds = [...new Set(data.map((s: any) => s.teacher_id))];
       const { data: teachers } = await supabase.from("profiles").select("user_id, full_name").in("user_id", teacherIds);
@@ -505,6 +508,7 @@ function PrivateTimetable({ profile, navigate }: any) {
   });
 
   const isLoading = loadingSlots || loadingSessions;
+  const hasDataError = assignedSlotsError || sessionsError;
 
   const slotsForDay   = (assignedSlots || []).filter((s: any) => s.day_of_week === selectedDay);
   const todaySessions  = (sessions || []).filter((s: any) => s.session_date === today);
@@ -618,7 +622,7 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
     return () => clearInterval(iv);
   }, []);
 
-  const { data: allSlots, isLoading } = useQuery({
+  const { data: allSlots, isLoading, isError, refetch } = useQuery({
     queryKey: ["timetable-student", viewingTermId],
     enabled: !!viewingTermId,
     queryFn: async () => {
@@ -626,7 +630,8 @@ function GeneralTimetable({ profile, hasRole, t, language, navigate, showBanner 
         .from("subject_timetable")
         .select(`*, subjects(id, title, title_ar, image_url, is_compulsory)`)
         .eq("is_active", true).eq("term_id", viewingTermId).order("day_of_week").order("start_time");
-      if (error || !slots?.length) return [];
+      if (error) throw error;
+      if (!slots?.length) return [];
 
       const allTIds = [...new Set(slots.flatMap((s: any) => {
         const ids: string[] = [];
