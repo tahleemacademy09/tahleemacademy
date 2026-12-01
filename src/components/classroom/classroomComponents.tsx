@@ -7585,6 +7585,8 @@ export const RoomToContextBridge = () => {
     };
     toggleCamFnRef.current = async () => {
       try {
+        // A camera toggle from the minimized/global controls is also a manual override.
+        cameraAutoDisabledByNetwork.current = false;
         const next = !room.localParticipant.isCameraEnabled;
         // Student is deliberately choosing the camera state now — this is
         // never a network auto-disable, so clear the flag. Otherwise a
