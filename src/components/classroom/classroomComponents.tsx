@@ -7279,7 +7279,7 @@ export const BottomBar=({sessionId,onToggleChat,onToggleParticipants,onEndClass,
       // A deliberate camera tap overrides any pending network auto-restore.
       cameraAutoDisabledByNetwork.current=false;
       await queueMediaOp(room, () => room.localParticipant.setCameraEnabled(!room.localParticipant.isCameraEnabled));
-    catch(e){console.error("toggleCam:",e);}finally{camBusy.current=false;}
+    } catch(e){console.error("toggleCam:",e);}finally{camBusy.current=false;}
   };
   const toggleHand=async()=>{
     if(!user||!sessionId)return;
