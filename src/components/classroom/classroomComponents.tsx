@@ -1197,10 +1197,11 @@ export const getMirrorFixEnabled = () => {
   try {
     const v = localStorage.getItem(MIRROR_FIX_KEY);
     if (v !== null) return v === "1";
-    // Android (app OR browser/PWA): front camera frames arrive mirrored, so un-mirror by default
-    const c = (window as any).Capacitor;
-    if (!!c?.isNativePlatform?.() && c.getPlatform?.() === "android") return true;
-    return /Android/i.test(navigator.userAgent || "");
+    // Keep the camera pipeline native by default. Attaching a canvas processor
+    // only after LiveKit publishes the track can cause a brief orientation
+    // change during camera startup and adds avoidable encode/decode latency.
+    // Devices that genuinely send mirrored frames can opt in from Room Settings. 
+    return false;
   } catch { return false; }
 };
 export const setMirrorFixEnabled = (on: boolean) => {
@@ -6546,8 +6547,13 @@ export const ParticipantTile=({participant,isLocal,size="normal",pip=false}:{par
   // livekit-token function now embeds avatar_url in the participant's
   // metadata JSON (alongside role/name), so we parse that here — same
   // source, same network-handshake timing, as participant.name above.
-  const remoteMeta=!isLocal&&participant.metadata?(()=>{try{return JSON.parse(participant.metadata);}catch{return null;}})():null;
-  const avatarUrl=isLocal?(profile as any)?.avatar_url:remoteMeta?.avatar_url;
+  // LiveKit token metadata is available as soon as the participant joins.
+  // Use it as an immediate fallback while AuthContext's profile query/cache
+  // hydrates, including for the local participant's own tile.
+  const participantMeta=participant.metadata?(()=>{try{return JSON.parse(participant.metadata);}catch{return null;}})():null;
+  const avatarUrl=isLocal
+    ? (profile as any)?.avatar_url || participantMeta?.avatar_url || user?.user_metadata?.avatar_url
+    : participantMeta?.avatar_url;
   const[avatarImgError,setAvatarImgError]=useState(false);
   useEffect(()=>{setAvatarImgError(false);},[avatarUrl]);
 
