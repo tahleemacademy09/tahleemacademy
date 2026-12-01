@@ -397,6 +397,21 @@ const ClassControls = ({
   const [floatingEmoji, setFloatingEmoji] = useState<{ emoji: string; id: number } | null>(null);
   const [raisedHandName, setRaisedHandName] = useState<string | null>(null);
 
+  // Restore the participant's hand state after a refresh or reconnect.
+  useEffect(() => {
+    if (!user?.id || !sessionId) return;
+    let active = true;
+    supabase.from("class_participants")
+      .select("hand_raised")
+      .eq("session_id", sessionId)
+      .eq("student_id", user.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (active && !error) setHandRaised(Boolean(data?.hand_raised));
+      });
+    return () => { active = false; };
+  }, [user?.id, sessionId]);
+
   // ── Quick device picker (mic/cam chevrons) ─────────────────────────────
   // Lightweight list of audio-in / audio-out / video-in devices — the
   // chevron above the mic/cam buttons now just switches devices directly
