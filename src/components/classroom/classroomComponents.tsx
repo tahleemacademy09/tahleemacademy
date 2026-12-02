@@ -3789,7 +3789,7 @@ export const InClassQuranReader=({onClose}:any)=>{
   const[topPad,setTopPad]=useState(0);
   useEffect(()=>{
     const calc=()=>{
-      if(chromeHidden){setTopPad(0);return;}
+      if(chromeHidden||fullscreen){setTopPad(0);return;}
       const h=document.querySelector("[data-class-header]") as HTMLElement|null;
       const el=panelRef.current;
       if(!h||!el){setTopPad(0);return;}
@@ -4102,32 +4102,32 @@ export const InClassQuranReader=({onClose}:any)=>{
   ];
 
   /* ── Quran reader header — matches the main Al-Qur'an page layout ── */
-  const TopBar=()=>chromeHidden?null:(
-    <div style={{position:"relative",display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"linear-gradient(135deg,#0b2f22,#064e3b)",color:"#fff",flexShrink:0,minHeight:72}}>
+  const TopBar=()=>chromeHidden||fullscreen?null:(
+    <div style={{position:"relative",display:"flex",alignItems:"center",gap:4,padding:"6px 8px",background:"linear-gradient(135deg,#0b2f22,#064e3b)",color:"#fff",flexShrink:0,minHeight:58}}>
       <button onClick={()=>setShowPicker(true)} aria-label="Choose surah" title="Choose surah"
-        style={{width:38,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
-        <Menu size={24}/>
+        style={{width:40,height:44,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <Menu size={20}/>
       </button>
       <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:15,fontWeight:800,lineHeight:1.3,whiteSpace:"nowrap"}}>Al-Qur'an Al-Kareem</div>
-        <div style={{fontSize:11,opacity:.82,display:"flex",alignItems:"center",gap:5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+        <div style={{fontSize:13,fontWeight:800,lineHeight:1.25,whiteSpace:"nowrap"}}>Al-Qur'an Al-Kareem</div>
+        <div style={{fontSize:10,opacity:.82,display:"flex",alignItems:"center",gap:4,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
           <span>{surahNum}. {SURAHS_LIST[surahNum-1]?.name||"Al-Fatihah"}</span>
           <span style={{fontFamily:"'Amiri',serif"}}>{SURAHS_LIST[surahNum-1]?.ar||"الفاتحة"}</span>
           {mode!=="tafseer"&&<span style={{opacity:.7}}>· Page {page}/604</span>}
         </div>
       </div>
       <button onClick={()=>setListenMode(v=>!v)} aria-label={listenMode?"Switch to reading mode":"Enable listening mode"}
-        style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,minHeight:38,padding:"0 12px",borderRadius:999,border:"1px solid rgba(255,255,255,.48)",background:listenMode?"#fff":"rgba(255,255,255,.14)",color:listenMode?"#064e3b":"#fff",fontSize:12,fontWeight:800,whiteSpace:"nowrap",cursor:"pointer",flexShrink:0}}>
-        {listenMode?<Pause size={15}/>:<Play size={15}/>}
+        style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:5,minHeight:36,padding:"0 9px",borderRadius:999,border:"1px solid rgba(255,255,255,.48)",background:listenMode?"#fff":"rgba(255,255,255,.14)",color:listenMode?"#064e3b":"#fff",fontSize:11,fontWeight:800,whiteSpace:"nowrap",cursor:"pointer",flexShrink:0}}>
+        {listenMode?<Pause size={13}/>:<Play size={13}/>}
         {listenMode?"Listen":"Play"}
       </button>
       <button onClick={()=>setShowToolbarMenu(v=>!v)} aria-label="More Quran controls" aria-expanded={showToolbarMenu}
-        style={{width:30,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
-        <MoreVertical size={22}/>
+        style={{width:40,height:44,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <MoreVertical size={19}/>
       </button>
       <button onClick={onClose} aria-label="Close Quran" title="Close Quran"
-        style={{width:34,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
-        <X size={23}/>
+        style={{width:40,height:44,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <X size={19}/>
       </button>
       {showToolbarMenu&&(
         <>
@@ -4256,11 +4256,17 @@ export const InClassQuranReader=({onClose}:any)=>{
 
   return(
     <div style={outerStyle} onClick={fullscreen?undefined:onClose}>
-      <div ref={panelRef} onClick={e=>e.stopPropagation()} style={{...panelStyle,paddingTop:topPad,paddingBottom:chromeHidden?0:BAR_H,boxSizing:"border-box"}}>
+      <div ref={panelRef} onClick={e=>e.stopPropagation()} style={{...panelStyle,paddingTop:topPad,paddingBottom:(chromeHidden||fullscreen)?0:BAR_H,boxSizing:"border-box"}}>
 
         {TopBar()}
 
-        {chromeHidden&&mode==="quran"&&(
+        {fullscreen&&(
+          <button onClick={()=>setFullscreen(false)} aria-label="Show Quran controls" title="Show controls"
+            style={{position:"absolute",top:"max(6px, env(safe-area-inset-top))",left:"50%",transform:"translateX(-50%)",zIndex:35,width:44,height:32,borderRadius:"0 0 12px 12px",border:"1px solid rgba(26,61,36,.18)",background:"rgba(26,61,36,.82)",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:"0 2px 8px rgba(0,0,0,.16)",cursor:"pointer"}}>
+            <ChevronDown size={19}/>
+          </button>
+        )}
+        {chromeHidden&&!fullscreen&&mode==="quran"&&(
           <button onClick={()=>window.dispatchEvent(new Event("classroom:toggle-ui"))} style={{position:"absolute",top:8,right:8,zIndex:5,padding:"6px 10px",borderRadius:999,border:"none",background:"rgba(26,61,36,.6)",color:"#fff",fontSize:11,fontWeight:700,opacity:.85}}>Show controls</button>
         )}
         {/* ══ MODE: MUSHAF — authentic line-by-line Quran layout ══ */}
