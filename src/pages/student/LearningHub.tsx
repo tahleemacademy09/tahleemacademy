@@ -1255,102 +1255,74 @@ function LevelLockedCard({ studentLevel, requiredLevel }: { studentLevel: string
 // to the grid/list toggle (and from any "manage in Settings" prompt).
 // ─────────────────────────────────────────────────────────────────────────────
 function EnrollmentSettingsModal({
-  open, onClose, courses, subjectsByCourse, getEnrollment, onToggleEnrollment, onSaveSelections, togglingSubjectId, language, t,
+  open, onClose, courses, subjectsByCourse, getEnrollment, onSaveSelections, togglingSubjectId, language, t,
 }: {
   open: boolean;
   onClose: () => void;
   courses: any[];
   subjectsByCourse: Record<string, any[]>;
   getEnrollment: (subjectId: string) => { status: "active" | "disenrolled"; is_compulsory: boolean } | null;
-  onToggleEnrollment: (subjectId: string, makeActive: boolean) => void;
+  onSaveSelections: (changes: { subjectId: string; active: boolean }[]) => void;
   togglingSubjectId: string | null;
   language: string;
   t: (en: string, ar: string) => string;
 }) {
+  const [draft, setDraft] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!open) return;
+    const next: Record<string, boolean> = {};
+    Object.values(subjectsByCourse).flat().forEach((sub: any) => {
+      const e = getEnrollment(sub.id);
+      next[sub.id] = !e || e.status === "active";
+    });
+    setDraft(next);
+  }, [open, subjectsByCourse, getEnrollment]);
   if (!open) return null;
-  const coursesWithSubjects = courses.filter((c: any) => (subjectsByCourse[c.id] || []).length > 0);
+  const coursesWithSubjects = courses.filter((course: any) => (subjectsByCourse[course.id] || []).length > 0);
+  const changes = Object.entries(draft).flatMap(([subjectId, active]) => {
+    const enrollment = getEnrollment(subjectId);
+    return enrollment && !enrollment.is_compulsory && active !== (enrollment.status === "active")
+      ? [{ subjectId, active }] : [];
+  });
 
   return (
-    <div
-      onClick={onClose}
-      style={{ position:"fixed", inset:0, background:"rgba(15,45,31,.55)", zIndex:200, display:"flex", alignItems:"flex-end", justifyContent:"center" }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ background:"#fff", width:"100%", maxWidth:520, maxHeight:"85vh", overflowY:"auto", borderRadius:"20px 20px 0 0", padding:"18px 16px 28px", fontFamily:"'Cairo',sans-serif" }}
-      >
+    <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(15,45,31,.55)", zIndex:200, display:"flex", alignItems:"flex-end", justifyContent:"center" }}>
+      <div onClick={e => e.stopPropagation()} style={{ background:"#fff", width:"100%", maxWidth:520, maxHeight:"90vh", overflowY:"auto", borderRadius:"20px 20px 0 0", padding:"18px 16px 24px", fontFamily:"'Cairo',sans-serif" }}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:6 }}>
-          <h2 style={{ fontSize:16, fontWeight:800, color:G, margin:0, display:"flex", alignItems:"center", gap:8 }}>
-            <Settings style={{ width:16, height:16 }} />
-            {t("Subject Registration", "تسجيل المواد")}
-          </h2>
-          <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", color:"#9ca3af", padding:4 }}>
-            <X style={{ width:18, height:18 }} />
-          </button>
+          <h2 style={{ fontSize:16, fontWeight:800, color:G, margin:0, display:"flex", alignItems:"center", gap:8 }}><Settings style={{ width:16, height:16 }} />{t("Subject Registration", "تسجيل المواد")}</h2>
+          <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", color:"#9ca3af", padding:4 }}><X style={{ width:18, height:18 }} /></button>
         </div>
-        <div style={{ margin:"10px 0 16px" }}><TermSwitcher /></div>\n        <p style={{ fontSize:12, color:"#9ca3af", margin:"0 0 16px", lineHeight:1.5 }}>
-          {t(
-            "Choose which optional subjects you're enrolled in. Compulsory subjects for your level can't be turned off.",
-            "اختر المواد الاختيارية التي ترغب بالتسجيل فيها. لا يمكن إلغاء المواد الإلزامية لمستواك."
-          )}
+        <div style={{ margin:"10px 0 16px" }}><TermSwitcher /></div>
+        <p style={{ fontSize:12, color:"#6b7280", margin:"0 0 16px", lineHeight:1.5 }}>
+          {t("Tick the optional subjects you want to take. Compulsory subjects are already selected and cannot be changed.", "حدد المواد الاختيارية التي تريد دراستها. المواد الإلزامية محددة مسبقاً ولا يمكن تغييرها.")}
         </p>
-
-        {coursesWithSubjects.length === 0 && (
-          <p style={{ fontSize:13, color:"#9ca3af", textAlign:"center", padding:"30px 0" }}>
-            {t("No subjects available yet.", "لا توجد مواد متاحة بعد.")}
-          </p>
-        )}
-
-        {coursesWithSubjects.map((course: any) => {
-          const subs = subjectsByCourse[course.id] || [];
-          const courseName = language === "ar" ? course.title_ar || course.title : course.title;
-          return (
-            <div key={course.id} style={{ marginBottom:18 }}>
-              <p style={{ fontSize:11, fontWeight:700, color:"#6b7280", textTransform:"uppercase" as const, letterSpacing:.5, margin:"0 0 8px" }}>
-                {courseName}
-              </p>
-              <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-                {subs.map((sub: any) => {
-                  const enrollment = getEnrollment(sub.id);
-                  const name = language === "ar" ? sub.title_ar || sub.title : sub.title;
-                  const isOptional = !!enrollment && !enrollment.is_compulsory;
-                  const isActive = !enrollment || enrollment.status === "active";
-                  const toggling = togglingSubjectId === sub.id;
-                  return (
-                    <div key={sub.id} style={{
-                      display:"flex", alignItems:"center", justifyContent:"space-between", gap:10,
-                      padding:"10px 12px", borderRadius:12, border:"1px solid #e5e7eb",
-                      background: isActive ? "#fff" : "#F9FAFB",
-                    }}>
-                      <div style={{ minWidth:0 }}>
-                        <p style={{ fontSize:13, fontWeight:700, color:"#111827", margin:"0 0 3px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>
-                          {name}
-                        </p>
-                        <span style={{
-                          fontSize:9, fontWeight:700, padding:"1px 7px", borderRadius:20,
-                          background: isOptional ? "#F0FDF4" : "#FEF2F2",
-                          color: isOptional ? "#15803D" : "#B91C1C",
-                          border: `1px solid ${isOptional ? "#86EFAC" : "#FCA5A5"}`,
-                        }}>
-                          {isOptional ? t("Optional", "اختياري") : t("Compulsory", "إلزامي")}
-                        </span>
-                      </div>
-                      <label style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0, fontSize:11, fontWeight:700, color:isOptional ? "#15803D" : "#B91C1C" }}>
-                        <input type="checkbox" checked={isOptional ? isActive : true} disabled={!isOptional || togglingSubjectId === "saving"}
-                          onChange={e => setDraft(prev => ({ ...prev, [sub.id]: e.target.checked }))}
-                          style={{ width:19, height:19, accentColor:"#0f5132" }} />
-                        {isOptional ? t("Optional", "اختياري") : t("Compulsory", "إلزامي")}
-                      </label>
-                    </div>
-                  );
-                })}
-              </div>
+        {coursesWithSubjects.length === 0 && <p style={{ fontSize:13, color:"#9ca3af", textAlign:"center", padding:"30px 0" }}>{t("No subjects available yet.", "لا توجد مواد متاحة بعد.")}</p>}
+        {coursesWithSubjects.map((course: any) => (
+          <div key={course.id} style={{ marginBottom:18 }}>
+            <p style={{ fontSize:11, fontWeight:700, color:"#6b7280", textTransform:"uppercase" as const, letterSpacing:.5, margin:"0 0 8px" }}>{language === "ar" ? course.title_ar || course.title : course.title}</p>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              {(subjectsByCourse[course.id] || []).map((sub: any) => {
+                const enrollment = getEnrollment(sub.id);
+                const optional = !!enrollment && !enrollment.is_compulsory;
+                const checked = optional ? (draft[sub.id] ?? enrollment.status === "active") : true;
+                return (
+                  <label key={sub.id} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, padding:"12px", borderRadius:12, border:"1px solid #e5e7eb", background:checked ? "#fff" : "#f9fafb", cursor:optional ? "pointer" : "default" }}>
+                    <span style={{ minWidth:0 }}>
+                      <span style={{ display:"block", fontSize:13, fontWeight:700, color:"#111827", marginBottom:4 }}>{language === "ar" ? sub.title_ar || sub.title : sub.title}</span>
+                      <span style={{ fontSize:10, fontWeight:700, color:optional ? "#15803d" : "#b91c1c" }}>{optional ? t("Optional", "اختياري") : t("Compulsory", "إلزامي")}</span>
+                    </span>
+                    <input type="checkbox" checked={checked} disabled={!optional || togglingSubjectId === "saving"} onChange={e => setDraft(prev => ({ ...prev, [sub.id]: e.target.checked }))} style={{ width:20, height:20, flexShrink:0, accentColor:"#0f5132" }} />
+                  </label>
+                );
+              })}
             </div>
-          );
-        })}
+          </div>
+        ))}
+        <button onClick={() => onSaveSelections(changes)} disabled={togglingSubjectId === "saving" || changes.length === 0} style={{ width:"100%", position:"sticky", bottom:0, padding:"13px 16px", border:0, borderRadius:12, background:"#0f5132", color:"#fff", fontWeight:800, fontSize:14, opacity:togglingSubjectId === "saving" || changes.length === 0 ? .55 : 1 }}>
+          {togglingSubjectId === "saving" ? t("Saving…", "جارٍ الحفظ…") : t("Save subject registration", "حفظ تسجيل المواد")}
+        </button>
       </div>
     </div>
   );
 }
-
 export default LearningHub;
