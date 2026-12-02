@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { getSignedUrl } from "@/integrations/supabase/storageClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
@@ -98,17 +99,11 @@ const RecordingPlayer = () => {
       const fileUrl = rec.file_url;
       if (!fileUrl) { setError("Recording file not available yet."); setLoading(false); return; }
 
-      if (fileUrl.startsWith("http")) {
-        setPlayUrl(fileUrl);
-      } else {
-        // Try "recordings" bucket first (new), then "subject-files" (legacy fallback)
-        const { data: d1 } = await supabase.storage.from("recordings").createSignedUrl(fileUrl, 3600);
-        if (d1?.signedUrl) { setPlayUrl(d1.signedUrl); }
-        else {
-          const { data: d2 } = await supabase.storage.from("subject-files").createSignedUrl(fileUrl, 3600);
-          setPlayUrl(d2?.signedUrl || null);
-        }
-      }
+      // Resolve class recordings through the shared storage client.
+      // For sessions/ and recordings/ paths this signs a Cloudflare R2 URL first;
+      // legacy Supabase storage is only a fallback for recordings not yet migrated.
+      const resolvedUrl = await getSignedUrl(fileUrl, 3600);
+      setPlayUrl(resolvedUrl);
 
       // Increment view count
       await supabase.from("session_recordings")
