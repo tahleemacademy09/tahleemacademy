@@ -700,6 +700,21 @@ export default function QuranPage() {
                 <span style={{ opacity: 0.6 }}>· {t("Page", "صفحة")} {currentPage}/{TOTAL_PAGES}</span>
               </div>
             </div>
+            <button
+              onClick={toggleActivePlayPause}
+              aria-label={isPagePlaying ? t("Pause page", "إيقاف الصفحة") : t("Play page", "تشغيل الصفحة")}
+              style={{
+                display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5,
+                minHeight: 36, padding: "0 10px", borderRadius: 999,
+                border: "1px solid rgba(255,255,255,0.45)",
+                background: isPagePlaying ? "#fff" : "rgba(255,255,255,0.14)",
+                color: isPagePlaying ? Q_GREEN : "#fff",
+                fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer",
+              }}
+            >
+              {isPagePlaying ? <Pause size={14} /> : <Play size={14} />}
+              {isPagePlaying ? t("Pause", "إيقاف") : t("Play", "تشغيل")}
+            </button>
             <button onClick={openSearch} style={iconBtnStyle("#fff")} aria-label={t("Search", "بحث")}><Search size={18} /></button>
             <button onClick={() => setMoreMenuOpen(v => !v)} style={iconBtnStyle("#fff")} aria-label={t("More Quran controls", "المزيد من إعدادات القرآن")} aria-expanded={moreMenuOpen}>
               <MoreVertical size={20} />
@@ -727,20 +742,6 @@ export default function QuranPage() {
             )}
           </div>
 
-          {/* ── Playback controls — moved up from the old fixed footer so the
-              mushaf page itself can use the entire rest of the screen. Lives
-              in the same collapsible block as the surah bar above, so both
-              hide together. ── */}
-          <div style={{
-            display: "flex", alignItems: "center", gap: 8, padding: "8px 12px",
-            background: "#fff", borderBottom: `1px solid ${Q_BORDER}`,
-          }}>
-            <button onClick={toggleActivePlayPause} style={pillBtnStyle(true)}>
-              {isPagePlaying ? <Pause size={13} /> : <Play size={13} />}
-              {isPagePlaying ? t("Pause Page", "إيقاف مؤقت") : t("Play Page", "تشغيل الصفحة")}
-            </button>
-            <span style={{ fontSize: 12, color: Q_MUTED }}>{t("More options are in the header menu", "المزيد من الخيارات في قائمة الرأس")}</span>
-          </div>
         </div>
       )}
 
