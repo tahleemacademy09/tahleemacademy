@@ -8,7 +8,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { Link } from "react-router-dom";
 import {
-  BookOpen, Search, X, Play, Pause, Repeat, Repeat1, Star, ChevronDown,
+  BookOpen, Menu, Search, X, Play, Pause, Repeat, Repeat1, Star, ChevronDown,
   SkipForward, Gauge, Languages, ListMusic, Bookmark, ArrowLeft, PlusCircle,
   ChevronUp, MoreVertical,
 } from "lucide-react";
@@ -690,7 +690,7 @@ export default function QuranPage() {
         <div style={{ flexShrink: 0 }}>
           <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: Q_GREEN, color: "#fff" }}>
             <button onClick={() => setSidebarOpen(true)} style={iconBtnStyle("#fff")}>
-              <BookOpen size={18} />
+              <Menu size={20} />
             </button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 700 }}>{t("Al-Qur'an Al-Kareem", "القرآن الكريم")}</div>
