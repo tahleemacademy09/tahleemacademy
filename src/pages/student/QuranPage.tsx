@@ -688,7 +688,7 @@ export default function QuranPage() {
           absent, so it always matches its real content height. ── */}
       {!headerCollapsed && (
         <div style={{ flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: Q_GREEN, color: "#fff" }}>
+          <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: Q_GREEN, color: "#fff" }}>
             <button onClick={() => setSidebarOpen(true)} style={iconBtnStyle("#fff")}>
               <BookOpen size={18} />
             </button>
