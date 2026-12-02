@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import {
   BookOpen, Search, X, Play, Pause, Repeat, Repeat1, Star, ChevronDown,
   SkipForward, Gauge, Languages, ListMusic, Bookmark, ArrowLeft, PlusCircle,
-  ChevronUp,
+  ChevronUp, MoreVertical,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -193,6 +193,7 @@ export default function QuranPage() {
   const [loading, setLoading] = useState(true);
   const [recitationsBySurah, setRecitationsBySurah] = useState<Record<number, CustomRecitation[]>>({});
   const [headerCollapsed, setHeaderCollapsed] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
 
   const [reciterId, setReciterId] = useState<string>(() => localStorage.getItem(RECITER_KEY) || DEFAULT_RECITER);
   const [showTranslation, setShowTranslation] = useState(() => localStorage.getItem(TRANSLATION_KEY) === "1");
@@ -687,7 +688,7 @@ export default function QuranPage() {
           absent, so it always matches its real content height. ── */}
       {!headerCollapsed && (
         <div style={{ flexShrink: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: Q_GREEN, color: "#fff" }}>
+          <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: Q_GREEN, color: "#fff" }}>
             <button onClick={() => setSidebarOpen(true)} style={iconBtnStyle("#fff")}>
               <BookOpen size={18} />
             </button>
@@ -699,7 +700,31 @@ export default function QuranPage() {
                 <span style={{ opacity: 0.6 }}>· {t("Page", "صفحة")} {currentPage}/{TOTAL_PAGES}</span>
               </div>
             </div>
-            <button onClick={openSearch} style={iconBtnStyle("#fff")}><Search size={18} /></button>
+            <button onClick={openSearch} style={iconBtnStyle("#fff")} aria-label={t("Search", "بحث")}><Search size={18} /></button>
+            <button onClick={() => setMoreMenuOpen(v => !v)} style={iconBtnStyle("#fff")} aria-label={t("More Quran controls", "المزيد من إعدادات القرآن")} aria-expanded={moreMenuOpen}>
+              <MoreVertical size={20} />
+            </button>
+            {moreMenuOpen && (
+              <>
+                <div style={{ position: "fixed", inset: 0, zIndex: 34 }} onClick={() => setMoreMenuOpen(false)} />
+                <div style={{ position: "absolute", right: 10, top: "calc(100% - 2px)", zIndex: 40, width: 250, maxWidth: "calc(100vw - 24px)", padding: 8, borderRadius: 12, background: "#fff", border: `1px solid ${Q_BORDER}`, boxShadow: "0 8px 24px rgba(0,0,0,0.2)", color: Q_INK }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: Q_MUTED, padding: "5px 8px 7px" }}>{t("Quran settings", "إعدادات القرآن")}</div>
+                  <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setReciterMenuAnchor({ left: Math.max(8, Math.min(r.left, window.innerWidth - 230)), top: r.bottom + 6 }); setMoreMenuOpen(false); }} style={{ ...dropdownItemStyle(false), display: "flex", alignItems: "center", gap: 8, borderRadius: 7 }}>
+                    <ListMusic size={15} /> <span style={{ flex: 1 }}>{t("Reciter", "القارئ")}</span><span style={{ color: Q_MUTED, fontWeight: 400 }}>{currentReciterLabel}</span>
+                  </button>
+                  <button onClick={() => { engine.setRepeatMode(engine.repeatMode === "off" ? "verse" : engine.repeatMode === "verse" ? "surah" : "off"); setMoreMenuOpen(false); }} style={{ ...dropdownItemStyle(engine.repeatMode !== "off"), display: "flex", alignItems: "center", gap: 8, borderRadius: 7 }}>
+                    {engine.repeatMode === "verse" ? <Repeat1 size={15} /> : <Repeat size={15} />}
+                    {engine.repeatMode === "off" ? t("Repeat: Off", "التكرار: إيقاف") : engine.repeatMode === "verse" ? t("Repeat: Verse", "تكرار الآية") : t("Repeat: Surah", "تكرار السورة")}
+                  </button>
+                  <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSpeedMenuAnchor({ left: Math.max(8, Math.min(r.left, window.innerWidth - 110)), top: r.bottom + 6 }); setMoreMenuOpen(false); }} style={{ ...dropdownItemStyle(false), display: "flex", alignItems: "center", gap: 8, borderRadius: 7 }}>
+                    <Gauge size={15} /> {t("Playback speed", "سرعة التشغيل")} <span style={{ marginLeft: "auto", color: Q_MUTED }}>{engine.rate}x</span>
+                  </button>
+                  <button onClick={() => { const v = !showTranslation; setShowTranslation(v); localStorage.setItem(TRANSLATION_KEY, v ? "1" : "0"); setMoreMenuOpen(false); }} style={{ ...dropdownItemStyle(showTranslation), display: "flex", alignItems: "center", gap: 8, borderRadius: 7 }}>
+                    <Languages size={15} /> {showTranslation ? t("Hide translation", "إخفاء الترجمة") : t("Show translation", "إظهار الترجمة")}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
 
           {/* ── Playback controls — moved up from the old fixed footer so the
@@ -707,38 +732,14 @@ export default function QuranPage() {
               in the same collapsible block as the surah bar above, so both
               hide together. ── */}
           <div style={{
-            display: "flex", alignItems: "center", gap: 6, padding: "8px 8px",
+            display: "flex", alignItems: "center", gap: 8, padding: "8px 12px",
             background: "#fff", borderBottom: `1px solid ${Q_BORDER}`,
-            flexWrap: "nowrap", overflowX: "auto", WebkitOverflowScrolling: "touch",
           }}>
-            <div style={{ flexShrink: 0 }}>
-              <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setReciterMenuAnchor({ left: r.left, top: r.bottom + 6 }); }} style={pillBtnStyle()}>
-                <ListMusic size={13} /> {currentReciterLabel} <ChevronDown size={12} />
-              </button>
-            </div>
-
             <button onClick={toggleActivePlayPause} style={pillBtnStyle(true)}>
               {isPagePlaying ? <Pause size={13} /> : <Play size={13} />}
-              {t("Play Page", "تشغيل الصفحة")}
+              {isPagePlaying ? t("Pause Page", "إيقاف مؤقت") : t("Play Page", "تشغيل الصفحة")}
             </button>
-
-            <button
-              onClick={() => engine.setRepeatMode(engine.repeatMode === "off" ? "verse" : engine.repeatMode === "verse" ? "surah" : "off")}
-              style={pillBtnStyle(engine.repeatMode !== "off")}
-            >
-              {engine.repeatMode === "verse" ? <Repeat1 size={13} /> : <Repeat size={13} />}
-              {engine.repeatMode === "off" ? t("Repeat: Off", "التكرار: إيقاف") : engine.repeatMode === "verse" ? t("Repeat: Verse", "تكرار الآية") : t("Repeat: Surah", "تكرار السورة")}
-            </button>
-
-            <div style={{ flexShrink: 0 }}>
-              <button onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setSpeedMenuAnchor({ left: r.left, top: r.bottom + 6 }); }} style={pillBtnStyle()}>
-                <Gauge size={13} /> {engine.rate}x
-              </button>
-            </div>
-
-            <button onClick={() => { const v = !showTranslation; setShowTranslation(v); localStorage.setItem(TRANSLATION_KEY, v ? "1" : "0"); }} style={pillBtnStyle(showTranslation)}>
-              <Languages size={13} /> {t("Translation", "الترجمة")}
-            </button>
+            <span style={{ fontSize: 12, color: Q_MUTED }}>{t("More options are in the header menu", "المزيد من الخيارات في قائمة الرأس")}</span>
           </div>
         </div>
       )}
