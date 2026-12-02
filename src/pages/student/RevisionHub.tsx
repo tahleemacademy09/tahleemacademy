@@ -24,6 +24,7 @@ const RevisionHub = () => {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState("all");
+  const [expandedSubjectId, setExpandedSubjectId] = useState<string | null>(null);
   const isArabic = language === "ar";
   const studentLevel = (profile?.level || "").toLowerCase();
 
@@ -38,6 +39,43 @@ const RevisionHub = () => {
         if (s.level && s.level !== "all") return s.level.split(",").map((x: string) => x.trim().toLowerCase()).includes(studentLevel);
         return true;
       });
+    },
+  });
+
+  const subjectIds = subjects.map((s: any) => s.id);
+  const courseIds = [...new Set(subjects.map((s: any) => s.course_id).filter(Boolean))] as string[];
+
+  const { data: syllabusRows = [] } = useQuery({
+    queryKey: ["revision-hub-syllabus", subjectIds],
+    enabled: subjectIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("subject_syllabus").select("*").in("subject_id", subjectIds).order("week_number");
+      if (error) throw error;
+      return data || [];
+    },
+  });
+  const { data: materialRows = [] } = useQuery({
+    queryKey: ["revision-hub-materials", subjectIds],
+    enabled: subjectIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("subject_materials").select("*").in("subject_id", subjectIds).order("sort_order").order("created_at", { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+  });
+  const { data: lessonRows = [] } = useQuery({
+    queryKey: ["revision-hub-lessons", subjectIds, courseIds],
+    enabled: subjectIds.length > 0,
+    queryFn: async () => {
+      const bySubject = await supabase.from("lessons").select("*").in("subject_id", subjectIds).order("sort_order");
+      if (bySubject.error) throw bySubject.error;
+      let byCourse: any[] = [];
+      if (courseIds.length) {
+        const result = await supabase.from("lessons").select("*").in("course_id", courseIds).order("sort_order");
+        if (result.error) throw result.error;
+        byCourse = result.data || [];
+      }
+      return [...new Map([...(bySubject.data || []), ...byCourse].map((lesson: any) => [lesson.id, lesson])).values()];
     },
   });
 
@@ -102,8 +140,11 @@ const RevisionHub = () => {
     const mastered = subjectProgress.filter((p: any) => p.status === "known").length;
     const learning = subjectProgress.filter((p: any) => p.status === "learning").length;
     const subjectQuizzes = quizzes.filter((q: any) => q.subject_id === subject.id);
+    const subjectSyllabus = syllabusRows.filter((row: any) => row.subject_id === subject.id);
+    const subjectMaterials = materialRows.filter((row: any) => row.subject_id === subject.id);
+    const subjectLessons = lessonRows.filter((row: any) => row.subject_id === subject.id || (subject.course_id && row.course_id === subject.course_id));
     const avg = subjectQuizzes.length ? Math.round(subjectQuizzes.reduce((sum: number, q: any) => sum + Number(q.percentage || 0), 0) / subjectQuizzes.length) : null;
-    return { ...subject, cardCount: cards.length, mastered, learning, mastery: cards.length ? Math.round(mastered / cards.length * 100) : 0, quizCount: subjectQuizzes.length, quizAvg: avg, summaryCount: summaries.filter((s: any) => s.subject_id === subject.id).length };
+    return { ...subject, cardCount: cards.length, mastered, learning, mastery: cards.length ? Math.round(mastered / cards.length * 100) : 0, quizCount: subjectQuizzes.length, quizAvg: avg, summaryCount: summaries.filter((s: any) => s.subject_id === subject.id).length, syllabusRows: subjectSyllabus, materials: subjectMaterials, lessons: subjectLessons };
   }), [subjects, flashcards, progress, quizzes, summaries]);
 
   const filteredSubjects = subjectStats.filter((s: any) => {
@@ -198,6 +239,31 @@ const RevisionHub = () => {
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${s.mastery}%`, background: "#15966B" }} /></div>
                 <div className="mt-2 flex items-center justify-between text-xs"><span className="font-semibold text-emerald-800">{s.mastery}% {t("mastered", "متقن")}</span><span className="text-slate-500">{s.mastered}/{s.cardCount}</span></div>
               </button>
+              <div className="grid grid-cols-3 gap-2 border-t border-slate-100 px-4 py-3">
+                <Button variant="outline" size="sm" className="h-auto flex-col gap-1 py-2 text-xs" onClick={() => setExpandedSubjectId(expandedSubjectId === s.id ? null : s.id)}>
+                  <ClipboardCheck size={15} />{t("Syllabus", "المنهج")}<span className="text-[10px] text-slate-400">{s.syllabusRows.length}</span>
+                </Button>
+                <Button variant="outline" size="sm" className="h-auto flex-col gap-1 py-2 text-xs" onClick={() => setExpandedSubjectId(expandedSubjectId === s.id ? null : s.id)}>
+                  <BookMarked size={15} />{t("Lessons", "الدروس")}<span className="text-[10px] text-slate-400">{s.lessons.length}</span>
+                </Button>
+                <Button variant="outline" size="sm" className="h-auto flex-col gap-1 py-2 text-xs" onClick={() => setExpandedSubjectId(expandedSubjectId === s.id ? null : s.id)}>
+                  <Library size={15} />{t("Materials", "المواد")}<span className="text-[10px] text-slate-400">{s.materials.length}</span>
+                </Button>
+              </div>
+              {expandedSubjectId === s.id && <div className="space-y-4 border-t border-slate-100 bg-slate-50/70 p-4">
+                <div>
+                  <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-emerald-900"><ClipboardCheck size={15}/>{t("Subject syllabus", "منهج المادة")}</h4>
+                  {s.syllabusRows.length ? <div className="space-y-2">{s.syllabusRows.map((row: any) => <div key={row.id} className="rounded-lg bg-white p-3 text-sm"><div className="font-semibold text-slate-800">{row.week_number ? `${t("Week", "الأسبوع")} ${row.week_number}: ` : ""}{row.title}</div>{row.description && <p className="mt-1 text-xs text-slate-600">{row.description}</p>}{Array.isArray(row.objectives) && row.objectives.length > 0 && <ul className="mt-1 list-disc pl-5 text-xs text-slate-600">{row.objectives.map((objective: string, i: number) => <li key={i}>{objective}</li>)}</ul>}{row.file_url && <a className="mt-2 inline-block text-xs font-semibold text-emerald-800 underline" href={row.file_url} target="_blank" rel="noreferrer">{t("Open syllabus file", "فتح ملف المنهج")}</a>}</div>)}</div> : <p className="text-xs text-slate-500">{t("No syllabus has been published for this subject yet.", "لم يتم نشر منهج لهذه المادة بعد.")}</p>}
+                </div>
+                <div>
+                  <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-emerald-900"><BookMarked size={15}/>{t("Lessons", "الدروس")}</h4>
+                  {s.lessons.length ? <div className="space-y-2">{s.lessons.map((lesson: any) => <div key={lesson.id} className="rounded-lg bg-white p-3"><div className="text-sm font-semibold text-slate-800">{isArabic ? lesson.title_ar || lesson.title : lesson.title}</div>{lesson.content && <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-slate-600">{lesson.content}</p>}{lesson.video_url && <a className="mt-2 inline-block text-xs font-semibold text-emerald-800 underline" href={lesson.video_url} target="_blank" rel="noreferrer">{t("Open lesson video", "فتح فيديو الدرس")}</a>}</div>)}</div> : <p className="text-xs text-slate-500">{t("No lessons have been added for this subject yet.", "لم تتم إضافة دروس لهذه المادة بعد.")}</p>}
+                </div>
+                <div>
+                  <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-emerald-900"><Library size={15}/>{t("Learning materials", "المواد التعليمية")}</h4>
+                  {s.materials.length ? <div className="space-y-2">{s.materials.map((material: any) => <div key={material.id} className="flex items-center justify-between gap-3 rounded-lg bg-white p-3"><div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-800">{isArabic ? material.title_ar || material.title : material.title}</div>{(material.topic || material.description) && <p className="mt-1 line-clamp-2 text-xs text-slate-500">{material.topic || material.description}</p>}</div>{material.file_url && <a className="shrink-0 text-xs font-semibold text-emerald-800 underline" href={material.file_url} target="_blank" rel="noreferrer">{t("Open", "فتح")}</a>}</div>)}</div> : <p className="text-xs text-slate-500">{t("No learning materials have been uploaded for this subject yet.", "لم يتم رفع مواد تعليمية لهذه المادة بعد.")}</p>}
+                </div>
+              </div>}
               <div className="grid grid-cols-2 gap-2 px-4 pb-4">
                 <Button variant="outline" size="sm" className="justify-start border-emerald-100 text-emerald-900 hover:bg-emerald-50" onClick={() => openTab(s.id, "flashcards")}><Layers size={14} className="mr-2" />{t("Flashcards", "بطاقات")}</Button>
                 <Button variant="outline" size="sm" className="justify-start border-amber-100 text-amber-900 hover:bg-amber-50" onClick={() => openTab(s.id, "quiz")}><Brain size={14} className="mr-2" />{t("Take a quiz", "اختبر نفسك")}</Button>
