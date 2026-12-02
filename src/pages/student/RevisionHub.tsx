@@ -1,284 +1,221 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { useAcademicLevels, getLevelConfig, getLevelDisplay } from "@/hooks/useAcademicLevels";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useNavigate, Link } from "react-router-dom";
 import {
-  BookOpen, Flame, Clock, BarChart3, Calendar,
-  Layers, FileText, StickyNote, Trophy, ArrowRight, AlertCircle, CheckCircle2
+  BookOpen, Flame, Clock, BarChart3, CalendarDays, Layers, FileText,
+  StickyNote, Trophy, ArrowUpRight, Search, Sparkles, Target, Play,
+  ClipboardCheck, BookMarked, RotateCcw, GraduationCap, CircleCheck,
+  ChevronRight, Library, Brain, NotebookPen
 } from "lucide-react";
-import { format, isToday, differenceInDays, startOfDay } from "date-fns";
+import { format, isToday, differenceInCalendarDays, startOfDay } from "date-fns";
+
+const G = "#064E3B";
+const GOLD = "#C9973A";
 
 const RevisionHub = () => {
   const { t, language } = useLanguage();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
-
-  // ✅ Use only 'level' since 'course_level' doesn't exist in your DB
-  const { data: academicLevels = [] } = useAcademicLevels();
+  const [search, setSearch] = useState("");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const isArabic = language === "ar";
   const studentLevel = (profile?.level || "").toLowerCase();
-  const isLevelAssigned = !!profile?.level;
 
-  // ✅ Filter subjects directly by student level using the levels TEXT[] column
-  const { data: subjects = [], isLoading } = useQuery({
+  const { data: subjects = [], isLoading: subjectsLoading, isError: subjectsError, refetch } = useQuery({
     queryKey: ["revision-subjects", studentLevel],
-    enabled: !!user && !!profile?.level,
+    enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("subjects")
-        .select("*")
-        .eq("is_active", true);
-
+      const { data, error } = await supabase.from("subjects").select("*").eq("is_active", true).order("title");
       if (error) throw error;
-      const allSubjects = (data || []) as any[];
-
-      // A subject is visible to the student if:
-      //   • levels array is empty/null → no restriction (all students see it)
-      //   • studentLevel is in the levels array
-      //   • legacy level string matches (may be comma-separated)
-      return allSubjects.filter((s: any) => {
-        if (Array.isArray(s.levels) && s.levels.length > 0) {
-          return s.levels.some(
-            (lv: string) => lv.toLowerCase() === studentLevel.toLowerCase()
-          );
-        }
-        if (s.level && s.level !== "all") {
-          return s.level
-            .split(",")
-            .map((x: string) => x.trim().toLowerCase())
-            .includes(studentLevel.toLowerCase());
-        }
-        // No level restriction → visible to all
+      return ((data || []) as any[]).filter((s) => {
+        if (Array.isArray(s.levels) && s.levels.length) return s.levels.some((lv: string) => lv.toLowerCase() === studentLevel);
+        if (s.level && s.level !== "all") return s.level.split(",").map((x: string) => x.trim().toLowerCase()).includes(studentLevel);
         return true;
       });
     },
   });
 
-  // Teacher profiles
-  const teacherIds = [...new Set(subjects.map((s: any) => s.teacher_id).filter(Boolean))];
-  const { data: teachers = [] } = useQuery({
-    queryKey: ["revision-teachers", teacherIds],
-    enabled: teacherIds.length > 0,
-    queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("user_id, full_name, full_name_ar").in("user_id", teacherIds);
-      return (data || []) as any[];
-    },
-  });
-
-  // Stats queries
-  const { data: flashcardProgress = [] } = useQuery({
-    queryKey: ["revision-fc-progress", user?.id],
+  const { data: flashcards = [] } = useQuery({
+    queryKey: ["revision-hub-flashcards", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase.from("revision_flashcard_progress" as any).select("*").eq("student_id", user!.id);
+      const { data, error } = await supabase.from("revision_flashcards" as any).select("id,subject_id");
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
-
-  const { data: quizSessions = [] } = useQuery({
-    queryKey: ["revision-quizzes", user?.id],
+  const { data: progress = [] } = useQuery({
+    queryKey: ["revision-hub-progress", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data } = await supabase.from("revision_quiz_sessions" as any).select("*").eq("student_id", user!.id).order("completed_at", { ascending: false }).limit(20);
+      const { data, error } = await supabase.from("revision_flashcard_progress" as any).select("flashcard_id,status,last_reviewed_at").eq("student_id", user!.id);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
-
-  const { data: todaySchedule = [] } = useQuery({
-    queryKey: ["revision-schedule-today", user?.id],
+  const { data: quizzes = [] } = useQuery({
+    queryKey: ["revision-hub-quizzes", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const today = format(new Date(), "yyyy-MM-dd");
-      const { data } = await supabase.from("revision_schedule" as any).select("*").eq("student_id", user!.id).eq("scheduled_date", today).eq("is_completed", false);
+      const { data, error } = await supabase.from("revision_quiz_sessions" as any).select("*").eq("student_id", user!.id).order("completed_at", { ascending: false }).limit(100);
+      if (error) throw error;
       return (data || []) as any[];
     },
   });
-  // Compute stats
-  const knownToday = flashcardProgress.filter((p: any) => p.status === "known" && p.last_reviewed_at && isToday(new Date(p.last_reviewed_at))).length;
-  const weekQuizzes = quizSessions.filter((q: any) => differenceInDays(new Date(), new Date(q.completed_at)) <= 7);
-  const weekAvg = weekQuizzes.length > 0 ? Math.round(weekQuizzes.reduce((s: number, q: any) => s + Number(q.percentage || 0), 0) / weekQuizzes.length) : 0;
+  const { data: summaries = [] } = useQuery({
+    queryKey: ["revision-hub-summaries"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("revision_summaries" as any).select("id,subject_id");
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+  });
+  const { data: notes = [] } = useQuery({
+    queryKey: ["revision-hub-notes", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("revision_notes" as any).select("id").eq("student_id", user!.id);
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+  });
+  const { data: schedule = [] } = useQuery({
+    queryKey: ["revision-hub-schedule", user?.id],
+    enabled: !!user,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("revision_schedule" as any).select("*").eq("student_id", user!.id).eq("scheduled_date", format(new Date(), "yyyy-MM-dd")).eq("is_completed", false);
+      if (error) throw error;
+      return (data || []) as any[];
+    },
+  });
 
-  const allDates = [
-    ...flashcardProgress.filter((p: any) => p.last_reviewed_at).map((p: any) => startOfDay(new Date(p.last_reviewed_at)).getTime()),
-    ...quizSessions.map((q: any) => startOfDay(new Date(q.completed_at)).getTime()),
-  ];
-  const uniqueDays = [...new Set(allDates)].sort((a, b) => b - a);
+  const subjectStats = useMemo(() => subjects.map((subject: any) => {
+    const cards = flashcards.filter((c: any) => c.subject_id === subject.id);
+    const cardIds = new Set(cards.map((c: any) => c.id));
+    const subjectProgress = progress.filter((p: any) => cardIds.has(p.flashcard_id));
+    const mastered = subjectProgress.filter((p: any) => p.status === "known").length;
+    const learning = subjectProgress.filter((p: any) => p.status === "learning").length;
+    const subjectQuizzes = quizzes.filter((q: any) => q.subject_id === subject.id);
+    const avg = subjectQuizzes.length ? Math.round(subjectQuizzes.reduce((sum: number, q: any) => sum + Number(q.percentage || 0), 0) / subjectQuizzes.length) : null;
+    return { ...subject, cardCount: cards.length, mastered, learning, mastery: cards.length ? Math.round(mastered / cards.length * 100) : 0, quizCount: subjectQuizzes.length, quizAvg: avg, summaryCount: summaries.filter((s: any) => s.subject_id === subject.id).length };
+  }), [subjects, flashcards, progress, quizzes, summaries]);
+
+  const filteredSubjects = subjectStats.filter((s: any) => {
+    const name = `${s.title || ""} ${s.title_ar || ""}`.toLowerCase();
+    const matchesSearch = name.includes(search.toLowerCase());
+    const levels = Array.isArray(s.levels) && s.levels.length ? s.levels : (s.level && s.level !== "all" ? s.level.split(",").map((x: string) => x.trim()) : []);
+    const matchesLevel = levelFilter === "all" || levels.some((lv: string) => lv.toLowerCase() === levelFilter);
+    return matchesSearch && matchesLevel;
+  });
+
+  const todayMastered = progress.filter((p: any) => p.status === "known" && p.last_reviewed_at && isToday(new Date(p.last_reviewed_at))).length;
+  const recentQuizzes = quizzes.filter((q: any) => q.completed_at && differenceInCalendarDays(new Date(), new Date(q.completed_at)) <= 6);
+  const weekAverage = recentQuizzes.length ? Math.round(recentQuizzes.reduce((sum: number, q: any) => sum + Number(q.percentage || 0), 0) / recentQuizzes.length) : 0;
+  const activeDays = [...new Set([
+    ...progress.filter((p: any) => p.last_reviewed_at).map((p: any) => startOfDay(new Date(p.last_reviewed_at)).getTime()),
+    ...quizzes.filter((q: any) => q.completed_at).map((q: any) => startOfDay(new Date(q.completed_at)).getTime()),
+  ])].sort((a, b) => b - a);
   let streak = 0;
-  const todayStart = startOfDay(new Date()).getTime();
-  for (let i = 0; i < uniqueDays.length; i++) {
-    if (uniqueDays[i] === todayStart - i * 86400000) streak++;
-    else break;
+  const today = startOfDay(new Date()).getTime();
+  const firstDay = activeDays[0] === today ? 0 : activeDays[0] === today - 86400000 ? 1 : -1;
+  if (firstDay >= 0) {
+    for (let i = firstDay; i < activeDays.length && activeDays[i] === today - (i - firstDay) * 86400000; i++) streak++;
   }
+  const overallCards = flashcards.length;
+  const overallMastered = progress.filter((p: any) => p.status === "known").length;
+  const overallMastery = overallCards ? Math.round(overallMastered / overallCards * 100) : 0;
+  const levels = [...new Set(subjects.flatMap((s: any) => Array.isArray(s.levels) && s.levels.length ? s.levels : (s.level && s.level !== "all" ? s.level.split(",").map((x: string) => x.trim()) : [])))].filter(Boolean) as string[];
 
-  const getTeacher = (teacherId: string) => teachers.find((t: any) => t.user_id === teacherId);
-
-  // ── UI States ──
   if (!user) return <div className="container mx-auto px-4 py-8"><Skeleton className="h-64 rounded-2xl" /></div>;
-  if (isLoading) return <div className="container mx-auto px-4 py-8"><Skeleton className="h-64 rounded-2xl" /></div>;
+  if (subjectsLoading) return <div className="container mx-auto max-w-5xl px-4 py-8 space-y-4"><Skeleton className="h-40 rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /><div className="grid grid-cols-2 gap-4"><Skeleton className="h-40" /><Skeleton className="h-40" /></div></div>;
+
+  const openTab = (id: string, tab: string) => navigate(`/student/revision/${id}?tab=${tab}`);
+  const title = (s: any) => isArabic ? s.title_ar || s.title : s.title;
 
   return (
-    <div style={{ background: "#FAF6EE", minHeight: "100vh", fontFamily: "'Cairo', sans-serif" }}>
-      <div className="container mx-auto px-4 py-6 md:py-8 space-y-8" style={{ maxWidth: 900 }}>
-        
-        {/* Header */}
-        <div className="text-center space-y-2" style={{ background: "linear-gradient(135deg, #064E3B 0%, #075E54 100%)", padding: "28px 20px", borderRadius: 20, color: "#fff", boxShadow: "0 4px 20px rgba(6,78,59,0.15)" }}>
-          <h1 className="text-3xl md:text-4xl font-bold" style={{ fontFamily: language === "ar" ? "'Amiri', serif" : "'Playfair Display', serif" }}>
-            {t("Revision Centre", "مركز المراجعة")}
-          </h1>
-          <p className="text-sm md:text-base opacity-80 font-arabic" dir="rtl" style={{ color: "#E8C070", marginTop: 6 }}>
-            المراجعة تثبّت العلم — Review strengthens knowledge
-          </p>
-        </div>
-
-        {/* Quick Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { icon: Layers, val: knownToday, label: t("Cards Mastered Today", "بطاقات أُتقنت اليوم"), color: "#064E3B", bg: "#F0FDF4" },
-            { icon: BarChart3, val: `${weekAvg}%`, label: t("Quiz Avg This Week", "معدل الاختبارات هذا الأسبوع"), color: "#B45309", bg: "#FFFBEB" },
-            { icon: Flame, val: streak, label: t("Day Streak", "أيام متتالية"), color: "#EA580C", bg: "#FFF7ED" },
-            { icon: Clock, val: quizSessions.length, label: t("Total Quizzes", "إجمالي الاختبارات"), color: "#064E3B", bg: "#F0FDF4" },
-          ].map((s, i) => (
-            <Card key={i} className="hover:shadow-lg transition-all duration-200 border-0" style={{ background: s.bg, borderRadius: 16 }}>
-              <CardContent className="p-5 text-center">
-                <s.icon className="h-6 w-6 mx-auto mb-2" style={{ color: s.color }} />
-                <p className="text-2xl font-bold" style={{ color: s.color }}>{s.val}</p>
-                <p className="text-xs font-medium mt-1" style={{ color: "#6B7280" }}>{s.label}</p>              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {/* Streak Badge */}
-        {streak >= 3 && (
-          <div className="flex items-center justify-center gap-2 py-1">
-            <Badge className="bg-orange-100 text-orange-800 text-sm px-4 py-1.5 gap-1.5 shadow-sm" style={{ borderRadius: 20 }}>
-              {"🔥".repeat(Math.min(Math.floor(streak / 7) + 1, 3))} {streak} {t("day streak!", "يوم متتالي!")}
-              {streak >= 30 ? " سبحان الله" : streak >= 7 ? " ما شاء الله" : ""}
-            </Badge>
-          </div>
-        )}
-
-        {/* Today's Plan */}
-        {todaySchedule.length > 0 && (
-          <Card style={{ borderColor: "#E8C070", borderWidth: 1, borderRadius: 16, background: "#fff" }}>
-            <CardContent className="p-5 space-y-3">
-              <h2 className="font-semibold flex items-center gap-2 text-lg" style={{ color: "#064E3B" }}>
-                <Calendar className="h-5 w-5" style={{ color: "#E8C070" }} />
-                {t("Today's Revision Plan", "خطة مراجعة اليوم")}
-              </h2>
-              <div className="space-y-2">
-                {todaySchedule.map((item: any) => {
-                  const subj = subjects.find((s: any) => s.id === item.subject_id);
-                  return (
-                    <div key={item.id} className="flex items-center justify-between p-3 rounded-xl bg-[#FAF6EE] border border-[#E8C070]/20">
-                      <div>
-                        <p className="text-sm font-semibold" style={{ color: "#064E3B" }}>{subj ? (language === "ar" ? subj.title_ar || subj.title : subj.title) : ""}</p>
-                        <p className="text-xs text-gray-500">{item.revision_type} • {item.duration_minutes}m</p>
-                      </div>
-                      <Button size="sm" className="text-xs" style={{ background: "#064E3B", color: "#fff", borderRadius: 10 }} onClick={() => subj && navigate(`/student/revision/${subj.id}`)}>
-                        {t("Start", "ابدأ")} <ArrowRight className="h-3 w-3 ml-1" />
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Subject Cards */}
-        <div>
-          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2" style={{ color: "#064E3B" }}>
-            <BookOpen className="h-5 w-5" style={{ color: "#E8C070" }} />
-            {t("Your Subjects", "موادك")}
-          </h2>
-                    {subjects.length === 0 ? (
-            <Card className="border-0" style={{ background: "#fff", borderRadius: 18 }}>
-              <CardContent className="p-8 text-center">
-                <CheckCircle2 className="h-12 w-12 text-gray-300 mx-auto mb-4" />
-                <h3 className="text-lg font-semibold text-gray-700 mb-2">{t("No subjects available", "لا توجد مواد متاحة")}</h3>
-                <p className="text-sm text-gray-500 max-w-md mx-auto">
-                  {isLevelAssigned 
-                    ? t("No subjects are currently mapped to your level. Contact your admin to configure level_courses.", "لا توجد مواد مرتبطة بمستواك حالياً. تواصل مع المشرف لضبط ربط المواد.")
-                    : t("Your level hasn't been assigned yet. Please wait for admin approval.", "لم يتم تعيين مستواك بعد. يرجى انتظار موافقة المشرف.")}
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {subjects.map((subj: any) => {
-                const teacher = subj.teacher_id ? getTeacher(subj.teacher_id) : null;
-                const subjectQuizzes = quizSessions.filter((q: any) => q.subject_id === subj.id);
-                const quizAvg = subjectQuizzes.length > 0 ? Math.round(subjectQuizzes.reduce((s: number, q: any) => s + Number(q.percentage || 0), 0) / subjectQuizzes.length) : 0;
-
-                return (
-                  <Card key={subj.id} className="hover:shadow-xl transition-all duration-200 cursor-pointer group border-0" style={{ background: "#fff", borderRadius: 18 }} onClick={() => navigate(`/student/revision/${subj.id}`)}>
-                    <CardContent className="p-5 space-y-3">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h3 className="font-semibold text-sm group-hover:text-[#064E3B] transition-colors">
-                            {language === "ar" ? subj.title_ar || subj.title : subj.title}
-                          </h3>
-                          {subj.title_ar && language !== "ar" && <p className="text-xs text-gray-500 font-arabic" dir="rtl">{subj.title_ar}</p>}
-                        </div>
-                        {subj.level && <Badge variant="secondary" className="text-xs" style={{ ...((() => { const cfg = getLevelConfig(subj.level, academicLevels); return { background: cfg.bg, color: cfg.color }; })()) }}>{subj.level}</Badge>}
-                      </div>
-                      {teacher && <p className="text-xs text-gray-500">{language === "ar" ? teacher.full_name_ar || teacher.full_name : teacher.full_name}</p>}
-
-                      <div className="flex items-center gap-3 text-xs text-gray-500">
-                        <span className="flex items-center gap-1"><Layers className="h-3 w-3" /> {t("Flashcards", "بطاقات")}</span>
-                        <span className="flex items-center gap-1"><FileText className="h-3 w-3" /> {t("Summaries", "ملخصات")}</span>
-                        {subjectQuizzes.length > 0 && <span className="font-medium">{t("Quiz avg", "معدل")}: {quizAvg}%</span>}
-                      </div>
-
-                      <div className="flex gap-2 pt-1">
-                        {["flashcards", "quiz", "summaries"].map(tab => (
-                          <Button key={tab} size="sm" variant="outline" className="text-xs h-7 gap-1 flex-1" style={{ borderRadius: 8, borderColor: "#E5E7EB" }} onClick={e => { e.stopPropagation(); navigate(`/student/revision/${subj.id}?tab=${tab}`); }}>
-                            {tab === "flashcards" ? "🃏" : tab === "quiz" ? "📝" : "📄"} {t(tab.charAt(0).toUpperCase() + tab.slice(1), tab === "flashcards" ? "بطاقات" : tab === "quiz" ? "اختبار" : "ملخص")}
-                          </Button>
-                        ))}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}            </div>
-          )}
-        </div>
-
-        {/* Recent Activity */}
-        {quizSessions.length > 0 && (
-          <div>
-            <h2 className="text-lg font-semibold mb-3 flex items-center gap-2" style={{ color: "#064E3B" }}>
-              <Trophy className="h-5 w-5" style={{ color: "#E8C070" }} />
-              {t("Recent Activity", "النشاط الأخير")}
-            </h2>
-            <div className="space-y-2">
-              {quizSessions.slice(0, 5).map((q: any) => {
-                const subj = subjects.find((s: any) => s.id === q.subject_id);
-                return (
-                  <Card key={q.id} className="border-0" style={{ background: "#fff", borderRadius: 14 }}>
-                    <CardContent className="p-4 flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-semibold" style={{ color: "#064E3B" }}>{subj ? (language === "ar" ? subj.title_ar || subj.title : subj.title) : t("Quiz", "اختبار")}</p>
-                        <p className="text-xs text-gray-500">{q.source} • {format(new Date(q.completed_at), "MMM d, h:mm a")}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-bold text-sm" style={{ color: Number(q.percentage) >= 70 ? "#059669" : "#DC2626" }}>{q.score}/{q.total}</p>
-                        <p className="text-xs text-gray-500">{Math.round(q.percentage || 0)}%</p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+    <div className="min-h-screen" style={{ background: "#F7F5EF", fontFamily: "'Cairo', sans-serif" }}>
+      <div className="relative overflow-hidden" style={{ background: "linear-gradient(125deg,#063D30 0%,#08705B 100%)" }}>
+        <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full opacity-10" style={{ background: "radial-gradient(circle,#F4D58D,transparent 70%)" }} />
+        <div className="relative mx-auto max-w-6xl px-4 pb-8 pt-8 md:px-6 md:pb-10">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.18em]" style={{ color: "#D9C38D" }}><BookOpen size={15} /> TA HLEEM ACADEMY · STUDENT LEARNING</div>
+          <div className="mt-4 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-xl">
+              <h1 className="text-3xl font-bold text-white md:text-4xl" style={{ fontFamily: isArabic ? "'Amiri',serif" : "'Playfair Display',serif" }}>{t("Revision Centre", "مركز المراجعة")}</h1>
+              <p className="mt-2 text-sm md:text-base" style={{ color: "#D9EAE3" }}>{t("A single place to practise, test yourself and track progress across every subject.", "مكان واحد للممارسة والاختبار ومتابعة تقدمك في جميع المواد.")}</p>
+              <p className="mt-2 text-sm" dir="rtl" style={{ color: "#E8C070" }}>المراجعة تثبّت العلم — Review strengthens knowledge</p>
+            </div>
+            <div className="rounded-2xl border p-4 md:min-w-64" style={{ background: "rgba(255,255,255,.10)", borderColor: "rgba(255,255,255,.18)" }}>
+              <div className="flex items-center justify-between text-xs text-white/80"><span>{t("Overall flashcard mastery", "إتقان البطاقات")}</span><Target size={16} /></div>
+              <div className="mt-2 flex items-end justify-between"><span className="text-3xl font-bold text-white">{overallMastery}%</span><span className="text-xs text-white/70">{overallMastered}/{overallCards} {t("cards", "بطاقة")}</span></div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full" style={{ width: `${overallMastery}%`, background: "#E8C070" }} /></div>
             </div>
           </div>
-        )}
+        </div>
       </div>
+
+      <main className="mx-auto max-w-6xl space-y-7 px-4 py-6 md:px-6 md:py-8">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { icon: Layers, value: todayMastered, label: t("Mastered today", "أُتقنت اليوم"), note: t("Flashcards", "بطاقات"), color: G, bg: "#EAF5EF" },
+            { icon: BarChart3, value: `${weekAverage}%`, label: t("Quiz average", "متوسط الاختبارات"), note: t("Last 7 days", "آخر ٧ أيام"), color: "#A16207", bg: "#FFF7E5" },
+            { icon: Flame, value: streak, label: t("Study streak", "أيام المداومة"), note: t("Consecutive days", "أيام متتالية"), color: "#C2410C", bg: "#FFF0E8" },
+            { icon: ClipboardCheck, value: quizzes.length, label: t("Quizzes completed", "اختبارات مكتملة"), note: t("Recent history", "السجل الأخير"), color: "#285B8F", bg: "#EDF4FC" },
+          ].map((item, i) => <Card key={i} className="border-0 shadow-sm" style={{ borderRadius: 18, background: item.bg }}><CardContent className="flex items-center gap-3 p-4 md:p-5"><div className="rounded-xl p-2.5" style={{ background: "#FFFFFFB8", color: item.color }}><item.icon size={21} /></div><div className="min-w-0"><div className="text-2xl font-bold leading-tight" style={{ color: item.color }}>{item.value}</div><div className="mt-1 text-xs font-semibold text-slate-700">{item.label}</div><div className="text-[11px] text-slate-500">{item.note}</div></div></CardContent></Card>)}
+        </section>
+
+        {schedule.length > 0 && <Card className="overflow-hidden border-0 shadow-sm" style={{ borderRadius: 18 }}>
+          <CardContent className="p-0">
+            <div className="flex items-center justify-between px-5 py-4" style={{ background: "#FFF8E8" }}><div className="flex items-center gap-2 font-bold" style={{ color: G }}><CalendarDays size={19} /> {t("Your revision plan for today", "خطة مراجعتك لليوم")}</div><Badge className="border-0" style={{ background: "#F4E2B9", color: "#805B16" }}>{schedule.length} {t("tasks", "مهام")}</Badge></div>
+            <div className="divide-y">{schedule.map((item: any) => { const subj = subjects.find((s: any) => s.id === item.subject_id); return <div key={item.id} className="flex items-center justify-between gap-3 px-5 py-3"><div className="min-w-0"><div className="truncate text-sm font-semibold text-slate-800">{subj ? title(subj) : t("Subject revision", "مراجعة المادة")}</div><div className="text-xs text-slate-500">{item.revision_type} · {item.duration_minutes || 0} {t("min", "دقيقة")}</div></div><Button size="sm" onClick={() => subj && openTab(subj.id, "flashcards")} style={{ background: G }}><Play size={13} className="mr-1" />{t("Start", "ابدأ")}</Button></div>; })}</div>
+          </CardContent>
+        </Card>}
+
+        <section>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div><div className="flex items-center gap-2"><Library size={20} style={{ color: GOLD }} /><h2 className="text-xl font-bold" style={{ color: G }}>{t("All your subjects", "جميع موادك")}</h2></div><p className="mt-1 text-sm text-slate-500">{t("Choose a subject, then pick the revision activity you need.", "اختر المادة ثم حدد نشاط المراجعة الذي تحتاجه.")}</p></div>
+            <Badge variant="outline" className="w-fit border-emerald-200 bg-white px-3 py-1 text-emerald-800">{filteredSubjects.length} {t("subjects", "مواد")}</Badge>
+          </div>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search your subjects…", "ابحث في موادك…")} className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" /></div>
+            <select value={levelFilter} onChange={e => setLevelFilter(e.target.value)} className="h-11 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-emerald-700"><option value="all">{t("All levels", "جميع المستويات")}</option>{levels.map((lv: string) => <option key={lv} value={lv.toLowerCase()}>{lv}</option>)}</select>
+          </div>
+
+          {subjectsError ? <Card className="border-red-100 bg-white"><CardContent className="p-8 text-center"><p className="font-semibold text-slate-800">{t("We couldn't load your subjects.", "تعذر تحميل المواد.")}</p><p className="mt-1 text-sm text-slate-500">{t("Please check your connection and try again.", "تحقق من الاتصال وحاول مرة أخرى.")}</p><Button className="mt-4" onClick={() => refetch()} style={{ background: G }}><RotateCcw size={14} className="mr-2" />{t("Try again", "أعد المحاولة")}</Button></CardContent></Card>
+          : filteredSubjects.length === 0 ? <Card className="border-0 bg-white shadow-sm" style={{ borderRadius: 18 }}><CardContent className="px-6 py-12 text-center"><GraduationCap className="mx-auto mb-3 text-slate-300" size={42} /><h3 className="font-bold text-slate-700">{search ? t("No matching subjects", "لا توجد مواد مطابقة") : t("No subjects available yet", "لا توجد مواد متاحة حالياً")}</h3><p className="mx-auto mt-2 max-w-md text-sm text-slate-500">{profile?.level ? t("There are no active subjects assigned to your level. Please contact your teacher or administrator.", "لا توجد مواد نشطة مرتبطة بمستواك. يرجى التواصل مع المعلم أو المشرف.") : t("Your academic level has not been assigned yet. Please contact your administrator.", "لم يتم تعيين مستواك الدراسي بعد. يرجى التواصل مع المشرف.")}</p></CardContent></Card>
+          : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{filteredSubjects.map((s: any) => <Card key={s.id} className="group overflow-hidden border border-slate-100 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg" style={{ borderRadius: 18 }}>
+            <CardContent className="p-0">
+              <button onClick={() => openTab(s.id, "flashcards")} className="block w-full p-5 text-left">
+                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="text-base font-bold leading-snug text-slate-900 group-hover:text-emerald-800">{title(s)}</h3>{s.title_ar && !isArabic && <p dir="rtl" className="mt-1 text-sm text-slate-500">{s.title_ar}</p>}</div><div className="rounded-xl p-2.5" style={{ background: "#EAF5EF", color: G }}><BookOpen size={20} /></div></div>
+                <div className="mt-4 flex items-center justify-between text-xs text-slate-500"><span>{s.cardCount} {t("flashcards", "بطاقات")}</span><span>{s.quizCount} {t("quizzes", "اختبارات")}</span></div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${s.mastery}%`, background: "#15966B" }} /></div>
+                <div className="mt-2 flex items-center justify-between text-xs"><span className="font-semibold text-emerald-800">{s.mastery}% {t("mastered", "متقن")}</span><span className="text-slate-500">{s.mastered}/{s.cardCount}</span></div>
+              </button>
+              <div className="grid grid-cols-2 gap-2 px-4 pb-4">
+                <Button variant="outline" size="sm" className="justify-start border-emerald-100 text-emerald-900 hover:bg-emerald-50" onClick={() => openTab(s.id, "flashcards")}><Layers size={14} className="mr-2" />{t("Flashcards", "بطاقات")}</Button>
+                <Button variant="outline" size="sm" className="justify-start border-amber-100 text-amber-900 hover:bg-amber-50" onClick={() => openTab(s.id, "quiz")}><Brain size={14} className="mr-2" />{t("Take a quiz", "اختبر نفسك")}</Button>
+                <Button variant="outline" size="sm" className="justify-start" onClick={() => openTab(s.id, "summaries")}><FileText size={14} className="mr-2" />{t("Summaries", "ملخصات")} <span className="ml-auto text-[10px] text-slate-400">{s.summaryCount}</span></Button>
+                <Button variant="outline" size="sm" className="justify-start" onClick={() => openTab(s.id, "notes")}><NotebookPen size={14} className="mr-2" />{t("My notes", "ملاحظاتي")}</Button>
+                <Button variant="outline" size="sm" className="col-span-2 justify-center" onClick={() => openTab(s.id, "progress")}><BarChart3 size={14} className="mr-2" />{t("View learning progress", "عرض تقدم التعلم")}<ArrowUpRight size={13} className="ml-1" /></Button>
+              </div>
+            </CardContent>
+          </Card>)}</div>}
+        </section>
+
+        <section className="grid gap-4 md:grid-cols-2">
+          <Card className="border-0 shadow-sm" style={{ borderRadius: 18 }}><CardContent className="flex gap-4 p-5"><div className="rounded-xl p-3" style={{ background: "#FFF6E5", color: "#A16207" }}><StickyNote size={22} /></div><div className="min-w-0 flex-1"><h3 className="font-bold text-slate-800">{t("Your personal notes", "ملاحظاتك الشخصية")}</h3><p className="mt-1 text-sm text-slate-500">{t("Notes are saved inside each subject so you can return to them while revising.", "تُحفظ الملاحظات داخل كل مادة لتعود إليها أثناء المراجعة.")}</p><p className="mt-2 text-xs font-semibold text-slate-600">{notes.length} {t("saved notes", "ملاحظات محفوظة")}</p></div></CardContent></Card>
+          <Card className="border-0 shadow-sm" style={{ borderRadius: 18 }}><CardContent className="flex gap-4 p-5"><div className="rounded-xl p-3" style={{ background: "#EAF2FC", color: "#285B8F" }}><Trophy size={22} /></div><div className="min-w-0 flex-1"><h3 className="font-bold text-slate-800">{t("Keep your progress going", "واصل تقدمك")}</h3><p className="mt-1 text-sm text-slate-500">{t("Review a few cards every day, complete quizzes and revisit topics you find difficult.", "راجع بعض البطاقات يومياً، وأكمل الاختبارات، وعد إلى الموضوعات الصعبة.")}</p><p className="mt-2 text-xs font-semibold text-slate-600">{streak} {t("day study streak", "أيام من المداومة")}</p></div></CardContent></Card>
+        </section>
+
+        {quizzes.length > 0 && <section><div className="mb-3 flex items-center gap-2"><Trophy size={19} style={{ color: GOLD }} /><h2 className="text-lg font-bold" style={{ color: G }}>{t("Recent quiz results", "نتائج الاختبارات الأخيرة")}</h2></div><div className="space-y-2">{quizzes.slice(0, 5).map((q: any) => { const subj = subjects.find((s: any) => s.id === q.subject_id); const pct = Math.round(Number(q.percentage || 0)); return <Card key={q.id} className="border-0 shadow-sm" style={{ borderRadius: 14 }}><CardContent className="flex items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{subj ? title(subj) : t("Quiz", "اختبار")}</p><p className="mt-1 text-xs text-slate-500">{q.completed_at ? format(new Date(q.completed_at), "MMM d, yyyy · h:mm a") : ""}</p></div><div className="shrink-0 text-right"><p className="font-bold" style={{ color: pct >= 70 ? "#15803D" : "#B45309" }}>{pct}%</p><p className="text-xs text-slate-500">{q.score}/{q.total}</p></div></CardContent></Card>; })}</div></section>}
+        <div className="pb-4 text-center text-xs text-slate-400">{t("Small, consistent revision builds lasting knowledge.", "المراجعة المستمرة تبني علماً راسخاً.")}</div>
+      </main>
     </div>
   );
 };
