@@ -31,6 +31,16 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build web app
         run: npm run build
+      - name: Verify Paystack public key is configured and included
+        run: |
+          if [ -z "$VITE_PAYSTACK_PUBLIC_KEY" ]; then
+            echo "::error::GitHub Actions secret VITE_PAYSTACK_PUBLIC_KEY is missing or empty. Add the Paystack PUBLIC key in repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          if ! grep -R -F -q "$VITE_PAYSTACK_PUBLIC_KEY" dist/assets; then
+            echo "::error::Paystack public key was not included in the built app assets."
+            exit 1
+          fi
       - name: Verify key is baked into the web build
         run: |
           test "$(grep -rl "${VITE_SUPABASE_ANON_KEY:0:60}" dist/assets | wc -l)" -gt 0
