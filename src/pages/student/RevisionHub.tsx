@@ -145,7 +145,7 @@ const RevisionHub = () => {
     const subjectLessons = lessonRows.filter((row: any) => row.subject_id === subject.id || (subject.course_id && row.course_id === subject.course_id));
     const avg = subjectQuizzes.length ? Math.round(subjectQuizzes.reduce((sum: number, q: any) => sum + Number(q.percentage || 0), 0) / subjectQuizzes.length) : null;
     return { ...subject, cardCount: cards.length, mastered, learning, mastery: cards.length ? Math.round(mastered / cards.length * 100) : 0, quizCount: subjectQuizzes.length, quizAvg: avg, summaryCount: summaries.filter((s: any) => s.subject_id === subject.id).length, syllabusRows: subjectSyllabus, materials: subjectMaterials, lessons: subjectLessons };
-  }), [subjects, flashcards, progress, quizzes, summaries]);
+  }), [subjects, flashcards, progress, quizzes, summaries, syllabusRows, materialRows, lessonRows]);
 
   const filteredSubjects = subjectStats.filter((s: any) => {
     const name = `${s.title || ""} ${s.title_ar || ""}`.toLowerCase();
