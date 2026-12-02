@@ -10,9 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   BookOpen, Flame, Clock, BarChart3, CalendarDays, Layers, FileText,
-  StickyNote, Trophy, ArrowUpRight, Search, Sparkles, Target, Play,
-  ClipboardCheck, BookMarked, RotateCcw, GraduationCap, CircleCheck,
-  ChevronRight, Library, Brain, NotebookPen
+  StickyNote, Trophy, ArrowUpRight, Search, Target, Play,
+  ClipboardCheck, RotateCcw, GraduationCap, Library, Brain, NotebookPen
 } from "lucide-react";
 import { format, isToday, differenceInCalendarDays, startOfDay } from "date-fns";
 
@@ -128,8 +127,10 @@ const RevisionHub = () => {
   if (firstDay >= 0) {
     for (let i = firstDay; i < activeDays.length && activeDays[i] === today - (i - firstDay) * 86400000; i++) streak++;
   }
-  const overallCards = flashcards.length;
-  const overallMastered = progress.filter((p: any) => p.status === "known").length;
+  const visibleSubjectIds = new Set(subjects.map((s: any) => s.id));
+  const visibleCardIds = new Set(flashcards.filter((c: any) => visibleSubjectIds.has(c.subject_id)).map((c: any) => c.id));
+  const overallCards = visibleCardIds.size;
+  const overallMastered = progress.filter((p: any) => p.status === "known" && visibleCardIds.has(p.flashcard_id)).length;
   const overallMastery = overallCards ? Math.round(overallMastered / overallCards * 100) : 0;
   const levels = [...new Set(subjects.flatMap((s: any) => Array.isArray(s.levels) && s.levels.length ? s.levels : (s.level && s.level !== "all" ? s.level.split(",").map((x: string) => x.trim()) : [])))].filter(Boolean) as string[];
 
