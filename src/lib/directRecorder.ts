@@ -175,14 +175,33 @@ export class DirectRecorder {
 
   pause() {
     if (this.state !== "recording" || !this.rec) return;
-    try { this.rec.pause(); } catch { return; }
+    try {
+      // Gate the mixed microphone audio as well as pausing MediaRecorder.
+      // This is a second line of defence against audio leaking into the
+      // saved file on browsers that mishandle pause/resume.
+      if (this.ctx && this.bus) this.bus.gain.setValueAtTime(0, this.ctx.currentTime);
+      this.rec.pause();
+      if (this.rec.state !== "paused") {
+        if (this.ctx && this.bus) this.bus.gain.setValueAtTime(1, this.ctx.currentTime);
+        return;
+      }
+    } catch {
+      if (this.ctx && this.bus) {
+        try { this.bus.gain.setValueAtTime(1, this.ctx.currentTime); } catch {}
+      }
+      return;
+    }
     this.accMs += performance.now() - this.resumedAt;
     this.set("paused");
   }
 
   resume() {
     if (this.state !== "paused" || !this.rec) return;
-    try { this.rec.resume(); } catch { return; }
+    try {
+      this.rec.resume();
+      if (this.rec.state !== "recording") return;
+      if (this.ctx && this.bus) this.bus.gain.setValueAtTime(1, this.ctx.currentTime);
+    } catch { return; }
     this.resumedAt = performance.now();
     this.set("recording");
   }
