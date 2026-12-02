@@ -277,20 +277,25 @@ const RevisionRoom = () => {
     setMatGenStep("generating");
     setMatGenError(null);
     try {
-      setMatGenStatus("Getting file access…");
-      const signedUrl = await resolveMatUrl(selMaterial);
       const subjectName = subject?.title || "the subject";
       let contextText = "";
-      const fileExt = (selMaterial.file_url||"").split(".").pop()?.toLowerCase();      const isPdf = selMaterial.material_type==="PDF" || selMaterial.file_type?.includes("pdf") || fileExt==="pdf";
+      const fileExt = (selMaterial.file_url || "").split("?")[0].split(".").pop()?.toLowerCase();
+      const fileType = (selMaterial.file_type || "").toLowerCase();
+      const materialType = (selMaterial.material_type || "").toLowerCase();
+      const isPdf = materialType === "pdf" || fileType.includes("pdf") || fileExt === "pdf";
 
-      if (isPdf) {
+      // Text lessons/materials do not need a storage URL. Read their
+      // Supabase content directly; fetch a signed URL only for uploaded PDFs.
+      if (typeof selMaterial.content === "string" && selMaterial.content.trim()) {
+        contextText = selMaterial.content.trim();
+      } else if (isPdf) {
+        setMatGenStatus("Getting file access…");
+        const signedUrl = await resolveMatUrl(selMaterial);
         setMatGenStatus(`Reading pages ${pageFrom}–${pageTo}…`);
         contextText = await extractPdfText(signedUrl, pageFrom, pageTo);
         if (!contextText.trim()) throw new Error("No readable text found on these pages. The PDF may be scanned/image-based.");
-      } else if (selMaterial.content) {
-        contextText = selMaterial.content;
       } else {
-        throw new Error("This file type cannot be read automatically. Try a text-based PDF or add content manually.");
+        throw new Error("This material has no readable text or supported PDF file. Ask your teacher to add lesson text or upload a text-based PDF.");
       }
 
       setMatGenStatus("Generating with AI…");
