@@ -39,7 +39,7 @@ import { useSupportLive } from "@/hooks/useSupportLive";
 import {
   LifeBuoy, ChevronLeft, Send, Loader2, Paperclip, X, FileText, Shield,
   GraduationCap, Check, CheckCheck, Clock, Trash2, Copy, Reply, Pencil,
-  ChevronDown, AlertCircle, RotateCcw,
+  ChevronDown, AlertCircle, RotateCcw, Search, CheckCircle2,
 } from "lucide-react";
 
 const G      = "#0f2d1f";
@@ -184,6 +184,9 @@ const StudentSupport = () => {
   const myId = user?.id;
 
   const [view, setView] = useState<"list" | "teachers" | "chat">("list");
+  const [ticketFilter, setTicketFilter] = useState<"all" | "open" | "in_progress" | "resolved">("all");
+  const [ticketSearch, setTicketSearch] = useState("");
+  const [showHelpGuides, setShowHelpGuides] = useState(false);
   const [activeTicket, setActiveTicket] = useState<any>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -425,6 +428,16 @@ const StudentSupport = () => {
   const isUnread = (tkt: any) =>
     !!tkt.last_sender_id && tkt.last_sender_id !== myId && tkt.last_message_at &&
     (!tkt.last_read_by_student_at || new Date(tkt.last_read_by_student_at) < new Date(tkt.last_message_at));
+
+  const visibleTickets = tickets.filter((ticket: any) => {
+    const matchesStatus = ticketFilter === "all" || ticket.status === ticketFilter;
+    const needle = ticketSearch.trim().toLowerCase();
+    const matchesSearch = !needle || [ticket.subject, ticket.last_message_preview, ticket.teacher?.full_name]
+      .some(value => String(value || "").toLowerCase().includes(needle));
+    return matchesStatus && matchesSearch;
+  });
+  const unreadCount = tickets.filter((ticket: any) => isUnread(ticket)).length;
+
 
   const nameOf = (p: any) =>
     (language === "ar" && p?.full_name_ar) ? p.full_name_ar : (p?.full_name || t("Teacher", "معلم"));
@@ -980,6 +993,15 @@ const StudentSupport = () => {
       {css}
       <h1 style={{ fontSize: 22, fontWeight: 900, color: G, margin: "0 0 4px" }}>{t("Help & Support", "المساعدة والدعم")}</h1>
       <p style={{ fontSize: 12, color: TL, margin: "0 0 16px" }}>{t("Chat with our team or message a teacher directly", "تحدّث مع فريقنا أو راسل معلماً مباشرة")}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 8, marginBottom: 14 }}>
+        {[
+          { label: t("All chats", "كل المحادثات"), value: tickets.length, key: "all" as const },
+          { label: t("Unread", "غير مقروء"), value: unreadCount, key: "all" as const },
+          { label: t("Open", "مفتوحة"), value: tickets.filter((x: any) => x.status === "open" || x.status === "in_progress").length, key: "open" as const },
+        ].map((item, index) => <button key={index} onClick={() => setTicketFilter(item.key)} style={{ padding: "10px 6px", borderRadius: 12, border: `1px solid ${BORDER}`, background: "#fff", textAlign: "center", cursor: "pointer" }}>
+          <strong style={{ display: "block", color: G, fontSize: 18 }}>{item.value}</strong><span style={{ color: TL, fontSize: 10 }}>{item.label}</span>
+        </button>)}
+      </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 22, opacity: isLoading ? 0.6 : 1, pointerEvents: isLoading ? "none" : "auto" }}>
         <button onClick={openAdminChat} style={{
@@ -1009,17 +1031,27 @@ const StudentSupport = () => {
       </div>
 
       <h3 style={{ fontSize: 12, fontWeight: 800, color: TL, margin: "0 0 8px", letterSpacing: 0.3 }}>{t("YOUR CONVERSATIONS", "محادثاتك")}</h3>
+      <div style={{ display: "flex", gap: 7, overflowX: "auto", marginBottom: 9, paddingBottom: 2 }}>
+        {(["all", "open", "in_progress", "resolved"] as const).map(status => <button key={status} onClick={() => setTicketFilter(status)} style={{
+          flexShrink: 0, borderRadius: 20, padding: "7px 12px", border: `1px solid ${ticketFilter === status ? G : BORDER}`,
+          background: ticketFilter === status ? G : "#fff", color: ticketFilter === status ? "#fff" : TL, fontSize: 11, fontWeight: 800, cursor: "pointer"
+        }}>{status === "all" ? t("All", "الكل") : t(STATUS_CFG[status].label, STATUS_CFG[status].labelAr)}{status === "all" ? ` (${tickets.length})` : ` (${tickets.filter((x: any) => x.status === status).length})`}</button>)}
+      </div>
+      <div style={{ position: "relative", marginBottom: 12 }}>
+        <Search size={16} color={TL} style={{ position: "absolute", left: 12, top: 12 }} />
+        <input value={ticketSearch} onChange={e => setTicketSearch(e.target.value)} placeholder={t("Search conversations…", "ابحث في المحادثات…")} style={{ width: "100%", boxSizing: "border-box", border: `1px solid ${BORDER}`, borderRadius: 12, padding: "10px 12px 10px 36px", background: "#fff", fontSize: 12, outline: "none" }} />
+      </div>
       {isLoading ? (
         <div style={{ textAlign: "center", padding: 40 }}>{spinner(22)}</div>
-      ) : tickets.length === 0 ? (
+      ) : visibleTickets.length === 0 ? (
         <div style={{ textAlign: "center", padding: "36px 20px", background: "#fff", borderRadius: 18, border: `1px dashed ${BORDER}` }}>
           <LifeBuoy size={32} style={{ margin: "0 auto 10px", display: "block", opacity: 0.3, color: G }} />
-          <p style={{ fontSize: 14, color: TL, margin: "0 0 4px" }}>{t("No conversations yet", "لا توجد محادثات بعد")}</p>
-          <p style={{ fontSize: 12, color: "#bbb", margin: 0 }}>{t("Start a chat above", "ابدأ محادثة من الأعلى")}</p>
+          <p style={{ fontSize: 14, color: TL, margin: "0 0 4px" }}>{tickets.length === 0 ? t("No conversations yet", "لا توجد محادثات بعد") : t("No matching conversations", "لا توجد محادثات مطابقة")}</p>
+          <p style={{ fontSize: 12, color: "#bbb", margin: 0 }}>{tickets.length === 0 ? t("Start a chat above", "ابدأ محادثة من الأعلى") : t("Try another search or status filter", "جرّب بحثاً أو حالة أخرى")}</p>
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {tickets.map((tkt: any) => {
+          {visibleTickets.map((tkt: any) => {
             const cfg = STATUS_CFG[tkt.status] || STATUS_CFG.open;
             const unread = isUnread(tkt);
             return (
@@ -1053,6 +1085,25 @@ const StudentSupport = () => {
           })}
         </div>
       )}
+      <div style={{ marginTop: 22, padding: 14, borderRadius: 16, background: "#fff", border: `1px solid ${BORDER}` }}>
+        <button onClick={() => setShowHelpGuides(v => !v)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", border: 0, background: "transparent", padding: 0, cursor: "pointer", color: G, fontWeight: 900, fontSize: 14 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}><LifeBuoy size={17}/>{t("Help guides & frequently asked questions", "أدلة المساعدة والأسئلة الشائعة")}</span>
+          <ChevronDown size={17} style={{ transform: showHelpGuides ? "rotate(180deg)" : "none" }}/>
+        </button>
+        {showHelpGuides && <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+          {[
+            [t("I cannot log in", "لا أستطيع تسجيل الدخول"), t("Check your email/username and password. If the problem continues, contact Admin Support and include a screenshot of the error.", "تحقق من بيانات الدخول. إذا استمرت المشكلة، تواصل مع دعم الإدارة وأرفق صورة للخطأ.")],
+            [t("My lesson or class is missing", "درسي أو حصتي غير ظاهرة"), t("Check your current term and subject first. If it is still missing, message your teacher with the subject and lesson name.", "تحقق من الفصل الدراسي والمادة أولاً، ثم راسل معلمك باسم المادة والدرس.")],
+            [t("My payment is not confirmed", "لم يتم تأكيد الدفع"), t("Send Admin Support your payment date, amount and transaction reference. Never share your password or PIN.", "أرسل تاريخ الدفع والمبلغ ورقم العملية إلى دعم الإدارة. لا تشارك كلمة المرور أو الرقم السري.")],
+            [t("How do I report a technical issue?", "كيف أبلغ عن مشكلة تقنية؟"), t("Describe what you were doing, what happened, your device/browser and attach a screenshot or short recording if possible.", "اشرح ما كنت تفعله وما حدث ونوع جهازك والمتصفح، وأرفق صورة أو تسجيلاً قصيراً إن أمكن.")],
+            [t("How do I get academic help?", "كيف أحصل على مساعدة دراسية؟"), t("Use Message a Teacher for lesson questions, assignments, attendance and recitation feedback.", "استخدم مراسلة المعلم للأسئلة والواجبات والحضور وملاحظات التلاوة.")],
+          ].map(([question, answer], index) => <details key={index} style={{ padding: "10px 11px", borderRadius: 10, background: CREAM }}>
+            <summary style={{ cursor: "pointer", color: G, fontSize: 12, fontWeight: 800 }}>{question}</summary>
+            <p style={{ margin: "8px 0 0", color: "#59665f", fontSize: 11, lineHeight: 1.6 }}>{answer}</p>
+          </details>)}
+          <p style={{ margin: "3px 0 0", fontSize: 10, color: TL }}>{t("For your safety, never send your password, PIN or one-time verification code in a support chat.", "لسلامتك، لا ترسل كلمة المرور أو الرقم السري أو رمز التحقق في محادثة الدعم.")}</p>
+        </div>}
+      </div>
     </div>
   );
 };
