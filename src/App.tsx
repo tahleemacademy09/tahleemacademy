@@ -220,11 +220,11 @@ const AppMain = () => (
           <Sonner />
           <ForceUpdateGate>
           <BrowserRouter>
-      <AppStateRestorer />
       <PageViewTracker />
       <RoutePreloader />
             <RecordingPlayerProvider>
             <LiveClassProvider>
+      <AppStateRestorer />
             <ErrorBoundary>
               <AppNotifications />
               <ClassRingListener />
