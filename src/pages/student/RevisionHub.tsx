@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   BookOpen, Flame, Clock, BarChart3, CalendarDays, Layers, FileText,
   StickyNote, Trophy, ArrowUpRight, Search, Target, Play,
-  ClipboardCheck, RotateCcw, GraduationCap, Library, Brain, NotebookPen
+  ClipboardCheck, RotateCcw, GraduationCap, Library, Brain, NotebookPen, BookMarked
 } from "lucide-react";
 import { format, isToday, differenceInCalendarDays, startOfDay } from "date-fns";
 
