@@ -3779,7 +3779,7 @@ export const InClassQuranReader=({onClose}:any)=>{
   const[page,setPage]=useState(()=>{try{const s=localStorage.getItem(QURAN_PAGE_KEY);return s?Math.max(1,Math.min(604,parseInt(s)||1)):1;}catch{return 1;}});
   const[pageInput,setPageInput]=useState("");
   const[pageInputOpen,setPageInputOpen]=useState(false);
-  const fullscreen=false as boolean; // the in-panel fullscreen toggle was removed
+  const[fullscreen,setFullscreen]=useState(false);
   /* mushaf text (page-based) */
   const[mushafAyahs,setMushafAyahs]=useState<any[]>([]);
   const[mushafLoading,setMushafLoading]=useState(false);
@@ -4121,18 +4121,26 @@ export const InClassQuranReader=({onClose}:any)=>{
         {listenMode?<Pause size={15}/>:<Play size={15}/>}
         {listenMode?"Listen":"Play"}
       </button>
-      <button onClick={()=>{setPageInput(String(page));setPageInputOpen(true);}} aria-label="Go to page" title="Go to page"
-        style={{width:34,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
-        <Search size={21}/>
-      </button>
       <button onClick={()=>setShowToolbarMenu(v=>!v)} aria-label="More Quran controls" aria-expanded={showToolbarMenu}
         style={{width:30,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
         <MoreVertical size={22}/>
+      </button>
+      <button onClick={onClose} aria-label="Close Quran" title="Close Quran"
+        style={{width:34,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <X size={23}/>
       </button>
       {showToolbarMenu&&(
         <>
           <div style={{position:"fixed",inset:0,zIndex:24}} onClick={()=>setShowToolbarMenu(false)}/>
           <div style={{position:"absolute",right:8,top:"calc(100% - 2px)",zIndex:25,width:220,padding:10,borderRadius:12,background:"#fff",color:"#1a3d24",boxShadow:"0 8px 28px rgba(0,0,0,.25)",display:"flex",flexDirection:"column",gap:9}}>
+            <button onClick={()=>{setPageInput(String(page));setPageInputOpen(true);setShowToolbarMenu(false);}}
+              style={{width:"100%",padding:"9px 10px",border:"1px solid #d8e3da",borderRadius:8,background:"#f7faf7",color:"#1a3d24",textAlign:"left",fontSize:12,fontWeight:700}}>
+              Go to page
+            </button>
+            <button onClick={()=>{setFullscreen(v=>!v);setShowToolbarMenu(false);}}
+              style={{width:"100%",padding:"9px 10px",border:"1px solid #d8e3da",borderRadius:8,background:"#f7faf7",color:"#1a3d24",textAlign:"left",fontSize:12,fontWeight:700}}>
+              {fullscreen?"Exit full screen":"Full screen"}
+            </button>
             <label style={{fontSize:11,fontWeight:800,color:"#64756a"}}>QURAN VIEW</label>
             <select value={mode} onChange={e=>{setMode(e.target.value as QuranMode);setShowToolbarMenu(false);}}
               style={{width:"100%",height:36,border:"1px solid #d8e3da",borderRadius:8,padding:"0 8px",background:"#fff",color:"#1a3d24",fontSize:12,fontWeight:700}}>
