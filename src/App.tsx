@@ -35,6 +35,10 @@ import ClassRingListener from "@/components/ClassRingListener";
 import { useAppStateRestore } from "@/hooks/useAppStateRestore";
 import { usePageViewTracking } from "@/hooks/usePageViewTracking";
 import { setNavigateRef } from "@/lib/nativeApp";
+import { App as CapApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
+import { useLocation } from "react-router-dom";
+import { useLiveClass } from "@/contexts/LiveClassContext";
 
 // ── Public pages ───────────────────────────────────────────────────────────
 const loadIndex = () => import("./pages/Index");
@@ -474,10 +478,49 @@ function AppStateRestorer() {
   // Give nativeApp.ts a way to navigate through the SPA router instead of
   // doing a hard window.location.assign() for deep links / notification taps.
   const navigate = useNavigate();
+  const location = useLocation();
+  const { inCall, hasConnected } = useLiveClass();
+
   useEffect(() => {
     setNavigateRef((path: string) => navigate(path));
     return () => setNavigateRef(null);
   }, [navigate]);
+
+  // Central Android system-back handling for normal app navigation.
+  // The live-class overlay keeps ownership during a connected call.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let active = true;
+    let handle: { remove: () => Promise<void> } | null = null;
+
+    CapApp.addListener("backButton", () => {
+      if (!active || (inCall && hasConnected)) return;
+
+      // React Router maintains an index for entries created by the SPA.
+      // Use it rather than blindly exiting the Android activity.
+      const historyIndex = Number(window.history.state?.idx ?? 0);
+      if (historyIndex > 0) {
+        navigate(-1);
+        return;
+      }
+
+      // No previous in-app entry: return to the correct role home.
+      const path = location.pathname;
+      const home = path.startsWith("/admin") ? "/admin"
+        : path.startsWith("/teacher") ? "/teacher"
+        : path.startsWith("/student") ? "/student"
+        : "/";
+      if (path !== home) navigate(home, { replace: true });
+    }).then(h => {
+      if (active) handle = h;
+      else h.remove();
+    });
+
+    return () => {
+      active = false;
+      handle?.remove();
+    };
+  }, [navigate, location.pathname, inCall, hasConnected]);
 
   return null;
 }
