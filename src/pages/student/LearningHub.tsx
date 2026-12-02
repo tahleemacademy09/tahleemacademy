@@ -32,7 +32,8 @@ import SubjectAnnouncements from "@/components/classroom/SubjectAnnouncements";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import { useLiveClass } from "@/contexts/LiveClassContext";
 import { usePrivateStudent } from "@/hooks/usePrivateStudent";
-import { useViewingTermId, useStaffTermId } from "@/hooks/useCurrentTermId";
+import { useViewingTermId, useStaffTermId, useCurrentTermId } from "@/hooks/useCurrentTermId";
+import TermSwitcher from "@/components/settings/TermSwitcher";
 
 const G    = "#0f2d1f";
 const GM   = "#1a4731";
@@ -136,6 +137,17 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
   const { t, language }            = useLanguage();
   const { user, profile, hasRole } = useAuth();
   const viewingTermId = useViewingTermId(profile);
+  const currentTermId = useCurrentTermId();
+  const viewingPastTerm = !!(viewingTermId && currentTermId && viewingTermId !== currentTermId);
+  const { data: viewingTerm } = useQuery({
+    queryKey: ["learning-hub-viewing-term", viewingTermId],
+    enabled: !!viewingTermId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("academic_terms").select("name, name_ar, is_current").eq("id", viewingTermId!).maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
   const navigate                   = useNavigate();
   const qc                         = useQueryClient();
   const isPrivileged               = hasRole("admin") || hasRole("teacher");
@@ -269,6 +281,21 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
   };
 
   const [togglingSubjectId, setTogglingSubjectId] = useState<string | null>(null);
+  const saveSubjectSelections = async (changes: { subjectId: string; active: boolean }[]) => {
+    if (!user?.id || !changes.length) return;
+    setTogglingSubjectId("saving");
+    try {
+      for (const change of changes) {
+        const { error } = await supabase.rpc("set_subject_enrollment" as any, { p_subject_id: change.subjectId, p_active: change.active });
+        if (error) throw error;
+      }
+      await qc.invalidateQueries({ queryKey: ["subject-enrollments", user.id] });
+      toast({ title: language === "ar" ? "تم حفظ تسجيل المواد" : "Subject registration saved" });
+      setShowEnrollSettings(false);
+    } catch (e: any) {
+      toast({ title: language === "ar" ? "فشل حفظ التسجيل" : "Could not save registration", description: e.message, variant: "destructive" });
+    } finally { setTogglingSubjectId(null); }
+  };
   const toggleSubjectEnrollment = async (subjectId: string, makeActive: boolean) => {
     setTogglingSubjectId(subjectId);
     try {
@@ -997,6 +1024,16 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
         .sc       { transition: box-shadow .2s, transform .2s; }
       `}</style>
 
+      {viewingPastTerm && (
+        <div role="status" style={{ margin:"12px 14px 0", padding:"11px 13px", borderRadius:12, background:"#fff7ed", border:"1px solid #fed7aa", color:"#9a3412", display:"flex", alignItems:"center", gap:10 }}>
+          <Calendar style={{ width:17, height:17, flexShrink:0 }} />
+          <div style={{ flex:1, fontSize:12, lineHeight:1.45 }}>
+            <strong>{t("You are viewing a previous term", "أنت تشاهد فصلاً دراسياً سابقاً")}</strong>
+            <div>{t("Current term:", "الفصل الحالي:")} {language === "ar" ? viewingTerm?.name_ar || viewingTerm?.name : viewingTerm?.name}. {t("Go to Settings to switch back to the current term.", "انتقل إلى الإعدادات للعودة إلى الفصل الحالي.")}</div>
+          </div>
+          <button onClick={() => navigate("/student/profile")} style={{ border:0, borderRadius:9, padding:"8px 10px", background:"#9a3412", color:"#fff", fontWeight:800, fontSize:11, whiteSpace:"nowrap" }}>{t("Settings", "الإعدادات")}</button>
+        </div>
+      )}
       <div style={{ background:`linear-gradient(135deg,${G} 0%,${GM} 100%)`, padding:"20px 18px 22px" }}>
         <div style={{ display:"flex", alignItems:"flex-start", justifyContent:"space-between" }}>
           <div>
@@ -1218,7 +1255,7 @@ function LevelLockedCard({ studentLevel, requiredLevel }: { studentLevel: string
 // to the grid/list toggle (and from any "manage in Settings" prompt).
 // ─────────────────────────────────────────────────────────────────────────────
 function EnrollmentSettingsModal({
-  open, onClose, courses, subjectsByCourse, getEnrollment, onToggleEnrollment, togglingSubjectId, language, t,
+  open, onClose, courses, subjectsByCourse, getEnrollment, onToggleEnrollment, onSaveSelections, togglingSubjectId, language, t,
 }: {
   open: boolean;
   onClose: () => void;
@@ -1251,7 +1288,7 @@ function EnrollmentSettingsModal({
             <X style={{ width:18, height:18 }} />
           </button>
         </div>
-        <p style={{ fontSize:12, color:"#9ca3af", margin:"0 0 16px", lineHeight:1.5 }}>
+        <div style={{ margin:"10px 0 16px" }}><TermSwitcher /></div>\n        <p style={{ fontSize:12, color:"#9ca3af", margin:"0 0 16px", lineHeight:1.5 }}>
           {t(
             "Choose which optional subjects you're enrolled in. Compulsory subjects for your level can't be turned off.",
             "اختر المواد الاختيارية التي ترغب بالتسجيل فيها. لا يمكن إلغاء المواد الإلزامية لمستواك."
@@ -1298,26 +1335,12 @@ function EnrollmentSettingsModal({
                           {isOptional ? t("Optional", "اختياري") : t("Compulsory", "إلزامي")}
                         </span>
                       </div>
-                      {isOptional ? (
-                        <button
-                          disabled={toggling}
-                          onClick={() => onToggleEnrollment(sub.id, !isActive)}
-                          style={{
-                            flexShrink:0, padding:"6px 12px", borderRadius:8, fontSize:11, fontWeight:700,
-                            cursor: toggling ? "not-allowed" : "pointer", background:"#fff",
-                            color: isActive ? "#B91C1C" : "#15803D",
-                            border: `1.5px solid ${isActive ? "#FCA5A5" : "#86EFAC"}`,
-                            opacity: toggling ? 0.6 : 1,
-                            display:"inline-flex", alignItems:"center", gap:4,
-                          }}
-                        >
-                          {isActive
-                            ? (<><XCircle style={{ width:12, height:12 }} />{t("Disenroll", "إلغاء التسجيل")}</>)
-                            : (<><RotateCcw style={{ width:12, height:12 }} />{t("Enroll", "تسجيل")}</>)}
-                        </button>
-                      ) : (
-                        <Lock style={{ width:13, height:13, color:"#d1d5db", flexShrink:0 }} />
-                      )}
+                      <label style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0, fontSize:11, fontWeight:700, color:isOptional ? "#15803D" : "#B91C1C" }}>
+                        <input type="checkbox" checked={isOptional ? isActive : true} disabled={!isOptional || togglingSubjectId === "saving"}
+                          onChange={e => setDraft(prev => ({ ...prev, [sub.id]: e.target.checked }))}
+                          style={{ width:19, height:19, accentColor:"#0f5132" }} />
+                        {isOptional ? t("Optional", "اختياري") : t("Compulsory", "إلزامي")}
+                      </label>
                     </div>
                   );
                 })}
