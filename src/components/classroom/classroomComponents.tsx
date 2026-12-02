@@ -35,7 +35,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import {
   Mic, MicOff, Video, VideoOff, Phone, Hand,
-  PenTool, MessageCircle, MoreVertical, BookOpen,
+  PenTool, MessageCircle, MoreVertical, BookOpen, Menu, Search,
   Circle, Loader2, X, Smile, Play, Pause,
   Volume2, ChevronDown, ChevronLeft, ChevronRight, Users, Eye,
   LayoutGrid, AlignJustify, Columns, Rows, Maximize2, Minimize2,
@@ -3838,6 +3838,7 @@ export const InClassQuranReader=({onClose}:any)=>{
   const[expandedTafseer,setExpandedTafseer]=useState<Record<string,string>>({});
   const[loadingTafseer,setLoadingTafseer]=useState<Record<string,boolean>>({});
   const[showPicker,setShowPicker]=useState(false);
+  const[showToolbarMenu,setShowToolbarMenu]=useState(false);
   const[showReciters,setShowReciters]=useState(false);
   const[pickedVerse,setPickedVerse]=useState<string|null>(null); // verse tapped on the Mushaf (faint highlight)
   useEffect(()=>{setPickedVerse(null);},[page]);
@@ -4100,60 +4101,54 @@ export const InClassQuranReader=({onClose}:any)=>{
     {key:"tafseer" as QuranMode,icon:"📚",label:"Tafseer"},
   ];
 
-  /* ── ONE compact top bar: mode dropdown · prev/page/next · Surah · Read/Listen · Reciter · close ── */
+  /* ── Quran reader header — matches the main Al-Qur'an page layout ── */
   const TopBar=()=>chromeHidden?null:(
-    <div style={{display:"flex",alignItems:"center",gap:4,padding:"5px 6px",background:"linear-gradient(135deg,#1a3d24,#276749)",flexShrink:0,overflowX:"auto",scrollbarWidth:"none" as any,WebkitOverflowScrolling:"touch" as any}}>
-      {/* Mode dropdown */}
-      <select value={mode} onChange={e=>setMode(e.target.value as QuranMode)} aria-label="Mode"
-        style={{flexShrink:0,height:28,borderRadius:6,border:"1px solid rgba(255,255,255,.35)",background:"rgba(0,0,0,.28)",color:"#fff",fontSize:11,fontWeight:700,padding:"0 4px",outline:"none",cursor:"pointer"}}>
-        {MODES.map(m=><option key={m.key} value={m.key} style={{color:"#1a3d24",background:"#fff"}}>{m.icon} {m.label}</option>)}
-      </select>
-      {mode!=="tafseer"&&<>
-        <button onClick={()=>changePage(-1)} disabled={page<=1} aria-label="Previous page"
-          style={{flexShrink:0,width:24,height:28,borderRadius:6,border:"none",background:"rgba(255,255,255,.15)",color:"#fff",cursor:page<=1?"not-allowed":"pointer",fontSize:14,fontWeight:700,opacity:page<=1?0.35:1}}>←</button>
-        {pageInputOpen?(
-          <div style={{display:"flex",alignItems:"center",gap:3,flexShrink:0}}>
-            <input autoFocus type="number" min={1} max={604} value={pageInput}
-              onChange={e=>setPageInput(e.target.value)}
-              onKeyDown={e=>{if(e.key==="Enter")commitPageInput();if(e.key==="Escape"){setPageInputOpen(false);setPageInput("");}}}
-              onBlur={commitPageInput}
-              style={{width:46,height:26,textAlign:"center",padding:"0 4px",border:"2px solid #c9a84c",borderRadius:6,fontSize:12,fontWeight:700,color:"#1a3d24",outline:"none"}}
-              placeholder={String(page)}/>
-          </div>
-        ):(
-          <button onClick={()=>{setPageInput(String(page));setPageInputOpen(true);}} title="Tap to jump"
-            style={{flexShrink:0,background:"none",border:"none",cursor:"pointer",padding:"0 2px",whiteSpace:"nowrap"}}>
-            <span style={{fontSize:12,fontWeight:800,color:"#fff"}}>P{page}</span>
-            <span style={{fontSize:9,color:"#e6c978"}}>/604</span>
-          </button>
-        )}
-        <button onClick={()=>changePage(1)} disabled={page>=604} aria-label="Next page"
-          style={{flexShrink:0,width:24,height:28,borderRadius:6,border:"none",background:"rgba(255,255,255,.15)",color:"#fff",cursor:page>=604?"not-allowed":"pointer",fontSize:14,fontWeight:700,opacity:page>=604?0.35:1}}>→</button>
-      </>}
-      {/* Surah picker */}
-      <button onClick={()=>setShowPicker(true)}
-        aria-label="Surah" title="Surah" style={{flexShrink:0,height:28,padding:"0 9px",borderRadius:6,border:"1px solid rgba(230,201,120,.7)",background:"rgba(255,251,240,.95)",color:"#8a5a12",cursor:"pointer",fontSize:13,fontWeight:700,whiteSpace:"nowrap"}}>
-        ☰
+    <div style={{position:"relative",display:"flex",alignItems:"center",gap:8,padding:"10px 12px",background:"linear-gradient(135deg,#0b2f22,#064e3b)",color:"#fff",flexShrink:0,minHeight:72}}>
+      <button onClick={()=>setShowPicker(true)} aria-label="Choose surah" title="Choose surah"
+        style={{width:38,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <Menu size={24}/>
       </button>
-      {/* Reading / Listening */}
-      <div style={{flexShrink:0,display:"flex",gap:2,background:"rgba(0,0,0,.28)",borderRadius:6,padding:2}}>
-        {([[false,"📖","Read"],[true,"🎧","Listen"]] as [boolean,string,string][]).map(([v,ic,lb])=>(
-          <button key={lb} onClick={()=>setListenMode(v)} title={lb} aria-label={lb}
-            style={{height:24,padding:"0 7px",borderRadius:4,border:"none",cursor:"pointer",fontSize:12,fontWeight:800,whiteSpace:"nowrap",
-              background:listenMode===v?"rgba(255,255,255,.9)":"transparent",color:listenMode===v?"#1a3d24":"#fff"}}>{ic}</button>
-        ))}
+      <div style={{flex:1,minWidth:0}}>
+        <div style={{fontSize:15,fontWeight:800,lineHeight:1.3,whiteSpace:"nowrap"}}>Al-Qur'an Al-Kareem</div>
+        <div style={{fontSize:11,opacity:.82,display:"flex",alignItems:"center",gap:5,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+          <span>{surahNum}. {SURAHS_LIST[surahNum-1]?.name||"Al-Fatihah"}</span>
+          <span style={{fontFamily:"'Amiri',serif"}}>{SURAHS_LIST[surahNum-1]?.ar||"الفاتحة"}</span>
+          {mode!=="tafseer"&&<span style={{opacity:.7}}>· Page {page}/604</span>}
+        </div>
       </div>
-      {/* Reciter dropdown — only in listening mode */}
-      {listenMode&&<button onClick={()=>setShowReciters(true)}
-        style={{flexShrink:0,height:28,padding:"0 8px",borderRadius:6,border:"1px solid rgba(230,201,120,.7)",background:"rgba(255,251,240,.95)",color:"#8a5a12",cursor:"pointer",fontSize:11,fontWeight:700,whiteSpace:"nowrap",maxWidth:78,overflow:"hidden",textOverflow:"ellipsis"}}>
-        🎙 {RECITERS.find(r=>r.id===reciter)?.ar||"Reciter"} ▾
-      </button>}
-      <div style={{flex:1,minWidth:2}}/>
-      {/* Close */}
-      <button onClick={onClose} aria-label="Close"
-        style={{background:"rgba(255,255,255,.15)",border:"none",color:"#fff",borderRadius:6,width:28,height:28,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-        <X style={{width:13,height:13}}/>
+      <button onClick={()=>setListenMode(v=>!v)} aria-label={listenMode?"Switch to reading mode":"Enable listening mode"}
+        style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,minHeight:38,padding:"0 12px",borderRadius:999,border:"1px solid rgba(255,255,255,.48)",background:listenMode?"#fff":"rgba(255,255,255,.14)",color:listenMode?"#064e3b":"#fff",fontSize:12,fontWeight:800,whiteSpace:"nowrap",cursor:"pointer",flexShrink:0}}>
+        {listenMode?<Pause size={15}/>:<Play size={15}/>}
+        {listenMode?"Listen":"Play"}
       </button>
+      <button onClick={()=>{setPageInput(String(page));setPageInputOpen(true);}} aria-label="Go to page" title="Go to page"
+        style={{width:34,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <Search size={21}/>
+      </button>
+      <button onClick={()=>setShowToolbarMenu(v=>!v)} aria-label="More Quran controls" aria-expanded={showToolbarMenu}
+        style={{width:30,height:38,flexShrink:0,border:"none",borderRadius:8,background:"transparent",color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+        <MoreVertical size={22}/>
+      </button>
+      {showToolbarMenu&&(
+        <>
+          <div style={{position:"fixed",inset:0,zIndex:24}} onClick={()=>setShowToolbarMenu(false)}/>
+          <div style={{position:"absolute",right:8,top:"calc(100% - 2px)",zIndex:25,width:220,padding:10,borderRadius:12,background:"#fff",color:"#1a3d24",boxShadow:"0 8px 28px rgba(0,0,0,.25)",display:"flex",flexDirection:"column",gap:9}}>
+            <label style={{fontSize:11,fontWeight:800,color:"#64756a"}}>QURAN VIEW</label>
+            <select value={mode} onChange={e=>{setMode(e.target.value as QuranMode);setShowToolbarMenu(false);}}
+              style={{width:"100%",height:36,border:"1px solid #d8e3da",borderRadius:8,padding:"0 8px",background:"#fff",color:"#1a3d24",fontSize:12,fontWeight:700}}>
+              {MODES.map(m=><option key={m.key} value={m.key}>{m.icon} {m.label}</option>)}
+            </select>
+            {listenMode&&<button onClick={()=>{setShowToolbarMenu(false);setShowReciters(true);}}
+              style={{width:"100%",padding:"9px 10px",border:"1px solid #d8e3da",borderRadius:8,background:"#f7faf7",color:"#1a3d24",textAlign:"left",fontSize:12,fontWeight:700}}>
+              🎙 Choose reciter · {RECITERS.find(r=>r.id===reciter)?.name||"Alafasy"}
+            </button>}
+            <button onClick={()=>{setShowToolbarMenu(false);onClose();}}
+              style={{width:"100%",padding:"9px 10px",border:"none",borderRadius:8,background:"#f5eeee",color:"#9b2929",textAlign:"left",fontSize:12,fontWeight:700}}>
+              Close Quran
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 
