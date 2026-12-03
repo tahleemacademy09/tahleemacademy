@@ -195,7 +195,7 @@ const CreateChannelDialog = ({ open, onOpenChange, mode: initialMode, onCreated 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
+      <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-lg flex-col overflow-hidden rounded-[28px] border border-border/70 bg-background p-0 shadow-2xl sm:h-auto sm:max-h-[min(88dvh,820px)] sm:w-full sm:p-6">
         {mode === "menu" ? (
           <>
             <DialogHeader>
@@ -287,11 +287,17 @@ const CreateChannelDialog = ({ open, onOpenChange, mode: initialMode, onCreated 
         ) : (
           // Group creation form
           <>
-            <DialogHeader>
-              <DialogTitle dir="auto">{t("Create Group Chat", "إنشاء مجموعة")}</DialogTitle>
+            <DialogHeader className="shrink-0 border-b border-border/70 bg-background px-5 pb-4 pt-5 sm:border-0 sm:px-0 sm:pb-2 sm:pt-0">
+              <div className="mb-1 flex items-center justify-between">
+                <div className="min-w-0">
+                  <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-primary/70">AL-MAJLIS</p>
+                  <DialogTitle dir="auto" className="font-display text-xl font-semibold tracking-tight sm:text-2xl">{t("Create Group Chat", "إنشاء مجموعة")}</DialogTitle>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("Bring learners together in one study space", "اجمع المتعلمين في مساحة دراسة واحدة")}</p>
+                </div>
+              </div>
             </DialogHeader>
-            <ScrollArea className="flex-1 max-h-[60vh]">
-              <div className="space-y-4 px-1">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y px-5 py-4 [scrollbar-width:thin] sm:px-1">
+              <div className="space-y-5 px-0.5">
                 <div>
                   <Label dir="auto">{t("Group Name", "اسم المجموعة")} *</Label>
                   <Input value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g., Tajweed Study Group" />
@@ -311,9 +317,9 @@ const CreateChannelDialog = ({ open, onOpenChange, mode: initialMode, onCreated 
 
                 {/* Member picker */}
                 <div>
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="mb-2 flex items-center justify-between">
                     <Label dir="auto">{t("Add Members", "إضافة أعضاء")}</Label>
-                    <Badge variant="secondary" className="text-xs">
+                    <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
                       {selectedMembers.length} {t("selected", "محدد")}
                     </Badge>
                   </div>
@@ -358,15 +364,15 @@ const CreateChannelDialog = ({ open, onOpenChange, mode: initialMode, onCreated 
                       : t("Select All", "تحديد الكل")}
                   </button>
 
-                  <div className="max-h-48 overflow-y-auto space-y-1 border rounded-lg p-1">
+                  <div className="max-h-56 overflow-y-auto overscroll-contain touch-pan-y space-y-1.5 rounded-2xl border border-border/70 bg-muted/20 p-2">
                     {loading ? (
                       <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin" /></div>
                     ) : filteredUsers.map(u => (
                       <button
                         key={u.user_id}
                         onClick={() => toggleMember(u.user_id)}
-                        className={`w-full flex items-center gap-3 px-2 py-2 rounded-md hover:bg-accent/50 transition-colors ${
-                          selectedMembers.includes(u.user_id) ? "bg-accent/30" : ""
+                        className={`w-full flex items-center gap-3 rounded-xl px-3 py-3 text-start transition-colors ${
+                          selectedMembers.includes(u.user_id) ? "bg-primary/10 ring-1 ring-primary/20" : "hover:bg-accent/60"
                         }`}
                       >
                         <Checkbox checked={selectedMembers.includes(u.user_id)} />
@@ -385,16 +391,18 @@ const CreateChannelDialog = ({ open, onOpenChange, mode: initialMode, onCreated 
                   </div>
                 </div>
               </div>
-            </ScrollArea>
+            </div>
+            <div className="shrink-0 border-t border-border/70 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-0 sm:pb-0 sm:pt-2">
             <Button
               onClick={createGroup}
               disabled={!groupName.trim() || creating}
-              className="w-full mt-3 text-white"
+              className="h-12 w-full rounded-2xl text-sm font-semibold text-white shadow-md transition-transform active:scale-[0.99]"
               style={{ backgroundColor: "#064E3B" }}
             >
               {creating ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Users className="h-4 w-4 mr-2" />}
               {t("Create Group", "إنشاء المجموعة")}
             </Button>
+            </div>
           </>
         )}
       </DialogContent>
