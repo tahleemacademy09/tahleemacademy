@@ -1086,7 +1086,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
           );
         })()}
 
-        <main className={cn("flex-1 overflow-auto", role === "student" && "pb-24 md:pb-0")}>
+        <main className={cn("flex-1 overflow-auto", "pb-24 md:pb-0")}>
           {/* ── Payment lock screen for gated routes ── */}
           {isPaymentLocked && PAYMENT_GATED_ROUTES.has(location.pathname) ? (
             <PaymentLockScreen />
@@ -1094,28 +1094,33 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
             <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
           )}
         </main>
-        {role === "student" && (
-          <nav aria-label="Student quick navigation" className="student-bottom-nav">
-            {[
-              { to: "/student", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/student" },
-              { to: "/student/courses", label: "Learning", icon: BookOpenCheck, match: (p: string) => p.startsWith("/student/courses") || p.startsWith("/student/assignments") },
-              { to: "/student/timetable", label: "Jadwal", icon: Calendar, match: (p: string) => p.startsWith("/student/timetable") },
-              { to: "/student/live-now", label: "Live Now", icon: Video, match: (p: string) => p.startsWith("/student/live-now") },
-              { to: "/student/majlis", label: "Messages", icon: MessageCircle, match: (p: string) => p.startsWith("/student/majlis") || p.startsWith("/student/support") },
-              { to: "/student/profile", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/student/profile") },
-            ].map(item => {
-              const active = item.match(location.pathname);
-              return (
-                <Link key={item.label} to={item.to} aria-current={active ? "page" : undefined}
-                  className={cn("student-bottom-nav-item", active && "is-active")}>
-                  <span className="student-bottom-nav-icon"><item.icon size={20} strokeWidth={active ? 2.5 : 1.9} /></span>
-                  <span>{item.label}</span>
-                  {item.label === "Messages" && supportBadge > 0 && <span className="student-bottom-nav-badge">{supportBadge > 9 ? "9+" : supportBadge}</span>}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
+        <nav aria-label={role === "student" ? "Student quick navigation" : "Admin quick navigation"} className="student-bottom-nav">
+          {(role === "student" ? [
+            { to: "/student", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/student" },
+            { to: "/student/courses", label: "Learning", icon: BookOpenCheck, match: (p: string) => p.startsWith("/student/courses") || p.startsWith("/student/assignments") },
+            { to: "/student/timetable", label: "Jadwal", icon: Calendar, match: (p: string) => p.startsWith("/student/timetable") },
+            { to: "/student/live-now", label: "Live Now", icon: Video, match: (p: string) => p.startsWith("/student/live-now") },
+            { to: "/student/majlis", label: "Messages", icon: MessageCircle, match: (p: string) => p.startsWith("/student/majlis") || p.startsWith("/student/support") },
+            { to: "/student/profile", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/student/profile") },
+          ] : [
+            { to: "/admin", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/admin" },
+            { to: "/admin/students", label: "Students", icon: Users, match: (p: string) => p.startsWith("/admin/students") },
+            { to: "/admin/classes", label: "Classes", icon: Video, match: (p: string) => p.startsWith("/admin/classes") },
+            { to: "/admin/majlis-moderation", label: "Majlis", icon: MessageCircle, match: (p: string) => p.startsWith("/admin/majlis-moderation") },
+            { to: "/admin/notifications", label: "Alerts", icon: Bell, match: (p: string) => p.startsWith("/admin/notifications") },
+            { to: "/admin/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/admin/settings") },
+          ]).map(item => {
+            const active = item.match(location.pathname);
+            return (
+              <Link key={item.label} to={item.to} aria-current={active ? "page" : undefined}
+                className={cn("student-bottom-nav-item", active && "is-active")}>
+                <span className="student-bottom-nav-icon"><item.icon size={20} strokeWidth={active ? 2.5 : 1.9} /></span>
+                <span>{item.label}</span>
+                {item.label === "Messages" && supportBadge > 0 && <span className="student-bottom-nav-badge">{supportBadge > 9 ? "9+" : supportBadge}</span>}
+              </Link>
+            );
+          })}
+        </nav>
         <style>{`
           .student-bottom-nav { display:none; }
           @media (max-width:767px) {
