@@ -200,7 +200,7 @@ const ClassClock=({durationRef}:{durationRef:{current:number}})=>{
 const USE_H264_ON_MOBILE=true;
 
 const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewProps)=>{
-  const{user,hasRole}=useAuth();const{t}=useLanguage();const isMobile=useIsMobile();const isPrivileged=hasRole("admin")||hasRole("teacher");const isAdmin=hasRole("admin");
+  const{user,hasRole}=useAuth();const{t}=useLanguage();const isMobile=useIsMobile();const isPrivileged=hasRole("admin")||hasRole("teacher");const isAdmin=hasRole("admin")&&!subject?.adminTeacherMode;
   const{setHasConnected,leaveSessionFnRef,minimized,setMinimized}=useLiveClass();
   const[phase,setPhase]=useState<"lobby"|"live"|"ended"|"waiting">("lobby");
   const[waitingMessage,setWaitingMessage]=useState<string|null>(null);
