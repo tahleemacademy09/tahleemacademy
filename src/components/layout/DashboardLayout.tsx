@@ -242,24 +242,24 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const studentNav: NavItem[] = [
     { type:"link", to:"/student", icon:LayoutDashboard, label:t("Dashboard","الصفحة الرئيسية") },
 
-    { type:"group", key:"quran", icon:BookText, label:t("Qur'an & Daily Worship","القرآن والعبادات"), children:[
+    { type:"group", key:"quran", icon:BookText, label:t("Qur'an","القرآن والعبادات"), children:[
       { to:"/student/quran", icon:BookText, label:t("Al-Qur'an","القرآن الكريم") },
       { to:"/student/adhkaar", icon:Sparkles, label:t("Adhkaar","الأذكار") },
     ]},
 
-    { type:"group", key:"learning", icon:BookOpenCheck, label:t("Learning & Classes","التعلم والحصص"), children:[
+    { type:"group", key:"learning", icon:BookOpenCheck, label:t("Learning","التعلم والحصص"), children:[
       { to:"/student/courses", icon:BookOpenCheck, label:t("My Courses & Lessons","دوراتي ودروسي") },
       ...(isTimetableModuleEnabled ? [{ to:"/student/timetable", icon:Calendar, label:t("Class Timetable","الجدول الدراسي") }] : []),
       { to:"/student/live-now", icon:Video, label:t("Live Now","مباشر الآن") },
       { to:"/student/assignments", icon:ClipboardList, label:t("Assignments","الواجبات") },
     ]},
 
-    { type:"group", key:"revision", icon:BookMarked, label:t("Qur'an Revision & Hifdh","المراجعة والحفظ"), children:[
+    { type:"group", key:"revision", icon:BookMarked, label:t("Revision","المراجعة والحفظ"), children:[
       { to:"/student/revision", icon:RefreshCw, label:t("Al-Murāja'ah","المراجعة") },
       { to:"/student/hifdh-program", icon:BookMarked, label:t("Hifdh Programme","برنامج الحفظ"), badge:revisionBadge },
     ]},
 
-    { type:"group", key:"exams", icon:ClipboardList, label:t("Exams & Academic Progress","الاختبارات والتقدم الدراسي"), children:[
+    { type:"group", key:"exams", icon:ClipboardList, label:t("Exams","الاختبارات والتقدم الدراسي"), children:[
       ...(isExamsModuleEnabled ? [{ to:"/student/exams", icon:ClipboardList, label:t("My Exams","اختباراتي") }] : []),
       { to:"/student/oral-exams", icon:Mic, label:t("Oral Exams","الاختبارات الشفوية") },
       ...(subjectRegistrationOpen ? [{ to:"/student/exams/register", icon:UserPlus, label:t("Register for Exams","التسجيل للاختبارات") }] : []),
@@ -267,12 +267,12 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
       { to:"/student/transcripts", icon:GraduationCap, label:t("My Progress & Results","تقدمي ونتائجي"), match:["/student/transcripts","/student/report-card","/student/attendance"] },
     ]},
 
-    { type:"group", key:"community", icon:MessageCircle, label:t("Community & Support","المجتمع والمساعدة"), children:[
+    { type:"group", key:"community", icon:MessageCircle, label:t("Community","المجتمع والمساعدة"), children:[
       { to:"/student/majlis", icon:MessageCircle, label:t("Al-Majlis","المجلس") },
       { to:"/student/support", icon:LifeBuoy, label:t("Help & Support","المساعدة"), badge:supportBadge },
     ]},
 
-    { type:"group", key:"programmes", icon:Trophy, label:t("Special Programmes","البرامج الخاصة"), children:[
+    { type:"group", key:"programmes", icon:Trophy, label:t("Programmes","البرامج الخاصة"), children:[
       { to:"/student/musabaqah", icon:Trophy, label:t("Al-Musābaqah","المسابقة") },
       { to:"/student/ramadan", icon:MoonIcon, label:t("Ramadan Programmes","برامج رمضان"), soon:true },
     ]},
@@ -289,14 +289,14 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     { type:"link", to:"/admin/analytics", icon:Eye, label:t("Site Analytics","إحصائيات الموقع") },
 
     // Student lifecycle: admissions, placement, then ongoing student records.
-    { type:"group", key:"student-management", icon:Users, label:t("Student Management","إدارة الطلاب"), children:[
+    { type:"group", key:"student-management", icon:Users, label:t("Students","إدارة الطلاب"), children:[
       { to:"/admin/level-assignment", icon:UserPlus, label:t("Registration & Admissions","التسجيل والقبول") },
       { to:"/admin/levels", icon:Layers, label:t("Manage Levels","إدارة المستويات") },
       { to:"/admin/students", icon:Users, label:t("Student Records","ملفات الطلاب") },
     ]},
 
     // Academic setup and delivery.
-    { type:"group", key:"academic", icon:BookOpen, label:t("Academic Management","الإدارة الأكاديمية"), children:[
+    { type:"group", key:"academic", icon:BookOpen, label:t("Academics","الإدارة الأكاديمية"), children:[
       { to:"/admin/courses", icon:BookOpenCheck, label:t("Courses & Subjects","الدورات والمواد") },
       { to:"/admin/level-subject-mapping", icon:BookMarked, label:t("Level–Subject Mapping","ربط المواد بالمستويات") },
       { to:"/admin/timetable", icon:Clock, label:t("Class Timetable","جدول الحصص") },
@@ -304,7 +304,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     ]},
 
     // Quran memorisation and recitation review belong together, not under general academics.
-    { type:"group", key:"quran-hifdh", icon:BookText, label:t("Qur'an & Hifdh","القرآن والحفظ"), children:[
+    { type:"group", key:"quran-hifdh", icon:BookText, label:t("Qur'an","القرآن والحفظ"), children:[
       { to:"/admin/hifdh-program", icon:BookMarked, label:t("Hifdh Programme","برنامج الحفظ") },
       { to:"/admin/recitation-review", icon:Mic, label:t("Recitation Review","مراجعة التلاوة"), badge: recitBadge },
       { to:"/admin/quran-recitations", icon:BookText, label:t("Qur'an Recitations","تسجيلات القرآن") },
@@ -312,38 +312,38 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     ]},
 
     // Live teaching, public sessions, and their recordings.
-    { type:"group", key:"class-delivery", icon:Video, label:t("Classes & Recordings","الفصول والتسجيلات"), children:[
+    { type:"group", key:"class-delivery", icon:Video, label:t("Classes","الفصول والتسجيلات"), children:[
       { to:"/admin/live-classes", icon:Video, label:t("Live Classes","الفصول المباشرة") },
       { to:"/admin/public-classes", icon:Globe, label:t("Public Classes","الفصول العامة") },
       { to:"/admin/recordings", icon:Headphones, label:t("Class Recordings","تسجيلات الحصص") },
     ]},
 
     // Exam creation and scheduling are separated from marking and integrity monitoring.
-    { type:"group", key:"exams", icon:ClipboardList, label:t("Exams & Assessments","الامتحانات والتقييمات"), children:[
+    { type:"group", key:"exams", icon:ClipboardList, label:t("Exams","الامتحانات والتقييمات"), children:[
       { to:"/admin/exams", icon:ClipboardList, label:t("Manage Exams","إدارة الامتحانات") },
       { to:"/admin/oral-exams", icon:Mic, label:t("Oral Exams","الامتحانات الشفوية") },
       { to:"/admin/exam-timetable", icon:Calendar, label:t("Exam Timetable","جدول الامتحانات") },
       { to:"/admin/question-bank", icon:Library, label:t("Question Bank","بنك الأسئلة") },
       { to:"/admin/entrance-exam", icon:GraduationCap, label:t("Entrance Examination","اختبار القبول") },
     ]},
-    { type:"group", key:"assessment-operations", icon:CheckSquare, label:t("Grading & Exam Monitoring","التصحيح ومراقبة الامتحانات"), children:[
+    { type:"group", key:"assessment-operations", icon:CheckSquare, label:t("Grading","التصحيح ومراقبة الامتحانات"), children:[
       { to:"/admin/grading", icon:CheckSquare, label:t("Grading Queue","قائمة التصحيح"), badge: gradingBadge },
       { to:"/admin/proctoring", icon:BarChart, label:t("Exam Proctoring","مراقبة الامتحانات") },
     ]},
 
-    { type:"group", key:"finance", icon:CreditCard, label:t("Finance & Payments","المالية والمدفوعات"), children:[
+    { type:"group", key:"finance", icon:CreditCard, label:t("Finance","المالية والمدفوعات"), children:[
       { to:"/admin/payments", icon:CreditCard, label:t("Student Payments","مدفوعات الطلاب") },
       { to:"/admin/teacher-payments", icon:Wallet, label:t("Teacher Payments & Salaries","مدفوعات ورواتب المعلمين") },
       { to:"/admin/payment-settings", icon:Settings, label:t("Payment Settings","إعدادات الدفع") },
     ]},
 
-    { type:"group", key:"communication", icon:MessageCircle, label:t("Communication & Support","التواصل والدعم"), children:[
+    { type:"group", key:"communication", icon:MessageCircle, label:t("Communication","التواصل والدعم"), children:[
       { to:"/admin/majlis-moderation", icon:MessageCircle, label:t("Al-Majlis Moderation","إدارة المجلس") },
       { to:"/admin/notifications", icon:Bell, label:t("Notifications","الإشعارات") },
       { to:"/admin/support-tickets", icon:LifeBuoy, label:t("Help & Support Tickets","طلبات المساعدة والدعم"), badge: supportBadge },
     ]},
 
-    { type:"group", key:"programmes", icon:Trophy, label:t("Programmes & Competitions","البرامج والمسابقات"), children:[
+    { type:"group", key:"programmes", icon:Trophy, label:t("Programmes","البرامج والمسابقات"), children:[
       { to:"/admin/musabaqah", icon:Trophy, label:t("Al-Musābaqah","المسابقة") },
       { to:"/admin/ramadan", icon:MoonIcon, label:t("Ramadan Programmes","برامج رمضان") },
     ]},
