@@ -811,14 +811,14 @@ const SupportTickets = () => {
 
   // ── Inbox view ────────────────────────────────────────────────────────
   return (
-    <div style={{ padding: "16px", maxWidth: 700, margin: "0 auto", fontFamily: "'Cairo', sans-serif" }}>
+    <div style={{ padding: "20px 16px 28px", maxWidth: 760, margin: "0 auto", fontFamily: "'Cairo', sans-serif", minHeight: "100%", boxSizing: "border-box" }}>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 900, color: G, margin: "0 0 4px", display: "flex", alignItems: "center", gap: 8 }}>
-            <LifeBuoy size={20} /> Support Tickets
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 20 }}>
+        <div style={{ minWidth: 0, flex: "1 1 220px" }}>
+          <h1 style={{ fontSize: 24, fontWeight: 900, color: G, margin: "0 0 5px", display: "flex", alignItems: "center", gap: 9 }}>
+            <LifeBuoy size={22} /> Support Tickets
           </h1>
-          <p style={{ fontSize: 12, color: "#9CA3AF", margin: "0 0 16px" }}>Student help requests and direct messages from the app</p>
+          <p style={{ fontSize: 13, lineHeight: 1.6, color: "#8B9290", margin: 0 }}>Student help requests and direct messages from the app</p>
         </div>
         {hasRole("admin") ? (
           <button onClick={() => { setComposeTarget("teacher"); setComposeStep("chooseTeacher"); }} style={{
@@ -837,35 +837,37 @@ const SupportTickets = () => {
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10, marginBottom: 14 }}>
         {(["open", "in_progress", "resolved"] as const).map(s => {
           const count = tickets.filter(tk => tk.status === s && (!isAdmin || tk.recipient_type !== "teacher")).length;
+          const active = statusFilter === s;
           return (
             <button key={s} onClick={() => switchStatusFilter(s)} style={{
-              flex: 1, padding: "9px 4px", borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: "pointer",
-              border: `1.5px solid ${statusFilter === s ? STATUS_CFG[s].color : BORDER}`,
-              background: statusFilter === s ? STATUS_CFG[s].bg : "#fff",
-              color: statusFilter === s ? STATUS_CFG[s].color : "#9CA3AF",
+              minWidth: 0, minHeight: 62, padding: "10px 5px", borderRadius: 16, fontSize: 12, fontWeight: 800, cursor: "pointer",
+              border: `1.5px solid ${active ? STATUS_CFG[s].color : "#E7E9E7"}`,
+              background: active ? STATUS_CFG[s].bg : "#fff",
+              color: active ? STATUS_CFG[s].color : "#929997",
+              boxShadow: active ? "0 2px 8px rgba(15,45,31,0.05)" : "none",
             }}>
-              {STATUS_CFG[s].label} ({count})
+              <span style={{ display: "block", fontSize: 18, lineHeight: 1.1, marginBottom: 4, fontWeight: 900 }}>{count}</span>
+              <span style={{ display: "block", whiteSpace: "nowrap", fontSize: 11 }}>{STATUS_CFG[s].label}</span>
             </button>
           );
         })}
-        {/* Admin-only: teacher↔student DMs, pulled out of the status tabs
-            above so admin can monitor them as their own section regardless
-            of a thread's open/in-progress/resolved state. */}
-        {hasRole("admin") && (
-          <button onClick={() => switchStatusFilter("teacher_dm")} style={{
-            flex: 1, padding: "9px 4px", borderRadius: 10, fontSize: 12, fontWeight: 800, cursor: "pointer",
-            display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
-            border: `1.5px solid ${statusFilter === "teacher_dm" ? "#7C3AED" : BORDER}`,
-            background: statusFilter === "teacher_dm" ? "#F5F3FF" : "#fff",
-            color: statusFilter === "teacher_dm" ? "#7C3AED" : "#9CA3AF",
-          }}>
-            <Users size={12} /> Teacher↔Student ({teacherDmCount})
-          </button>
-        )}
       </div>
+      {/* Keep teacher-to-student conversations separate without squeezing
+          the three main status filters on mobile. */}
+      {hasRole("admin") && (
+        <button onClick={() => switchStatusFilter("teacher_dm")} style={{
+          marginBottom: 14, padding: "8px 13px", borderRadius: 20, fontSize: 11, fontWeight: 800, cursor: "pointer",
+          display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
+          border: `1px solid ${statusFilter === "teacher_dm" ? "#7C3AED" : "#E7E9E7"}`,
+          background: statusFilter === "teacher_dm" ? "#F5F3FF" : "#fff",
+          color: statusFilter === "teacher_dm" ? "#7C3AED" : "#7A8580",
+        }}>
+          <Users size={13} /> Teacher ↔ Student ({teacherDmCount})
+        </button>
+      )}
 
       {isLoading ? (
         <div style={{ textAlign: "center", padding: 40 }}><Loader2 size={22} style={{ animation: "spin .8s linear infinite", color: G }} /></div>
@@ -915,30 +917,32 @@ const SupportTickets = () => {
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {groups.map((g: any) => (
               <button key={g.key} onClick={() => setExpandedGroupKey(g.key)} style={{
-                textAlign: "left", display: "flex", alignItems: "center", gap: 12, padding: "13px 14px",
-                background: "#fff", borderRadius: 14, border: `1.5px solid ${g.unreadCount > 0 ? GOLD : BORDER}`, cursor: "pointer",
+                width: "100%", boxSizing: "border-box", textAlign: "left", display: "flex", alignItems: "center", gap: 13,
+                padding: "15px 16px", background: "#fff", borderRadius: 18,
+                border: `1.5px solid ${g.unreadCount > 0 ? GOLD : "#E7E9E7"}`,
+                boxShadow: "0 2px 8px rgba(15,45,31,0.035)", cursor: "pointer", fontFamily: "inherit",
               }}>
                 <div style={{
-                  width: 36, height: 36, borderRadius: "50%", background: G, color: "#fff",
-                  display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 13, fontWeight: 800,
+                  width: 44, height: 44, borderRadius: "50%", background: G, color: "#fff",
+                  display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, fontSize: 14, fontWeight: 900,
                 }}>
                   {groupInitials(g.label)}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontWeight: g.unreadCount > 0 ? 900 : 700, fontSize: 13, color: "#111", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <p style={{ fontWeight: g.unreadCount > 0 ? 900 : 800, fontSize: 14, color: "#171B19", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {g.label}
-                    {g.tickets.length > 1 && <span style={{ fontWeight: 400, color: "#9CA3AF" }}> · {g.tickets.length} chats</span>}
+                    <span style={{ fontWeight: 400, color: "#9CA3AF" }}> · {g.tickets.length} {g.tickets.length === 1 ? "chat" : "chats"}</span>
                   </p>
-                  <p style={{ fontSize: 11, color: g.unreadCount > 0 ? "#111" : "#9CA3AF", fontWeight: g.unreadCount > 0 ? 700 : 400, margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <p style={{ fontSize: 12, color: g.unreadCount > 0 ? "#303A34" : "#929997", fontWeight: g.unreadCount > 0 ? 700 : 400, margin: "4px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {g.latest.subject}{g.latest.last_message_preview ? ` — ${g.latest.last_message_preview}` : ""}
                   </p>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-                  <p style={{ fontSize: 9, color: "#9CA3AF", margin: 0 }}>{fmtDT(g.latest.last_message_at || g.latest.updated_at)}</p>
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, flexShrink: 0 }}>
+                  <p style={{ fontSize: 10, color: "#A0A7A3", margin: 0, whiteSpace: "nowrap" }}>{fmtDT(g.latest.last_message_at || g.latest.updated_at)}</p>
                   {g.unreadCount > 0 && (
                     <span style={{
-                      minWidth: 20, height: 20, padding: "0 5px", borderRadius: 10, background: "#DC2626", color: "#fff",
-                      fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center",
+                      minWidth: 21, height: 21, padding: "0 6px", borderRadius: 11, background: "#C98A18", color: "#fff",
+                      fontSize: 11, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center",
                     }}>
                       {g.unreadCount}
                     </span>
