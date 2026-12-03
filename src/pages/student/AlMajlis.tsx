@@ -659,10 +659,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                     {showName && <div dir="auto" className="mb-0.5 text-[12px] font-semibold" style={{ color: `hsl(${PALETTE[hash(sender) % PALETTE.length][1]})` }}>{sender}</div>}
                     {m.reply_to_id && <div dir="auto" className={`mb-1.5 rounded-lg border-l-[3px] px-2.5 py-1.5 text-xs ${mine ? "border-gold bg-white/10 text-primary-foreground/85" : "border-primary bg-muted text-muted-foreground"}`}>{m.reply_preview || "Replied to a message"}</div>}
                     {isMedia && m.media_path && <MajlisMedia path={m.media_path} image/>}
-                    {m.content_type === "file" && (m.media_path ? <MajlisMedia path={m.media_path} label={m.text} mine={mine}/> : <span className="text-sm">{m.text || "File"}</span>)}
+                    {m.content_type === "file" && (m.media_path ? <MajlisMedia path={m.media_path} label={m.text} mine={mine}/> : <span className="text-sm">{m.text || "File"}</span>)}{m.content_type === "audio" && m.media_path && <div className="flex flex-col gap-1"><MajlisMedia path={m.media_path} audio/><span className="text-[10px] opacity-70">Voice note{m.audio_duration_ms ? " · " + Math.round(m.audio_duration_ms / 1000) + " sec" : ""}</span></div>}
                     {m.content_type === "text" && <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-relaxed [unicode-bidi:plaintext]">{m.text}</p>}
                     <div className={`flex items-center justify-end gap-1 text-[10.5px] tabular-nums ${isMedia ? "absolute bottom-2 right-3 rounded-full bg-black/45 px-2 py-0.5 text-white" : "-mb-0.5 mt-0.5"} ${!isMedia && (mine ? "text-primary-foreground/65" : "text-muted-foreground")}`}>
-                      <span>{fmtTime(m.created_at)}</span>{mine && <CheckCheck size={13} className={isMedia ? "" : "text-gold"}/>}
+                      <span>{fmtTime(m.created_at)}</span>{mine && <button type="button" onClick={e => { e.stopPropagation(); void openMessageInfo(m); }} title="Message info" aria-label="Message info" className="inline-flex items-center"><CheckCheck size={14} className={(m.seen_by?.length || 0) > 0 ? "text-sky-500" : "text-current opacity-70"}/></button>}
                     </div>
                   </div>
                 </div>;
@@ -691,12 +691,12 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
             </div>}
             <div className="flex items-end gap-2">
               <div className="flex min-w-0 flex-1 items-end rounded-[26px] border bg-background pl-1 pr-3 transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15">
-                <button type="button" onClick={() => fileRef.current?.click()} disabled={fileBusy} className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50" aria-label="Attach file">{fileBusy ? <Loader2 size={18} className="animate-spin"/> : <Paperclip size={19}/>}</button>
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={fileBusy} className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50" aria-label="Attach file">{fileBusy ? <Loader2 size={18} className="animate-spin"/> : <Paperclip size={19}/>}</button><button type="button" onClick={recording ? stopVoiceRecording : () => void startVoiceRecording()} disabled={fileBusy || sending} className={`mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition ${recording ? "bg-destructive text-white" : "text-muted-foreground hover:bg-accent hover:text-primary"}`} aria-label={recording ? "Stop voice recording" : "Record voice note"} title={recording ? `Stop recording · ${recordSeconds}s` : "Voice note"}>{recording ? <Square size={17} fill="currentColor"/> : <Mic size={19}/>}</button>
                 <textarea ref={textRef} dir="auto" value={draft} onChange={e => { const value = e.target.value; setDraft(value); const match = value.match(/(?:^|\\s)@([^\\s@]*)$/); setMentionQuery(match ? match[1] : null); }} onKeyDown={e => { if (e.key === "Escape") setMentionQuery(null); if (e.key === "Enter" && !e.shiftKey && messengerSettings.enterToSend) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"/>
               </div>
               <button type="submit" disabled={!draft.trim() || sending} className="mb-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-premium transition enabled:hover:scale-105 enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none" aria-label={editing ? "Save message" : "Send message"}>{sending ? <Loader2 size={19} className="animate-spin"/> : editing ? <Check size={20}/> : <Send size={19} className="-ml-0.5"/>}</button>
             </div>
-            {fileBusy && <p className="mt-2 px-3 text-xs text-muted-foreground">Uploading attachment…</p>}
+            {recording && <p className="mt-2 px-3 text-xs font-medium text-destructive">Recording voice note · {recordSeconds}s · Tap stop to send</p>}{fileBusy && <p className="mt-2 px-3 text-xs text-muted-foreground">Uploading attachment…</p>}
           </form>
         </> : <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center md:flex" style={{ backgroundImage: STAR_CHAT, backgroundSize: "56px" }}>
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[30%] bg-primary text-primary-foreground shadow-premium-lg"><MessageCircle size={34}/></div>
@@ -728,6 +728,20 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       </section>
     </div>}
 
+    {messageInfo && <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setMessageInfo(null)}>
+      <section role="dialog" aria-modal="true" aria-label="Message information" className="w-full max-w-sm rounded-[26px] bg-background p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between"><h3 className="font-display text-lg font-semibold">Message info</h3><button onClick={() => setMessageInfo(null)} className="rounded-full p-2 hover:bg-accent" aria-label="Close"><X size={18}/></button></div>
+        <p className="mt-2 rounded-xl bg-muted p-3 text-sm">{messageInfo.text || (messageInfo.content_type === "audio" ? "Voice message" : "Attachment")}</p>
+        <div className="mt-4"><h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-primary"><CheckCheck size={16}/> Read by ({messageInfo.seen_by?.length || 0})</h4>
+          {(messageInfo.seen_by || []).map(id => <div key={id} className="flex items-center gap-2 py-1.5"><Avatar name={infoProfiles[id]?.full_name || "Member"} url={infoProfiles[id]?.avatar_url} size={30}/><span className="text-sm">{infoProfiles[id]?.full_name || "Member"}</span><span className="ml-auto text-xs text-sky-600">Read</span></div>)}
+          {!(messageInfo.seen_by || []).length && <p className="text-xs text-muted-foreground">No read receipts yet.</p>}
+        </div>
+        <div className="mt-4"><h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><CheckCheck size={16}/> Delivered to ({messageInfo.delivered_to?.length || 0})</h4>
+          {(messageInfo.delivered_to || []).filter(id => !(messageInfo.seen_by || []).includes(id)).map(id => <div key={id} className="flex items-center gap-2 py-1.5"><Avatar name={infoProfiles[id]?.full_name || "Member"} url={infoProfiles[id]?.avatar_url} size={30}/><span className="text-sm">{infoProfiles[id]?.full_name || "Member"}</span><span className="ml-auto text-xs text-muted-foreground">Delivered</span></div>)}
+          {!(messageInfo.delivered_to || []).length && <p className="text-xs text-muted-foreground">No delivery receipts yet.</p>}
+        </div>
+      </section>
+    </div>}
     {deleteTarget && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setDeleteTarget(null)}>
       <section role="dialog" aria-modal="true" aria-label="Delete message" className="w-full max-w-sm rounded-[26px] bg-background p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <h3 className="font-display text-lg font-semibold">Delete message?</h3>
