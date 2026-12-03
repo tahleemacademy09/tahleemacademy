@@ -6,6 +6,7 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import { notifBelongsToRoute, SIDEBAR_ALIASES } from "@/lib/sidebarNotifications";
 import PageFallback from "@/components/layout/PageFallback";
+import MajlisNotificationReply from "@/components/notifications/MajlisNotificationReply";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useStaffTermId, useStaffTermRow, useIsViewingPastTerm } from "@/hooks/useCurrentTermId";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -635,7 +636,7 @@ const TeacherLayout = () => {
                   ? <div className="py-8 text-center text-sm text-muted-foreground">{t("No notifications yet", "لا توجد إشعارات")}</div>
                   : notifList.map((n: any) => (
                     <div key={n.id}
-                      onClick={() => { if (!n.is_read) markRead(n.id); { setShowNotifs(false); window.location.href = n.link && !n.link.startsWith("reminder:") ? n.link : "/teacher"; } }}
+                      onClick={() => { if (!n.is_read) markRead(n.id); { setShowNotifs(false); window.location.href = n.type === "majlis_message" ? `/teacher/majlis?channel_id=${n.link?.split("channel_id=")[1] || ""}` : (n.link && !n.link.startsWith("reminder:") ? n.link : "/teacher"); } }}
                       className={cn(
                         "flex cursor-pointer items-start gap-3 border-b border-border/60 px-5 py-3.5 transition-colors hover:bg-muted/50",
                         n.is_read ? "bg-card" : "bg-secondary/10"
@@ -652,6 +653,7 @@ const TeacherLayout = () => {
                         <p className="m-0 mt-1 text-[10px] text-muted-foreground/70">
                           {new Date(n.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </p>
+                        {n.type === "majlis_message" && n.subject_id && <MajlisNotificationReply messageId={n.subject_id} onSent={() => setShowNotifs(false)} />}
                       </div>
                       {!n.is_read && <div className="mt-1 h-2 w-2 flex-shrink-0 rounded-full bg-destructive" />}
                       <button
