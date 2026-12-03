@@ -437,7 +437,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   };
 
   const removeMessage = async (msg: MajlisMessage, scope: "me" | "everyone") => {
-    if (!user || (msg.user_id !== user.id && !canModerate)) return;
+    if (!user || (scope === "everyone" && msg.user_id !== user.id && !canModerate)) return;
     if (scope === "me") {
       await persistHiddenMessages([...new Set([...hiddenMessageIds, msg.id])]);
       setMessages(prev => prev.filter(m => m.id !== msg.id));
