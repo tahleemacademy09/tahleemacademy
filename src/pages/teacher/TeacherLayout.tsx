@@ -68,7 +68,7 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
   { type:"group", group:{ key:"communication", icon:MessageSquare, label:t("Community","التواصل والمجتمع"), children:[
     { to:"/teacher/announcements", icon:Megaphone, label:t("Announcements","الإعلانات") },
     { to:"/teacher/majlis", icon:MessageSquare, label:t("Al-Majlis","المجلس") },
-    { to:"/teacher/support", icon:Headphones, label:t("Help & Support","المساعدة والدعم") },
+    { to:"/teacher/support", icon:Headphones, label:t("Support","المساعدة والدعم") },
   ]}},
 
   { type:"group", group:{ key:"programmes", icon:Trophy, label:t("Programmes","البرامج"), children:[
