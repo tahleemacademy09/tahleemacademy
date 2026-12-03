@@ -240,16 +240,16 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     | { type:"group"; key:string; icon:any; label:string; children:{to:string;icon:any;label:string}[] };
 
   const studentNav: NavItem[] = [
-    { type:"link", to:"/student", icon:LayoutDashboard, label:t("Lawhat at-Tahakkum","Lawhat at-Tahakkum") },
+    { type:"link", to:"/student", icon:LayoutDashboard, label:t("Dashboard","Dashboard") },
 
     { type:"group", key:"quran", icon:BookText, label:t("Al-Qur'an","Al-Qur'an"), children:[
       { to:"/student/quran", icon:BookText, label:t("Al-Qur'an al-Karim","Al-Qur'an al-Karim") },
       { to:"/student/adhkaar", icon:Sparkles, label:t("Al-Adhkar","Al-Adhkar") },
     ]},
 
-    { type:"group", key:"learning", icon:BookOpenCheck, label:t("At-Ta'allum","At-Ta'allum"), children:[
+    { type:"group", key:"learning", icon:BookOpenCheck, label:t("Learning","Learning"), children:[
       { to:"/student/courses", icon:BookOpenCheck, label:t("Duroosi","Duroosi") },
-      { to:"/student/timetable", icon:Calendar, label:t("Al-Jadwal ad-Dirasi","Al-Jadwal ad-Dirasi") },
+      { to:"/student/timetable", icon:Calendar, label:t("Jadwal","Jadwal") },
       { to:"/student/live-now", icon:Video, label:t("Mubashir al-Aan","Mubashir al-Aan") },
       { to:"/student/assignments", icon:ClipboardList, label:t("Al-Wajibat","Al-Wajibat") },
     ]},
@@ -276,7 +276,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
       { to:"/student/musabaqah", icon:Trophy, label:t("Al-Musabaqah","Al-Musabaqah") },
       { to:"/student/ramadan", icon:MoonIcon, label:t("Baramij Ramadan","Baramij Ramadan"), soon:true },
     ]},
-    { type:"link", to:"/student/profile", icon:UserCircle, label:t("Al-Milaff ash-Shakhsi","Al-Milaff ash-Shakhsi") },
+    { type:"link", to:"/student/profile", icon:UserCircle, label:t("Settings","Settings") },
   ];
 
   // ── Admin nav — fully organized, every page linked ──────────
