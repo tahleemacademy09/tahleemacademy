@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply, Loader2, UserRound, Check } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -8,7 +7,7 @@ import CreateChannelDialog from "@/components/majlis/CreateChannelDialog";
 import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/types";
 
 type MajlisProps = { adminMode?: boolean; onBroadcast?: () => void; onCreateChannel?: () => void };
-const BUCKET = "majlis-media";
+type MajlisMessage = ChatMessage & { reply_to_id?: string | null; reply_preview?: string | null };
 
 const MajlisMedia: React.FC<{ path: string; image?: boolean }> = ({ path, image = false }) => {
   const [url, setUrl] = useState("");
@@ -30,12 +29,11 @@ const MajlisMedia: React.FC<{ path: string; image?: boolean }> = ({ path, image 
 
 const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { user, hasRole } = useAuth();
-  const navigate = useNavigate();
   const { toast } = useToast();
   const canModerate = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
   const [channels, setChannels] = useState<ChatChannel[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<MajlisMessage[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
@@ -101,7 +99,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       const { data, error } = await supabase.from("chat_messages").select("*").eq("channel_id", activeId).order("created_at", { ascending: true }).limit(100);
       if (!cancelled) {
         if (error) toast({ title: "Couldn't load messages", description: error.message, variant: "destructive" });
-        setMessages((data || []) as ChatMessage[]);
+        setMessages((data || []) as MajlisMessage[]);
         const ids = [...new Set((data || []).map((m: any) => m.user_id).filter((id: string) => id !== user?.id))];
         if (ids.length) {
           const { data: ps } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
@@ -113,7 +111,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     void load();
     const channel = supabase.channel("al-majlis-" + activeId)
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: "channel_id=eq." + activeId }, payload => {
-        if (payload.eventType === "INSERT") setMessages(prev => prev.some(m => m.id === (payload.new as any).id) ? prev : [...prev, payload.new as ChatMessage]);
+        if (payload.eventType === "INSERT") setMessages(prev => prev.some(m => m.id === (payload.new as any).id) ? prev : [...prev, payload.new as MajlisMessage]);
         if (payload.eventType === "UPDATE") setMessages(prev => prev.map(m => m.id === (payload.new as any).id ? payload.new as ChatMessage : m));
         if (payload.eventType === "DELETE") setMessages(prev => prev.filter(m => m.id !== (payload.old as any).id));
       }).subscribe();
@@ -154,7 +152,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       const { data, error } = await supabase.from("chat_messages").insert(payload).select().single();
       if (error) toast({ title: "Message wasn't sent", description: error.message, variant: "destructive" });
       else {
-        setMessages(prev => prev.some(m => m.id === (data as any).id) ? prev : [...prev, data as ChatMessage]);
+        setMessages(prev => prev.some(m => m.id === (data as any).id) ? prev : [...prev, data as MajlisMessage]);
         await supabase.from("chat_channels" as any).update({ last_message: value.slice(0, 120), last_message_at: new Date().toISOString() }).eq("id", activeId);
         setChannels(prev => prev.map(c => c.id === activeId ? { ...c, last_message: value.slice(0, 120), last_message_at: new Date().toISOString() } : c));
       }
@@ -177,7 +175,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       if (!response.ok) throw new Error("Cloudflare upload failed (" + response.status + ")");
       const { data: msg, error: sendError } = await supabase.from("chat_messages").insert({ channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: folder === "images" ? "image" : "file", text: folder === "files" ? file.name : null, media_path: path }).select().single();
       if (sendError) throw sendError;
-      setMessages(prev => [...prev, msg as ChatMessage]);
+      setMessages(prev => [...prev, msg as MajlisMessage]);
       await supabase.from("chat_channels" as any).update({ last_message: folder === "images" ? "Image" : file.name, last_message_at: new Date().toISOString() }).eq("id", activeId);
     } catch (e: any) { toast({ title: "Upload failed", description: e?.message || "Please try again.", variant: "destructive" }); }
     finally { setFileBusy(false); }
@@ -201,7 +199,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
           <div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-[.18em] text-primary">Tahleem Academy</div><h1 className="text-2xl font-semibold tracking-tight">Al-Majlis</h1><p className="text-xs text-muted-foreground">Conversations and study groups</p></div>
           <div className="flex gap-2">
             <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="rounded-xl border p-2.5 hover:bg-accent"><UserRound size={18}/></button>
-            {<button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:opacity-90"><Plus size={18}/></button>}
+            <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:opacity-90"><Plus size={18}/></button>
           </div>
         </div>
         <div className="p-3"><div className="flex items-center gap-2 rounded-xl border bg-background px-3"><Search size={16} className="text-muted-foreground"/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"/>{search && <button onClick={() => setSearch("")}><X size={15}/></button>}</div></div>
