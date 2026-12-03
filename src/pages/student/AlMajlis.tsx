@@ -115,6 +115,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -351,8 +352,8 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
 
   const openPeople = async () => {
     setPeopleOpen(true); setPeopleQuery("");
-    const { data, error } = await supabase.from("profiles").select("user_id,full_name,full_name_ar,avatar_url,level,email").neq("user_id", user?.id || "").limit(300);
-    if (error) toast({ title: "Couldn't load people", description: error.message, variant: "destructive" });
+    const { data, error } = await supabase.rpc("majlis_member_directory" as any);
+    if (error) toast({ title: "Couldn't load members", description: error.message, variant: "destructive" });
     setPeople((data || []) as UserProfile[]);
   };
 
@@ -496,11 +497,11 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
               <h1 className="font-display text-lg font-semibold leading-none tracking-tight text-white sm:text-xl">Al-Majlis</h1>
               <span lang="ar" dir="rtl" className="font-arabic text-base leading-none text-gold">المجلس</span>
             </div>
-            <label className="relative flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white/10 px-2.5 ring-1 ring-white/15 backdrop-blur transition focus-within:ring-gold/60">
-              <Search size={15} className="shrink-0 text-sidebar-foreground/60"/>
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" className="h-full min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-sidebar-foreground/50"/>
+            {searchOpen && <label className="relative flex h-9 min-w-0 flex-1 items-center gap-1 rounded-full bg-white/10 px-2 ring-1 ring-white/15 backdrop-blur transition focus-within:ring-gold/60">
+              <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search conversations" className="h-full min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-sidebar-foreground/50"/>
               {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="rounded-full p-1 text-sidebar-foreground/70 hover:bg-white/10"><X size={13}/></button>}
-            </label>
+            </label>}
+            <button type="button" onClick={() => { setSearchOpen(v => !v); if (searchOpen) setSearch(""); }} aria-label="Search conversations" title="Search" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Search size={17}/></button>
             <div className="flex shrink-0 items-center gap-1.5">
               <button onClick={() => setSettingsOpen(true)} aria-label="Messenger settings" title="Messenger settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"><Settings size={15}/></button>
               <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={16}/></button>
@@ -556,16 +557,16 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       {/* ───────── Conversation ───────── */}
       <main className={`${mobileChat ? "flex" : "hidden"} min-w-0 flex-1 flex-col md:flex`}>
         {active ? <>
-          <header className="flex items-center gap-3 border-b bg-card/95 px-3 py-3 backdrop-blur sm:px-5">
+          <header className="flex items-center gap-3 border-b border-emerald-950/10 bg-[#075e45] px-3 py-3 text-white shadow-sm sm:px-5">
             <button onClick={() => setMobileChat(false)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-accent md:hidden" aria-label="Back to conversations"><ArrowLeft size={20}/></button>
             <Avatar name={titleFor(active)} url={avatarFor(active)} group={!activeIsDm} size={44}/>
             <div className="min-w-0 flex-1">
-              <h2 dir="auto" className="truncate font-sans text-[15px] font-semibold leading-tight">{titleFor(active)}</h2>
-              <p className="mt-0.5 truncate text-xs text-muted-foreground">{activeIsDm ? (activePartner?.level || "Private conversation") : `${active.member_count || 0} members`}</p>
+              <h2 dir="auto" className="truncate font-sans text-[15px] font-semibold leading-tight text-white">{titleFor(active)}</h2>
+              <p className="mt-0.5 truncate text-xs text-white/75">{activeIsDm ? (activePartner?.level || "Private conversation") : `${active.member_count || 0} members`}</p>
             </div>
           </header>
 
-          <section ref={scrollRef} onScroll={onScroll} onClick={() => setSelectedMsg(null)} className="relative flex-1 overflow-y-auto bg-muted/40 px-3 py-4 sm:px-6" style={{ backgroundImage: STAR_CHAT, backgroundSize: "56px" }}>
+          <section ref={scrollRef} onScroll={onScroll} onClick={() => setSelectedMsg(null)} className="relative flex-1 overflow-y-auto bg-[#efeae2] px-3 py-4 sm:px-6" style={{ backgroundImage: STAR_CHAT, backgroundSize: "64px" }}>
             {messages.length === 0 && <div className="mx-auto mt-16 max-w-xs rounded-3xl bg-card/90 p-6 text-center shadow-premium">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[30%] bg-primary/10 text-primary"><MessageCircle size={24}/></div>
               <p className="font-display text-lg font-semibold">Begin the conversation</p>
