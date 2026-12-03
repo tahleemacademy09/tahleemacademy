@@ -10,7 +10,6 @@ import { useStaffTermId, useStaffTermKey } from "@/hooks/useCurrentTermId";
 import { useLiveClass } from "@/contexts/LiveClassContext";
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
-import IslamicDailyFeed from "@/components/dashboard/IslamicDailyFeed";
 import AcademyStatusBanner from "@/components/shared/AcademyStatusBanner";
 import {
   Users, UserCheck, BookOpen, Video, ClipboardList,
@@ -183,7 +182,8 @@ const TeacherDashboard = () => {
       for (const s of (hostSess || [])) { if (!seenLive.has(s.id)) { seenLive.add(s.id); liveSessions.push(s); } }
 
       const todayIndex = today.getDay();
-      const { data: tt } = await supabase.from("subject_timetable" as any).select("id,subject_id,start_time,end_time,subjects(title,title_ar)").eq("term_id", staffTermId!).eq("day_of_week", todayIndex).eq("is_active", true).eq("teacher_id", user.id);
+      const { data: ttAllToday } = await supabase.from("subject_timetable" as any).select("id,subject_id,start_time,end_time,teacher_id,teacher_ids,subjects(title,title_ar)").eq("term_id", staffTermId!).eq("day_of_week", todayIndex).eq("is_active", true);
+      const tt = (ttAllToday || []).filter((slot: any) => slot.teacher_id === user.id || (Array.isArray(slot.teacher_ids) && slot.teacher_ids.includes(user.id)));
       const liveSubIds = new Set(liveSessions.map(s => s.subject_id));
       let virtualToday = (tt || [])
         .filter((slot: any) => !liveSubIds.has(slot.subject_id))
@@ -348,16 +348,6 @@ const TeacherDashboard = () => {
           </p>
         </div>
 
-        {/* Pending grading alert */}
-        {pendingTotal > 0 && (
-          <div style={{ margin: "0 auto", maxWidth: 420, padding: "8px 14px", borderRadius: 12, background: "rgba(239,68,68,.15)", border: "1px solid rgba(239,68,68,.28)", display: "flex", alignItems: "center", gap: 10 }}>
-            <AlertTriangle size={14} color="#FCA5A5" />
-            <span style={{ fontSize: 12, color: "#FCA5A5", fontWeight: 600, flex: 1 }}>
-              {pendingTotal} {t("submission(s) need grading", "تقديم ينتظر التصحيح")}
-            </span>
-            <Link to="/teacher/grading" style={{ color: GOLD, fontSize: 11, fontWeight: 700, textDecoration: "none" }}>{t("Grade →", "صحّح →")}</Link>
-          </div>
-        )}
       </div>
 
       {/* ── Quick Actions — same grid as student ──────────────────── */}
@@ -434,18 +424,14 @@ const TeacherDashboard = () => {
           </div>
         </div>
 
-        {/* Stats summary row */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
+        {/* Teacher workload summary */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 10 }}>
           {[
-            { label: t("Students",    "الطلاب"),      value: stats.students + stats.privateStudents, color: G,        to: "/teacher/students",  icon: Users },
-            { label: t("Subjects",    "المواد"),       value: stats.subjects,                         color: GOLD,     to: "/teacher/subjects",  icon: BookOpen },
-            { label: t("Needs Grade", "للتصحيح"),     value: pendingTotal,                           color: "#DC2626", to: "/teacher/grading", icon: CheckSquare },
+            { label: t("Students", "الطلاب"), value: stats.students + stats.privateStudents, color: G, to: "/teacher/students", icon: Users },
+            { label: t("Subjects", "المواد"), value: stats.subjects, color: GOLD, to: "/teacher/subjects", icon: BookOpen },
           ].map(({ label, value, color, to, icon: Icon }, i) => (
             <Link key={i} to={to} style={{ textDecoration: "none" }}>
-              <div style={{ background: "#fff", borderRadius: 16, padding: "14px 12px", border: `1px solid ${BORDER}`, display: "flex", flexDirection: "column", gap: 7, boxShadow: "0 8px 20px -8px rgba(15,45,31,0.10)", transition: "transform .15s ease, box-shadow .15s ease" }}
-                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.style.boxShadow = "0 12px 26px -8px rgba(15,45,31,0.16)"; }}
-                onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 8px 20px -8px rgba(15,45,31,0.10)"; }}
-              >
+              <div style={{ background: "#fff", borderRadius: 16, padding: "14px 12px", border: `1px solid ${BORDER}`, display: "flex", flexDirection: "column", gap: 7, boxShadow: "0 8px 20px -8px rgba(15,45,31,0.10)" }}>
                 <div style={{ width: 34, height: 34, borderRadius: 10, background: `${color}18`, display: "flex", alignItems: "center", justifyContent: "center" }}>
                   <Icon size={16} color={color} />
                 </div>
@@ -519,9 +505,6 @@ const TeacherDashboard = () => {
             ))}
           </div>
         </div>
-
-        {/* Islamic Daily Feed — same as student */}
-        <IslamicDailyFeed language={language} />
 
       </div>
     </div>
