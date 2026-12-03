@@ -620,6 +620,30 @@ const Majlis = ({ adminMode=false, onBroadcast, onCreateChannel }:MajlisProps) =
   const micTouchStartX       = useRef(0);
   const micTouchStartY       = useRef(0);
 
+  useEffect(()=>{
+    if(!user?.id) return;
+    let cancelled=false;
+    (async()=>{
+      const {data,error}=await supabase.from("majlis_user_preferences" as any)
+        .select("pinned_channels,muted_channels,archived_channels,starred_message_ids")
+        .eq("user_id",user.id).maybeSingle();
+      if(cancelled||error||!data) return;
+      const row=data as any;
+      const pinned=new Set<string>(row.pinned_channels||[]);
+      const muted=new Set<string>(row.muted_channels||[]);
+      const archived=new Set<string>(row.archived_channels||[]);
+      const starred=new Set<string>(row.starred_message_ids||[]);
+      setPinnedChannels(pinned); setMutedChannels(muted); setArchivedChannels(archived); setStarredMessages(starred);
+      try{
+        localStorage.setItem("majlis-pinned-ch",JSON.stringify([...pinned]));
+        localStorage.setItem("majlis-muted",JSON.stringify([...muted]));
+        localStorage.setItem("majlis-archived",JSON.stringify([...archived]));
+        localStorage.setItem(`majlis-starred-${user.id}`,JSON.stringify([...starred]));
+      }catch{}
+    })();
+    return()=>{cancelled=true;};
+  },[user?.id]);
+
   const isAdmin     = hasRole("admin");
   const isTeacher   = hasRole("teacher");
   const canModerate = isAdmin||isTeacher||adminMode;
@@ -1763,6 +1787,7 @@ const Majlis = ({ adminMode=false, onBroadcast, onCreateChannel }:MajlisProps) =
     setStarredMessages(prev=>{
       const n=new Set(prev); n.has(id)?n.delete(id):n.add(id);
       try{ localStorage.setItem(`majlis-starred-${user?.id||"anon"}`,JSON.stringify([...n])); }catch{}
+      void persistMajlisPreference({starred_message_ids:[...n]});
       return n;
     });
     setShowMessageMenu(null);
@@ -1808,9 +1833,16 @@ const Majlis = ({ adminMode=false, onBroadcast, onCreateChannel }:MajlisProps) =
     if(activeChannelId===chId){setActiveChannelId(null);setMobileShowChat(false);}
     toast({title:"Left group"});
   };
-  const toggleMuteCh =(id:string)=>{ setMutedChannels(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);localStorage.setItem("majlis-muted",JSON.stringify([...n]));return n;}); setChannelMenu(null);setSwipedChannel(null); };
-  const togglePinCh  =(id:string)=>{ setPinnedChannels(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);localStorage.setItem("majlis-pinned-ch",JSON.stringify([...n]));return n;}); setChannelMenu(null); };
-  const toggleArchive=(id:string)=>{ setArchivedChannels(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);localStorage.setItem("majlis-archived",JSON.stringify([...n]));return n;}); setChannelMenu(null);setSwipedChannel(null); };
+  const persistMajlisPreference=async(patch:Record<string,any>)=>{
+    if(!user?.id) return;
+    const {error:insertError}=await supabase.from("majlis_user_preferences" as any).upsert({user_id:user.id},{onConflict:"user_id",ignoreDuplicates:true});
+    if(insertError){console.warn("[Majlis] preference row init failed:",insertError.message);return;}
+    const {error}=await supabase.from("majlis_user_preferences" as any).update({...patch,updated_at:new Date().toISOString()}).eq("user_id",user.id);
+    if(error) console.warn("[Majlis] preference save failed:",error.message);
+  };
+  const toggleMuteCh =(id:string)=>{ setMutedChannels(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);localStorage.setItem("majlis-muted",JSON.stringify([...n]));void persistMajlisPreference({muted_channels:[...n]});return n;}); setChannelMenu(null);setSwipedChannel(null); };
+  const togglePinCh  =(id:string)=>{ setPinnedChannels(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);localStorage.setItem("majlis-pinned-ch",JSON.stringify([...n]));void persistMajlisPreference({pinned_channels:[...n]});return n;}); setChannelMenu(null); };
+  const toggleArchive=(id:string)=>{ setArchivedChannels(prev=>{const n=new Set(prev);n.has(id)?n.delete(id):n.add(id);localStorage.setItem("majlis-archived",JSON.stringify([...n]));void persistMajlisPreference({archived_channels:[...n]});return n;}); setChannelMenu(null);setSwipedChannel(null); };
 
   const saveChannelEdit=async()=>{
     if(!activeChannelId) return;
