@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard, Users, Video, ClipboardList,
+  LayoutDashboard, Users, Video, ClipboardList, MessageCircle,
   LogOut, Globe, Menu, X, Settings, Trophy, MessageSquare,
   CheckSquare, Mic, BookOpen, GraduationCap, BarChart2,
   Megaphone, Calendar, ChevronDown,
@@ -668,7 +668,7 @@ const TeacherLayout = () => {
           </div>
         )}
 
-        <main className="flex-1 overflow-auto">
+        <main className="flex-1 overflow-auto pb-24 md:pb-0">
           <NotificationPermissionBanner />
           {viewingPastTerm && (
             <div style={{ background: "#FFFBEB", borderBottom: "1px solid #FDE68A", padding: "8px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 12, color: "#92400E", fontWeight: 600 }}>
@@ -678,6 +678,31 @@ const TeacherLayout = () => {
           )}
           <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
         </main>
+        <nav aria-label="Teacher quick navigation" className="teacher-bottom-nav">
+          {[
+            { to: "/teacher", label: "Home", icon: LayoutDashboard, match: (p) => p === "/teacher" },
+            { to: "/teacher/classes", label: "Classes", icon: Video, match: (p) => p.startsWith("/teacher/classes") },
+            { to: "/teacher/students", label: "Students", icon: Users, match: (p) => p.startsWith("/teacher/students") },
+            { to: "/teacher/majlis", label: "Majlis", icon: MessageCircle, match: (p) => p.startsWith("/teacher/majlis") },
+            { to: "/teacher/support", label: "Support", icon: LifeBuoy, match: (p) => p.startsWith("/teacher/support") },
+            { to: "/teacher/settings", label: "Settings", icon: Settings, match: (p) => p.startsWith("/teacher/settings") },
+          ].map(item => {
+            const active = item.match(location.pathname);
+            return <Link key={item.label} to={item.to} aria-current={active ? "page" : undefined} className={cn("teacher-bottom-nav-item", active && "is-active")}>
+              <span className="teacher-bottom-nav-icon"><item.icon size={20} strokeWidth={active ? 2.5 : 1.9}/></span><span>{item.label}</span>
+            </Link>;
+          })}
+        </nav>
+        <style>{`
+          .teacher-bottom-nav { display:none; }
+          @media (max-width:767px) {
+            .teacher-bottom-nav { position:fixed; left:0; right:0; bottom:0; z-index:45; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); padding:8px 4px calc(8px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.97); border-top:1px solid #e8ece9; box-shadow:0 -5px 20px rgba(13,45,31,.08); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+            .teacher-bottom-nav-item { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; padding:3px 1px; color:#89938d; text-decoration:none; font-size:9px; line-height:1.1; font-weight:700; white-space:nowrap; -webkit-tap-highlight-color:transparent; }
+            .teacher-bottom-nav-icon { width:34px; height:27px; display:flex; align-items:center; justify-content:center; border-radius:12px; }
+            .teacher-bottom-nav-item.is-active { color:#07543d; }
+            .teacher-bottom-nav-item.is-active .teacher-bottom-nav-icon { background:#e8f2ed; }
+          }
+        `}</style>
       </div>
     </div>
   );
