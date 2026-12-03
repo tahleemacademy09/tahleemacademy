@@ -120,6 +120,11 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [selectedMsg, setSelectedMsg] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MajlisMessage | null>(null);
+  const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([]);
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [newDialog, setNewDialog] = useState(false);
@@ -219,6 +224,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       .then(({ data }) => {
         if (!alive || !data?.settings) return;
         setMessengerSettings(s => ({ ...s, ...(data.settings as any) }));
+        setHiddenMessageIds(Array.isArray((data.settings as any).hiddenMessageIds) ? (data.settings as any).hiddenMessageIds : []);
       });
     return () => { alive = false; };
   }, [user?.id]);
@@ -255,14 +261,14 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     setSelectedMsg(null);
     // Render cached messages synchronously; refresh quietly in the background.
     const cached = messageCache.current[activeId];
-    setMessages(cached || []);
+    setMessages((cached || []).filter(m => !hiddenMessageIds.includes(m.id)));
     const load = async () => {
       const { data, error } = await supabase.from("chat_messages").select("*").eq("channel_id", activeId).order("created_at", { ascending: true }).limit(100);
       if (!cancelled) {
         if (error) toast({ title: "Couldn't load messages", description: error.message, variant: "destructive" });
         const fresh = (data || []) as MajlisMessage[];
         messageCache.current[activeId] = fresh;
-        setMessages(fresh);
+        setMessages(fresh.filter(m => !hiddenMessageIds.includes(m.id)));
         const ids = [...new Set((data || []).map((m: any) => m.user_id).filter((id: string) => id !== user?.id))];
         if (ids.length) {
           const { data: ps } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
@@ -288,9 +294,48 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         });
       }).subscribe();
     return () => { cancelled = true; void supabase.removeChannel(channel); };
-  }, [activeId, user?.id, toast]);
+  }, [activeId, user?.id, toast, hiddenMessageIds]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, activeId]);
+
+  // Load participant names for @mentions in the active conversation.
+  useEffect(() => {
+    if (!activeId) return;
+    let alive = true;
+    void (async () => {
+      const { data } = await supabase.from("chat_members" as any).select("user_id").eq("channel_id", activeId);
+      const ids = [...new Set((data || []).map((x: any) => x.user_id).filter((id: string) => id !== user?.id))];
+      if (!ids.length) return;
+      const missing = ids.filter(id => !profiles[id]);
+      if (!missing.length) return;
+      const { data: peopleData } = await supabase.rpc("majlis_profiles" as any, { p_ids: missing });
+      if (alive && peopleData) setProfiles(p => ({ ...p, ...Object.fromEntries((peopleData as UserProfile[]).map(x => [x.user_id, x])) }));
+    })();
+    return () => { alive = false; };
+  }, [activeId, user?.id]);
+
+  const mentionCandidates = useMemo(() => {
+    if (mentionQuery === null) return [];
+    const q = mentionQuery.toLowerCase();
+    return Object.values(profiles).filter(p => p.user_id !== user?.id && (p.full_name || "").toLowerCase().includes(q) || p.user_id !== user?.id && (p.full_name_ar || "").includes(mentionQuery)).slice(0, 6);
+  }, [mentionQuery, profiles, user?.id]);
+
+  const insertMention = (person: UserProfile) => {
+    const name = person.full_name || person.full_name_ar || "Member";
+    setDraft(value => value.replace(/(^|\\s)@[^\\s@]*$/, (_match, prefix) => prefix + "@" + name + " "));
+    setMentionQuery(null);
+    textRef.current?.focus();
+  };
+
+  const persistHiddenMessages = async (ids: string[]) => {
+    setHiddenMessageIds(ids);
+    if (!user?.id) return;
+    const settings = { ...messengerSettings, hiddenMessageIds: ids };
+    const { error } = await supabase.from("majlis_user_preferences" as any).upsert(
+      { user_id: user.id, settings, updated_at: new Date().toISOString() }, { onConflict: "user_id" }
+    );
+    if (error) toast({ title: "Couldn't update your message list", description: error.message, variant: "destructive" });
+  };
 
   const onScroll = () => {
     const el = scrollRef.current; if (!el) return;
@@ -379,15 +424,23 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     finally { setFileBusy(false); }
   };
 
-  const removeMessage = async (msg: ChatMessage) => {
+  const removeMessage = async (msg: MajlisMessage, scope: "me" | "everyone") => {
     if (!user || (msg.user_id !== user.id && !canModerate)) return;
-    const { error } = await supabase.from("chat_messages").delete().eq("id", msg.id);
-    if (error) toast({ title: "Couldn't delete message", description: error.message, variant: "destructive" });
-    else setMessages(prev => {
-      const next = prev.filter(m => m.id !== msg.id);
-      if (activeId) messageCache.current[activeId] = next;
-      return next;
-    });
+    if (scope === "me") {
+      await persistHiddenMessages([...new Set([...hiddenMessageIds, msg.id])]);
+      setMessages(prev => prev.filter(m => m.id !== msg.id));
+      if (activeId) messageCache.current[activeId] = (messageCache.current[activeId] || []).filter(m => m.id !== msg.id);
+    } else {
+      const { error } = await supabase.from("chat_messages").delete().eq("id", msg.id);
+      if (error) toast({ title: "Couldn't delete message", description: error.message, variant: "destructive" });
+      else setMessages(prev => {
+        const next = prev.filter(m => m.id !== msg.id);
+        if (activeId) messageCache.current[activeId] = next;
+        return next;
+      });
+    }
+    setDeleteTarget(null);
+    setSelectedMsg(null);
   };
 
   const totalUnread = useMemo(() => (Object.values(unread) as number[]).reduce((a, b) => a + b, 0), [unread]);
@@ -531,11 +584,34 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                 const isMedia = m.content_type === "image";
                 return <div key={r.key} className={`group flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${first ? "mt-3" : "mt-0.5"}`}>
                   {!mine && !activeIsDm && (last ? <Avatar name={sender} url={prof?.avatar_url} size={30}/> : <span className="w-[30px] shrink-0"/>)}
-                  <div onClick={e => { e.stopPropagation(); setSelectedMsg(selected ? null : m.id); }} className={`majlis-pop relative max-w-[82%] cursor-pointer sm:max-w-[70%] ${isMedia ? "p-1" : "px-3.5 py-2"} ${bubbleShape} ${mine ? "bg-primary text-primary-foreground shadow-sm" : "bg-card text-card-foreground shadow-sm ring-1 ring-border/70"}`}>
+                  <div
+                    onTouchStart={e => {
+                      const t = e.touches[0]; touchStart.current = { x: t.clientX, y: t.clientY };
+                      if (longPressTimer.current) clearTimeout(longPressTimer.current);
+                      longPressTimer.current = setTimeout(() => { setSelectedMsg(m.id); longPressTimer.current = null; }, 520);
+                    }}
+                    onTouchMove={e => {
+                      if (!touchStart.current) return;
+                      const t = e.touches[0];
+                      if (Math.abs(t.clientX - touchStart.current.x) > 10 || Math.abs(t.clientY - touchStart.current.y) > 10) {
+                        if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; }
+                      }
+                    }}
+                    onTouchEnd={e => {
+                      if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; }
+                      if (touchStart.current && e.changedTouches[0].clientX - touchStart.current.x > 72 && Math.abs(e.changedTouches[0].clientY - touchStart.current.y) < 48) {
+                        setReplyTo(m); setEditing(null); setSelectedMsg(null); textRef.current?.focus();
+                      }
+                      touchStart.current = null;
+                    }}
+                    onTouchCancel={() => { if (longPressTimer.current) clearTimeout(longPressTimer.current); touchStart.current = null; }}
+                    onContextMenu={e => { e.preventDefault(); setSelectedMsg(m.id); }}
+                    onClick={e => { e.stopPropagation(); setSelectedMsg(selected ? null : m.id); }}
+                    className={`majlis-pop relative max-w-[82%] cursor-pointer sm:max-w-[70%] ${isMedia ? "p-1" : "px-3.5 py-2"} ${bubbleShape} ${mine ? "bg-primary text-primary-foreground shadow-sm" : "bg-card text-card-foreground shadow-sm ring-1 ring-border/70"}`}>
                     <div className={`absolute top-0 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full border bg-card p-1 text-foreground shadow-lg transition-opacity ${mine ? "right-2" : "left-2"} ${selected ? "opacity-100" : "pointer-events-none opacity-0 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`} onClick={e => e.stopPropagation()}>
                       <button onClick={() => { setReplyTo(m); setEditing(null); setSelectedMsg(null); textRef.current?.focus(); }} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="Reply" title="Reply"><Reply size={15}/></button>
                       {mine && m.content_type === "text" && <button onClick={() => { setEditing(m); setDraft(m.text || ""); setReplyTo(null); setSelectedMsg(null); textRef.current?.focus(); }} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="Edit" title="Edit"><Pencil size={14}/></button>}
-                      {(mine || canModerate) && <button onClick={() => void removeMessage(m)} className="flex h-8 w-8 items-center justify-center rounded-full text-destructive hover:bg-destructive/10" aria-label="Delete" title="Delete"><Trash2 size={14}/></button>}
+                      {(mine || canModerate) && <button onClick={() => { setDeleteTarget(m); setSelectedMsg(null); }} className="flex h-8 w-8 items-center justify-center rounded-full text-destructive hover:bg-destructive/10" aria-label="Delete" title="Delete"><Trash2 size={14}/></button>}
                     </div>
                     {showName && <div dir="auto" className="mb-0.5 text-[12px] font-semibold" style={{ color: `hsl(${PALETTE[hash(sender) % PALETTE.length][1]})` }}>{sender}</div>}
                     {m.reply_to_id && <div dir="auto" className={`mb-1.5 rounded-lg border-l-[3px] px-2.5 py-1.5 text-xs ${mine ? "border-gold bg-white/10 text-primary-foreground/85" : "border-primary bg-muted text-muted-foreground"}`}>{m.reply_preview || "Replied to a message"}</div>}
@@ -564,10 +640,16 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
 
           <form onSubmit={e => { e.preventDefault(); void sendText(); }} className="border-t bg-card px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
             <input ref={fileRef} type="file" accept="image/*,.pdf,.doc,.docx,.txt" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void uploadFile(f); e.currentTarget.value = ""; }}/>
+            {mentionQuery !== null && mentionCandidates.length > 0 && <div className="mx-auto mb-2 max-w-3xl overflow-hidden rounded-2xl border bg-popover p-1 shadow-xl">
+              {mentionCandidates.map(person => <button type="button" key={person.user_id} onMouseDown={e => e.preventDefault()} onClick={() => insertMention(person)} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent">
+                <Avatar name={person.full_name || "Member"} url={person.avatar_url} size={32}/>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{person.full_name || person.full_name_ar || "Member"}</span><span className="text-xs text-primary">Mention</span>
+              </button>)}
+            </div>}
             <div className="flex items-end gap-2">
               <div className="flex min-w-0 flex-1 items-end rounded-[26px] border bg-background pl-1 pr-3 transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15">
                 <button type="button" onClick={() => fileRef.current?.click()} disabled={fileBusy} className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50" aria-label="Attach file">{fileBusy ? <Loader2 size={18} className="animate-spin"/> : <Paperclip size={19}/>}</button>
-                <textarea ref={textRef} dir="auto" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && messengerSettings.enterToSend) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"/>
+                <textarea ref={textRef} dir="auto" value={draft} onChange={e => { const value = e.target.value; setDraft(value); const match = value.match(/(?:^|\\s)@([^\\s@]*)$/); setMentionQuery(match ? match[1] : null); }} onKeyDown={e => { if (e.key === "Escape") setMentionQuery(null); if (e.key === "Enter" && !e.shiftKey && messengerSettings.enterToSend) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"/>
               </div>
               <button type="submit" disabled={!draft.trim() || sending} className="mb-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-premium transition enabled:hover:scale-105 enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none" aria-label={editing ? "Save message" : "Send message"}>{sending ? <Loader2 size={19} className="animate-spin"/> : editing ? <Check size={20}/> : <Send size={19} className="-ml-0.5"/>}</button>
             </div>
@@ -603,6 +685,15 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       </section>
     </div>}
 
+    {deleteTarget && <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setDeleteTarget(null)}>
+      <section role="dialog" aria-modal="true" aria-label="Delete message" className="w-full max-w-sm rounded-[26px] bg-background p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <h3 className="font-display text-lg font-semibold">Delete message?</h3>
+        <p className="mt-1 text-sm text-muted-foreground">Choose whether to remove this message only from your view or for everyone in the conversation.</p>
+        <button onClick={() => void removeMessage(deleteTarget, "me")} className="mt-4 flex w-full items-center justify-center rounded-xl border px-4 py-3 text-sm font-medium hover:bg-accent">Delete for me</button>
+        {(deleteTarget.user_id === user?.id || canModerate) && <button onClick={() => void removeMessage(deleteTarget, "everyone")} className="mt-2 flex w-full items-center justify-center rounded-xl bg-destructive px-4 py-3 text-sm font-semibold text-destructive-foreground hover:opacity-90">Delete for everyone</button>}
+        <button onClick={() => setDeleteTarget(null)} className="mt-2 w-full rounded-xl px-4 py-2.5 text-sm text-muted-foreground hover:bg-accent">Cancel</button>
+      </section>
+    </div>}
     {peopleOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPeopleOpen(false)}>
       <div role="dialog" aria-label="New conversation" className="majlis-pop flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border sm:hidden"/>
