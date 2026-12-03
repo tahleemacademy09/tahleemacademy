@@ -10,11 +10,29 @@ import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/
 type MajlisProps = { adminMode?: boolean; onBroadcast?: () => void; onCreateChannel?: () => void };
 const BUCKET = "majlis-media";
 
+const MajlisMedia: React.FC<{ path: string; image?: boolean }> = ({ path, image = false }) => {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    let alive = true;
+    const resolve = async () => {
+      if (path.startsWith("http")) { if (alive) setUrl(path); return; }
+      if (!path.startsWith("majlis/")) return;
+      const parts = path.split("/");
+      const { data, error } = await supabase.functions.invoke("majlis-media-url", { body: { action: "read-url", channelId: parts[1], path, expiresIn: 3600 } });
+      if (alive && !error && data?.url) setUrl(data.url);
+    };
+    void resolve();
+    return () => { alive = false; };
+  }, [path]);
+  if (!url) return <div className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">Loading attachment…</div>;
+  return image ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Shared image" className="mb-2 max-h-64 rounded-lg object-contain"/></a> : <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">{path.split("/").pop() || "Open attachment"}</a>;
+};
+
 const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { user, hasRole } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const canCreateGroups = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
+  const canModerate = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
   const [channels, setChannels] = useState<ChatChannel[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -183,7 +201,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
           <div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-[.18em] text-primary">Tahleem Academy</div><h1 className="text-2xl font-semibold tracking-tight">Al-Majlis</h1><p className="text-xs text-muted-foreground">Conversations and study groups</p></div>
           <div className="flex gap-2">
             <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="rounded-xl border p-2.5 hover:bg-accent"><UserRound size={18}/></button>
-            {canCreateGroups && <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:opacity-90"><Plus size={18}/></button>}
+            {<button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:opacity-90"><Plus size={18}/></button>}
           </div>
         </div>
         <div className="p-3"><div className="flex items-center gap-2 rounded-xl border bg-background px-3"><Search size={16} className="text-muted-foreground"/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"/>{search && <button onClick={() => setSearch("")}><X size={15}/></button>}</div></div>
@@ -214,14 +232,14 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                   <div className={`max-w-[85%] rounded-2xl border px-4 py-3 shadow-sm sm:max-w-[72%] ${mine ? "border-primary/20 bg-primary/10" : "bg-card"}`}>
                     {!mine && <div className="mb-1 text-xs font-semibold text-primary">{sender}</div>}
                     {m.reply_to_id && <div className="mb-2 rounded-lg border-l-2 border-primary bg-background/70 px-2 py-1 text-xs text-muted-foreground">{m.reply_preview || "Replied to a message"}</div>}
-                    {m.content_type === "image" && m.media_path ? <img src={m.media_path.startsWith("http") ? m.media_path : ""} alt="Shared image" className="mb-2 max-h-64 rounded-lg"/> : null}
-                    {m.content_type === "file" ? <div className="text-sm">Attachment: {m.text || "File"}</div> : null}
+                    {m.content_type === "image" && m.media_path ? <MajlisMedia path={m.media_path} image/> : null}
+                    {m.content_type === "file" ? <div className="text-sm">Attachment: {m.media_path ? <MajlisMedia path={m.media_path}/> : (m.text || "File")}</div> : null}
                     {m.content_type === "text" && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.text}</p>}
                     <div className="mt-2 flex items-center justify-end gap-2 text-[10px] text-muted-foreground"><span>{fmt(m.created_at)}</span>{mine && <Check size={12}/>}</div>
                     <div className="mt-2 flex gap-3 border-t pt-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                       <button onClick={() => { setReplyTo(m); setEditing(null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"><Reply size={13}/>Reply</button>
                       {mine && m.content_type === "text" && <button onClick={() => { setEditing(m); setDraft(m.text || ""); setReplyTo(null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"><Pencil size={13}/>Edit</button>}
-                      {(mine || canCreateGroups) && <button onClick={() => void removeMessage(m)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"><Trash2 size={13}/>Delete</button>}
+                      {(mine || canModerate) && <button onClick={() => void removeMessage(m)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"><Trash2 size={13}/>Delete</button>}
                     </div>
                   </div>
                 </div>;
