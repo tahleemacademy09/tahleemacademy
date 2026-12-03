@@ -49,7 +49,7 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
   ]}},
 
   { type:"group", group:{ key:"assessment", icon:ClipboardList, label:t("Assessments","الامتحانات والتصحيح والنتائج"), children:[
-    { to:"/teacher/exams", icon:ClipboardList, label:t("Exams & Tests","الامتحانات والاختبارات") },
+    { to:"/teacher/exams", icon:ClipboardList, label:t("Exams","الامتحانات والاختبارات") },
     { to:"/teacher/oral-exams", icon:Mic, label:t("Oral Exams","الامتحانات الشفوية") },
     { to:"/teacher/grading", icon:CheckSquare, label:t("Grading Queue","قائمة التصحيح"), badge:badges.grading },
     { to:"/teacher/results", icon:BarChart2, label:t("Results","النتائج") },
