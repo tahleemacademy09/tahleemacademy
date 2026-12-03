@@ -1086,7 +1086,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
           );
         })()}
 
-        <main className="flex-1 overflow-auto">
+        <main className={cn("flex-1 overflow-auto", role === "student" && "pb-24 md:pb-0")}>
           {/* ── Payment lock screen for gated routes ── */}
           {isPaymentLocked && PAYMENT_GATED_ROUTES.has(location.pathname) ? (
             <PaymentLockScreen />
@@ -1094,6 +1094,56 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
             <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
           )}
         </main>
+        {role === "student" && (
+          <nav aria-label="Student quick navigation" className="student-bottom-nav">
+            {[
+              { to: "/student", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/student" },
+              { to: "/student/courses", label: "Learning", icon: BookOpenCheck, match: (p: string) => p.startsWith("/student/courses") || p.startsWith("/student/assignments") },
+              { to: "/student/timetable", label: "Jadwal", icon: Calendar, match: (p: string) => p.startsWith("/student/timetable") },
+              { to: "/student/live-classes", label: "Live Class", icon: Video, match: (p: string) => p.startsWith("/student/live-classes") || p.startsWith("/student/live-now") },
+              { to: "/student/majlis", label: "Messages", icon: MessageCircle, match: (p: string) => p.startsWith("/student/majlis") || p.startsWith("/student/support") },
+              { to: "/student/profile", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/student/profile") },
+            ].map(item => {
+              const active = item.match(location.pathname);
+              return (
+                <Link key={item.label} to={item.to} aria-current={active ? "page" : undefined}
+                  className={cn("student-bottom-nav-item", active && "is-active")}>
+                  <span className="student-bottom-nav-icon"><item.icon size={20} strokeWidth={active ? 2.5 : 1.9} /></span>
+                  <span>{item.label}</span>
+                  {item.label === "Messages" && supportBadge > 0 && <span className="student-bottom-nav-badge">{supportBadge > 9 ? "9+" : supportBadge}</span>}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+        <style>{`
+          .student-bottom-nav { display:none; }
+          @media (max-width:767px) {
+            .student-bottom-nav {
+              position:fixed; left:0; right:0; bottom:0; z-index:45;
+              display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+              padding:8px 4px calc(8px + env(safe-area-inset-bottom));
+              background:rgba(255,255,255,.97); border-top:1px solid #e8ece9;
+              box-shadow:0 -5px 20px rgba(13,45,31,.08);
+              backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+            }
+            .student-bottom-nav-item {
+              position:relative; min-width:0; display:flex; flex-direction:column;
+              align-items:center; justify-content:center; gap:4px; padding:3px 1px;
+              color:#89938d; text-decoration:none; font-size:9px; line-height:1.1;
+              font-weight:700; white-space:nowrap; -webkit-tap-highlight-color:transparent;
+            }
+            .student-bottom-nav-icon { width:34px; height:27px; display:flex; align-items:center; justify-content:center; border-radius:12px; }
+            .student-bottom-nav-item.is-active { color:#07543d; }
+            .student-bottom-nav-item.is-active .student-bottom-nav-icon { background:#e8f2ed; }
+            .student-bottom-nav-badge {
+              position:absolute; top:-1px; right:calc(50% - 23px); min-width:15px; height:15px;
+              padding:0 3px; display:flex; align-items:center; justify-content:center;
+              border-radius:10px; background:#c0392b; color:#fff; font-size:9px; font-weight:900;
+              border:1.5px solid #fff;
+            }
+          }
+        `}</style>
       </div>
     </div>
   );
