@@ -15,7 +15,11 @@ const MajlisMedia: React.FC<{ path: string; image?: boolean }> = ({ path, image 
     let alive = true;
     const resolve = async () => {
       if (path.startsWith("http")) { if (alive) setUrl(path); return; }
-      if (!path.startsWith("majlis/")) return;
+      if (!path.startsWith("majlis/")) {
+        const { data } = supabase.storage.from("majlis-media").getPublicUrl(path);
+        if (alive) setUrl(data.publicUrl);
+        return;
+      }
       const parts = path.split("/");
       const { data, error } = await supabase.functions.invoke("majlis-media-url", { body: { action: "read-url", channelId: parts[1], path, expiresIn: 3600 } });
       if (alive && !error && data?.url) setUrl(data.url);
@@ -169,11 +173,21 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     const folder = file.type.startsWith("image/") ? "images" : "files";
     const path = `majlis/${activeId}/${user.id}/${folder}/${Date.now()}.${ext}`;
     try {
-      const { data, error } = await supabase.functions.invoke("majlis-media-url", { body: { action: "upload-url", channelId: activeId, path, contentType: file.type || "application/octet-stream", size: file.size } });
-      if (error || !data?.uploadUrl) throw error || new Error(data?.error || "Upload URL unavailable");
-      const response = await fetch(data.uploadUrl, { method: "PUT", headers: data.headers || { "Content-Type": file.type }, body: file });
-      if (!response.ok) throw new Error("Cloudflare upload failed (" + response.status + ")");
-      const { data: msg, error: sendError } = await supabase.from("chat_messages").insert({ channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: folder === "images" ? "image" : "file", text: folder === "files" ? file.name : null, media_path: path }).select().single();
+      let storedPath = path;
+      let storedOnR2 = false;
+      try {
+        const { data, error } = await supabase.functions.invoke("majlis-media-url", { body: { action: "upload-url", channelId: activeId, path, contentType: file.type || "application/octet-stream", size: file.size } });
+        if (error || !data?.uploadUrl) throw error || new Error(data?.error || "R2 upload URL unavailable");
+        const response = await fetch(data.uploadUrl, { method: "PUT", headers: data.headers || { "Content-Type": file.type }, body: file });
+        if (!response.ok) throw new Error("Cloudflare upload failed (" + response.status + ")");
+        storedOnR2 = true;
+      } catch (r2Error) {
+        // Keep messaging attachments available while R2 project credentials are being configured.
+        storedPath = `${activeId}/${user.id}/${folder}/${Date.now()}.${ext}`;
+        const { error: fallbackError } = await supabase.storage.from("majlis-media").upload(storedPath, file, { contentType: file.type || "application/octet-stream", upsert: false });
+        if (fallbackError) throw new Error("Cloudflare R2 unavailable and storage fallback failed: " + fallbackError.message);
+      }
+      const { data: msg, error: sendError } = await supabase.from("chat_messages").insert({ channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: folder === "images" ? "image" : "file", text: folder === "files" ? file.name : null, media_path: storedPath }).select().single();
       if (sendError) throw sendError;
       setMessages(prev => [...prev, msg as MajlisMessage]);
       await supabase.from("chat_channels" as any).update({ last_message: folder === "images" ? "Image" : file.name, last_message_at: new Date().toISOString() }).eq("id", activeId);
