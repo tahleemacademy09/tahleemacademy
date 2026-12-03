@@ -198,6 +198,25 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     if (!activeIdRef.current && merged.length) setActiveId(merged[0].id);
     setLoading(false);
 
+    // Rebuild each preview from the actual newest message, rather than trusting
+    // stale chat_channels.last_message values left by older message writes.
+    void Promise.all(merged.map(async ch => {
+      const { data: latest } = await supabase.from("chat_messages").select("text,content_type,created_at")
+        .eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!latest) return null;
+      const preview = latest.content_type === "image" ? "Photo"
+        : latest.content_type === "audio" ? "Voice message"
+        : latest.content_type === "file" ? (latest.text || "File")
+        : (latest.text || "").slice(0, 120);
+      return { id: ch.id, preview, at: latest.created_at };
+    })).then(previews => {
+      const valid = previews.filter(Boolean) as Array<{id:string;preview:string;at:string}>;
+      if (valid.length) setChannels(prev => prev.map(ch => {
+        const p = valid.find(x => x.id === ch.id);
+        return p ? { ...ch, last_message: p.preview, last_message_at: p.at } : ch;
+      }).sort((a,b) => (b.last_message_at ? new Date(b.last_message_at).getTime() : 0) - (a.last_message_at ? new Date(a.last_message_at).getTime() : 0)));
+    });
+
     // Warm every conversation in small background batches. Once a chat has been opened
     // once, switching back to it renders from this in-memory cache without waiting for Supabase.
     void (async () => {
@@ -254,7 +273,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, payload => {
         const m = payload.new as any;
         if (!m?.channel_id || !channelIdsRef.current.has(m.channel_id)) return;
-        const preview = m.content_type === "image" ? "Photo" : m.content_type === "file" ? (m.text || "File") : (m.text || "").slice(0, 120);
+        const preview = m.content_type === "image" ? "Photo" : m.content_type === "audio" ? "Voice message" : m.content_type === "file" ? (m.text || "File") : (m.text || "").slice(0, 120);
         setChannels(prev => prev
           .map(c => c.id === m.channel_id ? { ...c, last_message: preview, last_message_at: m.created_at } : c)
           .sort((a, b) => (b.last_message_at ? new Date(b.last_message_at).getTime() : 0) - (a.last_message_at ? new Date(a.last_message_at).getTime() : 0)));
@@ -533,7 +552,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     <div className="flex h-full min-h-0">
 
       {/* ───────── Conversation list ───────── */}
-      <aside className={`${mobileChat ? "hidden" : "flex"} w-full shrink-0 flex-col bg-card md:flex md:w-[360px] md:border-r lg:w-[396px]`}>
+      <aside className={`${mobileChat ? "hidden" : "flex"} w-full shrink-0 flex-col bg-transparent md:flex md:w-[360px] md:border-r lg:w-[396px]`}>
         <header className="relative overflow-hidden bg-sidebar px-3 py-3 text-sidebar-foreground sm:px-4" style={{ backgroundImage: STAR_GOLD, backgroundSize: "48px" }}>
           <div className="pointer-events-none absolute -right-12 -top-16 h-36 w-36 rounded-full bg-gold/15 blur-3xl"/>
           <div className="relative flex min-w-0 items-center gap-2">
