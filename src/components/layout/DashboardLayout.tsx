@@ -4,6 +4,7 @@
 */
 import { useState, useEffect, useRef, Suspense } from "react";
 import PageFallback from "@/components/layout/PageFallback";
+import MajlisNotificationReply from "@/components/notifications/MajlisNotificationReply";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -956,6 +957,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
                             </span>
                           )}
                         </div>
+                        {n.type === "majlis_message" && n.subject_id && <MajlisNotificationReply messageId={n.subject_id} onSent={() => setShowNotifPanel(false)} />}
                       </div>
                     </div>
                     );
