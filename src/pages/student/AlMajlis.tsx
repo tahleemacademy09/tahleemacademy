@@ -479,8 +479,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   };
   const stopVoiceRecording = () => { if (recorderRef.current?.state === "recording") recorderRef.current.stop(); recorderRef.current = null; };
   const openMessageInfo = async (msg: MajlisMessage) => {
-    setMessageInfo(msg);
-    const ids = [...new Set([...(msg.delivered_to || []), ...(msg.seen_by || [])])];
+    const { data: latest } = await supabase.from("chat_messages").select("seen_by,delivered_to").eq("id", msg.id).maybeSingle();
+    const fresh = { ...msg, ...(latest || {}) } as MajlisMessage;
+    setMessageInfo(fresh);
+    const ids = [...new Set([...(fresh.delivered_to || []), ...(fresh.seen_by || [])])];
     if (!ids.length) { setInfoProfiles({}); return; }
     const { data } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
     setInfoProfiles(Object.fromEntries(((data || []) as UserProfile[]).map(p => [p.user_id, p])));
@@ -662,7 +664,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                     {m.content_type === "file" && (m.media_path ? <MajlisMedia path={m.media_path} label={m.text} mine={mine}/> : <span className="text-sm">{m.text || "File"}</span>)}{m.content_type === "audio" && m.media_path && <div className="flex flex-col gap-1"><MajlisMedia path={m.media_path} audio/><span className="text-[10px] opacity-70">Voice note{m.audio_duration_ms ? " · " + Math.round(m.audio_duration_ms / 1000) + " sec" : ""}</span></div>}
                     {m.content_type === "text" && <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-relaxed [unicode-bidi:plaintext]">{m.text}</p>}
                     <div className={`flex items-center justify-end gap-1 text-[10.5px] tabular-nums ${isMedia ? "absolute bottom-2 right-3 rounded-full bg-black/45 px-2 py-0.5 text-white" : "-mb-0.5 mt-0.5"} ${!isMedia && (mine ? "text-primary-foreground/65" : "text-muted-foreground")}`}>
-                      <span>{fmtTime(m.created_at)}</span>{mine && <button type="button" onClick={e => { e.stopPropagation(); void openMessageInfo(m); }} title="Message info" aria-label="Message info" className="inline-flex items-center"><CheckCheck size={14} className={(m.seen_by?.length || 0) > 0 ? "text-sky-500" : "text-current opacity-70"}/></button>}
+                      <span>{fmtTime(m.created_at)}</span>{mine && <button type="button" onClick={e => { e.stopPropagation(); void openMessageInfo(m); }} title="Message info" aria-label="Message info" className="inline-flex items-center">{(m.seen_by?.length || 0) >= Math.max(1, (active?.member_count || 2) - 1) ? <CheckCheck size={14} className="text-sky-500"/> : (m.delivered_to?.length || 0) > 0 ? <CheckCheck size={14} className="text-current opacity-70"/> : <Check size={14} className="text-current opacity-70"/>}</button>}
                     </div>
                   </div>
                 </div>;
