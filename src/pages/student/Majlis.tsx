@@ -127,20 +127,27 @@ const isStoragePath = (s:string) =>
 const resolveMedia = async (path:string): Promise<string|null> => {
   if (!path) return null;
   if (!isStoragePath(path)) return path;
+  if (path.startsWith("majlis/")) {
+    const parts = path.split("/");
+    const { data, error } = await supabase.functions.invoke("majlis-media-url", {
+      body: { action: "read-url", channelId: parts[1], path, expiresIn: 3600 },
+    });
+    if (!error && data?.url) return data.url as string;
+    console.error("[Majlis] R2 media signing failed:", error || data);
+    return null;
+  }
   try {
     const { data:pub } = supabase.storage.from(BUCKET).getPublicUrl(path);
     if (pub?.publicUrl) {
-      // Quick HEAD check — if bucket is public this succeeds instantly
       try {
         const r = await fetch(pub.publicUrl,{method:"HEAD",signal:AbortSignal.timeout(3000)});
         if (r.ok || r.status===304) return pub.publicUrl;
       } catch{}
-      // Still return publicUrl as fallback even if HEAD fails (offline/CORS)
       return pub.publicUrl;
     }
   } catch{}
   try {
-    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path,86400);
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrl(path,3600);
     return data?.signedUrl||null;
   } catch { return null; }
 };
@@ -1568,38 +1575,42 @@ const Majlis = ({ adminMode=false, onBroadcast, onCreateChannel }:MajlisProps) =
   };
 
   // ── FIXED: File upload with better error messages ─────────
+  const uploadChatAsset=async(file:File|Blob,folder:"images"|"voice"|"videos"|"files",extension:string)=>{
+    if(!activeChannelId||!user) throw new Error("Open a conversation before uploading.");
+    const contentType=file.type||"application/octet-stream";
+    const r2Path=`majlis/${activeChannelId}/${user.id}/${folder}/${Date.now()}.${extension}`;
+    try{
+      const {data,error}=await supabase.functions.invoke("majlis-media-url",{
+        body:{action:"upload-url",channelId:activeChannelId,path:r2Path,contentType,size:file.size},
+      });
+      if(error) throw error;
+      if(!data?.uploadUrl) throw new Error(data?.error||"R2 upload URL unavailable");
+      const uploaded=await fetch(data.uploadUrl,{method:"PUT",headers:data.headers||{"Content-Type":contentType},body:file});
+      if(!uploaded.ok) throw new Error(`Cloudflare upload failed (${uploaded.status})`);
+      return r2Path;
+    }catch(r2Error){
+      console.warn("[Majlis] R2 unavailable; using legacy storage fallback:",r2Error);
+      const legacyPath=`${folder}/${activeChannelId}/${user.id}/${Date.now()}.${extension}`;
+      const {error}=await supabase.storage.from(BUCKET).upload(legacyPath,file,{upsert:false,contentType});
+      if(error) throw new Error(error.message||"Cloudflare and fallback uploads both failed.");
+      return legacyPath;
+    }
+  };
+
   const handleFileUpload=async(file:File, type:"image"|"file"|"audio"|"video")=>{
     if(!activeChannelId||!user) return;
-    // Gallery accepts image/*,video/* but always tags "image" — route by real mime type.
     if(type==="image"&&file.type.startsWith("video/")) type="video";
     const maxSize=type==="video"?60*1024*1024:25*1024*1024;
     if(file.size>maxSize){toast({title:`Max ${type==="video"?60:25}MB`,variant:"destructive"});return;}
     setUploading(true);
     try{
-      const ext=file.name.split(".").pop()||"bin";
+      const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"bin";
       const folder=type==="image"?"images":type==="audio"?"voice":type==="video"?"videos":"files";
-      const path=`${folder}/${activeChannelId}/${user.id}/${Date.now()}.${ext}`;
-      const {error:upErr}=await supabase.storage.from(BUCKET).upload(path,file,{upsert:true,contentType:file.type});
-      if(!upErr){
-        await sendMessage(type,path,type==="file"?file.name:null);
-      } else {
-        // Storage failed — base64 fallback for images
-        if(type==="image"){
-          const b64=await new Promise<string>(res=>{const r=new FileReader();r.onloadend=()=>res(r.result as string);r.readAsDataURL(file);});
-          const tempId=`temp-${Date.now()}`;
-          setMessages(prev=>[...prev,{id:tempId,channel_id:activeChannelId,user_id:user.id,content_type:"image",text:b64,media_path:null,created_at:new Date().toISOString()} as any]);
-          const {data:ins,error:insE}=await supabase.from("chat_messages").insert({class_level_id:activeChannelId,channel_id:activeChannelId,user_id:user.id,content_type:"image",text:b64}).select().single();
-          if(insE) setMessages(prev=>prev.filter(m=>m.id!==tempId));
-          else setMessages(prev=>prev.some(m=>m.id===(ins as any).id)?prev.filter(m=>m.id!==tempId):prev.map(m=>m.id===tempId?ins as unknown as ChatMessage:m));
-        } else {
-          toast({title:"Upload failed",description:upErr.message||"Storage unavailable. Check bucket permissions.",variant:"destructive"});
-        }
-      }
+      const storedPath=await uploadChatAsset(file,folder,ext);
+      await sendMessage(type,storedPath,type==="file"?file.name:null);
     }catch(e:any){
-      toast({title:"Upload error",description:e.message||"Unknown error",variant:"destructive"});
-    }finally{
-      setUploading(false);
-    }
+      toast({title:"Upload failed",description:e?.message||"Storage unavailable. Please try again.",variant:"destructive"});
+    }finally{setUploading(false);}
   };
 
   const cancelRecording=()=>{
@@ -1625,18 +1636,11 @@ const Majlis = ({ adminMode=false, onBroadcast, onCreateChannel }:MajlisProps) =
         const blob=new Blob(chunksRef.current,{type:mimeType||"audio/webm"});
         if(blob.size===0){toast({title:"Recording was empty",variant:"destructive"});return;}
         const ext=mimeType.includes("mp4")?"mp4":mimeType.includes("ogg")?"ogg":"webm";
-        const path=`voice/${activeChannelId}/${user!.id}/${Date.now()}.${ext}`;
-        const {error}=await supabase.storage.from(BUCKET).upload(path,blob,{contentType:mimeType||"audio/webm",upsert:true});
-        if(!error){
+        try{
+          const path=await uploadChatAsset(blob,"voice",ext);
           await sendMessage("audio",path);
-        } else {
-          // Fallback to base64
-          const reader=new FileReader();
-          reader.onloadend=async()=>{
-            const b64=reader.result as string;
-            await supabase.from("chat_messages").insert({class_level_id:activeChannelId,channel_id:activeChannelId,user_id:user!.id,content_type:"audio",text:b64,media_path:null});
-          };
-          reader.readAsDataURL(blob);
+        }catch(uploadError:any){
+          toast({title:"Voice message upload failed",description:uploadError?.message||"Please try recording again.",variant:"destructive"});
         }
       };
       mr.start(200);
