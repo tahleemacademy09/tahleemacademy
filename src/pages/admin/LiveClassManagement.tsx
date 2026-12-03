@@ -331,7 +331,7 @@ const LiveClassManagement = () => {
       // (admin joins as monitor) instead of dropping on the list.
       const sub = subjects.find(s => s.id === subjectId);
       if (sub) {
-        joinClass({id:sub.id,title:sub.title,title_ar:sub.title_ar||"",livekit_room_name:sub.livekit_room_name},{autoJoin:true});
+        joinClass({id:sub.id,title:sub.title,title_ar:sub.title_ar||"",livekit_room_name:sub.livekit_room_name,adminTeacherMode:true},{autoJoin:true});
       }
       setActiveTab("today");
     }
@@ -375,7 +375,7 @@ const LiveClassManagement = () => {
         if (error) throw error;
       }
 
-      joinClass({ id: sub.id, title: sub.title, title_ar: sub.title_ar || "", livekit_room_name: sub.livekit_room_name }, { autoJoin: true });
+      joinClass({ id: sub.id, title: sub.title, title_ar: sub.title_ar || "", livekit_room_name: sub.livekit_room_name, adminTeacherMode:true }, { autoJoin: true });
       fetchData();
     } catch (e: any) {
       toast({ title: "Could not start class", description: e?.message, variant: "destructive" });
