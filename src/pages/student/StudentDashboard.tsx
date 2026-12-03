@@ -880,8 +880,21 @@ const StudentDashboard = () => {
         }
         .qa-scroll { scrollbar-width: none; -ms-overflow-style: none; }
         .qa-scroll::-webkit-scrollbar { display: none; }
-        .qa-tile { transition: transform .15s ease; }
-        .qa-tile:active { transform: scale(0.94); }
+        .qa-tile { transition: transform .15s ease, box-shadow .15s ease; }
+        .qa-tile:active { transform: scale(0.97); }
+        .student-dashboard { width:100%; box-sizing:border-box; }
+        .student-dashboard-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:stretch; }
+        .student-dashboard-quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 12px; }
+        .student-dashboard-hero { background-image:linear-gradient(90deg, rgba(15,45,31,.97), rgba(15,45,31,.84)); }
+        @media (max-width: 640px) {
+          .student-dashboard { padding:14px 12px 32px !important; gap:14px !important; }
+          .student-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
+          .student-dashboard-quick { grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px 9px; }
+          .student-dashboard-hero { border-radius:18px !important; }
+        }
+        @media (min-width: 641px) and (max-width: 900px) {
+          .student-dashboard-grid { grid-template-columns:minmax(0,1fr); }
+        }
         @keyframes livePulse {
           0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.45); }
           50% { box-shadow: 0 0 0 6px rgba(34,197,94,0); }
@@ -892,14 +905,14 @@ const StudentDashboard = () => {
         }
       `}</style>
 
-      <div style={{ maxWidth: 720, margin: "0 auto", padding: "20px 16px 40px", display: "flex", flexDirection: "column", gap: 18 }}>
+      <div className="student-dashboard" style={{ maxWidth: 1040, margin: "0 auto", padding: "20px 16px 40px", display: "flex", flexDirection: "column", gap: 18 }}>
 
         {/* Academy status banner — holiday / maintenance */}
         <AcademyStatusBanner />
         <NotificationPermissionBanner />
         <BackgroundRunBanner />
 
-        <div style={{
+        <div className="student-dashboard-hero" style={{
           background: `linear-gradient(160deg, ${DARK_GREEN} 0%, ${MID_GREEN} 50%, #1a5c35 100%)`,
           borderRadius: 22, overflow: "hidden", position: "relative",
           boxShadow: "0 8px 32px rgba(15,45,31,0.25)"
@@ -993,7 +1006,7 @@ const StudentDashboard = () => {
               {t("Quick Actions", "الإجراءات السريعة")}
             </span>
           </div>
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:16, rowGap:18 }}>
+          <div className="student-dashboard-quick">
             {([
               { to:"/student/hifdh-program", icon:Mic,           label:t("Hifdh","الحفظ"),  grad:`linear-gradient(135deg, ${MID_GREEN}, ${DARK_GREEN})`,  iconColor:"#fff", show: true, live:false, badge: revisionBadge },
               { to:"/student/live-now",     icon:Video,         label:t("Live Classes","الفصول الحية"), grad:"linear-gradient(135deg,#4299e1,#2b6cb0)",               iconColor:"#fff", show: !isPrivateStudent || allowGeneralAccess, live: hasLiveClassNow },
@@ -1037,55 +1050,25 @@ const StudentDashboard = () => {
           </div>
         </div>
 
-        {/* ── Timetable / Assignments / Notifications — one panel, switch with tabs ── */}
-        <div style={{ display:"flex", background:"#fff", borderRadius:14, border:"1px solid #eadfc8", overflow:"hidden" }}>
-          {([
-            { id:"timetable",     label:t("Timetable","الجدول"),       badge:0 },
-            { id:"assignments",   label:t("Assignments","الواجبات"),   badge:0 },
-            { id:"notifications", label:t("Notifications","الإشعارات"), badge:unreadCount },
-          ] as const).map(tab => {
-            const on = dashTab === tab.id;
-            return (
-              <button key={tab.id} onClick={() => setDashTab(tab.id)}
-                style={{ flex:1, padding:"12px 4px", border:"none", background:"transparent", cursor:"pointer", fontFamily:"inherit",
-                  fontSize:13, fontWeight:on ? 800 : 600, color:on ? TEXT_DARK : TEXT_LIGHT,
-                  borderBottom:`3px solid ${on ? DARK_GREEN : "transparent"}`, display:"flex", alignItems:"center", justifyContent:"center", gap:6 }}>
-                {tab.label}
-                {tab.badge > 0 && <span style={{ background:"#ef4444", color:"#fff", fontSize:10, fontWeight:800, borderRadius:20, padding:"1px 6px" }}>{tab.badge}</span>}
-              </button>
-            );
-          })}
+        {/* Timetable and assignments stay visible together; mobile stacks them vertically. */}
+        <div className="student-dashboard-grid">
+          <DashboardTimetable
+            slots={schedule.slots} sessions={schedule.privateSessions} loading={schedule.isLoading || !viewingTermId}
+            term={termInfo} isCurrentTerm={termInfo ? termInfo.is_current : true}
+            blocked={!isPrivileged && !isTimetableModuleEnabled}
+            blockedMessage={(language === "ar" ? settings.timetable_module_message_ar : settings.timetable_module_message) || t("The timetable isn't available right now.", "الجدول الدراسي غير متاح حالياً.")}
+            isPrivate={isPrivateStudent} t={t} language={language} navigate={navigate} onJoin={handleJoinClass} />
+          <AssignmentPreview items={assignments.list} subs={assignments.subs} loading={asgLoading} error={asgError}
+            onRetry={() => { setAsgError(null); setAsgLoading(true); setReloadKey(k => k + 1); }}
+            t={t} language={language} navigate={navigate} />
         </div>
 
-        {dashTab === "timetable" && (
-          <>
-        {/* ── Timetable (right after quick actions · follows the viewing term) ── */}
-        <DashboardTimetable
-          slots={schedule.slots} sessions={schedule.privateSessions} loading={schedule.isLoading || !viewingTermId}
-          term={termInfo} isCurrentTerm={termInfo ? termInfo.is_current : true}
-          blocked={!isPrivileged && !isTimetableModuleEnabled}
-          blockedMessage={(language === "ar" ? settings.timetable_module_message_ar : settings.timetable_module_message) || t("The timetable isn't available right now.", "الجدول الدراسي غير متاح حالياً.")}
-          isPrivate={isPrivateStudent} t={t} language={language} navigate={navigate} onJoin={handleJoinClass} />
-          </>
-        )}
-        {dashTab === "assignments" && (
-          <>
-        {/* ── Assignments ── */}
-        <AssignmentPreview items={assignments.list} subs={assignments.subs} loading={asgLoading} error={asgError}
-          onRetry={() => { setAsgError(null); setAsgLoading(true); setReloadKey(k => k + 1); }}
-          t={t} language={language} navigate={navigate} />
-          </>
-        )}
-        {dashTab === "notifications" && (
-          <>
-        {/* ── Notifications ── */}
+        {/* Notifications remain visible as their own section. */}
         {loading ? (
           <SectionCard icon={Bell} title={t("Notifications", "الإشعارات")}><RowSkeleton rows={3} /></SectionCard>
         ) : (
           <NotificationsCard items={notifications} unread={unreadCount} expanded={showAllNotifs} onToggle={() => setShowAllNotifs(v => !v)}
             onRead={markAsRead} onReadAll={markAllAsRead} t={t} language={language} />
-        )}
-          </>
         )}
 
         {/* ── Upcoming exams ── */}
