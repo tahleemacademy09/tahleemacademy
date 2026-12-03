@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   Users, ClipboardList, BookOpen, TrendingUp, Plus, CheckSquare,
   Activity, ArrowUpRight, UserPlus, Video, CreditCard, Mic,
-  Bell, Clock, AlertCircle, GraduationCap, RefreshCw,
+  AlertCircle, GraduationCap,
 } from "lucide-react";
 
 const GREEN = "#0f2d1f";
