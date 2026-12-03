@@ -43,13 +43,17 @@ Deno.serve(async (req) => {
     const { data: { user }, error: authErr } = await userClient.auth.getUser();
     if (authErr || !user) return json({ error: "Invalid session" }, 401);
 
-    // Only current channel members can upload/read media in that conversation.
-    const { data: membership, error: memberErr } = await userClient
-      .from("chat_members").select("user_id").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle();
-    if (memberErr || !membership) return json({ error: "You are not a member of this conversation" }, 403);
-
     const segments = path.split("/");
     if (segments[0] !== "majlis" || segments[1] !== channelId) return json({ error: "Path/channel mismatch" }, 400);
+
+    const service = createClient(url, env("SUPABASE_SERVICE_ROLE_KEY"));
+    const { data: roles } = await service.from("user_roles").select("role").eq("user_id", user.id);
+    const privileged = (roles || []).some((r: any) => r.role === "admin" || r.role === "teacher");
+    const { data: channel } = await userClient.from("chat_channels").select("type").eq("id", channelId).maybeSingle();
+    const { data: membership, error: memberErr } = await userClient
+      .from("chat_members").select("user_id").eq("channel_id", channelId).eq("user_id", user.id).maybeSingle();
+    const staffCanAccessGroup = privileged && channel?.type !== "dm" && channel?.type !== "direct";
+    if ((memberErr || !membership) && !staffCanAccessGroup) return json({ error: "You are not a member of this conversation" }, 403);
 
     const endpoint = env("R2_ENDPOINT") || (env("R2_ACCOUNT_ID") ? `https://${env("R2_ACCOUNT_ID")}.r2.cloudflarestorage.com` : "");
     const access = env("R2_ACCESS_KEY") || env("R2_ACCESS_KEY_ID");
@@ -78,9 +82,6 @@ Deno.serve(async (req) => {
     }
 
     if (action === "delete") {
-      const service = createClient(url, env("SUPABASE_SERVICE_ROLE_KEY"));
-      const { data: roles } = await service.from("user_roles").select("role").eq("user_id", user.id);
-      const privileged = (roles || []).some((r: any) => r.role === "admin" || r.role === "teacher");
       if (segments[2] !== user.id && !privileged) return json({ error: "Not authorized to delete this media" }, 403);
       const deleted = await client.fetch(objectUrl, { method: "DELETE" });
       if (!deleted.ok && deleted.status !== 404) throw new Error(`R2 delete failed: ${deleted.status}`);
