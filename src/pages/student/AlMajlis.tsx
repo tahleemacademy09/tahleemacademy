@@ -524,7 +524,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const activeIsDm = active ? isDm(active) : false;
   const activePartner = active ? profiles[(active as any).dm_partner_id] : undefined;
 
-  return <div className="h-[calc(100dvh-0.5rem)] min-h-0 w-full overflow-hidden rounded-2xl border bg-background shadow-premium-lg">
+  return <div className="h-[calc(100dvh-0.5rem)] min-h-0 w-full overflow-hidden bg-transparent">
     <style>{`
       @keyframes majlis-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
       .majlis-pop { animation: majlis-pop .18s ease-out; }
@@ -541,11 +541,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
               <h1 className="font-display text-lg font-semibold leading-none tracking-tight text-white sm:text-xl">Al-Majlis</h1>
               <span lang="ar" dir="rtl" className="font-arabic text-base leading-none text-gold">المجلس</span>
             </div>
-            {searchOpen && <label className="relative flex h-9 min-w-0 flex-1 items-center gap-1 rounded-full bg-white/10 px-2 ring-1 ring-white/15 backdrop-blur transition focus-within:ring-gold/60">
-              <input autoFocus value={search} onChange={e => setSearch(e.target.value)} placeholder="Search conversations" className="h-full min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-sidebar-foreground/50"/>
-              {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="rounded-full p-1 text-sidebar-foreground/70 hover:bg-white/10"><X size={13}/></button>}
-            </label>}
-            <button type="button" onClick={() => { setSearchOpen(v => !v); if (searchOpen) setSearch(""); }} aria-label="Search conversations" title="Search" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Search size={17}/></button>
+            <button type="button" onClick={openPeople} aria-label="Search registered members" title="Search members" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Search size={17}/></button>
             <div className="flex shrink-0 items-center gap-1.5">
               <button onClick={() => setSettingsOpen(true)} aria-label="Messenger settings" title="Messenger settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"><Settings size={15}/></button>
               <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={16}/></button>
@@ -593,9 +589,6 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
             </div>}
         </div>
 
-        <div className="flex items-center justify-center gap-3 border-t px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] text-[11px] text-muted-foreground">
-          <span className="h-px w-8 bg-gold/50"/><span>A quiet space for learning and connection</span><span className="h-px w-8 bg-gold/50"/>
-        </div>
       </aside>
 
       {/* ───────── Conversation ───────── */}
