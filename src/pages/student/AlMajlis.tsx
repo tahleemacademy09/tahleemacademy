@@ -128,7 +128,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [fileBusy, setFileBusy] = useState(false);
   const [showJump, setShowJump] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [messengerSettings, setMessengerSettings] = useState({ sound: true, previews: true, enterToSend: true, compact: false });
+  const [messengerSettings, setMessengerSettings] = useState({ previews: true, enterToSend: true, compact: false });
   const messageCache = useRef<Record<string, MajlisMessage[]>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -249,7 +249,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     setSelectedMsg(null);
     // Render cached messages synchronously; refresh quietly in the background.
     const cached = messageCache.current[activeId];
-    if (cached) setMessages(cached);
+    setMessages(cached || []);
     const load = async () => {
       const { data, error } = await supabase.from("chat_messages").select("*").eq("channel_id", activeId).order("created_at", { ascending: true }).limit(100);
       if (!cancelled) {
@@ -585,7 +585,6 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         <div className="mb-4 flex items-center justify-between"><div><h3 className="font-display text-xl font-semibold">Messenger settings</h3><p className="text-xs text-muted-foreground">Set how Al-Majlis works for you</p></div><button onClick={() => setSettingsOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent" aria-label="Close settings"><X size={18}/></button></div>
         <div className="divide-y">
           {([
-            ["sound", "Message sounds", "Play a sound for new messages"],
             ["previews", "Message previews", "Show the latest message in the conversation list"],
             ["enterToSend", "Enter to send", "Press Enter to send; Shift + Enter for a new line"],
             ["compact", "Compact conversation list", "Use smaller conversation rows"]
