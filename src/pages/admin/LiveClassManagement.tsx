@@ -297,7 +297,7 @@ const LiveClassManagement = () => {
     const subject = subjects.find(s=>s.id===session.subject_id);
     if (!subject) { toast({title:"Subject not found",variant:"destructive"}); return; }
     await supabase.from("live_sessions").update({status:"live",actual_start_time:new Date().toISOString(),started_at:new Date().toISOString()}).eq("id",session.id);
-    joinClass({id:subject.id,title:subject.title,title_ar:subject.title_ar||"",livekit_room_name:subject.livekit_room_name},{autoJoin:true});
+    joinClass({id:subject.id,title:subject.title,title_ar:subject.title_ar||"",livekit_room_name:subject.livekit_room_name,adminTeacherMode:true},{autoJoin:true});
     fetchData();
   };
 
@@ -306,7 +306,7 @@ const LiveClassManagement = () => {
   const viewLive = (session:any) => {
     const subject = subjects.find(s=>s.id===session.subject_id);
     if (!subject) return;
-    joinClass({id:subject.id,title:subject.title,title_ar:subject.title_ar||"",livekit_room_name:subject.livekit_room_name},{autoJoin:true});
+    joinClass({id:subject.id,title:subject.title,title_ar:subject.title_ar||"",livekit_room_name:subject.livekit_room_name,adminTeacherMode:true},{autoJoin:true});
   };
 
   // ── Deep-link from notification ─────────────────────────────────────────────
