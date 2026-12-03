@@ -49,10 +49,8 @@ const CreateChannelDialog = ({ open, onOpenChange, mode: initialMode, onCreated 
     if (!open) return;
     const loadUsers = async () => {
       setLoading(true);
-      const { data } = await supabase
-        .from("profiles")
-        .select("user_id, full_name, full_name_ar, avatar_url, level, email")
-        .neq("user_id", user?.id || "");
+      const { data, error } = await supabase.rpc("majlis_member_directory" as any);
+      if (error) toast({ title: t("Couldn't load members", "تعذر تحميل الأعضاء"), description: error.message, variant: "destructive" });
       setAllUsers((data || []) as UserProfile[]);
       setLoading(false);
     };
