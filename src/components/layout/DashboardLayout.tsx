@@ -248,7 +248,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     ]},
 
     { type:"group", key:"learning", icon:BookOpenCheck, label:t("Learning","التعلم والحصص"), children:[
-      { to:"/student/courses", icon:BookOpenCheck, label:t("My Courses & Lessons","دوراتي ودروسي") },
+      { to:"/student/courses", icon:BookOpenCheck, label:t("My Courses","دوراتي ودروسي") },
       ...(isTimetableModuleEnabled ? [{ to:"/student/timetable", icon:Calendar, label:t("Class Timetable","الجدول الدراسي") }] : []),
       { to:"/student/live-now", icon:Video, label:t("Live Now","مباشر الآن") },
       { to:"/student/assignments", icon:ClipboardList, label:t("Assignments","الواجبات") },
@@ -264,19 +264,19 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
       { to:"/student/oral-exams", icon:Mic, label:t("Oral Exams","الاختبارات الشفوية") },
       ...(subjectRegistrationOpen ? [{ to:"/student/exams/register", icon:UserPlus, label:t("Register for Exams","التسجيل للاختبارات") }] : []),
       ...(subjectRegistrationOpen ? [{ to:"/student/register-subjects", icon:BookOpen, label:t("Register Subjects","تسجيل المواد") }] : []),
-      { to:"/student/transcripts", icon:GraduationCap, label:t("My Progress & Results","تقدمي ونتائجي"), match:["/student/transcripts","/student/report-card","/student/attendance"] },
+      { to:"/student/transcripts", icon:GraduationCap, label:t("My Progress","تقدمي ونتائجي"), match:["/student/transcripts","/student/report-card","/student/attendance"] },
     ]},
 
     { type:"group", key:"community", icon:MessageCircle, label:t("Community","المجتمع والمساعدة"), children:[
       { to:"/student/majlis", icon:MessageCircle, label:t("Al-Majlis","المجلس") },
-      { to:"/student/support", icon:LifeBuoy, label:t("Help & Support","المساعدة"), badge:supportBadge },
+      { to:"/student/support", icon:LifeBuoy, label:t("Support","المساعدة"), badge:supportBadge },
     ]},
 
     { type:"group", key:"programmes", icon:Trophy, label:t("Programmes","البرامج الخاصة"), children:[
       { to:"/student/musabaqah", icon:Trophy, label:t("Al-Musābaqah","المسابقة") },
       { to:"/student/ramadan", icon:MoonIcon, label:t("Ramadan Programmes","برامج رمضان"), soon:true },
     ]},
-    { type:"link", to:"/student/profile", icon:UserCircle, label:t("Profile & Settings","الملف الشخصي والإعدادات") },
+    { type:"link", to:"/student/profile", icon:UserCircle, label:t("Profile","الملف الشخصي والإعدادات") },
   ];
 
   // ── Admin nav — fully organized, every page linked ──────────
@@ -290,14 +290,14 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
 
     // Student lifecycle: admissions, placement, then ongoing student records.
     { type:"group", key:"student-management", icon:Users, label:t("Students","إدارة الطلاب"), children:[
-      { to:"/admin/level-assignment", icon:UserPlus, label:t("Registration & Admissions","التسجيل والقبول") },
+      { to:"/admin/level-assignment", icon:UserPlus, label:t("Registration","التسجيل والقبول") },
       { to:"/admin/levels", icon:Layers, label:t("Manage Levels","إدارة المستويات") },
       { to:"/admin/students", icon:Users, label:t("Student Records","ملفات الطلاب") },
     ]},
 
     // Academic setup and delivery.
     { type:"group", key:"academic", icon:BookOpen, label:t("Academics","الإدارة الأكاديمية"), children:[
-      { to:"/admin/courses", icon:BookOpenCheck, label:t("Courses & Subjects","الدورات والمواد") },
+      { to:"/admin/courses", icon:BookOpenCheck, label:t("Courses","الدورات والمواد") },
       { to:"/admin/level-subject-mapping", icon:BookMarked, label:t("Level–Subject Mapping","ربط المواد بالمستويات") },
       { to:"/admin/timetable", icon:Clock, label:t("Class Timetable","جدول الحصص") },
       { to:"/admin/calendar", icon:Calendar, label:t("Academic Calendar","التقويم الأكاديمي") },
@@ -333,14 +333,14 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
 
     { type:"group", key:"finance", icon:CreditCard, label:t("Finance","المالية والمدفوعات"), children:[
       { to:"/admin/payments", icon:CreditCard, label:t("Student Payments","مدفوعات الطلاب") },
-      { to:"/admin/teacher-payments", icon:Wallet, label:t("Teacher Payments & Salaries","مدفوعات ورواتب المعلمين") },
+      { to:"/admin/teacher-payments", icon:Wallet, label:t("Teacher Salaries","مدفوعات ورواتب المعلمين") },
       { to:"/admin/payment-settings", icon:Settings, label:t("Payment Settings","إعدادات الدفع") },
     ]},
 
     { type:"group", key:"communication", icon:MessageCircle, label:t("Communication","التواصل والدعم"), children:[
       { to:"/admin/majlis-moderation", icon:MessageCircle, label:t("Al-Majlis Moderation","إدارة المجلس") },
       { to:"/admin/notifications", icon:Bell, label:t("Notifications","الإشعارات") },
-      { to:"/admin/support-tickets", icon:LifeBuoy, label:t("Help & Support Tickets","طلبات المساعدة والدعم"), badge: supportBadge },
+      { to:"/admin/support-tickets", icon:LifeBuoy, label:t("Support Tickets","طلبات المساعدة والدعم"), badge: supportBadge },
     ]},
 
     { type:"group", key:"programmes", icon:Trophy, label:t("Programmes","البرامج والمسابقات"), children:[
