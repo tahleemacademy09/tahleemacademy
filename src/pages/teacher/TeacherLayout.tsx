@@ -31,92 +31,51 @@ type NavGroup = { key: string; icon: any; label: string; children: NavLink[] };
 type NavItem  = { type: "link"; link: NavLink } | { type: "group"; group: NavGroup };
 
 const buildNav = (t: (a: string, b: string) => string, badges: Record<string, number>): NavItem[] => [
-  {
-    type: "link",
-    link: { to: "/teacher", icon: LayoutDashboard, label: t("Dashboard", "لوحة التحكم") },
-  },
+  { type:"link", link:{ to:"/teacher", icon:LayoutDashboard, label:t("Dashboard","لوحة التحكم") } },
 
-  // ── Teaching ─────────────────────────────────────────────────────
-  {
-    type: "group",
-    group: {
-      key: "teaching",
-      icon: Video,
-      label: t("Teaching", "التدريس"),
-      children: [
-        { to: "/teacher/classes",      icon: Video,      label: t("My Classes",      "فصولي الحية") },
-        { to: "/teacher/timetable",    icon: Clock,      label: t("Timetable",       "جدولي الدراسي") },
-        { to: "/teacher/subjects",     icon: BookOpen,   label: t("Subjects",        "موادي") },
-        { to: "/teacher/recordings",   icon: Headphones, label: t("Recordings",      "التسجيلات") },
-        { to: "/teacher/public-classes", icon: Radio,    label: t("Public Classes",  "الدروس العامة") },
-      ],
-    },
-  },
+  { type:"group", group:{ key:"teaching", icon:BookOpen, label:t("Teaching & Subjects","التدريس والمواد"), children:[
+    { to:"/teacher/subjects", icon:BookOpen, label:t("My Subjects","موادي") },
+    { to:"/teacher/classes", icon:Video, label:t("My Classes","فصولي") },
+    { to:"/teacher/timetable", icon:Clock, label:t("Teaching Timetable","جدولي الدراسي") },
+    { to:"/teacher/public-classes", icon:Radio, label:t("Public Classes","الدروس العامة") },
+    { to:"/teacher/recordings", icon:Headphones, label:t("Class Recordings","تسجيلات الحصص") },
+  ]}},
 
-  // ── Students ─────────────────────────────────────────────────────
-  {
-    type: "group",
-    group: {
-      key: "students",
-      icon: Users,
-      label: t("Students", "الطلاب"),
-      children: [
-        { to: "/teacher/students",         icon: Users,      label: t("All Students",      "جميع الطلاب") },
-        { to: "/teacher/private-students", icon: UserCheck,  label: t("Private Students",  "الطلاب الخاصون") },
-        { to: "/teacher/private-sessions", icon: BookMarked, label: t("Private Sessions",  "الجلسات الخاصة") },
-        { to: "/teacher/attendance",       icon: Calendar,   label: t("Attendance",        "الحضور والغياب") },
-        { to: "/teacher/announcements",    icon: Megaphone,  label: t("Announcements",     "الإعلانات") },
-      ],
-    },
-  },
+  { type:"group", group:{ key:"student-care", icon:Users, label:t("Students & Attendance","الطلاب والحضور"), children:[
+    { to:"/teacher/students", icon:Users, label:t("All Students","جميع الطلاب") },
+    { to:"/teacher/private-students", icon:UserCheck, label:t("Private Students","الطلاب الخاصون") },
+    { to:"/teacher/private-sessions", icon:BookMarked, label:t("Private Sessions","الجلسات الخاصة") },
+    { to:"/teacher/attendance", icon:Calendar, label:t("Attendance","الحضور والغياب") },
+  ]}},
 
-  // ── Assessments ──────────────────────────────────────────────────
-  {
-    type: "group",
-    group: {
-      key: "assessments",
-      icon: ClipboardList,
-      label: t("Assessments", "التقييمات"),
-      children: [
-        { to: "/teacher/exams",       icon: ClipboardList, label: t("Exams & Tests",  "الامتحانات والتمارين") },
-        { to: "/teacher/grading",     icon: CheckSquare,   label: t("Grading",        "التصحيح"),           badge: badges.grading },
-        { to: "/teacher/results",     icon: BarChart2,     label: t("Results",        "النتائج") },
-        { to: "/teacher/transcripts", icon: GraduationCap, label: t("Transcripts",    "السجلات الأكاديمية") },
-      ],
-    },
-  },
+  { type:"group", group:{ key:"assessment", icon:ClipboardList, label:t("Exams, Grading & Results","الامتحانات والتصحيح والنتائج"), children:[
+    { to:"/teacher/exams", icon:ClipboardList, label:t("Exams & Tests","الامتحانات والاختبارات") },
+    { to:"/teacher/oral-exams", icon:Mic, label:t("Oral Exams","الامتحانات الشفوية") },
+    { to:"/teacher/grading", icon:CheckSquare, label:t("Grading Queue","قائمة التصحيح"), badge:badges.grading },
+    { to:"/teacher/results", icon:BarChart2, label:t("Results","النتائج") },
+    { to:"/teacher/transcripts", icon:GraduationCap, label:t("Transcripts","السجلات الأكاديمية") },
+  ]}},
 
-  // ── Recitation & Ḥifẓ ────────────────────────────────────────────
-  {
-    type: "group",
-    group: {
-      key: "recitation",
-      icon: Mic,
-      label: t("Recitation & Ḥifẓ", "التلاوة والحفظ"),
-      children: [
-        { to: "/teacher/recitation", icon: Mic,    label: t("My Recitations", "تسجيلات التلاوة") },
-        { to: "/teacher/hifdh",      icon: BookOpen,label: t("Ḥifẓ Review",   "مراجعة الحفظ"), badge: badges.hifdh },
-      ],
-    },
-  },
+  { type:"group", group:{ key:"quran-hifdh", icon:BookOpen, label:t("Qur'an, Recitation & Hifdh","القرآن والتلاوة والحفظ"), children:[
+    { to:"/teacher/recitation", icon:Mic, label:t("Recitation Recordings","تسجيلات التلاوة") },
+    { to:"/teacher/hifdh", icon:BookMarked, label:t("Hifdh Review","مراجعة الحفظ"), badge:badges.hifdh },
+    { to:"/teacher/hifdh-program", icon:BookOpen, label:t("Hifdh Programme","برنامج الحفظ") },
+    { to:"/teacher/hifdh-plan", icon:ClipboardList, label:t("Hifdh Plan Builder","إعداد خطة الحفظ") },
+    { to:"/teacher/hifdh-tracker", icon:BarChart2, label:t("Hifdh Progress Tracker","متابعة تقدم الحفظ") },
+    { to:"/teacher/hifdh-live", icon:Video, label:t("Live Hifdh Session","جلسة الحفظ المباشرة") },
+  ]}},
 
-  // ── Communication ────────────────────────────────────────────────
-  {
-    type: "link",
-    link: { to: "/teacher/majlis", icon: MessageSquare, label: t("Al-Majlis", "المجلس") },
-  },
+  { type:"group", group:{ key:"communication", icon:MessageSquare, label:t("Communication & Community","التواصل والمجتمع"), children:[
+    { to:"/teacher/announcements", icon:Megaphone, label:t("Announcements","الإعلانات") },
+    { to:"/teacher/majlis", icon:MessageSquare, label:t("Al-Majlis","المجلس") },
+    { to:"/teacher/support", icon:Headphones, label:t("Help & Support","المساعدة والدعم") },
+  ]}},
 
-  // ── Al-Musābaqah ─────────────────────────────────────────────────
-  {
-    type: "link",
-    link: { to: "/teacher/musabaqah", icon: Trophy, label: t("Al-Musābaqah 🏆", "المسابقة 🏆") },
-  },
-
-  // ── Settings ─────────────────────────────────────────────────────
-  {
-    type: "link",
-    link: { to: "/teacher/settings", icon: Settings, label: t("Settings", "الإعدادات") },
-  },
+  { type:"group", group:{ key:"programmes", icon:Trophy, label:t("Programmes","البرامج"), children:[
+    { to:"/teacher/musabaqah", icon:Trophy, label:t("Al-Musābaqah","المسابقة") },
+    { to:"/teacher/ramadan", icon:Calendar, label:t("Ramadan Programmes","برامج رمضان") },
+  ]}},
+  { type:"link", link:{ to:"/teacher/settings", icon:Settings, label:t("Settings","الإعدادات") } },
 ];
 
 // ─────────────────────────────────────────────────────────────────────
@@ -152,10 +111,12 @@ const TeacherLayout = () => {
   // ── Auto-expand active group ────────────────────────────────────
   useEffect(() => {
     const groupDefs: Record<string, string[]> = {
-      teaching:    ["/teacher/classes","/teacher/timetable","/teacher/subjects","/teacher/recordings","/teacher/public-classes"],
-      students:    ["/teacher/students","/teacher/private-students","/teacher/private-sessions","/teacher/attendance","/teacher/announcements"],
-      assessments: ["/teacher/exams","/teacher/grading","/teacher/results","/teacher/transcripts"],
-      recitation:  ["/teacher/recitation","/teacher/hifdh"],
+      teaching: ["/teacher/subjects","/teacher/classes","/teacher/timetable","/teacher/public-classes","/teacher/recordings"],
+      "student-care": ["/teacher/students","/teacher/private-students","/teacher/private-sessions","/teacher/attendance"],
+      assessment: ["/teacher/exams","/teacher/oral-exams","/teacher/grading","/teacher/results","/teacher/transcripts"],
+      "quran-hifdh": ["/teacher/recitation","/teacher/hifdh","/teacher/hifdh-program","/teacher/hifdh-plan","/teacher/hifdh-tracker","/teacher/hifdh-live"],
+      communication: ["/teacher/announcements","/teacher/majlis","/teacher/support"],
+      programmes: ["/teacher/musabaqah","/teacher/ramadan"],
     };
     setExpanded(prev => {
       const next = { ...prev };
