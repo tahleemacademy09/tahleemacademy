@@ -33,7 +33,7 @@ type NavItem  = { type: "link"; link: NavLink } | { type: "group"; group: NavGro
 const buildNav = (t: (a: string, b: string) => string, badges: Record<string, number>): NavItem[] => [
   { type:"link", link:{ to:"/teacher", icon:LayoutDashboard, label:t("Dashboard","لوحة التحكم") } },
 
-  { type:"group", group:{ key:"teaching", icon:BookOpen, label:t("Teaching & Subjects","التدريس والمواد"), children:[
+  { type:"group", group:{ key:"teaching", icon:BookOpen, label:t("Teaching","التدريس والمواد"), children:[
     { to:"/teacher/subjects", icon:BookOpen, label:t("My Subjects","موادي") },
     { to:"/teacher/classes", icon:Video, label:t("My Classes","فصولي") },
     { to:"/teacher/timetable", icon:Clock, label:t("Teaching Timetable","جدولي الدراسي") },
@@ -41,14 +41,14 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
     { to:"/teacher/recordings", icon:Headphones, label:t("Class Recordings","تسجيلات الحصص") },
   ]}},
 
-  { type:"group", group:{ key:"student-care", icon:Users, label:t("Students & Attendance","الطلاب والحضور"), children:[
+  { type:"group", group:{ key:"student-care", icon:Users, label:t("Students","الطلاب والحضور"), children:[
     { to:"/teacher/students", icon:Users, label:t("All Students","جميع الطلاب") },
     { to:"/teacher/private-students", icon:UserCheck, label:t("Private Students","الطلاب الخاصون") },
     { to:"/teacher/private-sessions", icon:BookMarked, label:t("Private Sessions","الجلسات الخاصة") },
     { to:"/teacher/attendance", icon:Calendar, label:t("Attendance","الحضور والغياب") },
   ]}},
 
-  { type:"group", group:{ key:"assessment", icon:ClipboardList, label:t("Exams, Grading & Results","الامتحانات والتصحيح والنتائج"), children:[
+  { type:"group", group:{ key:"assessment", icon:ClipboardList, label:t("Assessments","الامتحانات والتصحيح والنتائج"), children:[
     { to:"/teacher/exams", icon:ClipboardList, label:t("Exams & Tests","الامتحانات والاختبارات") },
     { to:"/teacher/oral-exams", icon:Mic, label:t("Oral Exams","الامتحانات الشفوية") },
     { to:"/teacher/grading", icon:CheckSquare, label:t("Grading Queue","قائمة التصحيح"), badge:badges.grading },
@@ -56,7 +56,7 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
     { to:"/teacher/transcripts", icon:GraduationCap, label:t("Transcripts","السجلات الأكاديمية") },
   ]}},
 
-  { type:"group", group:{ key:"quran-hifdh", icon:BookOpen, label:t("Qur'an, Recitation & Hifdh","القرآن والتلاوة والحفظ"), children:[
+  { type:"group", group:{ key:"quran-hifdh", icon:BookOpen, label:t("Hifdh","القرآن والتلاوة والحفظ"), children:[
     { to:"/teacher/recitation", icon:Mic, label:t("Recitation Recordings","تسجيلات التلاوة") },
     { to:"/teacher/hifdh", icon:BookMarked, label:t("Hifdh Review","مراجعة الحفظ"), badge:badges.hifdh },
     { to:"/teacher/hifdh-program", icon:BookOpen, label:t("Hifdh Programme","برنامج الحفظ") },
@@ -65,7 +65,7 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
     { to:"/teacher/hifdh-live", icon:Video, label:t("Live Hifdh Session","جلسة الحفظ المباشرة") },
   ]}},
 
-  { type:"group", group:{ key:"communication", icon:MessageSquare, label:t("Communication & Community","التواصل والمجتمع"), children:[
+  { type:"group", group:{ key:"communication", icon:MessageSquare, label:t("Community","التواصل والمجتمع"), children:[
     { to:"/teacher/announcements", icon:Megaphone, label:t("Announcements","الإعلانات") },
     { to:"/teacher/majlis", icon:MessageSquare, label:t("Al-Majlis","المجلس") },
     { to:"/teacher/support", icon:Headphones, label:t("Help & Support","المساعدة والدعم") },
