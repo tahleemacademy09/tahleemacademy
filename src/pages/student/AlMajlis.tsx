@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply,
-  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2,
+  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, Settings,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -127,6 +127,9 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [mobileChat, setMobileChat] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
   const [showJump, setShowJump] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [messengerSettings, setMessengerSettings] = useState({ sound: true, previews: true, enterToSend: true, compact: false });
+  const messageCache = useRef<Record<string, MajlisMessage[]>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLElement>(null);
@@ -184,6 +187,13 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       const { count } = await q;
       counts[c.id] = count || 0;
     }));
+    // Warm the most recent conversations in the background so opening them feels instant.
+    void Promise.all(merged.slice(0, 8).map(async ch => {
+      if (messageCache.current[ch.id]) return;
+      const { data } = await supabase.from("chat_messages").select("*").eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(30);
+      if (data) messageCache.current[ch.id] = (data as MajlisMessage[]).reverse();
+    }));
+
     const current = activeIdRef.current;
     if (current) counts[current] = 0;
     setUnread(counts);
@@ -194,6 +204,27 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   }, [user?.id, toast]);
 
   useEffect(() => { void loadChannels(); }, [user?.id]);
+
+  // Restore personal messenger preferences.
+  useEffect(() => {
+    if (!user?.id) return;
+    let alive = true;
+    void supabase.from("majlis_user_preferences" as any).select("settings").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => {
+        if (!alive || !data?.settings) return;
+        setMessengerSettings(s => ({ ...s, ...(data.settings as any) }));
+      });
+    return () => { alive = false; };
+  }, [user?.id]);
+
+  const saveMessengerSettings = async (next: typeof messengerSettings) => {
+    setMessengerSettings(next);
+    if (!user?.id) return;
+    const { error } = await supabase.from("majlis_user_preferences" as any).upsert(
+      { user_id: user.id, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" }
+    );
+    if (error) toast({ title: "Settings weren't saved", description: error.message, variant: "destructive" });
+  };
 
   // Live updates for the conversation list (new messages in any of my conversations)
   useEffect(() => {
@@ -216,11 +247,16 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     let cancelled = false;
     setUnread(u => ({ ...u, [activeId]: 0 }));
     setSelectedMsg(null);
+    // Render cached messages synchronously; refresh quietly in the background.
+    const cached = messageCache.current[activeId];
+    if (cached) setMessages(cached);
     const load = async () => {
       const { data, error } = await supabase.from("chat_messages").select("*").eq("channel_id", activeId).order("created_at", { ascending: true }).limit(100);
       if (!cancelled) {
         if (error) toast({ title: "Couldn't load messages", description: error.message, variant: "destructive" });
-        setMessages((data || []) as MajlisMessage[]);
+        const fresh = (data || []) as MajlisMessage[];
+        messageCache.current[activeId] = fresh;
+        setMessages(fresh);
         const ids = [...new Set((data || []).map((m: any) => m.user_id).filter((id: string) => id !== user?.id))];
         if (ids.length) {
           const { data: ps } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
@@ -232,9 +268,18 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     void load();
     const channel = supabase.channel("al-majlis-" + activeId)
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: "channel_id=eq." + activeId }, payload => {
-        if (payload.eventType === "INSERT") setMessages(prev => prev.some(m => m.id === (payload.new as any).id) ? prev : [...prev, payload.new as MajlisMessage]);
-        if (payload.eventType === "UPDATE") setMessages(prev => prev.map(m => m.id === (payload.new as any).id ? payload.new as ChatMessage : m));
-        if (payload.eventType === "DELETE") setMessages(prev => prev.filter(m => m.id !== (payload.old as any).id));
+        if (payload.eventType === "INSERT") setMessages(prev => {
+          const next = prev.some(m => m.id === (payload.new as any).id) ? prev : [...prev, payload.new as MajlisMessage];
+          messageCache.current[activeId] = next; return next;
+        });
+        if (payload.eventType === "UPDATE") setMessages(prev => {
+          const next = prev.map(m => m.id === (payload.new as any).id ? payload.new as MajlisMessage : m);
+          messageCache.current[activeId] = next; return next;
+        });
+        if (payload.eventType === "DELETE") setMessages(prev => {
+          const next = prev.filter(m => m.id !== (payload.old as any).id);
+          messageCache.current[activeId] = next; return next;
+        });
       }).subscribe();
     return () => { cancelled = true; void supabase.removeChannel(channel); };
   }, [activeId, user?.id, toast]);
@@ -277,7 +322,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     if (editing) {
       const { error } = await supabase.from("chat_messages").update({ text: value }).eq("id", editing.id).eq("user_id", user.id);
       if (error) toast({ title: "Message wasn't updated", description: error.message, variant: "destructive" });
-      else setMessages(prev => prev.map(m => m.id === editing.id ? { ...m, text: value } : m));
+      else setMessages(prev => {
+        const next = prev.map(m => m.id === editing.id ? { ...m, text: value } : m);
+        messageCache.current[activeId] = next; return next;
+      });
       setEditing(null);
     } else {
       const payload: any = { channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: "text", text: value };
@@ -285,7 +333,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       const { data, error } = await supabase.from("chat_messages").insert(payload).select().single();
       if (error) toast({ title: "Message wasn't sent", description: error.message, variant: "destructive" });
       else {
-        setMessages(prev => prev.some(m => m.id === (data as any).id) ? prev : [...prev, data as MajlisMessage]);
+        setMessages(prev => {
+          const next = prev.some(m => m.id === (data as any).id) ? prev : [...prev, data as MajlisMessage];
+          messageCache.current[activeId] = next; return next;
+        });
         await supabase.from("chat_channels" as any).update({ last_message: value.slice(0, 120), last_message_at: new Date().toISOString() }).eq("id", activeId);
         setChannels(prev => prev.map(c => c.id === activeId ? { ...c, last_message: value.slice(0, 120), last_message_at: new Date().toISOString() } : c));
       }
@@ -326,7 +377,11 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     if (!user || (msg.user_id !== user.id && !canModerate)) return;
     const { error } = await supabase.from("chat_messages").delete().eq("id", msg.id);
     if (error) toast({ title: "Couldn't delete message", description: error.message, variant: "destructive" });
-    else setMessages(prev => prev.filter(m => m.id !== msg.id));
+    else setMessages(prev => {
+      const next = prev.filter(m => m.id !== msg.id);
+      if (activeId) messageCache.current[activeId] = next;
+      return next;
+    });
   };
 
   const totalUnread = useMemo(() => (Object.values(unread) as number[]).reduce((a, b) => a + b, 0), [unread]);
@@ -388,6 +443,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
               {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="rounded-full p-1 text-sidebar-foreground/70 hover:bg-white/10"><X size={13}/></button>}
             </label>
             <div className="flex shrink-0 items-center gap-1.5">
+              <button onClick={() => setSettingsOpen(true)} aria-label="Messenger settings" title="Messenger settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"><Settings size={15}/></button>
               <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={16}/></button>
               <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Plus size={18} strokeWidth={2.4}/></button>
             </div>
@@ -402,7 +458,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
           {loading ? <div className="space-y-1 px-2" aria-busy="true">{[0, 1, 2, 3, 4].map(i => <div key={i} className="flex items-center gap-3 p-3"><div className="h-[52px] w-[52px] animate-pulse rounded-full bg-muted"/><div className="flex-1 space-y-2"><div className="h-3.5 w-1/3 animate-pulse rounded bg-muted"/><div className="h-3 w-3/4 animate-pulse rounded bg-muted"/></div></div>)}</div>
             : filtered.length ? filtered.map(ch => {
               const name = titleFor(ch), n = unread[ch.id] || 0, on = activeId === ch.id;
-              return <button key={ch.id} onClick={() => { setActiveId(ch.id); setMobileChat(true); }} className={`group relative mb-0.5 flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "bg-accent" : "hover:bg-muted/70"}`}>
+              return <button key={ch.id} onClick={() => { setActiveId(ch.id); setMobileChat(true); }} className={`group relative mb-0.5 flex w-full items-center gap-3.5 rounded-2xl px-3 ${messengerSettings.compact ? "py-2" : "py-3"} text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "bg-accent" : "hover:bg-muted/70"}`}>
                 {on && <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-gold"/>}
                 <Avatar name={name} url={avatarFor(ch)} group={!isDm(ch)}/>
                 <div className="min-w-0 flex-1">
@@ -410,8 +466,8 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                     <span dir="auto" className={`truncate text-[15px] ${n ? "font-semibold text-foreground" : "font-medium text-foreground"}`}>{name}</span>
                     {ch.last_message_at && <span className={`shrink-0 text-[11px] tabular-nums ${n ? "font-semibold text-primary" : "text-muted-foreground"}`}>{listTime(ch.last_message_at)}</span>}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-between gap-2">
-                    <span dir="auto" className={`truncate text-[13px] ${n ? "text-foreground/80" : "text-muted-foreground"}`}>{ch.last_message || (isDm(ch) ? "Say salaam to start" : "No messages yet")}</span>
+                  <div className={`${messengerSettings.compact ? "mt-0" : "mt-0.5"} flex items-center justify-between gap-2`}>
+                    <span dir="auto" className={`truncate text-[13px] ${n ? "text-foreground/80" : "text-muted-foreground"}`}>{messengerSettings.previews ? (ch.last_message || (isDm(ch) ? "Say salaam to start" : "No messages yet")) : "Open conversation"}</span>
                     {n > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-gold-foreground">{n > 99 ? "99+" : n}</span>}
                   </div>
                 </div>
@@ -505,7 +561,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
             <div className="flex items-end gap-2">
               <div className="flex min-w-0 flex-1 items-end rounded-[26px] border bg-background pl-1 pr-3 transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15">
                 <button type="button" onClick={() => fileRef.current?.click()} disabled={fileBusy} className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50" aria-label="Attach file">{fileBusy ? <Loader2 size={18} className="animate-spin"/> : <Paperclip size={19}/>}</button>
-                <textarea ref={textRef} dir="auto" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(min-width: 768px)").matches) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"/>
+                <textarea ref={textRef} dir="auto" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && messengerSettings.enterToSend) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"/>
               </div>
               <button type="submit" disabled={!draft.trim() || sending} className="mb-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-premium transition enabled:hover:scale-105 enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none" aria-label={editing ? "Save message" : "Send message"}>{sending ? <Loader2 size={19} className="animate-spin"/> : editing ? <Check size={20}/> : <Send size={19} className="-ml-0.5"/>}</button>
             </div>
@@ -524,6 +580,24 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     <CreateChannelDialog open={newDialog} onOpenChange={setNewDialog} mode="group" onCreated={async id => { setNewDialog(false); await loadChannels(); setActiveId(id); setMobileChat(true); }}/>
 
     {/* ───────── New conversation sheet ───────── */}
+    {settingsOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setSettingsOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-label="Messenger settings" className="w-full max-w-md rounded-t-[28px] bg-background p-5 shadow-2xl sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between"><div><h3 className="font-display text-xl font-semibold">Messenger settings</h3><p className="text-xs text-muted-foreground">Set how Al-Majlis works for you</p></div><button onClick={() => setSettingsOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent" aria-label="Close settings"><X size={18}/></button></div>
+        <div className="divide-y">
+          {([
+            ["sound", "Message sounds", "Play a sound for new messages"],
+            ["previews", "Message previews", "Show the latest message in the conversation list"],
+            ["enterToSend", "Enter to send", "Press Enter to send; Shift + Enter for a new line"],
+            ["compact", "Compact conversation list", "Use smaller conversation rows"]
+          ] as const).map(([key, title, desc]) => <label key={key} className="flex cursor-pointer items-center justify-between gap-4 py-3">
+            <span className="min-w-0"><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-muted-foreground">{desc}</span></span>
+            <input type="checkbox" checked={messengerSettings[key]} onChange={e => void saveMessengerSettings({ ...messengerSettings, [key]: e.target.checked })} className="h-5 w-5 shrink-0 accent-primary"/>
+          </label>)}
+        </div>
+        <p className="mt-3 text-[11px] text-muted-foreground">Your preferences are saved to your account.</p>
+      </section>
+    </div>}
+
     {peopleOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPeopleOpen(false)}>
       <div role="dialog" aria-label="New conversation" className="majlis-pop flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border sm:hidden"/>
