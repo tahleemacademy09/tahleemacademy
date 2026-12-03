@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply, Loader2, UserRound, Check } from "lucide-react";
+import {
+  ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply,
+  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2,
+} from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -8,8 +11,65 @@ import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/
 
 type MajlisProps = { adminMode?: boolean; onBroadcast?: () => void; onCreateChannel?: () => void };
 type MajlisMessage = ChatMessage & { reply_to_id?: string | null; reply_preview?: string | null };
+type Filter = "all" | "unread" | "groups" | "direct";
 
-const MajlisMedia: React.FC<{ path: string; image?: boolean }> = ({ path, image = false }) => {
+/* ───────────── Visual helpers ───────────── */
+
+// Eight-point star (khatam) tile — two overlapping squares. Used as a quiet texture.
+const star = (color: string, opacity: number) =>
+  `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='${color}' stroke-opacity='${opacity}' stroke-width='1'%3E%3Crect x='15' y='15' width='26' height='26'/%3E%3Crect x='15' y='15' width='26' height='26' transform='rotate(45 28 28)'/%3E%3C/g%3E%3C/svg%3E")`;
+const STAR_GOLD = star("%23c8a951", 0.22);
+const STAR_CHAT = star("%23558c75", 0.13);
+
+const PALETTE: Array<[string, string]> = [
+  ["155 55% 15%", "155 42% 30%"],
+  ["172 42% 20%", "172 36% 36%"],
+  ["42 55% 38%", "42 52% 56%"],
+  ["150 20% 36%", "150 18% 54%"],
+  ["98 26% 26%", "98 22% 44%"],
+];
+
+const hash = (s: string) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+const initials = (name: string) => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "؟";
+  return (parts.length === 1 ? parts[0].slice(0, 2) : parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+};
+
+const Avatar: React.FC<{ name: string; url?: string | null; group?: boolean; size?: number; className?: string }> = ({ name, url, group, size = 52, className = "" }) => {
+  const [a, b] = PALETTE[hash(name || "x") % PALETTE.length];
+  const shape = group ? "rounded-[30%]" : "rounded-full";
+  const style: React.CSSProperties = { width: size, height: size, background: `linear-gradient(145deg, hsl(${a}), hsl(${b}))` };
+  if (url && !group) return <img src={url} alt="" style={{ width: size, height: size }} className={`${shape} shrink-0 object-cover ring-1 ring-black/5 ${className}`}/>;
+  return (
+    <div style={style} className={`${shape} relative flex shrink-0 items-center justify-center text-white shadow-sm ring-1 ring-black/5 ${className}`} aria-hidden>
+      {group ? <Users size={size * 0.42} strokeWidth={1.9}/> : <span style={{ fontSize: size * 0.36 }} className="font-semibold tracking-wide">{initials(name)}</span>}
+    </div>
+  );
+};
+
+const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const fmtTime = (v: string) => new Date(v).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const listTime = (v: string) => {
+  const d = new Date(v), now = new Date();
+  if (isSameDay(d, now)) return fmtTime(v);
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (isSameDay(d, y)) return "Yesterday";
+  if (now.getTime() - d.getTime() < 6 * 86400000) return d.toLocaleDateString([], { weekday: "short" });
+  return d.toLocaleDateString([], { day: "numeric", month: "short" });
+};
+const dayLabel = (v: string) => {
+  const d = new Date(v), now = new Date();
+  if (isSameDay(d, now)) return "Today";
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if (isSameDay(d, y)) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+};
+const isDm = (c: ChatChannel) => c.type === "dm" || c.type === "direct";
+
+/* ───────────── Attachments ───────────── */
+
+const MajlisMedia: React.FC<{ path: string; image?: boolean; label?: string | null; mine?: boolean }> = ({ path, image = false, label, mine }) => {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let alive = true;
@@ -27,9 +87,21 @@ const MajlisMedia: React.FC<{ path: string; image?: boolean }> = ({ path, image 
     void resolve();
     return () => { alive = false; };
   }, [path]);
-  if (!url) return <div className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">Loading attachment…</div>;
-  return image ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Shared image" className="mb-2 max-h-64 rounded-lg object-contain"/></a> : <a href={url} target="_blank" rel="noreferrer" className="text-sm text-primary underline">{path.split("/").pop() || "Open attachment"}</a>;
+
+  if (image) {
+    if (!url) return <div className="h-40 w-56 animate-pulse rounded-xl bg-black/10"/>;
+    return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Shared image" className="max-h-72 w-full max-w-[18rem] rounded-xl object-cover"/></a>;
+  }
+  const name = label || path.split("/").pop() || "Attachment";
+  return (
+    <a href={url || undefined} target="_blank" rel="noreferrer" className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${mine ? "bg-white/10 hover:bg-white/15" : "bg-muted hover:bg-accent"} transition-colors`}>
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${mine ? "bg-white/15" : "bg-primary/10 text-primary"}`}><FileText size={19}/></span>
+      <span className="min-w-0"><span className="block truncate text-sm font-medium">{name}</span><span className="block text-[11px] opacity-70">{url ? "Tap to open" : "Preparing file…"}</span></span>
+    </a>
+  );
 };
+
+/* ───────────── Page ───────────── */
 
 const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { user, hasRole } = useAuth();
@@ -38,44 +110,58 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [channels, setChannels] = useState<ChatChannel[]>([]);
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [messages, setMessages] = useState<MajlisMessage[]>([]);
+  const [unread, setUnread] = useState<Record<string, number>>({});
   const [activeId, setActiveId] = useState<string | null>(null);
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [selectedMsg, setSelectedMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [newDialog, setNewDialog] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [mobileChat, setMobileChat] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
+  const [showJump, setShowJump] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const activeIdRef = useRef<string | null>(null);
+  const channelIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
 
   const active = channels.find(c => c.id === activeId) || null;
   const titleFor = useCallback((ch: ChatChannel) => {
     const partner = (ch as any).dm_partner_id;
-    return ch.type === "dm" || ch.type === "direct"
+    return isDm(ch)
       ? profiles[partner]?.full_name || (ch as any).dm_partner_name || ch.name || "Private conversation"
       : ch.name || ch.name_ar || "Group conversation";
   }, [profiles]);
+  const avatarFor = useCallback((ch: ChatChannel) => isDm(ch) ? profiles[(ch as any).dm_partner_id]?.avatar_url : ch.avatar, [profiles]);
 
   const loadChannels = useCallback(async () => {
     if (!user?.id) return;
     setLoading(true);
-    const { data: memberships, error: memberError } = await supabase.from("chat_members" as any).select("channel_id").eq("user_id", user.id);
+    const { data: memberships, error: memberError } = await supabase.from("chat_members" as any).select("channel_id,last_read_at").eq("user_id", user.id);
     if (memberError) {
       toast({ title: "Couldn't load conversations", description: memberError.message, variant: "destructive" });
       setLoading(false); return;
     }
-    const ids = [...new Set((memberships || []).map((m: any) => m.channel_id).filter(Boolean))];
+    const readMap: Record<string, string | null> = {};
+    (memberships || []).forEach((m: any) => { if (m.channel_id) readMap[m.channel_id] = m.last_read_at; });
+    const ids = Object.keys(readMap);
     if (!ids.length) { setChannels([]); setLoading(false); return; }
     const { data, error } = await supabase.from("chat_channels" as any).select("*").in("id", ids).order("last_message_at", { ascending: false, nullsFirst: false });
     if (error) toast({ title: "Couldn't load conversations", description: error.message, variant: "destructive" });
     const rows = (data || []) as unknown as ChatChannel[];
-    const direct = rows.filter(c => c.type === "dm" || c.type === "direct");
+    channelIdsRef.current = new Set(rows.map(r => r.id));
+    const direct = rows.filter(isDm);
     const enriched = await Promise.all(direct.map(async ch => {
       const { data: members } = await supabase.from("chat_members" as any).select("user_id").eq("channel_id", ch.id);
       const partnerId = (members || []).find((m: any) => m.user_id !== user.id)?.user_id;
@@ -89,16 +175,47 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     }
     setProfiles(p => ({ ...p, ...map }));
     const merged = rows.map(c => enriched.find(e => e.id === c.id) || c);
+
+    // Unread counts: messages from others newer than my last_read_at
+    const counts: Record<string, number> = {};
+    await Promise.all(rows.map(async c => {
+      let q = supabase.from("chat_messages").select("id", { count: "exact", head: true }).eq("channel_id", c.id).neq("user_id", user.id);
+      if (readMap[c.id]) q = q.gt("created_at", readMap[c.id] as string);
+      const { count } = await q;
+      counts[c.id] = count || 0;
+    }));
+    const current = activeIdRef.current;
+    if (current) counts[current] = 0;
+    setUnread(counts);
+
     setChannels(merged as ChatChannel[]);
-    if (!activeId && merged.length) setActiveId(merged[0].id);
+    if (!current && merged.length) setActiveId(merged[0].id);
     setLoading(false);
-  }, [user?.id, activeId, toast]);
+  }, [user?.id, toast]);
 
   useEffect(() => { void loadChannels(); }, [user?.id]);
+
+  // Live updates for the conversation list (new messages in any of my conversations)
+  useEffect(() => {
+    if (!user?.id) return;
+    const ch = supabase.channel("al-majlis-list-" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "chat_messages" }, payload => {
+        const m = payload.new as any;
+        if (!m?.channel_id || !channelIdsRef.current.has(m.channel_id)) return;
+        const preview = m.content_type === "image" ? "Photo" : m.content_type === "file" ? (m.text || "File") : (m.text || "").slice(0, 120);
+        setChannels(prev => prev
+          .map(c => c.id === m.channel_id ? { ...c, last_message: preview, last_message_at: m.created_at } : c)
+          .sort((a, b) => (b.last_message_at ? new Date(b.last_message_at).getTime() : 0) - (a.last_message_at ? new Date(a.last_message_at).getTime() : 0)));
+        if (m.user_id !== user.id && m.channel_id !== activeIdRef.current) setUnread(u => ({ ...u, [m.channel_id]: (u[m.channel_id] || 0) + 1 }));
+      }).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!activeId) { setMessages([]); return; }
     let cancelled = false;
+    setUnread(u => ({ ...u, [activeId]: 0 }));
+    setSelectedMsg(null);
     const load = async () => {
       const { data, error } = await supabase.from("chat_messages").select("*").eq("channel_id", activeId).order("created_at", { ascending: true }).limit(100);
       if (!cancelled) {
@@ -123,6 +240,18 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   }, [activeId, user?.id, toast]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, activeId]);
+
+  const onScroll = () => {
+    const el = scrollRef.current; if (!el) return;
+    setShowJump(el.scrollHeight - el.scrollTop - el.clientHeight > 320);
+  };
+
+  const growTextarea = () => {
+    const el = textRef.current; if (!el) return;
+    el.style.height = "auto";
+    el.style.height = Math.min(el.scrollHeight, 128) + "px";
+  };
+  useEffect(growTextarea, [draft]);
 
   const openPeople = async () => {
     setPeopleOpen(true); setPeopleQuery("");
@@ -174,13 +303,11 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     const path = `majlis/${activeId}/${user.id}/${folder}/${Date.now()}.${ext}`;
     try {
       let storedPath = path;
-      let storedOnR2 = false;
       try {
         const { data, error } = await supabase.functions.invoke("majlis-media-url", { body: { action: "upload-url", channelId: activeId, path, contentType: file.type || "application/octet-stream", size: file.size } });
         if (error || !data?.uploadUrl) throw error || new Error(data?.error || "R2 upload URL unavailable");
         const response = await fetch(data.uploadUrl, { method: "PUT", headers: data.headers || { "Content-Type": file.type }, body: file });
         if (!response.ok) throw new Error("Cloudflare upload failed (" + response.status + ")");
-        storedOnR2 = true;
       } catch (r2Error) {
         // Keep messaging attachments available while R2 project credentials are being configured.
         storedPath = `${activeId}/${user.id}/${folder}/${Date.now()}.${ext}`;
@@ -196,82 +323,228 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   };
 
   const removeMessage = async (msg: ChatMessage) => {
-    if (!user || (msg.user_id !== user.id && !canCreateGroups)) return;
+    if (!user || (msg.user_id !== user.id && !canModerate)) return;
     const { error } = await supabase.from("chat_messages").delete().eq("id", msg.id);
     if (error) toast({ title: "Couldn't delete message", description: error.message, variant: "destructive" });
     else setMessages(prev => prev.filter(m => m.id !== msg.id));
   };
 
-  const filtered = useMemo(() => channels.filter(c => titleFor(c).toLowerCase().includes(search.toLowerCase()) || (c.last_message || "").toLowerCase().includes(search.toLowerCase())), [channels, search, titleFor]);
-  const peopleFiltered = people.filter(p => (p.full_name || "").toLowerCase().includes(peopleQuery.toLowerCase()) || (p.full_name_ar || "").includes(peopleQuery));
-  const fmt = (value: string) => new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const totalUnread = useMemo(() => (Object.values(unread) as number[]).reduce((a, b) => a + b, 0), [unread]);
 
-  return <div className="h-[calc(100dvh-5rem)] min-h-[520px] w-full overflow-hidden rounded-2xl border bg-background shadow-sm">
+  const filtered = useMemo(() => {
+    const q = search.toLowerCase();
+    return channels.filter(c => {
+      if (filter === "unread" && !(unread[c.id] > 0)) return false;
+      if (filter === "groups" && isDm(c)) return false;
+      if (filter === "direct" && !isDm(c)) return false;
+      return !q || titleFor(c).toLowerCase().includes(q) || (c.last_message || "").toLowerCase().includes(q);
+    });
+  }, [channels, search, filter, unread, titleFor]);
+
+  const peopleFiltered = people.filter(p => (p.full_name || "").toLowerCase().includes(peopleQuery.toLowerCase()) || (p.full_name_ar || "").includes(peopleQuery));
+
+  // Message rows with day dividers + grouping of consecutive messages from one sender
+  const rows = useMemo(() => {
+    const out: Array<{ kind: "day"; key: string; label: string } | { kind: "msg"; key: string; m: MajlisMessage; first: boolean; last: boolean }> = [];
+    messages.forEach((m, i) => {
+      const prev = messages[i - 1], next = messages[i + 1];
+      if (!prev || !isSameDay(new Date(prev.created_at), new Date(m.created_at))) out.push({ kind: "day", key: "d-" + m.id, label: dayLabel(m.created_at) });
+      const near = (a?: MajlisMessage, b?: MajlisMessage) => !!a && !!b && a.user_id === b.user_id && isSameDay(new Date(a.created_at), new Date(b.created_at)) && Math.abs(new Date(b.created_at).getTime() - new Date(a.created_at).getTime()) < 5 * 60000;
+      out.push({ kind: "msg", key: m.id, m, first: !near(prev, m), last: !near(m, next) });
+    });
+    return out;
+  }, [messages]);
+
+  const filters: Array<{ id: Filter; label: string }> = [
+    { id: "all", label: "All" },
+    { id: "unread", label: totalUnread ? `Unread · ${totalUnread > 99 ? "99+" : totalUnread}` : "Unread" },
+    { id: "groups", label: "Groups" },
+    { id: "direct", label: "Direct" },
+  ];
+
+  const activeIsDm = active ? isDm(active) : false;
+  const activePartner = active ? profiles[(active as any).dm_partner_id] : undefined;
+
+  return <div className="h-[calc(100dvh-5rem)] min-h-[520px] w-full overflow-hidden rounded-[28px] border bg-background shadow-premium-lg">
+    <style>{`
+      @keyframes majlis-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+      .majlis-pop { animation: majlis-pop .18s ease-out; }
+      @media (prefers-reduced-motion: reduce) { .majlis-pop { animation: none; } }
+    `}</style>
     <div className="flex h-full min-h-0">
-      <aside className={`${mobileChat ? "hidden" : "flex"} w-full shrink-0 flex-col border-r bg-card md:flex md:w-[340px] lg:w-[380px]`}>
-        <div className="flex items-center justify-between border-b px-5 py-4">
-          <div className="min-w-0"><div className="text-xs font-semibold uppercase tracking-[.18em] text-primary">Tahleem Academy</div><h1 className="text-2xl font-semibold tracking-tight">Al-Majlis</h1><p className="text-xs text-muted-foreground">Conversations and study groups</p></div>
-          <div className="flex gap-2">
-            <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="rounded-xl border p-2.5 hover:bg-accent"><UserRound size={18}/></button>
-            <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="rounded-xl bg-primary p-2.5 text-primary-foreground hover:opacity-90"><Plus size={18}/></button>
+
+      {/* ───────── Conversation list ───────── */}
+      <aside className={`${mobileChat ? "hidden" : "flex"} w-full shrink-0 flex-col bg-card md:flex md:w-[360px] md:border-r lg:w-[396px]`}>
+        <header className="relative overflow-hidden rounded-b-[30px] bg-sidebar px-5 pb-5 pt-5 text-sidebar-foreground" style={{ backgroundImage: STAR_GOLD, backgroundSize: "56px" }}>
+          <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-gold/15 blur-3xl"/>
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-baseline gap-3">
+                <h1 className="font-display text-[1.9rem] font-semibold leading-none tracking-tight text-white">Al-Majlis</h1>
+                <span lang="ar" dir="rtl" className="font-arabic text-2xl leading-none text-gold">المجلس</span>
+              </div>
+              <p className="mt-2 text-[13px] text-sidebar-foreground/70">Conversations and study groups</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={19}/></button>
+              <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="flex h-11 w-11 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Plus size={20} strokeWidth={2.4}/></button>
+            </div>
           </div>
+          <label className="relative mt-5 flex items-center gap-2.5 rounded-2xl bg-white/10 px-3.5 ring-1 ring-white/15 backdrop-blur transition focus-within:bg-white/15 focus-within:ring-gold/60">
+            <Search size={17} className="shrink-0 text-sidebar-foreground/60"/>
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" className="h-12 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-sidebar-foreground/50"/>
+            {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="rounded-full p-1 text-sidebar-foreground/70 hover:bg-white/10"><X size={15}/></button>}
+          </label>
+        </header>
+
+        <div role="tablist" aria-label="Filter conversations" className="flex gap-2 overflow-x-auto px-4 pb-1 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {filters.map(f => <button key={f.id} role="tab" aria-selected={filter === f.id} onClick={() => setFilter(f.id)} className={`shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${filter === f.id ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted text-muted-foreground hover:bg-accent"}`}>{f.label}</button>)}
         </div>
-        <div className="p-3"><div className="flex items-center gap-2 rounded-xl border bg-background px-3"><Search size={16} className="text-muted-foreground"/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none"/>{search && <button onClick={() => setSearch("")}><X size={15}/></button>}</div></div>
-        <div className="flex-1 overflow-y-auto px-2 pb-3">
-          {loading ? <div className="flex justify-center p-10"><Loader2 className="animate-spin text-primary"/></div> : filtered.length ? filtered.map(ch => <button key={ch.id} onClick={() => { setActiveId(ch.id); setMobileChat(true); }} className={`mb-1 flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors hover:bg-accent ${activeId === ch.id ? "bg-accent" : ""}`}>
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">{ch.type === "dm" || ch.type === "direct" ? <UserRound size={19}/> : <Users size={19}/>}</div>
-            <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{titleFor(ch)}</div><div className="truncate text-xs text-muted-foreground">{ch.last_message || (ch.type === "dm" || ch.type === "direct" ? "Private conversation" : "Group conversation")}</div></div>
-            {ch.last_message_at && <span className="shrink-0 text-[10px] text-muted-foreground">{fmt(ch.last_message_at)}</span>}
-          </button>) : <div className="px-5 py-14 text-center"><div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><MessageCircle size={25}/></div><p className="font-medium">No conversations yet</p><p className="mt-1 text-sm text-muted-foreground">Start a private conversation or create a study group.</p><button onClick={openPeople} className="mt-4 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Start a conversation</button></div>}
+
+        <div className="flex-1 overflow-y-auto px-2 pb-2 pt-2">
+          {loading ? <div className="space-y-1 px-2" aria-busy="true">{[0, 1, 2, 3, 4].map(i => <div key={i} className="flex items-center gap-3 p-3"><div className="h-[52px] w-[52px] animate-pulse rounded-full bg-muted"/><div className="flex-1 space-y-2"><div className="h-3.5 w-1/3 animate-pulse rounded bg-muted"/><div className="h-3 w-3/4 animate-pulse rounded bg-muted"/></div></div>)}</div>
+            : filtered.length ? filtered.map(ch => {
+              const name = titleFor(ch), n = unread[ch.id] || 0, on = activeId === ch.id;
+              return <button key={ch.id} onClick={() => { setActiveId(ch.id); setMobileChat(true); }} className={`group relative mb-0.5 flex w-full items-center gap-3.5 rounded-2xl px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${on ? "bg-accent" : "hover:bg-muted/70"}`}>
+                {on && <span className="absolute left-0 top-1/2 h-8 w-1 -translate-y-1/2 rounded-r-full bg-gold"/>}
+                <Avatar name={name} url={avatarFor(ch)} group={!isDm(ch)}/>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span dir="auto" className={`truncate text-[15px] ${n ? "font-semibold text-foreground" : "font-medium text-foreground"}`}>{name}</span>
+                    {ch.last_message_at && <span className={`shrink-0 text-[11px] tabular-nums ${n ? "font-semibold text-primary" : "text-muted-foreground"}`}>{listTime(ch.last_message_at)}</span>}
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <span dir="auto" className={`truncate text-[13px] ${n ? "text-foreground/80" : "text-muted-foreground"}`}>{ch.last_message || (isDm(ch) ? "Say salaam to start" : "No messages yet")}</span>
+                    {n > 0 && <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-gold px-1.5 text-[11px] font-bold text-gold-foreground">{n > 99 ? "99+" : n}</span>}
+                  </div>
+                </div>
+              </button>;
+            }) : <div className="px-6 py-14 text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-[30%] bg-primary/10 text-primary" style={{ backgroundImage: STAR_CHAT, backgroundSize: "28px" }}><MessageCircle size={26}/></div>
+              {channels.length ? <>
+                <p className="font-medium">Nothing matches</p>
+                <p className="mt-1 text-sm text-muted-foreground">Try another filter or clear your search.</p>
+                <button onClick={() => { setFilter("all"); setSearch(""); }} className="mt-4 rounded-full bg-muted px-4 py-2 text-sm font-medium hover:bg-accent">Show all conversations</button>
+              </> : <>
+                <p className="font-medium">No conversations yet</p>
+                <p className="mt-1 text-sm text-muted-foreground">Message a classmate or teacher, or start a study group.</p>
+                <div className="mt-5 flex justify-center gap-2">
+                  <button onClick={openPeople} className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">New message</button>
+                  <button onClick={() => setNewDialog(true)} className="rounded-full bg-muted px-4 py-2 text-sm font-medium hover:bg-accent">New group</button>
+                </div>
+              </>}
+            </div>}
         </div>
-        <div className="border-t px-4 py-3 text-[11px] text-muted-foreground">A quiet space for learning and connection</div>
+
+        <div className="flex items-center justify-center gap-3 border-t px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] text-[11px] text-muted-foreground">
+          <span className="h-px w-8 bg-gold/50"/><span>A quiet space for learning and connection</span><span className="h-px w-8 bg-gold/50"/>
+        </div>
       </aside>
 
+      {/* ───────── Conversation ───────── */}
       <main className={`${mobileChat ? "flex" : "hidden"} min-w-0 flex-1 flex-col md:flex`}>
         {active ? <>
-          <header className="flex items-center gap-3 border-b px-4 py-3">
-            <button onClick={() => setMobileChat(false)} className="rounded-lg p-2 hover:bg-accent md:hidden" aria-label="Back to conversations"><ArrowLeft size={19}/></button>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">{active.type === "dm" || active.type === "direct" ? <UserRound size={18}/> : <Users size={18}/>}</div>
-            <div className="min-w-0 flex-1"><h2 className="truncate font-semibold">{titleFor(active)}</h2><p className="text-xs text-muted-foreground">{active.type === "dm" || active.type === "direct" ? "Private conversation" : `${active.member_count || 0} members`}</p></div>
+          <header className="flex items-center gap-3 border-b bg-card/95 px-3 py-3 backdrop-blur sm:px-5">
+            <button onClick={() => setMobileChat(false)} className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-accent md:hidden" aria-label="Back to conversations"><ArrowLeft size={20}/></button>
+            <Avatar name={titleFor(active)} url={avatarFor(active)} group={!activeIsDm} size={44}/>
+            <div className="min-w-0 flex-1">
+              <h2 dir="auto" className="truncate font-sans text-[15px] font-semibold leading-tight">{titleFor(active)}</h2>
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">{activeIsDm ? (activePartner?.level || "Private conversation") : `${active.member_count || 0} members`}</p>
+            </div>
           </header>
-          <section className="flex-1 overflow-y-auto bg-muted/20 px-3 py-4 sm:px-6">
-            {messages.length === 0 && <div className="mx-auto mt-16 max-w-xs text-center"><div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><MessageCircle size={22}/></div><p className="font-medium">Begin the conversation</p><p className="text-sm text-muted-foreground">Send a message to get things started.</p></div>}
-            <div className="mx-auto flex max-w-3xl flex-col gap-3">
-              {messages.map(m => {
+
+          <section ref={scrollRef} onScroll={onScroll} onClick={() => setSelectedMsg(null)} className="relative flex-1 overflow-y-auto bg-muted/40 px-3 py-4 sm:px-6" style={{ backgroundImage: STAR_CHAT, backgroundSize: "56px" }}>
+            {messages.length === 0 && <div className="mx-auto mt-16 max-w-xs rounded-3xl bg-card/90 p-6 text-center shadow-premium">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[30%] bg-primary/10 text-primary"><MessageCircle size={24}/></div>
+              <p className="font-display text-lg font-semibold">Begin the conversation</p>
+              <p className="mt-1 text-sm text-muted-foreground">{activeIsDm ? "Start with salaam — your message goes only to this person." : "Say salaam to the group and start the discussion."}</p>
+            </div>}
+            <div className="mx-auto flex max-w-3xl flex-col">
+              {rows.map(r => {
+                if (r.kind === "day") return <div key={r.key} className="sticky top-1 z-[1] my-3 flex justify-center"><span className="rounded-full bg-card/95 px-3.5 py-1 text-[11px] font-medium text-muted-foreground shadow-sm ring-1 ring-border">{r.label}</span></div>;
+                const { m, first, last } = r;
                 const mine = m.user_id === user?.id;
-                const sender = profiles[m.user_id]?.full_name || "Member";
-                return <div key={m.id} className={`group flex ${mine ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] rounded-2xl border px-4 py-3 shadow-sm sm:max-w-[72%] ${mine ? "border-primary/20 bg-primary/10" : "bg-card"}`}>
-                    {!mine && <div className="mb-1 text-xs font-semibold text-primary">{sender}</div>}
-                    {m.reply_to_id && <div className="mb-2 rounded-lg border-l-2 border-primary bg-background/70 px-2 py-1 text-xs text-muted-foreground">{m.reply_preview || "Replied to a message"}</div>}
-                    {m.content_type === "image" && m.media_path ? <MajlisMedia path={m.media_path} image/> : null}
-                    {m.content_type === "file" ? <div className="text-sm">Attachment: {m.media_path ? <MajlisMedia path={m.media_path}/> : (m.text || "File")}</div> : null}
-                    {m.content_type === "text" && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{m.text}</p>}
-                    <div className="mt-2 flex items-center justify-end gap-2 text-[10px] text-muted-foreground"><span>{fmt(m.created_at)}</span>{mine && <Check size={12}/>}</div>
-                    <div className="mt-2 flex gap-3 border-t pt-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                      <button onClick={() => { setReplyTo(m); setEditing(null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"><Reply size={13}/>Reply</button>
-                      {mine && m.content_type === "text" && <button onClick={() => { setEditing(m); setDraft(m.text || ""); setReplyTo(null); }} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary"><Pencil size={13}/>Edit</button>}
-                      {(mine || canModerate) && <button onClick={() => void removeMessage(m)} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive"><Trash2 size={13}/>Delete</button>}
+                const prof = profiles[m.user_id];
+                const sender = prof?.full_name || "Member";
+                const selected = selectedMsg === m.id;
+                const showName = !mine && !activeIsDm && first;
+                const bubbleShape = mine ? `rounded-2xl ${last ? "rounded-br-md" : ""} ${first ? "" : "rounded-tr-lg"}` : `rounded-2xl ${last ? "rounded-bl-md" : ""} ${first ? "" : "rounded-tl-lg"}`;
+                const isMedia = m.content_type === "image";
+                return <div key={r.key} className={`group flex items-end gap-2 ${mine ? "justify-end" : "justify-start"} ${first ? "mt-3" : "mt-0.5"}`}>
+                  {!mine && !activeIsDm && (last ? <Avatar name={sender} url={prof?.avatar_url} size={30}/> : <span className="w-[30px] shrink-0"/>)}
+                  <div onClick={e => { e.stopPropagation(); setSelectedMsg(selected ? null : m.id); }} className={`majlis-pop relative max-w-[82%] cursor-pointer sm:max-w-[70%] ${isMedia ? "p-1" : "px-3.5 py-2"} ${bubbleShape} ${mine ? "bg-primary text-primary-foreground shadow-sm" : "bg-card text-card-foreground shadow-sm ring-1 ring-border/70"}`}>
+                    <div className={`absolute top-0 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-full border bg-card p-1 text-foreground shadow-lg transition-opacity ${mine ? "right-2" : "left-2"} ${selected ? "opacity-100" : "pointer-events-none opacity-0 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`} onClick={e => e.stopPropagation()}>
+                      <button onClick={() => { setReplyTo(m); setEditing(null); setSelectedMsg(null); textRef.current?.focus(); }} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="Reply" title="Reply"><Reply size={15}/></button>
+                      {mine && m.content_type === "text" && <button onClick={() => { setEditing(m); setDraft(m.text || ""); setReplyTo(null); setSelectedMsg(null); textRef.current?.focus(); }} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="Edit" title="Edit"><Pencil size={14}/></button>}
+                      {(mine || canModerate) && <button onClick={() => void removeMessage(m)} className="flex h-8 w-8 items-center justify-center rounded-full text-destructive hover:bg-destructive/10" aria-label="Delete" title="Delete"><Trash2 size={14}/></button>}
+                    </div>
+                    {showName && <div dir="auto" className="mb-0.5 text-[12px] font-semibold" style={{ color: `hsl(${PALETTE[hash(sender) % PALETTE.length][1]})` }}>{sender}</div>}
+                    {m.reply_to_id && <div dir="auto" className={`mb-1.5 rounded-lg border-l-[3px] px-2.5 py-1.5 text-xs ${mine ? "border-gold bg-white/10 text-primary-foreground/85" : "border-primary bg-muted text-muted-foreground"}`}>{m.reply_preview || "Replied to a message"}</div>}
+                    {isMedia && m.media_path && <MajlisMedia path={m.media_path} image/>}
+                    {m.content_type === "file" && (m.media_path ? <MajlisMedia path={m.media_path} label={m.text} mine={mine}/> : <span className="text-sm">{m.text || "File"}</span>)}
+                    {m.content_type === "text" && <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-relaxed [unicode-bidi:plaintext]">{m.text}</p>}
+                    <div className={`flex items-center justify-end gap-1 text-[10.5px] tabular-nums ${isMedia ? "absolute bottom-2 right-3 rounded-full bg-black/45 px-2 py-0.5 text-white" : "-mb-0.5 mt-0.5"} ${!isMedia && (mine ? "text-primary-foreground/65" : "text-muted-foreground")}`}>
+                      <span>{fmtTime(m.created_at)}</span>{mine && <CheckCheck size={13} className={isMedia ? "" : "text-gold"}/>}
                     </div>
                   </div>
                 </div>;
               })}
               <div ref={bottomRef}/>
             </div>
+            {showJump && <button onClick={e => { e.stopPropagation(); bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }} className="sticky bottom-2 ml-auto mt-2 flex h-10 w-10 items-center justify-center rounded-full bg-card text-foreground shadow-lg ring-1 ring-border hover:bg-accent" aria-label="Jump to latest message"><ArrowDown size={18}/></button>}
           </section>
-          {(replyTo || editing) && <div className="flex items-center gap-2 border-t bg-card px-4 py-2 text-xs"><span className="flex-1 text-muted-foreground">{editing ? "Editing your message" : `Replying to ${profiles[replyTo!.user_id]?.full_name || "member"}: ${replyTo!.text || "attachment"}`}</span><button onClick={() => { setReplyTo(null); setEditing(null); setDraft(""); }}><X size={16}/></button></div>}
-          <form onSubmit={e => { e.preventDefault(); void sendText(); }} className="flex items-end gap-2 border-t bg-card p-3 sm:p-4">
+
+          {(replyTo || editing) && <div className="flex items-center gap-3 border-t bg-card px-4 py-2.5">
+            <span className={`h-9 w-1 shrink-0 rounded-full ${editing ? "bg-gold" : "bg-primary"}`}/>
+            <div className="min-w-0 flex-1 text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-primary">{editing ? <><Pencil size={12}/>Editing message</> : <><Reply size={12}/>Replying to {replyTo!.user_id === user?.id ? "yourself" : profiles[replyTo!.user_id]?.full_name || "member"}</>}</div>
+              <div dir="auto" className="truncate text-muted-foreground">{(editing || replyTo)!.text || "Attachment"}</div>
+            </div>
+            <button onClick={() => { setReplyTo(null); setEditing(null); setDraft(""); }} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="Cancel"><X size={16}/></button>
+          </div>}
+
+          <form onSubmit={e => { e.preventDefault(); void sendText(); }} className="border-t bg-card px-3 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
             <input ref={fileRef} type="file" accept="image/*,.pdf,.doc,.docx,.txt" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) void uploadFile(f); e.currentTarget.value = ""; }}/>
-            <button type="button" onClick={() => fileRef.current?.click()} disabled={fileBusy} className="rounded-xl border p-3 text-muted-foreground hover:bg-accent disabled:opacity-50" aria-label="Attach file"><Paperclip size={18}/></button>
-            <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-11 flex-1 resize-y rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"/>
-            <button type="submit" disabled={!draft.trim() || sending} className="rounded-xl bg-primary p-3 text-primary-foreground hover:opacity-90 disabled:opacity-40" aria-label={editing ? "Save message" : "Send message"}>{sending ? <Loader2 size={18} className="animate-spin"/> : <Send size={18}/>}</button>
+            <div className="flex items-end gap-2">
+              <div className="flex min-w-0 flex-1 items-end rounded-[26px] border bg-background pl-1 pr-3 transition focus-within:border-primary/40 focus-within:ring-2 focus-within:ring-primary/15">
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={fileBusy} className="mb-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent hover:text-primary disabled:opacity-50" aria-label="Attach file">{fileBusy ? <Loader2 size={18} className="animate-spin"/> : <Paperclip size={19}/>}</button>
+                <textarea ref={textRef} dir="auto" value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(min-width: 768px)").matches) { e.preventDefault(); void sendText(); } }} rows={1} placeholder={editing ? "Update your message…" : "Write a message…"} className="max-h-32 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[15px] leading-6 outline-none placeholder:text-muted-foreground"/>
+              </div>
+              <button type="submit" disabled={!draft.trim() || sending} className="mb-0.5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-premium transition enabled:hover:scale-105 enabled:active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none" aria-label={editing ? "Save message" : "Send message"}>{sending ? <Loader2 size={19} className="animate-spin"/> : editing ? <Check size={20}/> : <Send size={19} className="-ml-0.5"/>}</button>
+            </div>
+            {fileBusy && <p className="mt-2 px-3 text-xs text-muted-foreground">Uploading attachment…</p>}
           </form>
-          {fileBusy && <div className="border-t px-4 py-2 text-xs text-muted-foreground">Uploading attachment…</div>}
-        </> : <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center md:flex"><div className="mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary/10 text-primary"><MessageCircle size={30}/></div><h2 className="text-xl font-semibold">Welcome to Al-Majlis</h2><p className="mt-2 max-w-sm text-sm text-muted-foreground">Choose a conversation or start a new one. Keep discussions focused on learning and community.</p><button onClick={openPeople} className="mt-5 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground">Start a conversation</button></div>}
+        </> : <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center md:flex" style={{ backgroundImage: STAR_CHAT, backgroundSize: "56px" }}>
+          <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[30%] bg-primary text-primary-foreground shadow-premium-lg"><MessageCircle size={34}/></div>
+          <h2 className="font-display text-2xl font-semibold">Welcome to Al-Majlis</h2>
+          <p lang="ar" dir="rtl" className="mt-1 font-arabic text-xl text-gold">أهلاً وسهلاً</p>
+          <p className="mt-3 max-w-sm text-sm text-muted-foreground">Choose a conversation or start a new one. Keep discussions focused on learning and community.</p>
+          <button onClick={openPeople} className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-premium hover:opacity-90">Start a conversation</button>
+        </div>}
       </main>
     </div>
+
     <CreateChannelDialog open={newDialog} onOpenChange={setNewDialog} mode="group" onCreated={async id => { setNewDialog(false); await loadChannels(); setActiveId(id); setMobileChat(true); }}/>
-    {peopleOpen && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setPeopleOpen(false)}><div className="flex max-h-[80vh] w-full max-w-md flex-col rounded-2xl bg-background shadow-xl" onClick={e => e.stopPropagation()}><div className="flex items-center justify-between border-b p-4"><div><h3 className="font-semibold">New conversation</h3><p className="text-xs text-muted-foreground">Choose a person to message privately</p></div><button onClick={() => setPeopleOpen(false)} className="rounded-lg p-2 hover:bg-accent"><X size={18}/></button></div><div className="p-3"><input value={peopleQuery} onChange={e => setPeopleQuery(e.target.value)} placeholder="Search people" className="h-11 w-full rounded-xl border bg-background px-3 text-sm outline-none"/></div><div className="overflow-y-auto p-2">{peopleFiltered.map(p => <button key={p.user_id} onClick={() => void startDirect(p)} className="flex w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-accent"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound size={18}/></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{p.full_name || "Member"}</div><div className="text-xs text-muted-foreground">{p.level || "Tahleem Academy"}</div></div><MessageCircle size={17} className="text-primary"/></button>)}{!peopleFiltered.length && <p className="p-8 text-center text-sm text-muted-foreground">No people found.</p>}</div></div></div>}
+
+    {/* ───────── New conversation sheet ───────── */}
+    {peopleOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPeopleOpen(false)}>
+      <div role="dialog" aria-label="New conversation" className="majlis-pop flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border sm:hidden"/>
+        <div className="flex items-center justify-between px-5 pb-2 pt-4">
+          <div><h3 className="font-display text-xl font-semibold">New conversation</h3><p className="text-xs text-muted-foreground">Choose a person to message privately</p></div>
+          <button onClick={() => setPeopleOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent" aria-label="Close"><X size={18}/></button>
+        </div>
+        <div className="px-4 pb-2 pt-2"><div className="flex items-center gap-2 rounded-2xl bg-muted px-3.5"><Search size={16} className="text-muted-foreground"/><input autoFocus value={peopleQuery} onChange={e => setPeopleQuery(e.target.value)} placeholder="Search people" className="h-11 w-full bg-transparent text-sm outline-none"/></div></div>
+        <div className="overflow-y-auto px-2 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          {peopleFiltered.map(p => <button key={p.user_id} onClick={() => void startDirect(p)} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition hover:bg-accent">
+            <Avatar name={p.full_name || "Member"} url={p.avatar_url} size={44}/>
+            <div className="min-w-0 flex-1"><div dir="auto" className="truncate text-sm font-medium">{p.full_name || "Member"}</div><div className="truncate text-xs text-muted-foreground">{p.level || "Tahleem Academy"}</div></div>
+            <MessageCircle size={17} className="text-primary"/>
+          </button>)}
+          {!peopleFiltered.length && <p className="p-8 text-center text-sm text-muted-foreground">No people found.</p>}
+        </div>
+      </div>
+    </div>}
   </div>;
 };
 
