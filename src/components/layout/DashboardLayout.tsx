@@ -249,6 +249,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
 
     { type:"group", key:"learning", icon:BookOpenCheck, label:t("التعلم","التعلم"), children:[
       { to:"/student/courses", icon:BookOpenCheck, label:t("دوراتي","دوراتي") },
+      { to:"/student/timetable", icon:Calendar, label:t("الجدول الدراسي","الجدول الدراسي") },
       { to:"/student/live-now", icon:Video, label:t("مباشر الآن","مباشر الآن") },
       { to:"/student/assignments", icon:ClipboardList, label:t("الواجبات","الواجبات") },
     ]},
