@@ -240,43 +240,43 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     | { type:"group"; key:string; icon:any; label:string; children:{to:string;icon:any;label:string}[] };
 
   const studentNav: NavItem[] = [
-    { type:"link", to:"/student", icon:LayoutDashboard, label:t("لوحة التحكم","لوحة التحكم") },
+    { type:"link", to:"/student", icon:LayoutDashboard, label:t("Lawhat at-Tahakkum","Lawhat at-Tahakkum") },
 
-    { type:"group", key:"quran", icon:BookText, label:t("القرآن","القرآن"), children:[
-      { to:"/student/quran", icon:BookText, label:t("القرآن الكريم","القرآن الكريم") },
-      { to:"/student/adhkaar", icon:Sparkles, label:t("الأذكار","الأذكار") },
+    { type:"group", key:"quran", icon:BookText, label:t("Al-Qur'an","Al-Qur'an"), children:[
+      { to:"/student/quran", icon:BookText, label:t("Al-Qur'an al-Karim","Al-Qur'an al-Karim") },
+      { to:"/student/adhkaar", icon:Sparkles, label:t("Al-Adhkar","Al-Adhkar") },
     ]},
 
-    { type:"group", key:"learning", icon:BookOpenCheck, label:t("التعلم","التعلم"), children:[
-      { to:"/student/courses", icon:BookOpenCheck, label:t("دوراتي","دوراتي") },
-      { to:"/student/timetable", icon:Calendar, label:t("الجدول الدراسي","الجدول الدراسي") },
-      { to:"/student/live-now", icon:Video, label:t("مباشر الآن","مباشر الآن") },
-      { to:"/student/assignments", icon:ClipboardList, label:t("الواجبات","الواجبات") },
+    { type:"group", key:"learning", icon:BookOpenCheck, label:t("At-Ta'allum","At-Ta'allum"), children:[
+      { to:"/student/courses", icon:BookOpenCheck, label:t("Duroosi","Duroosi") },
+      { to:"/student/timetable", icon:Calendar, label:t("Al-Jadwal ad-Dirasi","Al-Jadwal ad-Dirasi") },
+      { to:"/student/live-now", icon:Video, label:t("Mubashir al-Aan","Mubashir al-Aan") },
+      { to:"/student/assignments", icon:ClipboardList, label:t("Al-Wajibat","Al-Wajibat") },
     ]},
 
-    { type:"group", key:"revision", icon:BookMarked, label:t("المراجعة","المراجعة"), children:[
-      { to:"/student/revision", icon:RefreshCw, label:t("المراجعة","المراجعة") },
-      { to:"/student/hifdh-program", icon:BookMarked, label:t("برنامج الحفظ","برنامج الحفظ"), badge:revisionBadge },
+    { type:"group", key:"revision", icon:BookMarked, label:t("Al-Muraja'ah","Al-Muraja'ah"), children:[
+      { to:"/student/revision", icon:RefreshCw, label:t("Al-Muraja'ah","Al-Muraja'ah") },
+      { to:"/student/hifdh-program", icon:BookMarked, label:t("Barnamaj al-Hifdh","Barnamaj al-Hifdh"), badge:revisionBadge },
     ]},
 
-    { type:"group", key:"exams", icon:ClipboardList, label:t("الاختبارات","الاختبارات"), children:[
-      ...(isExamsModuleEnabled ? [{ to:"/student/exams", icon:ClipboardList, label:t("اختباراتي","اختباراتي") }] : []),
-      { to:"/student/oral-exams", icon:Mic, label:t("الاختبارات الشفوية","الاختبارات الشفوية") },
-      ...(subjectRegistrationOpen ? [{ to:"/student/exams/register", icon:UserPlus, label:t("التسجيل للاختبارات","التسجيل للاختبارات") }] : []),
-      ...(subjectRegistrationOpen ? [{ to:"/student/register-subjects", icon:BookOpen, label:t("تسجيل المواد","تسجيل المواد") }] : []),
-      { to:"/student/transcripts", icon:GraduationCap, label:t("تقدمي الدراسي","تقدمي الدراسي"), match:["/student/transcripts","/student/report-card","/student/attendance"] },
+    { type:"group", key:"exams", icon:ClipboardList, label:t("Al-Ikhtibarat","Al-Ikhtibarat"), children:[
+      ...(isExamsModuleEnabled ? [{ to:"/student/exams", icon:ClipboardList, label:t("Ikhtibaraati","Ikhtibaraati") }] : []),
+      { to:"/student/oral-exams", icon:Mic, label:t("Al-Ikhtibarat ash-Shafawiyyah","Al-Ikhtibarat ash-Shafawiyyah") },
+      ...(subjectRegistrationOpen ? [{ to:"/student/exams/register", icon:UserPlus, label:t("At-Tasjil lil-Ikhtibarat","At-Tasjil lil-Ikhtibarat") }] : []),
+      ...(subjectRegistrationOpen ? [{ to:"/student/register-subjects", icon:BookOpen, label:t("Tasjil al-Mawad","Tasjil al-Mawad") }] : []),
+      { to:"/student/transcripts", icon:GraduationCap, label:t("Taqaddumi ad-Dirasi","Taqaddumi ad-Dirasi"), match:["/student/transcripts","/student/report-card","/student/attendance"] },
     ]},
 
-    { type:"group", key:"community", icon:MessageCircle, label:t("المجتمع","المجتمع"), children:[
-      { to:"/student/majlis", icon:MessageCircle, label:t("المجلس","المجلس") },
-      { to:"/student/support", icon:LifeBuoy, label:t("الدعم","الدعم"), badge:supportBadge },
+    { type:"group", key:"community", icon:MessageCircle, label:t("Al-Mujtama'","Al-Mujtama'"), children:[
+      { to:"/student/majlis", icon:MessageCircle, label:t("Al-Majlis","Al-Majlis") },
+      { to:"/student/support", icon:LifeBuoy, label:t("Ad-Da'm","Ad-Da'm"), badge:supportBadge },
     ]},
 
-    { type:"group", key:"programmes", icon:Trophy, label:t("البرامج","البرامج"), children:[
-      { to:"/student/musabaqah", icon:Trophy, label:t("المسابقة","المسابقة") },
-      { to:"/student/ramadan", icon:MoonIcon, label:t("برامج رمضان","برامج رمضان"), soon:true },
+    { type:"group", key:"programmes", icon:Trophy, label:t("Al-Baramij","Al-Baramij"), children:[
+      { to:"/student/musabaqah", icon:Trophy, label:t("Al-Musabaqah","Al-Musabaqah") },
+      { to:"/student/ramadan", icon:MoonIcon, label:t("Baramij Ramadan","Baramij Ramadan"), soon:true },
     ]},
-    { type:"link", to:"/student/profile", icon:UserCircle, label:t("الملف الشخصي","الملف الشخصي") },
+    { type:"link", to:"/student/profile", icon:UserCircle, label:t("Al-Milaff ash-Shakhsi","Al-Milaff ash-Shakhsi") },
   ];
 
   // ── Admin nav — fully organized, every page linked ──────────
