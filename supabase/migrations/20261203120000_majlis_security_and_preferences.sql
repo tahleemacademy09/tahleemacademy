@@ -21,10 +21,19 @@ ON public.chat_messages FOR INSERT TO authenticated
 WITH CHECK (
   user_id = auth.uid()
   AND channel_id IS NOT NULL
-  AND EXISTS (
-    SELECT 1 FROM public.chat_members m
-    WHERE m.channel_id = chat_messages.channel_id
-      AND m.user_id = auth.uid()
+  AND (
+    EXISTS (
+      SELECT 1 FROM public.chat_members m
+      WHERE m.channel_id = chat_messages.channel_id AND m.user_id = auth.uid()
+    )
+    OR public.has_role(auth.uid(), 'admin'::app_role)
+    OR (
+      public.has_role(auth.uid(), 'teacher'::app_role)
+      AND EXISTS (
+        SELECT 1 FROM public.chat_channels c
+        WHERE c.id = chat_messages.channel_id AND c.type NOT IN ('direct','dm')
+      )
+    )
   )
 );
 
