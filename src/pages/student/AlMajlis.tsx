@@ -179,28 +179,34 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     setProfiles(p => ({ ...p, ...map }));
     const merged = rows.map(c => enriched.find(e => e.id === c.id) || c);
 
-    // Unread counts: messages from others newer than my last_read_at
-    const counts: Record<string, number> = {};
-    await Promise.all(rows.map(async c => {
-      let q = supabase.from("chat_messages").select("id", { count: "exact", head: true }).eq("channel_id", c.id).neq("user_id", user.id);
-      if (readMap[c.id]) q = q.gt("created_at", readMap[c.id] as string);
-      const { count } = await q;
-      counts[c.id] = count || 0;
-    }));
-    // Warm the most recent conversations in the background so opening them feels instant.
-    void Promise.all(merged.slice(0, 8).map(async ch => {
-      if (messageCache.current[ch.id]) return;
-      const { data } = await supabase.from("chat_messages").select("*").eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(30);
-      if (data) messageCache.current[ch.id] = (data as MajlisMessage[]).reverse();
-    }));
+    // Show the conversation list immediately; unread totals must not block opening chats.
+    setChannels(merged as ChatChannel[]);
+    if (!activeIdRef.current && merged.length) setActiveId(merged[0].id);
+    setLoading(false);
 
+    // Warm every conversation in small background batches. Once a chat has been opened
+    // once, switching back to it renders from this in-memory cache without waiting for Supabase.
+    void (async () => {
+      for (let i = 0; i < merged.length; i += 5) {
+        await Promise.all(merged.slice(i, i + 5).map(async ch => {
+          if (messageCache.current[ch.id]) return;
+          const { data } = await supabase.from("chat_messages").select("*").eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(50);
+          if (data) messageCache.current[ch.id] = (data as MajlisMessage[]).reverse();
+        }));
+      }
+    })();
+
+    // Unread counts are secondary; calculate them after the list and chat are already visible.
+    const counts: Record<string, number> = {};
+    await Promise.all(rows.map(async ch => {
+      let q = supabase.from("chat_messages").select("id", { count: "exact", head: true }).eq("channel_id", ch.id).neq("user_id", user.id);
+      if (readMap[ch.id]) q = q.gt("created_at", readMap[ch.id] as string);
+      const { count } = await q;
+      counts[ch.id] = count || 0;
+    }));
     const current = activeIdRef.current;
     if (current) counts[current] = 0;
     setUnread(counts);
-
-    setChannels(merged as ChatChannel[]);
-    if (!current && merged.length) setActiveId(merged[0].id);
-    setLoading(false);
   }, [user?.id, toast]);
 
   useEffect(() => { void loadChannels(); }, [user?.id]);
