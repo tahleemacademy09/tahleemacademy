@@ -885,11 +885,18 @@ const StudentDashboard = () => {
         .student-dashboard { width:100%; box-sizing:border-box; }
         .student-dashboard-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; align-items:stretch; }
         .student-dashboard-quick { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 12px; }
+        .student-dashboard-quick a { min-width:0; min-height:112px; padding:13px 7px 11px; border-radius:18px; background:rgba(255,255,255,.96); border:1px solid rgba(15,45,31,.08); box-shadow:0 5px 16px rgba(15,45,31,.07); display:flex; align-items:center; justify-content:center; box-sizing:border-box; }
+        .student-dashboard-quick a:focus-visible { outline:3px solid #c9a84c; outline-offset:3px; }
+        .student-dashboard-quick a span { overflow-wrap:anywhere; }
         .student-dashboard-hero { background-image:linear-gradient(90deg, rgba(15,45,31,.97), rgba(15,45,31,.84)); }
         @media (max-width: 640px) {
           .student-dashboard { padding:14px 12px 32px !important; gap:14px !important; }
           .student-dashboard-grid { grid-template-columns:minmax(0,1fr); gap:14px; }
-          .student-dashboard-quick { grid-template-columns:repeat(3,minmax(0,1fr)); gap:13px 9px; }
+          .student-dashboard-quick { grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px 8px; }
+          .student-dashboard-quick a { min-height:100px; padding:10px 5px 9px; }
+          .student-dashboard-quick a > div { gap:6px !important; }
+          .student-dashboard-quick a > div > div:first-child { max-width:52px !important; }
+          .student-dashboard-quick a > div > span { font-size:10px !important; }
           .student-dashboard-hero { border-radius:18px !important; }
         }
         @media (min-width: 641px) and (max-width: 900px) {
@@ -913,7 +920,7 @@ const StudentDashboard = () => {
         <BackgroundRunBanner />
 
         <div className="student-dashboard-hero" style={{
-          background: `linear-gradient(160deg, ${DARK_GREEN} 0%, ${MID_GREEN} 50%, #1a5c35 100%)`,
+          background: `linear-gradient(105deg, rgba(8,48,34,.94) 0%, rgba(13,73,48,.82) 52%, rgba(13,73,48,.46) 100%), url("/images/hero-bg.webp") center 44% / cover no-repeat`,
           borderRadius: 22, overflow: "hidden", position: "relative",
           boxShadow: "0 8px 32px rgba(15,45,31,0.25)"
         }}>
