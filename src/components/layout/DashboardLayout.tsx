@@ -240,31 +240,43 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     | { type:"group"; key:string; icon:any; label:string; children:{to:string;icon:any;label:string}[] };
 
   const studentNav: NavItem[] = [
-    { type:"link", to:"/student",              icon:LayoutDashboard, label:t("Dashboard","الصفحة الرئيسية") },
-    { type:"group", key:"quran", icon:BookText, label:t("Al-Qur'an","القرآن الكريم"), children:[
-      { to:"/student/quran",   icon:BookText, label:t("Al-Qur'an","القرآن الكريم") },
+    { type:"link", to:"/student", icon:LayoutDashboard, label:t("Dashboard","الصفحة الرئيسية") },
+
+    { type:"group", key:"quran", icon:BookText, label:t("Qur'an & Daily Worship","القرآن والعبادات"), children:[
+      { to:"/student/quran", icon:BookText, label:t("Al-Qur'an","القرآن الكريم") },
       { to:"/student/adhkaar", icon:Sparkles, label:t("Adhkaar","الأذكار") },
     ]},
-    { type:"group", key:"taallum", icon:BookOpenCheck, label:t("At-Ta'allum","التعلّم"), children:[
-      { to:"/student/courses",     icon:BookOpenCheck, label:t("Courses","الدورات") },
-      ...(isTimetableModuleEnabled ? [{ to:"/student/timetable", icon:Calendar, label:t("Jadwal (Timetable)","الجدول الدراسي") }] : []),
-      { to:"/student/live-now",    icon:Video,          label:t("Live Now","مباشر الآن") },
-      { to:"/student/revision",    icon:RefreshCw,      label:t("Al-Murāja'ah","المراجعة") },
-      { to:"/student/hifdh-program", icon:BookMarked,   label:t("Hifdh Program","برنامج الحفظ"), badge: revisionBadge },
-      { to:"/student/musabaqah",   icon:Trophy,         label:t("Al-Musābaqah 🏆","المسابقة 🏆") },
+
+    { type:"group", key:"learning", icon:BookOpenCheck, label:t("Learning & Classes","التعلم والحصص"), children:[
+      { to:"/student/courses", icon:BookOpenCheck, label:t("My Courses & Lessons","دوراتي ودروسي") },
+      ...(isTimetableModuleEnabled ? [{ to:"/student/timetable", icon:Calendar, label:t("Class Timetable","الجدول الدراسي") }] : []),
+      { to:"/student/live-now", icon:Video, label:t("Live Now","مباشر الآن") },
+      { to:"/student/assignments", icon:ClipboardList, label:t("Assignments","الواجبات") },
     ]},
-    { type:"group", key:"exams", icon:ClipboardList, label:t("Al-Ikhtibārāt","الاختبارات"), children:[
-      ...(isExamsModuleEnabled ? [{ to:"/student/exams", icon:ClipboardList, label:t("Ikhtibārātī","اختباراتي") }] : []),
-      ...(subjectRegistrationOpen ? [{ to:"/student/exams/register", icon:UserPlus,      label:t("Register for Exams","التسجيل للاختبارات") }] : []),
-      // One entry for transcript + report card + attendance (ProgressHub tabs).
-      // `match` keeps it highlighted on all three tab routes.
-      { to:"/student/transcripts",    icon:GraduationCap, label:t("Taqaddumī","تقدّمي"),
-        match:["/student/transcripts","/student/report-card","/student/attendance"] },
+
+    { type:"group", key:"revision", icon:BookMarked, label:t("Qur'an Revision & Hifdh","المراجعة والحفظ"), children:[
+      { to:"/student/revision", icon:RefreshCw, label:t("Al-Murāja'ah","المراجعة") },
+      { to:"/student/hifdh-program", icon:BookMarked, label:t("Hifdh Programme","برنامج الحفظ"), badge:revisionBadge },
     ]},
-    { type:"link", to:"/student/ramadan",    icon:MoonIcon,      label:t("Ramadan Programs","برامج رمضان"), soon:true },
-    { type:"link", to:"/student/majlis",     icon:MessageCircle, label:t("Al-Majlis","المجلس") },
-    { type:"link", to:"/student/support",    icon:LifeBuoy,      label:t("Al-Musā'adah","المساعدة"), badge: supportBadge },
-    { type:"link", to:"/student/profile",    icon:UserCircle,    label:t("Al-I'dādāt","الإعدادات") },
+
+    { type:"group", key:"exams", icon:ClipboardList, label:t("Exams & Academic Progress","الاختبارات والتقدم الدراسي"), children:[
+      ...(isExamsModuleEnabled ? [{ to:"/student/exams", icon:ClipboardList, label:t("My Exams","اختباراتي") }] : []),
+      { to:"/student/oral-exams", icon:Mic, label:t("Oral Exams","الاختبارات الشفوية") },
+      ...(subjectRegistrationOpen ? [{ to:"/student/exams/register", icon:UserPlus, label:t("Register for Exams","التسجيل للاختبارات") }] : []),
+      ...(subjectRegistrationOpen ? [{ to:"/student/register-subjects", icon:BookOpen, label:t("Register Subjects","تسجيل المواد") }] : []),
+      { to:"/student/transcripts", icon:GraduationCap, label:t("My Progress & Results","تقدمي ونتائجي"), match:["/student/transcripts","/student/report-card","/student/attendance"] },
+    ]},
+
+    { type:"group", key:"community", icon:MessageCircle, label:t("Community & Support","المجتمع والمساعدة"), children:[
+      { to:"/student/majlis", icon:MessageCircle, label:t("Al-Majlis","المجلس") },
+      { to:"/student/support", icon:LifeBuoy, label:t("Help & Support","المساعدة"), badge:supportBadge },
+    ]},
+
+    { type:"group", key:"programmes", icon:Trophy, label:t("Special Programmes","البرامج الخاصة"), children:[
+      { to:"/student/musabaqah", icon:Trophy, label:t("Al-Musābaqah","المسابقة") },
+      { to:"/student/ramadan", icon:MoonIcon, label:t("Ramadan Programmes","برامج رمضان"), soon:true },
+    ]},
+    { type:"link", to:"/student/profile", icon:UserCircle, label:t("Profile & Settings","الملف الشخصي والإعدادات") },
   ];
 
   // ── Admin nav — fully organized, every page linked ──────────
