@@ -543,7 +543,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const activeIsDm = active ? isDm(active) : false;
   const activePartner = active ? profiles[(active as any).dm_partner_id] : undefined;
 
-  return <div className="h-[calc(100dvh-0.5rem)] min-h-0 w-full overflow-hidden bg-transparent">
+  return <div className="h-[100dvh] min-h-0 w-full overflow-hidden overscroll-none bg-transparent" style={{ position: "fixed", inset: 0, overscrollBehavior: "none" }}>
     <style>{`
       @keyframes majlis-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
       .majlis-pop { animation: majlis-pop .18s ease-out; }
