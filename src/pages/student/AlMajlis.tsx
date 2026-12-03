@@ -365,7 +365,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const activeIsDm = active ? isDm(active) : false;
   const activePartner = active ? profiles[(active as any).dm_partner_id] : undefined;
 
-  return <div className="h-[calc(100dvh-5rem)] min-h-[520px] w-full overflow-hidden rounded-[28px] border bg-background shadow-premium-lg">
+  return <div className="h-[calc(100dvh-0.5rem)] min-h-0 w-full overflow-hidden rounded-2xl border bg-background shadow-premium-lg">
     <style>{`
       @keyframes majlis-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
       .majlis-pop { animation: majlis-pop .18s ease-out; }
@@ -375,26 +375,23 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
 
       {/* ───────── Conversation list ───────── */}
       <aside className={`${mobileChat ? "hidden" : "flex"} w-full shrink-0 flex-col bg-card md:flex md:w-[360px] md:border-r lg:w-[396px]`}>
-        <header className="relative overflow-hidden rounded-b-[30px] bg-sidebar px-5 pb-5 pt-5 text-sidebar-foreground" style={{ backgroundImage: STAR_GOLD, backgroundSize: "56px" }}>
-          <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-gold/15 blur-3xl"/>
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-3">
-                <h1 className="font-display text-[1.9rem] font-semibold leading-none tracking-tight text-white">Al-Majlis</h1>
-                <span lang="ar" dir="rtl" className="font-arabic text-2xl leading-none text-gold">المجلس</span>
-              </div>
-              <p className="mt-2 text-[13px] text-sidebar-foreground/70">Conversations and study groups</p>
+        <header className="relative overflow-hidden bg-sidebar px-3 py-3 text-sidebar-foreground sm:px-4" style={{ backgroundImage: STAR_GOLD, backgroundSize: "48px" }}>
+          <div className="pointer-events-none absolute -right-12 -top-16 h-36 w-36 rounded-full bg-gold/15 blur-3xl"/>
+          <div className="relative flex min-w-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5">
+              <h1 className="font-display text-lg font-semibold leading-none tracking-tight text-white sm:text-xl">Al-Majlis</h1>
+              <span lang="ar" dir="rtl" className="font-arabic text-base leading-none text-gold">المجلس</span>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={19}/></button>
-              <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="flex h-11 w-11 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Plus size={20} strokeWidth={2.4}/></button>
+            <label className="relative flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-full bg-white/10 px-2.5 ring-1 ring-white/15 backdrop-blur transition focus-within:ring-gold/60">
+              <Search size={15} className="shrink-0 text-sidebar-foreground/60"/>
+              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search" className="h-full min-w-0 flex-1 bg-transparent text-xs text-white outline-none placeholder:text-sidebar-foreground/50"/>
+              {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="rounded-full p-1 text-sidebar-foreground/70 hover:bg-white/10"><X size={13}/></button>}
+            </label>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={16}/></button>
+              <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Plus size={18} strokeWidth={2.4}/></button>
             </div>
           </div>
-          <label className="relative mt-5 flex items-center gap-2.5 rounded-2xl bg-white/10 px-3.5 ring-1 ring-white/15 backdrop-blur transition focus-within:bg-white/15 focus-within:ring-gold/60">
-            <Search size={17} className="shrink-0 text-sidebar-foreground/60"/>
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Find a conversation" className="h-12 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-sidebar-foreground/50"/>
-            {search && <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="rounded-full p-1 text-sidebar-foreground/70 hover:bg-white/10"><X size={15}/></button>}
-          </label>
         </header>
 
         <div role="tablist" aria-label="Filter conversations" className="flex gap-2 overflow-x-auto px-4 pb-1 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
