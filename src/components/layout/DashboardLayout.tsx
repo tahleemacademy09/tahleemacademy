@@ -1100,7 +1100,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
               { to: "/student", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/student" },
               { to: "/student/courses", label: "Learning", icon: BookOpenCheck, match: (p: string) => p.startsWith("/student/courses") || p.startsWith("/student/assignments") },
               { to: "/student/timetable", label: "Jadwal", icon: Calendar, match: (p: string) => p.startsWith("/student/timetable") },
-              { to: "/student/live-classes", label: "Live Class", icon: Video, match: (p: string) => p.startsWith("/student/live-classes") || p.startsWith("/student/live-now") },
+              { to: "/student/live-now", label: "Live Now", icon: Video, match: (p: string) => p.startsWith("/student/live-now") },
               { to: "/student/majlis", label: "Messages", icon: MessageCircle, match: (p: string) => p.startsWith("/student/majlis") || p.startsWith("/student/support") },
               { to: "/student/profile", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/student/profile") },
             ].map(item => {
