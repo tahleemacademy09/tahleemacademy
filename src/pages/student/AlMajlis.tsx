@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply,
-  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, Settings,
+  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, Settings, Mic, Square, CheckCheck,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,7 @@ import CreateChannelDialog from "@/components/majlis/CreateChannelDialog";
 import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/types";
 
 type MajlisProps = { adminMode?: boolean; onBroadcast?: () => void; onCreateChannel?: () => void };
-type MajlisMessage = ChatMessage & { reply_to_id?: string | null; reply_preview?: string | null };
+type MajlisMessage = ChatMessage & { reply_to_id?: string | null; reply_preview?: string | null; mentions?: string[] | null; seen_by?: string[] | null; delivered_to?: string[] | null; audio_duration_ms?: number | null };
 type Filter = "all" | "unread" | "groups" | "direct";
 
 /* ───────────── Visual helpers ───────────── */
@@ -69,7 +69,7 @@ const isDm = (c: ChatChannel) => c.type === "dm" || c.type === "direct";
 
 /* ───────────── Attachments ───────────── */
 
-const MajlisMedia: React.FC<{ path: string; image?: boolean; label?: string | null; mine?: boolean }> = ({ path, image = false, label, mine }) => {
+const MajlisMedia: React.FC<{ path: string; image?: boolean; audio?: boolean; label?: string | null; mine?: boolean }> = ({ path, image = false, audio = false, label, mine }) => {
   const [url, setUrl] = useState("");
   useEffect(() => {
     let alive = true;
@@ -93,6 +93,7 @@ const MajlisMedia: React.FC<{ path: string; image?: boolean; label?: string | nu
     return <a href={url} target="_blank" rel="noreferrer"><img src={url} alt="Shared image" className="max-h-72 w-full max-w-[18rem] rounded-xl object-cover"/></a>;
   }
   const name = label || path.split("/").pop() || "Attachment";
+  if (audio) return <audio controls preload="metadata" src={url || undefined} className="max-w-[min(68vw,280px)]" />;
   return (
     <a href={url || undefined} target="_blank" rel="noreferrer" className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${mine ? "bg-white/10 hover:bg-white/15" : "bg-muted hover:bg-accent"} transition-colors`}>
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${mine ? "bg-white/15" : "bg-primary/10 text-primary"}`}><FileText size={19}/></span>
@@ -124,6 +125,13 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [deleteTarget, setDeleteTarget] = useState<MajlisMessage | null>(null);
   const [hiddenMessageIds, setHiddenMessageIds] = useState<string[]>([]);
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [messageInfo, setMessageInfo] = useState<MajlisMessage | null>(null);
+  const [infoProfiles, setInfoProfiles] = useState<Record<string, UserProfile>>({});
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recorderChunks = useRef<Blob[]>([]);
+  const recordStartedAt = useRef(0);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -275,6 +283,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
           const { data: ps } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
           if (!cancelled && ps) setProfiles(p => ({ ...p, ...Object.fromEntries((ps as UserProfile[]).map(x => [x.user_id, x])) }));
         }
+        void supabase.rpc("majlis_mark_delivered" as any, { p_channel: activeId });
         void supabase.rpc("majlis_mark_seen" as any, { p_channel: activeId });
       }
     };
@@ -382,6 +391,8 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     } else {
       const payload: any = { channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: "text", text: value };
       if (replyTo) { payload.reply_to_id = replyTo.id; payload.reply_preview = (replyTo.text || "").slice(0, 120); }
+      const mentionIds = Object.values(profiles).filter(p => p.user_id !== user.id && [p.full_name, p.full_name_ar].some(n => n && value.includes("@" + n))).map(p => p.user_id);
+      if (mentionIds.length) payload.mentions = [...new Set(mentionIds)];
       const { data, error } = await supabase.from("chat_messages").insert(payload).select().single();
       if (error) toast({ title: "Message wasn't sent", description: error.message, variant: "destructive" });
       else {
@@ -397,12 +408,12 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     setDraft(""); setSending(false);
   };
 
-  const uploadFile = async (file: File) => {
+  const uploadFile = async (file: File, voice = false, durationMs = 0) => {
     if (!user || !activeId) return;
     if (file.size > 25 * 1024 * 1024) { toast({ title: "File is too large", description: "Maximum size is 25 MB.", variant: "destructive" }); return; }
     setFileBusy(true);
     const ext = (file.name.split(".").pop() || "bin").replace(/[^a-z0-9]/gi, "").slice(0, 8) || "bin";
-    const folder = file.type.startsWith("image/") ? "images" : "files";
+    const folder = voice ? "audio" : file.type.startsWith("image/") ? "images" : "files";
     const path = `majlis/${activeId}/${user.id}/${folder}/${Date.now()}.${ext}`;
     try {
       let storedPath = path;
@@ -417,10 +428,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         const { error: fallbackError } = await supabase.storage.from("majlis-media").upload(storedPath, file, { contentType: file.type || "application/octet-stream", upsert: false });
         if (fallbackError) throw new Error("Cloudflare R2 unavailable and storage fallback failed: " + fallbackError.message);
       }
-      const { data: msg, error: sendError } = await supabase.from("chat_messages").insert({ channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: folder === "images" ? "image" : "file", text: folder === "files" ? file.name : null, media_path: storedPath }).select().single();
+      const { data: msg, error: sendError } = await supabase.from("chat_messages").insert({ channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: voice ? "audio" : folder === "images" ? "image" : "file", text: voice ? null : folder === "files" ? file.name : null, media_path: storedPath, audio_duration_ms: voice ? durationMs : null }).select().single();
       if (sendError) throw sendError;
       setMessages(prev => [...prev, msg as MajlisMessage]);
-      await supabase.from("chat_channels" as any).update({ last_message: folder === "images" ? "Image" : file.name, last_message_at: new Date().toISOString() }).eq("id", activeId);
+      await supabase.from("chat_channels" as any).update({ last_message: voice ? "Voice message" : folder === "images" ? "Image" : file.name, last_message_at: new Date().toISOString() }).eq("id", activeId);
     } catch (e: any) { toast({ title: "Upload failed", description: e?.message || "Please try again.", variant: "destructive" }); }
     finally { setFileBusy(false); }
   };
@@ -442,6 +453,37 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     }
     setDeleteTarget(null);
     setSelectedMsg(null);
+  };
+
+  const startVoiceRecording = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast({ title: "Voice recording isn't supported", description: "Use a browser with microphone recording support.", variant: "destructive" }); return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => MediaRecorder.isTypeSupported(t));
+      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      recorderChunks.current = [];
+      recorder.ondataavailable = e => { if (e.data.size) recorderChunks.current.push(e.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        const blob = new Blob(recorderChunks.current, { type: recorder.mimeType || "audio/webm" });
+        const ext = blob.type.includes("mp4") ? "m4a" : "webm";
+        if (blob.size) void uploadFile(new File([blob], "voice-note." + ext, { type: blob.type }), true, Date.now() - recordStartedAt.current);
+        setRecording(false); setRecordSeconds(0);
+      };
+      recorderRef.current = recorder; recordStartedAt.current = Date.now(); recorder.start(250); setRecording(true);
+      const tick = () => { if (recorderRef.current?.state !== "recording") return; setRecordSeconds(Math.floor((Date.now()-recordStartedAt.current)/1000)); window.setTimeout(tick,500); };
+      tick();
+    } catch (e: any) { toast({ title: "Microphone access denied", description: e?.message || "Allow microphone access.", variant: "destructive" }); }
+  };
+  const stopVoiceRecording = () => { if (recorderRef.current?.state === "recording") recorderRef.current.stop(); recorderRef.current = null; };
+  const openMessageInfo = async (msg: MajlisMessage) => {
+    setMessageInfo(msg);
+    const ids = [...new Set([...(msg.delivered_to || []), ...(msg.seen_by || [])])];
+    if (!ids.length) { setInfoProfiles({}); return; }
+    const { data } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
+    setInfoProfiles(Object.fromEntries(((data || []) as UserProfile[]).map(p => [p.user_id, p])));
   };
 
   const totalUnread = useMemo(() => (Object.values(unread) as number[]).reduce((a, b) => a + b, 0), [unread]);
