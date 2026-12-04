@@ -590,9 +590,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     return (
       <div className="flex h-full flex-col">
         <div className="flex h-14 items-center gap-3 border-b border-sidebar-border px-4">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sidebar-primary shrink-0">
-            <BookOpen className="h-3.5 w-3.5 text-sidebar-primary-foreground" />
-          </div>
+          <img src="/brand-logo.png" alt="Tahleem Academy" className="h-7 w-7 shrink-0 rounded-lg object-contain" />
           <span className="font-bold text-sidebar-foreground font-arabic text-base leading-tight">
             {t("Tahleem","تعليم")}
             <span className="text-sidebar-primary ms-1 text-xs font-normal opacity-80">{t("Academy","أكاديمية")}</span>
@@ -777,7 +775,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
 
           <div className="flex-1 flex items-center justify-center">
             <div className="flex items-center gap-1.5">
-              <BookOpen className="h-3.5 w-3.5 text-primary"/>
+              <img src="/brand-logo.png" alt="Tahleem Academy" className="h-5 w-5 rounded object-contain"/>
               <span className="font-bold font-arabic text-sm">{t("Tahleem","تعليم")}</span>
               <span className="text-muted-foreground text-xs">{t("Academy","أكاديمية")}</span>
             </div>
