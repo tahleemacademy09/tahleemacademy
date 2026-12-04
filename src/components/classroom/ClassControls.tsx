@@ -862,6 +862,12 @@ const ClassControls = ({
   // A normal tap still toggles mute / camera exactly as before.
   const [micMenuOpen, setMicMenuOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [headerMoreSlot, setHeaderMoreSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!moreInHeader) return;
+    const slot = document.getElementById("class-header-more-slot");
+    if (slot) setHeaderMoreSlot(slot);
+  }, [moreInHeader]);
   const [camMenuOpen, setCamMenuOpen] = useState(false);
   const micLP = useRef<{ timer: any; fired: boolean; x: number; y: number }>({ timer: null, fired: false, x: 0, y: 0 });
   const camLP = useRef<{ timer: any; fired: boolean; x: number; y: number }>({ timer: null, fired: false, x: 0, y: 0 });
@@ -1106,13 +1112,19 @@ const ClassControls = ({
         {/* More menu */}
         <MenuBackdrop open={moreMenuOpen} onClose={() => setMoreMenuOpen(false)} />
         <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
-          <DropdownMenuTrigger asChild>
-            <button title="More" aria-label="More class options" style={sqBtn(moreInHeader
-              ? {position:"fixed",top:"calc(env(safe-area-inset-top, 0px) + 8px)",right:72,zIndex:100,width:40,height:40,flex:"none",borderRadius:13,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.18)",boxShadow:"0 2px 12px rgba(0,0,0,.35)"}
-              : {width:"auto",flex:"1 1 0",maxWidth:64,minWidth:40})}>
-              <MoreHorizontal className="h-5 w-5" />
-            </button>
-          </DropdownMenuTrigger>
+          {moreInHeader && headerMoreSlot ? createPortal(
+            <DropdownMenuTrigger asChild>
+              <button title="More" aria-label="More class options" style={{width:40,height:40,minWidth:40,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:13,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.18)",color:"#fff",cursor:"pointer",boxShadow:"0 2px 12px rgba(0,0,0,.35)"}}>
+                <MoreHorizontal className="h-5 w-5" />
+              </button>
+            </DropdownMenuTrigger>, headerMoreSlot
+          ) :           <DropdownMenuTrigger asChild>
+                      <button title="More" aria-label="More class options" style={sqBtn(moreInHeader
+                        ? {width:40,height:40,minWidth:40,flex:"none",borderRadius:13,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.18)",boxShadow:"0 2px 12px rgba(0,0,0,.35)"}
+                        : {width:"auto",flex:"1 1 0",maxWidth:64,minWidth:40})}>
+                        <MoreHorizontal className="h-5 w-5" />
+                      </button>
+                    </DropdownMenuTrigger> }
           <DropdownMenuContent align="end" className="w-64 p-0" style={{background:"#0a0a0c",border:"1px solid rgba(255,255,255,.08)",borderRadius:18,zIndex:9999,maxHeight:"var(--radix-dropdown-menu-content-available-height)",overflowY:"auto",boxShadow:"0 16px 48px rgba(0,0,0,.55)","--popover-foreground":"0 0% 92%"} as React.CSSProperties}>
 
               {/* ── Host tools ──
