@@ -100,7 +100,7 @@ function LiveClassCard({
             <div style={{ display: "flex", gap: 12, overflowX: "auto", padding: "2px 1px 7px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
               {participants.filter((p:any) => p.currently_inside).map((p:any) => {
                 const name = p.profiles?.full_name || "Student";
-                const initials = name.trim().split(/\\s+/).slice(0,2).map((part:string) => part[0]).join("").toUpperCase();
+                const initials = name.trim().split(/\s+/).slice(0,2).map((part:string) => part[0]).join("").toUpperCase();
                 return (
                   <div key={p.id} title={name} style={{ width: 54, flex: "0 0 54px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
                     <div style={{ width: 42, height: 42, borderRadius: "50%", background: "linear-gradient(145deg,#d1fae5,#a7f3d0)", color: "#065f46", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, position: "relative", border: "2px solid #fff", boxShadow: "0 0 0 1px #d1d5db" }}>
