@@ -135,3 +135,18 @@ export const routeLoaders: Record<string, () => Promise<unknown>> = {
   "/teacher/timetable": () => import("@/pages/teacher/TeacherTimetable"),
   "/teacher/transcripts": () => import("@/pages/teacher/TeacherTranscript"),
 };
+
+
+const warmedRoutes = new Set<string>();
+/** Warm the two frequently opened student hubs before the user taps them. */
+export const preloadRoutes = (paths: string[]) => {
+  if (typeof window === "undefined") return;
+  const connection = (navigator as any).connection;
+  if (connection?.saveData || /(^|-)2g$/.test(String(connection?.effectiveType || ""))) return;
+  for (const path of paths) {
+    const loader = routeLoaders[path];
+    if (!loader || warmedRoutes.has(path)) continue;
+    warmedRoutes.add(path);
+    loader().catch(() => warmedRoutes.delete(path));
+  }
+};
