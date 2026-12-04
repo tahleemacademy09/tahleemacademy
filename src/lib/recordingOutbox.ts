@@ -41,7 +41,16 @@ const waitOnline = (ms: number) => new Promise<void>(res => {
 
 // ── server calls ────────────────────────────────────────────────────────
 export async function api(action: string, body: Record<string, any>) {
-  const { data, error } = await supabase.functions.invoke("recording-upload", { body: { action, ...body } });
+  // A class can stay open long enough for the access token to expire. Refresh
+  // once and retry a 401 before telling the teacher that recording failed.
+  let result = await supabase.functions.invoke("recording-upload", { body: { action, ...body } });
+  if (result.error && (result.error as any)?.context?.status === 401) {
+    const { error: refreshError } = await supabase.auth.refreshSession();
+    if (!refreshError) {
+      result = await supabase.functions.invoke("recording-upload", { body: { action, ...body } });
+    }
+  }
+  const { data, error } = result;
   let msg = data?.error;
   if (error && !msg) {
     try { const b = await (error as any).context?.json(); msg = b?.error || JSON.stringify(b); }
