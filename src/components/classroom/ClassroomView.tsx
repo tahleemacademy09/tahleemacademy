@@ -1885,7 +1885,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
             </div>
 
             {/* RIGHT — timer · network(degraded only) · participants · [layout] · [rec admin] */}
-            <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0}}>
+            <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0,marginRight:48}}>
               {/* Network indicator moved to per-participant name pills (ParticipantSignalIcon)
                   so you can see everyone's connection at a glance instead of just your own
                   in the header — removed from here per request. Adaptive video/bitrate
@@ -2170,6 +2170,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
             onLeaveClass={()=>setShowLeaveConfirm(true)}
             chatUnread={chatUnread+privateUnread}
             collapsed={uiHidden}
+            moreInHeader={true}
             onLaunchPoll={()=>{setChatOpen(true);setSideTab("polls");}}
             onLaunchQuiz={()=>setQuizOpen(true)}
             camLocked={forcedAudioOnly||(!isPrivileged&&!sessionSettings.allow_video)}
