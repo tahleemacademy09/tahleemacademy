@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dehydrate, hydrate, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -51,10 +51,12 @@ export default function OfflineQueryCacheGate({ children }: { children: React.Re
   const { user, loading } = useAuth();
   const [readyForUser, setReadyForUser] = useState<string | null>(null);
   const [readyWithoutUser, setReadyWithoutUser] = useState(false);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (loading) return;
     if (!user?.id) {
+      queryClient.clear();
       setReadyWithoutUser(true);
       setReadyForUser(null);
       return;
@@ -64,6 +66,7 @@ export default function OfflineQueryCacheGate({ children }: { children: React.Re
     let timer: ReturnType<typeof setTimeout> | undefined;
     setReadyWithoutUser(false);
     setReadyForUser(null);
+    queryClient.clear();
 
     void (async () => {
       try {
@@ -89,16 +92,15 @@ export default function OfflineQueryCacheGate({ children }: { children: React.Re
       const unsubscribe = queryClient.getQueryCache().subscribe(event => {
         if (event.type === "updated" && event.query.state.status === "success") persist();
       });
-      (window as any).__tahleemOfflineCacheCleanup = unsubscribe;
+      unsubscribeRef.current = unsubscribe;
       setReadyForUser(user.id);
     })();
 
     return () => {
       active = false;
       if (timer) clearTimeout(timer);
-      const cleanup = (window as any).__tahleemOfflineCacheCleanup;
-      if (typeof cleanup === "function") cleanup();
-      (window as any).__tahleemOfflineCacheCleanup = null;
+      unsubscribeRef.current?.();
+      unsubscribeRef.current = null;
     };
   }, [loading, user?.id, queryClient]);
 
