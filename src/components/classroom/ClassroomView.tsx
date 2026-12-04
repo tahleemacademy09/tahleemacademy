@@ -1299,9 +1299,9 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
   const handleGroupRecite=async(room?:any)=>{
     const n=!groupRecite;
     setGroupRecite(n);
-    toast({title:n?"🎙️ Group Recitation ON — all mics enabled":"🔇 Group Recitation ended"});
+    toast({title:n?"🎙️ Group Recitation started — students can join":"🔇 Group Recitation ended"});
     try{room?.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify({type:"group_recite",active:n})),{reliable:true});}catch{}
-    if(sessionId&&user)await supabase.from("class_chat_messages").insert({session_id:sessionId,sender_id:user.id,message:n?"🎙️ Group Recitation Mode — all mics ON":"🔇 Recitation ended",type:"system"});
+    if(sessionId&&user)await supabase.from("class_chat_messages").insert({session_id:sessionId,sender_id:user.id,message:n?"🎙️ Group Recitation Mode — students can tap to join":"🔇 Recitation ended",type:"system"});
   };
   const handleGroupReciteFromTeacher=async(active:boolean)=>{
     setGroupRecite(active);
