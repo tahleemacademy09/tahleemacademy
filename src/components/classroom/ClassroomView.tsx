@@ -491,7 +491,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
   const onMatPipPointerDown=(e:React.PointerEvent)=>{matPipDragging.current=true;matPipDragStart.current={px:e.clientX,py:e.clientY,ox:matPipPos.x,oy:matPipPos.y};(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);};
   const onMatPipPointerMove=(e:React.PointerEvent)=>{if(!matPipDragging.current)return;setMatPipPos({x:matPipDragStart.current.ox+(e.clientX-matPipDragStart.current.px),y:matPipDragStart.current.oy+(e.clientY-matPipDragStart.current.py)});};
   const onMatPipPointerUp=()=>{matPipDragging.current=false;};
-  const[groupRecite,setGroupRecite]=useState(false);const[canStudentWrite,setCanStudentWrite]=useState(false);const[canStudentRec,setCanStudentRec]=useState(false);
+  const[groupRecite,setGroupRecite]=useState(false);const groupReciteModeRef=useRef(false);const[canStudentWrite,setCanStudentWrite]=useState(false);const[canStudentRec,setCanStudentRec]=useState(false);
   // Student recording — lifted here so SubjectMaterialsPanel can also trigger it
   const[stuRec,setStuRec]=useState(false);
   const stuMrRefTop=useRef<MediaRecorder|null>(null);
@@ -1299,12 +1299,14 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
   const handleGroupRecite=async(room?:any)=>{
     const n=!groupRecite;
     setGroupRecite(n);
+    groupReciteModeRef.current=n;
     toast({title:n?"🎙️ Group Recitation started — students can join":"🔇 Group Recitation ended"});
     try{room?.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify({type:"group_recite",active:n})),{reliable:true});}catch{}
     if(sessionId&&user)await supabase.from("class_chat_messages").insert({session_id:sessionId,sender_id:user.id,message:n?"🎙️ Group Recitation Mode — students can tap to join":"🔇 Recitation ended",type:"system"});
   };
   const handleGroupReciteFromTeacher=async(active:boolean)=>{
     setGroupRecite(active);
+    groupReciteModeRef.current=active;
     if(isPrivileged)return;
     if(active){
       setGroupReciteDialog(true);
@@ -2139,6 +2141,11 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
                 if(!room?.localParticipant)return;
                 try{
                   await queueMediaOp(room,()=>room.localParticipant.setMicrophoneEnabled(true));
+                  if(!groupReciteModeRef.current){
+                    await queueMediaOp(room,()=>room.localParticipant.setMicrophoneEnabled(false));
+                    setGroupReciteDialog(false);
+                    return;
+                  }
                   setGroupReciteJoined(true);
                   setGroupReciteDialog(false);
                   toast({title:"🎙️ You joined Group Recitation"});
