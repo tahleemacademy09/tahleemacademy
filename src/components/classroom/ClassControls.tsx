@@ -1195,4 +1195,5 @@ const MenuBackdrop = ({ open, onClose }: { open: boolean; onClose: () => void })
   );
 };
 
+// Deployment verification marker: this commit checks the GitHub-to-Vercel build trigger.
 export default ClassControls;
