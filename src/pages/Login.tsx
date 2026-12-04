@@ -326,7 +326,7 @@ const Login = () => {
                 transition={{ duration:4, repeat:Infinity, ease:"easeInOut" }}
                 style={{ width:90, height:90, borderRadius:24, background:"rgba(255,255,255,.08)", border:"1.5px solid rgba(201,151,58,.3)", display:"flex", alignItems:"center", justifyContent:"center", margin:"0 auto 32px", backdropFilter:"blur(8px)" }}
               >
-                <BookOpen style={{ width:42, height:42, color:GOLD }} />
+                <img src="/brand-logo.png" alt="Tahleem Academy" style={{ width:58, height:58, objectFit:"contain" }} />
               </motion.div>
 
               {/* Bismillah */}
@@ -387,9 +387,7 @@ const Login = () => {
 
                 {/* Brand pill */}
                 <div style={{ display:"inline-flex", alignItems:"center", gap:10, background:G, borderRadius:16, padding:"12px 20px", marginBottom:12, boxShadow:`0 4px 20px rgba(6,78,59,.25)` }}>
-                  <div style={{ width:36, height:36, borderRadius:10, background:GOLD, display:"flex", alignItems:"center", justifyContent:"center" }}>
-                    <BookOpen style={{ width:18, height:18, color:"#fff" }} />
-                  </div>
+                  <img src="/brand-logo.png" alt="Tahleem Academy" style={{ width:36, height:36, borderRadius:10, objectFit:"contain" }} />
                   <span style={{ fontFamily:"'Cormorant Garamond',serif", fontSize:20, fontWeight:700, color:"#fff", letterSpacing:.5 }}>
                     Tahleem <span style={{ color:GOLD2 }}>Academy</span>
                   </span>
