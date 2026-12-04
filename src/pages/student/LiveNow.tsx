@@ -249,7 +249,7 @@ export default function LiveNow() {
     queryFn: async () => {
       const { data, error } = await supabase.from("class_participants")
         .select("id,session_id,student_id,joined_at,left_at,last_seen_at")
-        .in("session_id", participantSessionIds).not("left_at", "is", null).order("joined_at");
+        .in("session_id", participantSessionIds).is("left_at", null).order("joined_at");
       if (error) throw error;
       const rows = data || [];
       // class_participants.student_id stores the auth user ID, while profiles.id
