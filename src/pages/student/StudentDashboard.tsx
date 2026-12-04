@@ -17,6 +17,7 @@ import { useRevisionAssignedCount } from "@/hooks/useRevisionAssignedCount";
 import { usePrivateStudent } from "@/hooks/usePrivateStudent";
 import { useVisibleRealtime } from "@/hooks/useVisibleRealtime";
 import { supabase } from "@/integrations/supabase/client";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAcademySettings } from "@/hooks/useAcademySettings";
 import { useViewingTermId } from "@/hooks/useCurrentTermId";
@@ -120,13 +121,18 @@ const timeAgo = (iso: string, ar: boolean) => {
 
 /* ── Assignment data (single loader shared by the widget + the calendar) ── */
 async function loadAssignments(uid: string, level: string | null, termId: string | null, prefetchedEnrollments?: any[]) {
+  const cacheKey = "student-dashboard-assignments:" + (termId || "current");
+  const fallback = async () => readOfflineData<{list:any[];subs:Record<string,any>}>(uid, cacheKey).catch(() => null);
   // Enrollments are already fetched by the dashboard batch; the timetable query is independent, so no waterfall.
   const [enrRes, ttRes] = await Promise.all([
     prefetchedEnrollments ? Promise.resolve({ data: prefetchedEnrollments }) : supabase.from("enrollments").select("course_id").eq("user_id", uid),
     supabase.from("subject_timetable" as any).select("subject_id, levels").eq("is_active", true),
   ]);
-  if ((enrRes as any).error) throw (enrRes as any).error;
-  if ((ttRes as any).error) throw (ttRes as any).error;
+  if ((enrRes as any).error || (ttRes as any).error) {
+    const cached = await fallback();
+    if (cached) return cached;
+    throw (enrRes as any).error || (ttRes as any).error;
+  }
   const enrollments: any[] | null = (enrRes as any).data;
   const ttSlots: any[] | null = (ttRes as any).data;
   const ttIds = (ttSlots || []).filter((s: any) => {
@@ -140,7 +146,11 @@ async function loadAssignments(uid: string, level: string | null, termId: string
   let q = supabase.from("subject_assignments").select("*, subjects(id,title,title_ar,level,levels)").in("subject_id", ids).neq("status", "draft");
   if (termId) q = q.or(`term_id.eq.${termId},term_id.is.null`);
   const { data: asgn, error: assignmentsError } = await q.order("deadline", { ascending: true });
-  if (assignmentsError) throw assignmentsError;
+  if (assignmentsError) {
+    const cached = await fallback();
+    if (cached) return cached;
+    throw assignmentsError;
+  }
   const list = (asgn || []).filter((a: any) => {
     const subj = a.subjects;
     if (!subj) return true;
@@ -151,10 +161,16 @@ async function loadAssignments(uid: string, level: string | null, termId: string
   const subs: Record<string, any> = {};
   if (list.length) {
     const { data: s, error: submissionsError } = await supabase.from("assignment_submissions").select("*").eq("user_id", uid).in("assignment_id", list.map((a: any) => a.id));
-    if (submissionsError) throw submissionsError;
+    if (submissionsError) {
+      const cached = await fallback();
+      if (cached) return cached;
+      throw submissionsError;
+    }
     (s || []).forEach((sub: any) => { subs[sub.assignment_id] = sub; });
   }
-  return { list, subs };
+  const result = { list, subs };
+  void writeOfflineData(uid, cacheKey, result).catch(() => {});
+  return result;
 }
 
 /* ── Assignments widget ────────────────────────────────────────────────── */
