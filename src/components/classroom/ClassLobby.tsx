@@ -29,6 +29,9 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
   const [stream,   setStream]     = useState<MediaStream | null>(null);
   const [micLevel, setMicLevel]   = useState(0);
   const [devices,  setDevices]    = useState<{ cameras: MediaDeviceInfo[]; mics: MediaDeviceInfo[] }>({ cameras: [], mics: [] });
+  const [selectedCameraId, setSelectedCameraId] = useState("");
+  const [selectedMicId, setSelectedMicId] = useState("");
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [waitingStudents, setWaitingStudents] = useState<any[]>([]);
   // Ids of people really in the room right now (live presence). null until the first sync arrives.
@@ -72,12 +75,19 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
     setStream(null);
   };
 
-  // Device counts only (no permission prompt, no capture)
+  // Device discovery never opens the camera or microphone by itself.
+  const refreshDevices = async () => {
+    try {
+      const devs = await navigator.mediaDevices?.enumerateDevices?.() || [];
+      const cameras = devs.filter(d => d.kind === "videoinput");
+      const mics = devs.filter(d => d.kind === "audioinput");
+      setDevices({ cameras, mics });
+      setSelectedCameraId(current => current || cameras[0]?.deviceId || "");
+      setSelectedMicId(current => current || mics[0]?.deviceId || "");
+    } catch {}
+  };
   useEffect(() => {
-    navigator.mediaDevices?.enumerateDevices?.().then(devs => setDevices({
-      cameras: devs.filter(d => d.kind === "videoinput"),
-      mics:    devs.filter(d => d.kind === "audioinput"),
-    })).catch(() => {});
+    refreshDevices();
     return () => stopAllMedia();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -93,7 +103,7 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
     (async () => {
       try {
         const s = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          video: { ...(selectedCameraId ? { deviceId: { exact: selectedCameraId } } : { facingMode: "user" }), width: { ideal: 640 }, height: { ideal: 480 } },
         });
         if (cancelled) { s.getTracks().forEach(t => t.stop()); return; }
         camStreamRef.current = s;
@@ -107,7 +117,7 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
       }
     })();
     return () => { cancelled = true; };
-  }, [cameraOn]);
+  }, [cameraOn, selectedCameraId]);
 
   // Mic level meter — only while the mic button is ON
   useEffect(() => {
@@ -122,9 +132,10 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
     }
     (async () => {
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        const s = await navigator.mediaDevices.getUserMedia({ audio: { ...(selectedMicId ? { deviceId: { exact: selectedMicId } } : {}), echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
         if (cancelled) { s.getTracks().forEach(t => t.stop()); return; }
         micStreamRef.current = s;
+        refreshDevices(); // device labels become available after permission is granted
         try {
           const ctx = new ((window as any).AudioContext || (window as any).webkitAudioContext)();
           audioCtxRef.current = ctx;
@@ -149,7 +160,7 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
       }
     })();
     return () => { cancelled = true; if (rafId !== null) cancelAnimationFrame(rafId); };
-  }, [micOn]);
+  }, [micOn, selectedMicId]);
 
   useEffect(() => {
     if (!session?.id) return;
@@ -301,6 +312,32 @@ const ClassLobby = ({ subject, session, onStartClass, onJoinClass, onBack, isLiv
               📷 {devices.cameras.length}<br />🎤 {devices.mics.length}
             </span>
           </div>
+        </div>
+
+        {/* Audio/video device setup — available to teachers and students */}
+        <div style={{ borderRadius: 14, background: "rgba(255,255,255,.04)", border: "1px solid rgba(255,255,255,.08)", overflow: "hidden", marginBottom: 12 }}>
+          <button onClick={() => setDevicesOpen(v => !v)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "12px 14px", background: "none", border: "none", color: "#fff", cursor: "pointer" }}>
+            <Settings style={{ width: 15, height: 15, color: GOLD }} />
+            <span style={{ flex: 1, textAlign: "left" as const, fontSize: 13, fontWeight: 700 }}>Microphone & camera setup</span>
+            <span style={{ fontSize: 10, color: "rgba(255,255,255,.4)" }}>{devices.mics.length} mic · {devices.cameras.length} camera</span>
+            {devicesOpen ? <ChevronUp style={{ width: 14, height: 14 }} /> : <ChevronDown style={{ width: 14, height: 14 }} />}
+          </button>
+          {devicesOpen && (
+            <div style={{ padding: "0 14px 14px", borderTop: "1px solid rgba(255,255,255,.07)" }}>
+              <label style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.6)", margin: "12px 0 5px" }}>Microphone</label>
+              <select value={selectedMicId} onChange={e => { setSelectedMicId(e.target.value); if (micOn) setMicOn(false); }} style={{ width: "100%", padding: "10px 11px", borderRadius: 9, border: "1px solid rgba(255,255,255,.12)", background: "#10271a", color: "#fff", fontSize: 12 }}>
+                {devices.mics.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Microphone ${i + 1}`}</option>)}
+                {devices.mics.length === 0 && <option value="">No microphone detected</option>}
+              </select>
+              <label style={{ display: "block", fontSize: 11, color: "rgba(255,255,255,.6)", margin: "12px 0 5px" }}>Camera</label>
+              <select value={selectedCameraId} disabled={studentVideoBlocked} onChange={e => { setSelectedCameraId(e.target.value); if (cameraOn) setCameraOn(false); }} style={{ width: "100%", padding: "10px 11px", borderRadius: 9, border: "1px solid rgba(255,255,255,.12)", background: "#10271a", color: "#fff", fontSize: 12, opacity: studentVideoBlocked ? .5 : 1 }}>
+                {devices.cameras.map((d, i) => <option key={d.deviceId || i} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
+                {devices.cameras.length === 0 && <option value="">No camera detected</option>}
+              </select>
+              <button onClick={refreshDevices} style={{ marginTop: 10, padding: "8px 11px", borderRadius: 8, border: "1px solid rgba(201,168,76,.3)", background: "rgba(201,168,76,.08)", color: GOLD, fontSize: 11, fontWeight: 700 }}>Refresh devices</button>
+              <p style={{ fontSize: 10, color: "rgba(255,255,255,.38)", lineHeight: 1.5, margin: "8px 0 0" }}>Your microphone and camera stay off until you switch them on. Audio echo cancellation and noise reduction are enabled for the mic test.</p>
+            </div>
+          )}
         </div>
 
         {/* Students: "already inside" pill */}
