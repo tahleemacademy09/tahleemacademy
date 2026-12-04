@@ -228,6 +228,12 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     }
     const rows = (data || []) as unknown as ChatChannel[];
     channelIdsRef.current = new Set(rows.map(r => r.id));
+    // Paint the channel list as soon as its two essential queries finish.
+    // Direct-message profile enrichment is deliberately secondary and runs
+    // after the list is visible, instead of delaying the whole screen.
+    setChannels(rows);
+    if (!activeIdRef.current && rows.length) setActiveId(rows[0].id);
+    setLoading(false);
     const direct = rows.filter(isDm);
     const enriched = await Promise.all(direct.map(async ch => {
       const { data: members } = await supabase.from("chat_members" as any).select("user_id").eq("channel_id", ch.id);
@@ -243,10 +249,8 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     setProfiles(p => ({ ...p, ...map }));
     const merged = rows.map(c => enriched.find(e => e.id === c.id) || c);
 
-    // Show the conversation list immediately; unread totals must not block opening chats.
+    // Enrich visible channels with direct-message partner names and photos.
     setChannels(merged as ChatChannel[]);
-    if (!activeIdRef.current && merged.length) setActiveId(merged[0].id);
-    setLoading(false);
 
     // Rebuild each preview from the actual newest message, rather than trusting
     // stale chat_channels.last_message values left by older message writes.
