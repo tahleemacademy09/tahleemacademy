@@ -170,7 +170,9 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     if (!user?.id) return;
     let cancelled = false;
     void loadMajlisChannels(user.id).then(saved => {
-      if (!cancelled && saved?.length) setChannels(current => current.length ? current : saved);
+      if (cancelled || !saved?.length) return;
+      setChannels(current => current.length ? current : saved);
+      if (!activeIdRef.current) setActiveId(saved[0].id);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [user?.id]);
