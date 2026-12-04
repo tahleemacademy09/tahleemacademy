@@ -39,6 +39,7 @@ import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useLocation } from "react-router-dom";
 import { useLiveClass } from "@/contexts/LiveClassContext";
+import OfflineStatusBanner from "@/components/OfflineStatusBanner";
 
 // ── Public pages ───────────────────────────────────────────────────────────
 const loadIndex = () => import("./pages/Index");
@@ -220,6 +221,7 @@ const AppMain = () => (
           <Sonner />
           <ForceUpdateGate>
           <BrowserRouter>
+      <OfflineStatusBanner />
       <PageViewTracker />
       <RoutePreloader />
             <RecordingPlayerProvider>
