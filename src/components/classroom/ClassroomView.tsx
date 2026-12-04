@@ -1187,6 +1187,16 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
     if(sessionId&&user)supabase.from("class_participants").update({left_at:new Date().toISOString(),duration_minutes:Math.floor((Date.now()-joinedAt)/60000)}).eq("session_id",sessionId).eq("student_id",user.id);
   },[attendanceId,joinedAt,sessionId,user]);
 
+  // Presence heartbeat: lets Live Now distinguish a genuinely connected user
+  // from a stale class_participants row left behind by a crashed browser/tab.
+  useEffect(()=>{
+    if(phase!=="live"||!sessionId||!user)return;
+    const beat=()=>{void supabase.from("class_participants").update({last_seen_at:new Date().toISOString()}).eq("session_id",sessionId).eq("student_id",user.id).is("left_at",null);};
+    beat();
+    const timer=window.setInterval(beat,30_000);
+    return()=>window.clearInterval(timer);
+  },[phase,sessionId,user]);
+
   const endSession=async()=>{
     // FAST PATH ("takes time before it can close"): the old version awaited the recording
     // upload (up to ~21s) BEFORE telling anyone the class was over, so the class stayed
