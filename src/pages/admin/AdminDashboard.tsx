@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 import {
   Users, ClipboardList, BookOpen, TrendingUp, Plus, CheckSquare,
   Activity, ArrowUpRight, UserPlus, Video, CreditCard, Mic,
@@ -85,7 +86,7 @@ function ActionRow({ to, icon: Icon, title, detail, count, tone }: {
 
 export default function AdminDashboard() {
   const { t, language } = useLanguage();
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [recentSubs, setRecentSubs] = useState<any[]>([]);
@@ -94,6 +95,16 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     let alive = true;
+    const cacheKey = "admin-dashboard-overview";
+    if (user?.id) {
+      void readOfflineData<any>(user.id, cacheKey).then(cached => {
+        if (!alive || !cached) return;
+        setStats(cached.stats || initialStats);
+        setRecentSubs(cached.recentSubs || []);
+        setActivity(cached.activity || []);
+        setLoading(false);
+      }).catch(() => {});
+    }
     const load = async () => {
       try {
         const [
@@ -139,6 +150,17 @@ export default function AdminDashboard() {
           profiles: profiles.find((person: any) => person.user_id === row.user_id) || {},
         })));
         setActivity(activityRes.data || []);
+        if (user?.id) void writeOfflineData(user.id, cacheKey, {
+          stats: {
+            students: studentsRes.count || 0, courses: coursesRes.count || 0,
+            exams: examRows.filter((exam: any) => !exam.type || exam.type === "exam").length,
+            attempts: attemptsRes.count || 0, pendingGrading: gradingRes.count || 0,
+            activeExams: activeRes.count || 0, violations: violationsRes.count || 0,
+            pendingRegistrations: registrationsRes.count || 0, pendingPayments: paymentsRes.count || 0,
+          },
+          recentSubs: recentRows.map((row: any) => ({ ...row, profiles: profiles.find((person: any) => person.user_id === row.user_id) || {} })),
+          activity: activityRes.data || [],
+        }).catch(() => {});
         setLoadError(false);
       } catch (error) {
         console.error("[admin-dashboard] failed to load overview:", error);
@@ -158,7 +180,7 @@ export default function AdminDashboard() {
       alive = false;
       void supabase.removeChannel(channel);
     };
-  }, []);
+  }, [user?.id]);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t("Good morning", "صباح الخير") : hour < 17 ? t("Good afternoon", "مساء الخير") : t("Good evening", "مساء النور");
