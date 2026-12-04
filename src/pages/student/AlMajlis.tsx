@@ -321,8 +321,32 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
           const next = prev.filter(m => m.id !== (payload.old as any).id);
           messageCache.current[activeId] = next; return next;
         });
-      }).subscribe();
-    return () => { cancelled = true; void supabase.removeChannel(channel); };
+      })
+      .subscribe(status => {
+        // A notification can wake a suspended browser tab after its Realtime
+        // socket was paused. Re-sync immediately after the socket rejoins.
+        if (status === "SUBSCRIBED") void load();
+      });
+
+    const refreshWhenActive = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const onNotificationMessage = (event: MessageEvent) => {
+      if (event.data?.type === "NOTIFICATION_CLICK") void load();
+    };
+    window.addEventListener("focus", refreshWhenActive);
+    window.addEventListener("pageshow", refreshWhenActive);
+    document.addEventListener("visibilitychange", refreshWhenActive);
+    navigator.serviceWorker?.addEventListener("message", onNotificationMessage);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", refreshWhenActive);
+      window.removeEventListener("pageshow", refreshWhenActive);
+      document.removeEventListener("visibilitychange", refreshWhenActive);
+      navigator.serviceWorker?.removeEventListener("message", onNotificationMessage);
+      void supabase.removeChannel(channel);
+    };
   }, [activeId, user?.id, toast, hiddenMessageIds]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, activeId]);
