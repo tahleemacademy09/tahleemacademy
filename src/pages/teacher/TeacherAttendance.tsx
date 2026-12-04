@@ -15,6 +15,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStaffTermId, useStaffTermKey } from "@/hooks/useCurrentTermId";
 import { supabase } from "@/integrations/supabase/client";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 import { useToast } from "@/hooks/use-toast";
 import {
   ChevronLeft, Download, AlertTriangle, Calendar,
@@ -91,7 +92,12 @@ const TeacherAttendance = () => {
             extra = es || [];
           }
         }
-        setSubjects([...(owned || []), ...extra]);
+        const result = [...(owned || []), ...extra];
+        setSubjects(result);
+        await writeOfflineData(user.id, `teacher-attendance-subjects:${staffTermId}`, result).catch(() => {});
+      } catch (error) {
+        const cached = await readOfflineData<any[]>(user.id, `teacher-attendance-subjects:${staffTermId}`).catch(() => null);
+        if (cached) setSubjects(cached);
       } finally {
         setLoading(false);
       }
@@ -107,6 +113,7 @@ const TeacherAttendance = () => {
     setNotes({});
     setSessions([]);
     setSelectedSession("none");
+    const cacheKey = `teacher-attendance-roster:${staffTermId}:${subject.id}`;
 
     try {
       // ── Students: courses → enrollments path ────────────────────────────
@@ -151,7 +158,10 @@ const TeacherAttendance = () => {
         .order("created_at", { ascending: false })
         .limit(20);
       setSessions(sess || []);
-
+      await writeOfflineData(user.id, cacheKey, { students: profiles || [], sessions: sess || [] }).catch(() => {});
+    } catch (error) {
+      const cached = await readOfflineData<{ students: any[]; sessions: any[] }>(user.id, cacheKey).catch(() => null);
+      if (cached) { setStudents(cached.students || []); setSessions(cached.sessions || []); }
     } finally {
       setStudentsLoading(false);
     }
@@ -169,7 +179,20 @@ const TeacherAttendance = () => {
       query = query.eq("session_id", sessionId);
     }
 
-    const { data } = await query;
+    const cacheKey = `teacher-attendance-records:${subjectId}:${date}:${sessionId || "all"}`;
+    const { data, error } = await query;
+    if (error) {
+      const cached = user?.id ? await readOfflineData<any[]>(user.id, cacheKey).catch(() => null) : null;
+      if (cached) {
+        const cachedAtt: Record<string, StatusKey> = {};
+        const cachedNotes: Record<string, string> = {};
+        cached.forEach((a: any) => { cachedAtt[a.student_id] = (a.status as StatusKey) || "absent"; cachedNotes[a.student_id] = a.notes || ""; });
+        students.forEach(s => { if (!cachedAtt[s.user_id]) cachedAtt[s.user_id] = "absent"; });
+        setAttendance(cachedAtt); setNotes(cachedNotes); return;
+      }
+      return;
+    }
+    if (user?.id) void writeOfflineData(user.id, cacheKey, data || []).catch(() => {});
     const attMap: Record<string, StatusKey>  = {};
     const noteMap: Record<string, string> = {};
     (data || []).forEach((a: any) => {
