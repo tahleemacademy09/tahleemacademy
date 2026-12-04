@@ -34,9 +34,9 @@ const GOLD = "#c9a84c";
 
 // ─── Live Class Card ────────────────────────────────────────────────────────
 function LiveClassCard({
-  session, subject, teacherName, onJoin, t, language,
+  session, subject, teacherName, participants = [], onJoin, t, language,
 }: {
-  session: any; subject: any; teacherName?: string;
+  session: any; subject: any; teacherName?: string; participants?: any[];
   onJoin: () => void; t: any; language: string;
 }) {
   const title = language === "ar" ? subject?.title_ar || subject?.title : subject?.title;
@@ -91,6 +91,23 @@ function LiveClassCard({
             <UserCheck style={{ width: 10, height: 10 }} /> {teacherName}
           </div>
         )}
+        {participants.length > 0 && (
+          <div style={{ marginTop: 8, paddingTop: 7, borderTop: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, color: "#64748b", marginBottom: 5 }}>
+              <Users style={{ width: 11, height: 11 }} />
+              {participants.filter((p:any) => p.currently_inside).length} in class · {participants.length} joined
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
+              {participants.map((p:any) => (
+                <span key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 7px", borderRadius: 99, background: p.currently_inside ? "#ecfdf5" : "#f1f5f9", color: p.currently_inside ? "#047857" : "#64748b", fontSize: 10, fontWeight: 700 }}>
+                  <span style={{ width: 5, height: 5, borderRadius: "50%", background: p.currently_inside ? "#10b981" : "#94a3b8" }} />
+                  {p.profiles?.full_name || "Student"} · {p.currently_inside ? "Here" : "Left"}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
       </div>
 
       <button onClick={onJoin} style={{
@@ -204,6 +221,27 @@ export default function LiveNow() {
     return mine.some(l => allowed.includes(l));                             // must match my level
   });
 
+  const participantSessionIds = useMemo(() => visibleSessions.map((s:any) => s.id), [visibleSessions]);
+  const { data: participantRows = [] } = useQuery({
+    queryKey: ["live-now-participants", participantSessionIds],
+    enabled: participantSessionIds.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("class_participants")
+        .select("id,session_id,student_id,joined_at,left_at,profiles:student_id(full_name)")
+        .in("session_id", participantSessionIds).order("joined_at");
+      if (error) throw error;
+      return data || [];
+    },
+    refetchInterval: 5000,
+  });
+  const participantsBySession = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    participantRows.forEach((p:any) => {
+      (map[p.session_id] ||= []).push({ ...p, currently_inside: !p.left_at });
+    });
+    return map;
+  }, [participantRows]);
+
   const handleJoin = (session: any) => {
     const subject = subjectMap[session.subject_id];
     if (!subject) { navigate(`/student/live-classes?subject=${session.subject_id}&autoJoin=true`); return; }
@@ -251,6 +289,7 @@ export default function LiveNow() {
                 session={session}
                 subject={subjectMap[session.subject_id]}
                 teacherName={session.host_id ? teacherMap[session.host_id] : undefined}
+                participants={participantsBySession[session.id] || []}
                 onJoin={() => handleJoin(session)}
                 t={t}
                 language={language}
