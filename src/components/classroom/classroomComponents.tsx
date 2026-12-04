@@ -6929,6 +6929,12 @@ export const VideoGrid=({layout="grid",isMobile=false,spotlightId=null}:{layout?
   if(n===1){
     return <div style={{width:"100%",height:"100%"}}><ParticipantTile participant={orderedAll[0]} isLocal={orderedAll[0].identity===localParticipant?.identity} size="large"/></div>;
   }
+  // On a phone with only two people in the room, keep the other participant
+  // as the main view and the local camera as a movable picture-in-picture.
+  // This gives the teacher more usable screen space without hiding either person.
+  if(isMobile&&n===2){
+    return <DuoPipLayout participants={orderedAll} localIdentity={localParticipant?.identity}/>;
+  }
   return <PagedGrid participants={orderedAll} localIdentity={localParticipant?.identity} isMobile={isMobile}/>;
 };
 
