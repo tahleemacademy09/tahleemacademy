@@ -8,9 +8,10 @@
 //   3. Cache name bumped to tahleem-v10 — forces old v9 cache (with stale chunks)
 //      to be deleted on activate.
 
-const CACHE_NAME = "tahleem-v12";
+const CACHE_NAME = "tahleem-v13";
 const ICON       = "/icons/icon-192x192.png";
 const BADGE      = "/icons/icon-96x96.png";
+const NOTIFICATION_IMAGE = "/icons/icon-512x512.png";
 
 // ⚠️  HARDCODED — do NOT change to self.location.origin.
 const APP_URL = "https://tahleemacademy.vercel.app";
@@ -52,7 +53,7 @@ function toRelativePath(fullUrl) {
 self.addEventListener("install", e => {
   e.waitUntil(
     caches.open(CACHE_NAME).then(cache =>
-      cache.addAll(["/", "/manifest.json", ICON, BADGE]).catch(() => {})
+      cache.addAll(["/", "/manifest.json", ICON, BADGE, NOTIFICATION_IMAGE]).catch(() => {})
     )
     // No self.skipWaiting() on purpose — avoids forced reload during live class/exam.
   );
@@ -90,6 +91,9 @@ self.addEventListener("push", e => {
     body,
     icon:    ICON,
     badge:   BADGE,
+    // Android may monochrome the compact status-bar glyph; image keeps the
+    // full-colour academy mark visible in notification shade previews.
+    image:   NOTIFICATION_IMAGE,
     tag,
     renotify: true,
     requireInteraction: isRing || !!data.requireInteraction,
