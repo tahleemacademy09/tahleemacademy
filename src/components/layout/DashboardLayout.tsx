@@ -123,6 +123,15 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
+  const [majlisFooterVisible, setMajlisFooterVisible] = useState(true);
+  useEffect(() => {
+    if (!location.pathname.includes("/majlis")) return;
+    setMajlisFooterVisible(true);
+    const timer = window.setTimeout(() => setMajlisFooterVisible(false), 3500);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, majlisFooterVisible]);
+
+
   // TasjeelGuard is the single registration gate. A second useTasjeel instance
   // here used to repeat role/progress queries on every layout mount and could
   // repaint the whole student shell after an Android resume.
@@ -741,7 +750,60 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   // Majlis renders full-screen without the dashboard chrome. Kept below every
   // hook so hook order/count stays identical on every render (React #310).
   if (isMajlis) {
-    return <div style={{ position: "fixed", inset: 0, zIndex: 40 }}><Suspense fallback={<PageFallback />}><Outlet /></Suspense></div>;
+    const majlisNav = role === "student" ? [
+      { to: "/student", label: "Home", icon: LayoutDashboard },
+      { to: "/student/courses", label: "Learning", icon: BookOpenCheck },
+      { to: "/student/live-now", label: "Live Now", icon: Video },
+      { to: "/student/majlis", label: "Messages", icon: MessageCircle },
+      { to: "/student/notifications", label: "Alerts", icon: Bell },
+      { to: "/student/profile", label: "Settings", icon: Settings },
+    ] : [
+      { to: "/admin", label: "Home", icon: LayoutDashboard },
+      { to: "/admin/students", label: "Students", icon: Users },
+      { to: "/admin/classes", label: "Classes", icon: Video },
+      { to: "/admin/majlis-moderation", label: "Majlis", icon: MessageCircle },
+      { to: "/admin/notifications", label: "Alerts", icon: Bell },
+      { to: "/admin/settings", label: "Settings", icon: Settings },
+    ];
+    return (
+      <div style={{ position: "fixed", inset: 0, zIndex: 40 }}
+        onPointerDown={() => setMajlisFooterVisible(true)}
+        onKeyDown={() => setMajlisFooterVisible(true)}>
+        <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
+        <nav aria-label="Quick navigation" className="majlis-auto-footer"
+          style={{
+            transform: majlisFooterVisible ? "translateY(0)" : "translateY(110%)",
+            opacity: majlisFooterVisible ? 1 : 0,
+            pointerEvents: majlisFooterVisible ? "auto" : "none",
+          }}
+          onPointerDown={event => event.stopPropagation()}>
+          {majlisNav.map(item => {
+            const active = location.pathname === item.to || (item.to !== "/student" && item.to !== "/admin" && location.pathname.startsWith(item.to));
+            return <Link key={item.label} to={item.to} className={cn("majlis-auto-footer-item", active && "active")}>
+              <item.icon size={19} strokeWidth={active ? 2.4 : 1.8}/>
+              <span>{item.label}</span>
+            </Link>;
+          })}
+        </nav>
+        <style>{`
+          .majlis-auto-footer {
+            position:fixed; left:0; right:0; bottom:0; z-index:60;
+            display:grid; grid-template-columns:repeat(6,minmax(0,1fr));
+            padding:7px 4px calc(7px + env(safe-area-inset-bottom));
+            background:rgba(255,255,255,.97); border-top:1px solid #e8ece9;
+            box-shadow:0 -5px 20px rgba(13,45,31,.08);
+            backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+            transition:transform .24s ease, opacity .24s ease;
+          }
+          .majlis-auto-footer-item {
+            min-width:0; display:flex; flex-direction:column; align-items:center;
+            justify-content:center; gap:4px; padding:3px 1px; color:#89938d;
+            text-decoration:none; font-size:9px; line-height:1.1; font-weight:700;
+          }
+          .majlis-auto-footer-item.active { color:#07543d; }
+        `}</style>
+      </div>
+    );
   }
 
   return (
