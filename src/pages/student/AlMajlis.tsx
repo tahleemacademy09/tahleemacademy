@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import CreateChannelDialog from "@/components/majlis/CreateChannelDialog";
 import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/types";
+import { loadMajlisChannels, saveMajlisChannels, loadMajlisMessages, saveMajlisMessages } from "@/lib/majlisOfflineStore";
 
 type MajlisProps = { adminMode?: boolean; onBroadcast?: () => void; onCreateChannel?: () => void };
 type MajlisMessage = ChatMessage & { reply_to_id?: string | null; reply_preview?: string | null; mentions?: string[] | null; seen_by?: string[] | null; delivered_to?: string[] | null; audio_duration_ms?: number | null };
@@ -160,7 +161,19 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   useEffect(() => {
     if (!user?.id || !channels.length) return;
     try { localStorage.setItem("majlis:channels:" + user.id, JSON.stringify(channels)); } catch {}
+    void saveMajlisChannels(user.id, channels).catch(() => {});
   }, [channels, user?.id]);
+
+  // Hydrate the persistent device cache after a full app restart. The user ID is
+  // part of every key, so one account never reads another account's conversations.
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    void loadMajlisChannels(user.id).then(saved => {
+      if (!cancelled && saved?.length) setChannels(current => current.length ? current : saved);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user?.id || !activeId) return;
@@ -240,7 +253,11 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         await Promise.all(merged.slice(i, i + 5).map(async ch => {
           if (messageCache.current[ch.id]) return;
           const { data } = await supabase.from("chat_messages").select("*").eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(50);
-          if (data) messageCache.current[ch.id] = (data as MajlisMessage[]).reverse();
+          if (data) {
+            const cachedMessages = (data as MajlisMessage[]).reverse();
+            messageCache.current[ch.id] = cachedMessages;
+            void saveMajlisMessages(user.id, ch.id, cachedMessages).catch(() => {});
+          }
         }));
       }
     })();
@@ -306,13 +323,28 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     // Render cached messages synchronously; refresh quietly in the background.
     const cached = messageCache.current[activeId];
     setMessages((cached || []).filter(m => !hiddenMessageIds.includes(m.id)));
+
+    // Restore the last saved conversation from IndexedDB before attempting the
+    // network request. This works after closing/reopening the app with no data.
+    if (user?.id && !cached?.length) {
+      void loadMajlisMessages(user.id, activeId).then(saved => {
+        if (!cancelled && saved?.length) {
+          messageCache.current[activeId] = saved as MajlisMessage[];
+          setMessages((saved as MajlisMessage[]).filter(m => !hiddenMessageIds.includes(m.id)));
+        }
+      }).catch(() => {});
+    }
+
     const load = async () => {
       const { data, error } = await supabase.from("chat_messages").select("*").eq("channel_id", activeId).order("created_at", { ascending: true }).limit(100);
       if (!cancelled) {
-        if (error) toast({ title: "Couldn't load messages", description: error.message, variant: "destructive" });
+        if (error && !messageCache.current[activeId]?.length) toast({ title: "Couldn't load messages", description: error.message, variant: "destructive" });
         const fresh = (data || []) as MajlisMessage[];
-        messageCache.current[activeId] = fresh;
-        setMessages(fresh.filter(m => !hiddenMessageIds.includes(m.id)));
+        if (fresh.length || !messageCache.current[activeId]?.length) {
+          messageCache.current[activeId] = fresh;
+          if (user?.id) void saveMajlisMessages(user.id, activeId, fresh).catch(() => {});
+          setMessages(fresh.filter(m => !hiddenMessageIds.includes(m.id)));
+        }
         const ids = [...new Set((data || []).map((m: any) => m.user_id).filter((id: string) => id !== user?.id))];
         if (ids.length) {
           const { data: ps } = await supabase.rpc("majlis_profiles" as any, { p_ids: ids });
@@ -327,7 +359,9 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: "channel_id=eq." + activeId }, payload => {
         if (payload.eventType === "INSERT") setMessages(prev => {
           const next = prev.some(m => m.id === (payload.new as any).id) ? prev : [...prev, payload.new as MajlisMessage];
-          messageCache.current[activeId] = next; return next;
+          messageCache.current[activeId] = next;
+          if (user?.id) void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+          return next;
         });
         if (payload.eventType === "UPDATE") setMessages(prev => {
           const next = prev.map(m => m.id === (payload.new as any).id ? payload.new as MajlisMessage : m);
