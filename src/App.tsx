@@ -40,6 +40,7 @@ import { Capacitor } from "@capacitor/core";
 import { useLocation } from "react-router-dom";
 import { useLiveClass } from "@/contexts/LiveClassContext";
 import OfflineStatusBanner from "@/components/OfflineStatusBanner";
+import OfflineQueryCacheGate from "@/components/OfflineQueryCacheGate";
 
 // ── Public pages ───────────────────────────────────────────────────────────
 const loadIndex = () => import("./pages/Index");
@@ -220,6 +221,7 @@ const AppMain = () => (
           <Toaster />
           <Sonner />
           <ForceUpdateGate>
+          <OfflineQueryCacheGate>
           <BrowserRouter>
       <OfflineStatusBanner />
       <PageViewTracker />
@@ -456,6 +458,7 @@ const AppMain = () => (
             </LiveClassProvider>
             </RecordingPlayerProvider>
           </BrowserRouter>
+          </OfflineQueryCacheGate>
           </ForceUpdateGate>
         </TooltipProvider>
       </AuthProvider>
