@@ -99,7 +99,7 @@ function LiveClassCard({
             </div>
             <div style={{ display: "flex", gap: 12, overflowX: "auto", padding: "2px 1px 7px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
               {participants.filter((p:any) => p.currently_inside).map((p:any) => {
-                const name = p.profiles?.full_name || "Student";
+                const name = p.profiles?.full_name || p.profiles?.full_name_ar || "Student";
                 const initials = name.trim().split(/\s+/).slice(0,2).map((part:string) => part[0]).join("").toUpperCase();
                 return (
                   <div key={p.id} title={name} style={{ width: 54, flex: "0 0 54px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
@@ -248,10 +248,21 @@ export default function LiveNow() {
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await supabase.from("class_participants")
-        .select("id,session_id,student_id,joined_at,left_at,profiles:student_id(full_name,avatar_url)")
+        .select("id,session_id,student_id,joined_at,left_at")
         .in("session_id", participantSessionIds).order("joined_at");
       if (error) throw error;
-      return data || [];
+      const rows = data || [];
+      // class_participants.student_id stores the auth user ID, while profiles.id
+      // is a separate profile row ID. Resolve profiles through profiles.user_id.
+      const userIds = [...new Set(rows.map((p:any) => p.student_id).filter(Boolean))];
+      if (!userIds.length) return rows.map((p:any) => ({ ...p, profiles: null }));
+      const { data: profiles, error: profileError } = await supabase
+        .from("profiles")
+        .select("user_id,full_name,full_name_ar,avatar_url")
+        .in("user_id", userIds);
+      if (profileError) throw profileError;
+      const profileByUserId = new Map((profiles || []).map((profile:any) => [profile.user_id, profile]));
+      return rows.map((p:any) => ({ ...p, profiles: profileByUserId.get(p.student_id) || null }));
     },
   });
   const participantsBySession = useMemo(() => {
