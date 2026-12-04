@@ -365,11 +365,15 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         });
         if (payload.eventType === "UPDATE") setMessages(prev => {
           const next = prev.map(m => m.id === (payload.new as any).id ? payload.new as MajlisMessage : m);
-          messageCache.current[activeId] = next; return next;
+          messageCache.current[activeId] = next;
+          if (user?.id) void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+          return next;
         });
         if (payload.eventType === "DELETE") setMessages(prev => {
           const next = prev.filter(m => m.id !== (payload.old as any).id);
-          messageCache.current[activeId] = next; return next;
+          messageCache.current[activeId] = next;
+          if (user?.id) void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+          return next;
         });
       })
       .subscribe(status => {
@@ -478,7 +482,9 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       if (error) toast({ title: "Message wasn't updated", description: error.message, variant: "destructive" });
       else setMessages(prev => {
         const next = prev.map(m => m.id === editing.id ? { ...m, text: value } : m);
-        messageCache.current[activeId] = next; return next;
+        messageCache.current[activeId] = next;
+        void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+        return next;
       });
       setEditing(null);
     } else {
@@ -491,7 +497,9 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       else {
         setMessages(prev => {
           const next = prev.some(m => m.id === (data as any).id) ? prev : [...prev, data as MajlisMessage];
-          messageCache.current[activeId] = next; return next;
+          messageCache.current[activeId] = next;
+          void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+          return next;
         });
         await supabase.from("chat_channels" as any).update({ last_message: value.slice(0, 120), last_message_at: new Date().toISOString() }).eq("id", activeId);
         setChannels(prev => prev.map(c => c.id === activeId ? { ...c, last_message: value.slice(0, 120), last_message_at: new Date().toISOString() } : c));
@@ -523,7 +531,12 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       }
       const { data: msg, error: sendError } = await supabase.from("chat_messages").insert({ channel_id: activeId, class_level_id: activeId, user_id: user.id, content_type: voice ? "audio" : folder === "images" ? "image" : "file", text: voice ? null : folder === "files" ? file.name : null, media_path: storedPath, audio_duration_ms: voice ? durationMs : null }).select().single();
       if (sendError) throw sendError;
-      setMessages(prev => [...prev, msg as MajlisMessage]);
+      setMessages(prev => {
+        const next = [...prev, msg as MajlisMessage];
+        messageCache.current[activeId] = next;
+        void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+        return next;
+      });
       await supabase.from("chat_channels" as any).update({ last_message: voice ? "Voice message" : folder === "images" ? "Image" : file.name, last_message_at: new Date().toISOString() }).eq("id", activeId);
     } catch (e: any) { toast({ title: "Upload failed", description: e?.message || "Please try again.", variant: "destructive" }); }
     finally { setFileBusy(false); }
@@ -534,13 +547,20 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     if (scope === "me") {
       await persistHiddenMessages([...new Set([...hiddenMessageIds, msg.id])]);
       setMessages(prev => prev.filter(m => m.id !== msg.id));
-      if (activeId) messageCache.current[activeId] = (messageCache.current[activeId] || []).filter(m => m.id !== msg.id);
+      if (activeId) {
+        const next = (messageCache.current[activeId] || []).filter(m => m.id !== msg.id);
+        messageCache.current[activeId] = next;
+        void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+      }
     } else {
       const { error } = await supabase.from("chat_messages").delete().eq("id", msg.id);
       if (error) toast({ title: "Couldn't delete message", description: error.message, variant: "destructive" });
       else setMessages(prev => {
         const next = prev.filter(m => m.id !== msg.id);
-        if (activeId) messageCache.current[activeId] = next;
+        if (activeId) {
+          messageCache.current[activeId] = next;
+          void saveMajlisMessages(user.id, activeId, next).catch(() => {});
+        }
         return next;
       });
     }
