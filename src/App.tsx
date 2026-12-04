@@ -4,6 +4,7 @@
 ═══════════════════════════════════════════════════════════════════════════════*/
 import { lazy, Suspense, useEffect } from "react";
 import { lazyRoute, preloadGroups } from "@/lib/routePreload";
+import { preloadRoutes } from "@/lib/routeLoaders";
 import { useAuth } from "@/contexts/AuthContext";
 import Maintenance from "@/pages/Maintenance";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
@@ -473,6 +474,13 @@ function RoutePreloader() {
     if (!user || roles.length === 0) return;
     const g = roles.includes("admin") ? ["admin", "teacher"] : roles.includes("teacher") ? ["teacher"] : ["student"];
     preloadGroups(g);
+    // Warm the two high-traffic student destinations separately so they are
+    // ready before first tap, without downloading the entire app on mobile data.
+    if (roles.includes("student") || (!roles.includes("admin") && !roles.includes("teacher"))) {
+      const warm = () => preloadRoutes(["/student/majlis", "/student/courses"]);
+      if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 1800 });
+      else window.setTimeout(warm, 900);
+    }
   }, [user?.id, roles.join(",")]);
   return null;
 }
