@@ -119,8 +119,14 @@ export default function HifdhDashboard({
       .eq("active", true)
       .order("created_at", { ascending: true })
       .limit(1)
-      .then(({ data }: any) => {
-        const assignment = data?.[0] ?? null;
+      .then(async ({ data, error }: any) => {
+        let assignments = data as any[] | null;
+        if (error || !assignments) {
+          assignments = await readOfflineData<any[]>(userId, "hifdh-daily-assignments").catch(() => null);
+        } else {
+          void writeOfflineData(userId, "hifdh-daily-assignments", assignments).catch(() => {});
+        }
+        const assignment = assignments?.[0] ?? null;
         const source: "assigned" | "personal" = assignment ? "assigned" : "personal";
         const modeForLabel = assignment?.mode;
         const selectedForLabel: number[] = (assignment?.selected_items ?? []).map(Number);
@@ -159,7 +165,15 @@ export default function HifdhDashboard({
         (supabase as any).from("hifdh_daily_assignments").select("*").eq("student_id", userId).eq("active", true).order("created_at", { ascending: true }),
         (supabase as any).from("hifdh_daily_logs").select("*").eq("student_id", userId).eq("log_date", todayStr).maybeSingle(),
       ]);
-      const parsed = (assignRes?.data ?? []).map((a: any) => {
+      const assignmentRows = assignRes?.error
+        ? await readOfflineData<any[]>(userId, "hifdh-daily-assignments").catch(() => null)
+        : (assignRes?.data ?? []);
+      const savedLog = logRes?.error
+        ? await readOfflineData<any>(userId, "hifdh-today-log").catch(() => null)
+        : logRes?.data ?? null;
+      if (!assignRes?.error) void writeOfflineData(userId, "hifdh-daily-assignments", assignmentRows).catch(() => {});
+      if (!logRes?.error) void writeOfflineData(userId, "hifdh-today-log", savedLog).catch(() => {});
+      const parsed = (assignmentRows ?? []).map((a: any) => {
         let extra: any = {};
         try { extra = JSON.parse(a.notes || "{}"); } catch { /* ignore */ }
         return {
@@ -171,7 +185,7 @@ export default function HifdhDashboard({
         };
       });
       setHifdhAssignments(parsed);
-      setHifdhTodayLog(logRes?.data ?? null);
+      setHifdhTodayLog(savedLog);
     })();
   }, [userId, refreshKey]);
 
