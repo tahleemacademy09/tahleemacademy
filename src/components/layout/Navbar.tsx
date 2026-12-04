@@ -36,9 +36,7 @@ const Navbar = () => {
     <nav className={`sticky top-0 z-50 transition-all duration-300 ${scrolled ? "border-b border-border bg-card/95 backdrop-blur-xl shadow-premium" : "bg-transparent"}`}>
       <div className="container mx-auto flex h-18 items-center justify-between px-4 py-3">
         <Link to="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-            <BookOpen className="h-5 w-5 text-primary-foreground" />
-          </div>
+          <img src="/brand-logo.png" alt="Tahleem Academy" className="h-9 w-9 rounded-lg object-contain" />
           <span className="text-xl font-bold font-display text-foreground">
             {t("Tahleem", "تعليم")}
             <span className="text-gold"> {t("Academy", "أكاديمية")}</span>
