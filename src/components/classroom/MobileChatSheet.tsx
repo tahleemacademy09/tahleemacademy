@@ -40,8 +40,9 @@ export default function MobileChatSheet({ tabs, active, onTab, onClose, accent =
   }, []);
 
   const keyboardOpen = vp.inset > 80;
-  // 72% of the screen normally; when the keyboard is up, use all the room left above it
-  const height = keyboardOpen ? vp.height - 8 : Math.min(Math.max(vp.height * 0.72, 380), vp.height - 8);
+  // Give chat most of the available phone screen; preserve a small view of the class.
+  // When the keyboard opens, expand above it so the composer is never covered.
+  const height = keyboardOpen ? vp.height - 8 : Math.min(Math.max(vp.height * 0.84, 340), vp.height - 8);
 
   return (
     <div
@@ -78,9 +79,9 @@ export default function MobileChatSheet({ tabs, active, onTab, onClose, accent =
           <button
             onClick={onClose}
             aria-label="Close"
-            style={{ width: 36, height: 36, marginLeft: 8, borderRadius: "50%", background: "rgba(255,255,255,.1)", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
+            style={{ width: 44, height: 44, marginLeft: 8, borderRadius: "50%", background: "rgba(255,255,255,.1)", border: "none", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
           >
-            <X style={{ width: 16, height: 16 }} />
+            <X style={{ width: 18, height: 18 }} />
           </button>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
