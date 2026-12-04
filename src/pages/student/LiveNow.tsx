@@ -248,8 +248,8 @@ export default function LiveNow() {
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await supabase.from("class_participants")
-        .select("id,session_id,student_id,joined_at,left_at")
-        .in("session_id", participantSessionIds).order("joined_at");
+        .select("id,session_id,student_id,joined_at,left_at,last_seen_at")
+        .in("session_id", participantSessionIds).not("left_at", "is", null).order("joined_at");
       if (error) throw error;
       const rows = data || [];
       // class_participants.student_id stores the auth user ID, while profiles.id
@@ -262,13 +262,15 @@ export default function LiveNow() {
         .in("user_id", userIds);
       if (profileError) throw profileError;
       const profileByUserId = new Map((profiles || []).map((profile:any) => [profile.user_id, profile]));
-      return rows.map((p:any) => ({ ...p, profiles: profileByUserId.get(p.student_id) || null }));
+      const activeCutoff = Date.now() - 90_000;
+      return rows.map((p:any) => ({ ...p, profiles: profileByUserId.get(p.student_id) || null }))
+        .filter((p:any) => !p.left_at && p.last_seen_at && new Date(p.last_seen_at).getTime() >= activeCutoff);
     },
   });
   const participantsBySession = useMemo(() => {
     const map: Record<string, any[]> = {};
     participantRows.forEach((p:any) => {
-      (map[p.session_id] ||= []).push({ ...p, currently_inside: !p.left_at });
+      (map[p.session_id] ||= []).push({ ...p, currently_inside: !p.left_at && !!p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() < 90_000 });
     });
     return map;
   }, [participantRows]);
