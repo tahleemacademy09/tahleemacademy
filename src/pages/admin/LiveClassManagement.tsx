@@ -173,38 +173,40 @@ const LiveClassManagement = () => {
   useEffect(()=>{ fetchData(); },[fetchData]);
   useEffect(()=>{ const iv=setInterval(fetchData,15000); return ()=>clearInterval(iv); },[fetchData]);
 
-  const fetchParticipants = useCallback(async (liveSessions: any[]) => {
-    if (!liveSessions.length) { setParticipants({}); return; }
+  const fetchParticipants = useCallback(async (classSessions: any[]) => {
+    if (!classSessions.length) { setParticipants({}); return; }
     const map: Record<string,any[]> = {};
-    await Promise.all(liveSessions.map(async s => {
+    await Promise.all(classSessions.map(async s => {
       const [{ data }, { data: att }] = await Promise.all([
+        // Keep the complete join history. left_at determines whether someone
+        // is currently inside; it must not decide whether they appear at all.
         supabase.from("class_participants")
           .select("*,profiles:student_id(full_name,level)")
-          .eq("session_id", s.id).is("left_at", null),
-        // Fallback: attendance_logs is written on every join too, so anyone whose
-        // class_participants row is missing (older joins / failed writes) still shows up.
+          .eq("session_id", s.id).order("joined_at"),
         supabase.from("attendance_logs")
-          .select("id,user_id,joined_at,profiles:user_id(full_name,level)")
-          .eq("session_id", s.id).is("left_at", null),
+          .select("id,user_id,joined_at,left_at,profiles:user_id(full_name,level)")
+          .eq("session_id", s.id).order("joined_at"),
       ]);
       const rows: any[] = [...(data || [])];
       const seen = new Set(rows.map(r => r.student_id));
       (att || []).forEach((a: any) => {
         if (seen.has(a.user_id)) return;
         seen.add(a.user_id);
-        rows.push({ id: `att-${a.id}`, student_id: a.user_id, joined_at: a.joined_at, profiles: a.profiles, is_muted: false, hand_raised: false });
+        rows.push({ id: `att-${a.id}`, student_id: a.user_id, joined_at: a.joined_at, left_at: a.left_at, profiles: a.profiles, is_muted: false, hand_raised: false });
       });
-      map[s.id] = rows;
+      map[s.id] = rows.map((p:any) => ({
+        ...p,
+        currently_inside: ["live","active"].includes(s.status) && !p.left_at,
+      }));
     }));
     setParticipants(map);
   }, []);
 
   useEffect(() => {
-    const liveSess = sessions.filter(s => ["live","active"].includes(s.status));
-    fetchParticipants(liveSess);
-    // Independent 10-second poll so participant count stays live
-    // even when the sessions array reference hasn't changed.
-    const iv = setInterval(() => fetchParticipants(liveSess), 10_000);
+    // Include ended sessions too so their join history remains visible.
+    fetchParticipants(sessions.filter(s => !["scheduled","cancelled"].includes(s.status)));
+    // Refresh active counts and attendance history together.
+    const iv = setInterval(() => fetchParticipants(sessions.filter(s => !["scheduled","cancelled"].includes(s.status))), 10_000);
     return () => clearInterval(iv);
   }, [sessions, fetchParticipants]);
 
@@ -986,7 +988,8 @@ const LiveClassManagement = () => {
               </div>
             ) : (
               liveNow.map(sess=>{
-                const online=participants[sess.id]||[];
+                const joined=participants[sess.id]||[];
+                const online=joined.filter((p:any)=>p.currently_inside);
                 return (
                   <div key={sess.id} className="lc-card" style={{marginBottom:16,border:"1.5px solid rgba(239,68,68,.3)"}}>
                     <div style={{height:4,background:`linear-gradient(90deg,#ef4444,#f97316)`,backgroundSize:"200% auto",animation:"lc-shimmer 2s linear infinite"}}/>
@@ -1007,26 +1010,28 @@ const LiveClassManagement = () => {
                       </div>
                       <div style={{background:"#f8f9fa",borderRadius:12,padding:"12px 14px",marginBottom:14}}>
                         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
-                          <p style={{fontSize:11,fontWeight:800,color:"#374151"}}>👥 On Call · {online.length}</p>
+                          <p style={{fontSize:11,fontWeight:800,color:"#374151"}}>👥 Currently in class · {online.length}  ·  {joined.length} joined</p>
                           <button className="lc-btn" style={{background:"rgba(15,45,31,.08)",color:G,fontSize:10,padding:"4px 10px"}} onClick={()=>openAttendance(sess)}>
                             Full List →
                           </button>
                         </div>
                         {online.length===0 && <p style={{fontSize:12,color:"#9ca3af",fontStyle:"italic"}}>No participants connected yet</p>}
                         <div style={{display:"flex",flexWrap:"wrap",gap:6}}>
-                          {online.map((p:any)=>(
-                            <div key={p.id} style={{display:"flex",alignItems:"center",gap:6,background:"#fff",borderRadius:99,padding:"4px 10px 4px 4px",boxShadow:"0 1px 4px rgba(0,0,0,.07)"}}>
-                              <Av name={p.profiles?.full_name||"?"} size={22} bg={G}/>
-                              <span style={{fontSize:11,fontWeight:600}}>{(p.profiles?.full_name||"?").split(" ")[0]}</span>
-                              {p.is_muted && <span style={{fontSize:9,color:"#9ca3af"}}>🔇</span>}
-                              {p.hand_raised && <span style={{fontSize:9}}>✋</span>}
+                          {joined.map((p:any)=>(
+                            <div key={p.id} style={{display:"flex",alignItems:"center",gap:6,background:"#fff",borderRadius:99,padding:"4px 10px 4px 4px",boxShadow:"0 1px 4px rgba(0,0,0,.07)",opacity:p.currently_inside?1:.65}}>
+                              <Av name={p.profiles?.full_name||"?"} size={22} bg={p.currently_inside?G:"#6b7280"}/>
+                              <span style={{fontSize:11,fontWeight:600}}>{p.profiles?.full_name||"Unknown student"}</span>
+                              <span style={{fontSize:9,fontWeight:800,color:p.currently_inside?"#16a34a":"#9ca3af"}}>{p.currently_inside?"In class":"Left"}</span>
+                              {p.currently_inside&&p.is_muted && <span style={{fontSize:9,color:"#9ca3af"}}>🔇</span>}
+                              {p.currently_inside&&p.hand_raised && <span style={{fontSize:9}}>✋</span>}
                             </div>
                           ))}
                         </div>
                       </div>
-                      <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8,marginBottom:16}}>
+                      <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:16}}>
                         {[
-                          {label:"Online", val:online.length,                              color:"#16a34a"},
+                          {label:"In class", val:online.length,                              color:"#16a34a"},
+                          {label:"Joined", val:joined.length, color:"#3b82f6"},
                           {label:"Muted",  val:online.filter((p:any)=>p.is_muted).length,  color:GOLD},
                           {label:"Raised", val:online.filter((p:any)=>p.hand_raised).length,color:"#3b82f6"},
                         ].map((x,i)=>(
