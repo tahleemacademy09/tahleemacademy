@@ -92,18 +92,26 @@ function LiveClassCard({
           </div>
         )}
         {participants.length > 0 && (
-          <div style={{ marginTop: 8, paddingTop: 7, borderTop: "1px solid #f1f5f9" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, color: "#64748b", marginBottom: 5 }}>
+          <div style={{ marginTop: 9, paddingTop: 8, borderTop: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, color: "#64748b", marginBottom: 8 }}>
               <Users style={{ width: 11, height: 11 }} />
-              {participants.filter((p:any) => p.currently_inside).length} in class · {participants.length} joined
+              {participants.filter((p:any) => p.currently_inside).length} online now
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5 }}>
-              {participants.map((p:any) => (
-                <span key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 7px", borderRadius: 99, background: p.currently_inside ? "#ecfdf5" : "#f1f5f9", color: p.currently_inside ? "#047857" : "#64748b", fontSize: 10, fontWeight: 700 }}>
-                  <span style={{ width: 5, height: 5, borderRadius: "50%", background: p.currently_inside ? "#10b981" : "#94a3b8" }} />
-                  {p.profiles?.full_name || "Student"} · {p.currently_inside ? "Here" : "Left"}
-                </span>
-              ))}
+            <div style={{ display: "flex", gap: 12, overflowX: "auto", padding: "2px 1px 7px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+              {participants.filter((p:any) => p.currently_inside).map((p:any) => {
+                const name = p.profiles?.full_name || "Student";
+                const initials = name.trim().split(/\\s+/).slice(0,2).map((part:string) => part[0]).join("").toUpperCase();
+                return (
+                  <div key={p.id} title={name} style={{ width: 54, flex: "0 0 54px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                    <div style={{ width: 42, height: 42, borderRadius: "50%", background: "linear-gradient(145deg,#d1fae5,#a7f3d0)", color: "#065f46", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, position: "relative", border: "2px solid #fff", boxShadow: "0 0 0 1px #d1d5db" }}>
+                      {initials || "S"}
+                      <span style={{ position: "absolute", right: -1, bottom: 0, width: 11, height: 11, borderRadius: "50%", background: "#16a34a", border: "2px solid #fff" }} />
+                    </div>
+                    <span style={{ width: "100%", fontSize: 9, color: "#475569", fontWeight: 700, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name.split(" ")[0]}</span>
+                  </div>
+                );
+              })}
+              {participants.every((p:any) => !p.currently_inside) && <span style={{fontSize:10,color:"#94a3b8"}}>No one is currently inside</span>}
             </div>
           </div>
         )}
@@ -145,7 +153,10 @@ export default function LiveNow() {
       if (error) throw error;
       return data || [];
     },
+    staleTime: 4000,
+    refetchOnMount: false,
     refetchInterval: 5000,
+    refetchIntervalInBackground: false,
   });
 
   // ── 2. Subjects for the live sessions we got back ─────────────────────────
@@ -157,6 +168,8 @@ export default function LiveNow() {
   const { data: subjects } = useQuery({
     queryKey: ["live-now-subjects", subjectIds],
     enabled: subjectIds.length > 0,
+    staleTime: 30000,
+    refetchOnMount: false,
     queryFn: async () => {
       const { data } = await supabase
         .from("subjects")
@@ -179,6 +192,8 @@ export default function LiveNow() {
   const { data: teachers } = useQuery({
     queryKey: ["live-now-teachers", hostIds],
     enabled: hostIds.length > 0,
+    staleTime: 30000,
+    refetchOnMount: false,
     queryFn: async () => {
       const { data } = await supabase.from("profiles").select("user_id, full_name").in("user_id", hostIds);
       return data || [];
@@ -225,6 +240,10 @@ export default function LiveNow() {
   const { data: participantRows = [] } = useQuery({
     queryKey: ["live-now-participants", participantSessionIds],
     enabled: participantSessionIds.length > 0,
+    staleTime: 3000,
+    refetchOnMount: false,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await supabase.from("class_participants")
         .select("id,session_id,student_id,joined_at,left_at,profiles:student_id(full_name)")
@@ -232,7 +251,6 @@ export default function LiveNow() {
       if (error) throw error;
       return data || [];
     },
-    refetchInterval: 5000,
   });
   const participantsBySession = useMemo(() => {
     const map: Record<string, any[]> = {};
