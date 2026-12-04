@@ -1949,11 +1949,11 @@ export const GroupRecitePermDialog=({onAccept,onDecline}:{onAccept:()=>void;onDe
       <div style={{fontSize:44,marginBottom:12}}>🎙️</div>
       <h2 style={{fontSize:17,fontWeight:800,color:"#fff",marginBottom:8}}>Group Recitation</h2>
       <p style={{fontSize:13,color:"rgba(255,255,255,.55)",marginBottom:22,lineHeight:1.55}}>
-        The teacher has started Group Recitation.<br/>Allow your microphone so everyone can recite together?
+        The teacher has started Group Recitation.<br/>Tap Join Recitation to turn on your microphone. Your mic stays off until you join.
       </p>
       <div style={{display:"flex",gap:10}}>
         <button onClick={onDecline} style={{flex:1,padding:"11px",borderRadius:12,border:"1px solid rgba(255,255,255,.15)",background:"rgba(255,255,255,.07)",color:"rgba(255,255,255,.7)",fontSize:13,fontWeight:600,cursor:"pointer"}}>Not Now</button>
-        <button onClick={onAccept} style={{flex:1,padding:"11px",borderRadius:12,border:"none",background:`linear-gradient(135deg,${TEAL2},${TEAL})`,color:"#fff",fontSize:13,fontWeight:800,cursor:"pointer"}}>Allow Mic ✓</button>
+        <button onClick={onAccept} style={{flex:1,padding:"11px",borderRadius:12,border:"none",background:`linear-gradient(135deg,${TEAL2},${TEAL})`,color:"#fff",fontSize:13,fontWeight:800,cursor:"pointer"}}>Join Recitation 🎙️</button>
       </div>
     </div>
   </div>,document.body
