@@ -227,7 +227,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   // #310 ("rendered more hooks than during the previous render"). The branch
   // now renders from below the final hook — see the isMajlis return above the
   // main layout return.
-  const isConversationFullscreen = /\/(majlis|support)(?:\/|$)/i.test(location.pathname);
+  const isConversationFullscreen = /\/(majlis|support)(?:[-/]|$)/i.test(location.pathname);
 
   const toggle = (key: string) => setExpanded(p => ({ ...p, [key]: !p[key] }));
   // The Hifdh hub owns four routes; keep its sidebar entry highlighted on all of them.
