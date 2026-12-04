@@ -108,11 +108,17 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { user, hasRole } = useAuth();
   const { toast } = useToast();
   const canModerate = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
-  const [channels, setChannels] = useState<ChatChannel[]>([]);
+  // Restore a lightweight last-known messenger snapshot so opening Al-Majlis
+  // paints the conversation list immediately while Supabase refreshes it.
+  const [channels, setChannels] = useState<ChatChannel[]>(() => {
+    try { return JSON.parse(localStorage.getItem("majlis:channels:" + (user?.id || "")) || "[]"); } catch { return []; }
+  });
   const [profiles, setProfiles] = useState<Record<string, UserProfile>>({});
   const [messages, setMessages] = useState<MajlisMessage[]>([]);
   const [unread, setUnread] = useState<Record<string, number>>({});
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(() => {
+    try { return localStorage.getItem("majlis:active:" + (user?.id || "")); } catch { return null; }
+  });
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [search, setSearch] = useState("");
@@ -134,7 +140,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const recordStartedAt = useRef(0);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => channels.length === 0);
   const [sending, setSending] = useState(false);
   const [newDialog, setNewDialog] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
@@ -150,6 +156,16 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const activeIdRef = useRef<string | null>(null);
   const channelIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!user?.id || !channels.length) return;
+    try { localStorage.setItem("majlis:channels:" + user.id, JSON.stringify(channels)); } catch {}
+  }, [channels, user?.id]);
+
+  useEffect(() => {
+    if (!user?.id || !activeId) return;
+    try { localStorage.setItem("majlis:active:" + user.id, activeId); } catch {}
+  }, [activeId, user?.id]);
 
   useEffect(() => { activeIdRef.current = activeId; }, [activeId]);
 
