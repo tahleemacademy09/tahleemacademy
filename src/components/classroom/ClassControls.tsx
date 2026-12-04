@@ -1108,7 +1108,7 @@ const ClassControls = ({
         <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
           <DropdownMenuTrigger asChild>
             <button title="More" aria-label="More class options" style={sqBtn(moreInHeader
-              ? {position:"fixed",top:"calc(env(safe-area-inset-top, 0px) + 14px)",right:12,zIndex:70,width:44,height:44,flex:"none",borderRadius:14,background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)"}
+              ? {position:"fixed",top:"calc(env(safe-area-inset-top, 0px) + 8px)",right:72,zIndex:100,width:40,height:40,flex:"none",borderRadius:13,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.18)",boxShadow:"0 2px 12px rgba(0,0,0,.35)"}
               : {width:"auto",flex:"1 1 0",maxWidth:64,minWidth:40})}>
               <MoreHorizontal className="h-5 w-5" />
             </button>
