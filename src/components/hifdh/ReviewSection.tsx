@@ -1,6 +1,7 @@
 /*  src/components/hifdh/ReviewSection.tsx  */
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 
 interface Props { userId: string | null; }
 interface ProgressEntry { id:string; surah_num:number; surah_name:string; last_reviewed:string; best_accuracy:number; times_reviewed:number; }
@@ -21,14 +22,24 @@ export default function ReviewSection({ userId }: Props) {
   useEffect(()=>{
     if (!userId) return;
     setLoading(true);
-    supabase.from("hifdh_progress").select("*").eq("user_id",userId).order("last_reviewed",{ascending:true})
-      .then(({data})=>{
-        if (!data){setLoading(false);return;}
-        const entries=data as ProgressEntry[];
+    let cancelled = false;
+    const load = async () => {
+      const { data, error } = await supabase.from("hifdh_progress").select("*").eq("user_id",userId).order("last_reviewed",{ascending:true});
+      let entries = data as ProgressEntry[] | null;
+      if (error || !entries) {
+        try { entries = await readOfflineData<ProgressEntry[]>(userId, "hifdh-progress"); } catch { entries = null; }
+      } else {
+        void writeOfflineData(userId, "hifdh-progress", entries).catch(() => {});
+      }
+      if (cancelled) return;
+      if (entries) {
         setProgress(entries);
         setStats({ due:entries.filter(isDue).length, doneToday:entries.filter(e=>daysSince(e.last_reviewed)===0).length, total:entries.length });
-        setLoading(false);
-      });
+      }
+      setLoading(false);
+    };
+    void load();
+    return () => { cancelled = true; };
   },[userId]);
 
   const filtered = progress.filter(e=>filter==="due"?isDue(e):filter==="done"?daysSince(e.last_reviewed)===0:true)
