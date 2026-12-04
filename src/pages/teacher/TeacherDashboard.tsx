@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useStaffTermId, useStaffTermKey } from "@/hooks/useCurrentTermId";
 import { useLiveClass } from "@/contexts/LiveClassContext";
 import { supabase } from "@/integrations/supabase/client";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 import { format } from "date-fns";
 import AcademyStatusBanner from "@/components/shared/AcademyStatusBanner";
 import {
@@ -125,6 +126,17 @@ const TeacherDashboard = () => {
 
   useEffect(() => {
     if (!user || !staffTermId) return;
+    let active = true;
+    const cacheKey = `teacher-dashboard:${staffTermId}`;
+    void readOfflineData<any>(user.id, cacheKey).then(cached => {
+      if (!active || !cached) return;
+      setStats(cached.stats || { students: 0, privateStudents: 0, subjects: 0, todayClasses: 0, pendingExams: 0, pendingTests: 0 });
+      setTodaySessions(cached.todaySessions || []);
+      setTodayPrivate(cached.todayPrivate || []);
+      setPendingAttempts(cached.pendingAttempts || []);
+      setRecentResults(cached.recentResults || []);
+      setLoading(false);
+    }).catch(() => {});
     (async () => {
       // A subject counts as "theirs" whether they're the primary timetable
       // teacher_id or listed as a co-teacher in teacher_ids[] — matches the
@@ -265,7 +277,19 @@ const TeacherDashboard = () => {
       setPendingAttempts(pendingList);
       setRecentResults(recent || []);
       setLoading(false);
-    })();
+      void writeOfflineData(user.id, cacheKey, {
+        stats: { students: studentCount, privateStudents: pvtCount || 0, subjects: subjectIds.length, todayClasses: allToday.length, pendingExams, pendingTests },
+        todaySessions: allToday, todayPrivate: pvtSessions || [], pendingAttempts: pendingList, recentResults: recent || [],
+      }).catch(() => {});
+    })().catch(async () => {
+      const cached = await readOfflineData<any>(user.id, cacheKey).catch(() => null);
+      if (!active || !cached) return;
+      setStats(cached.stats || { students: 0, privateStudents: 0, subjects: 0, todayClasses: 0, pendingExams: 0, pendingTests: 0 });
+      setTodaySessions(cached.todaySessions || []); setTodayPrivate(cached.todayPrivate || []);
+      setPendingAttempts(cached.pendingAttempts || []); setRecentResults(cached.recentResults || []);
+      setLoading(false);
+    });
+    return () => { active = false; };
   }, [user, staffTermId]);
 
   if (loading) return (
