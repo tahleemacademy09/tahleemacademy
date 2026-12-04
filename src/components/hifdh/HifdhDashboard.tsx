@@ -2,6 +2,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 import {
   BookOpen, TrendingUp, Flame, ChevronRight,
   CheckCircle2, RotateCcw, BookMarked, Headphones, Calendar,
@@ -213,12 +214,24 @@ export default function HifdhDashboard({
         .eq("target_date", new Date().toISOString().split("T")[0])
         .order("created_at", { ascending: true }),
 
-    ]).then(([revSessRes, revProgRes, memSessRes, testSessRes, taskRes]) => {
-
-      const revSessions  = (revSessRes.data  ?? []) as any[];
-      const revProgress  = (revProgRes.data  ?? []) as any[];
-      const memSessions  = (memSessRes.data  ?? []) as any[];
-      const testSessions = (testSessRes.data ?? []) as any[];
+    ]).then(async ([revSessRes, revProgRes, memSessRes, testSessRes, taskRes]) => {
+      const responses = [revSessRes, revProgRes, memSessRes, testSessRes, taskRes];
+      const hasNetworkError = responses.some((response: any) => response.error);
+      const cacheKey = "hifdh-dashboard";
+      const cached = hasNetworkError ? await readOfflineData<any>(userId, cacheKey).catch(() => null) : null;
+      const live = {
+        revSessions: (revSessRes.data ?? []) as any[],
+        revProgress: (revProgRes.data ?? []) as any[],
+        memSessions: (memSessRes.data ?? []) as any[],
+        testSessions: (testSessRes.data ?? []) as any[],
+        tasks: (taskRes.data ?? []) as DailyTask[],
+      };
+      const snapshot = cached || live;
+      if (!hasNetworkError) void writeOfflineData(userId, cacheKey, live).catch(() => {});
+      const revSessions = snapshot.revSessions;
+      const revProgress = snapshot.revProgress;
+      const memSessions = snapshot.memSessions;
+      const testSessions = snapshot.testSessions;
 
       // ── Streak: any session from ANY module counts ─────────────────
       const allDates = [
@@ -330,7 +343,7 @@ export default function HifdhDashboard({
       setWeeklyData(weekData);
 
       setStats({ streak, avgAccuracy: avg, totalMins, juzCount: done.length });
-      if (taskRes.data) setTasks(taskRes.data as DailyTask[]);
+      setTasks(snapshot.tasks || []);
       setLoading(false);
     });
   }, [userId, refreshKey]);
