@@ -7330,15 +7330,15 @@ export const BottomBar=({sessionId,onToggleChat,onToggleParticipants,onEndClass,
 
     {/* ══ CONTROL BAR ══ */}
     <div className="cv-bar gm-bar" style={{
-      height:isMobile?58:80,
+      height:isMobile?64:80,
       background:isMobile?"#f1f3f4":"rgba(32,33,36,.97)",
       backdropFilter:isMobile?"none":"blur(20px)",
       WebkitBackdropFilter:isMobile?"none":"blur(20px)",
       borderTop:isMobile?"none":"1px solid rgba(255,255,255,.06)",
       display:"flex",alignItems:"center",
       justifyContent:"center",
-      padding:`0 ${isMobile?14:24}px calc(${isMobile?4:8}px + env(safe-area-inset-bottom,0px)) ${isMobile?14:24}px`,
-      flexShrink:0,gap:isMobile?8:12,
+      padding:`0 ${isMobile?8:24}px calc(${isMobile?5:8}px + env(safe-area-inset-bottom,0px)) ${isMobile?8:24}px`,
+      flexShrink:0,gap:isMobile?5:12,
     }}>
 
       {isMobile ? (
@@ -7368,21 +7368,42 @@ export const BottomBar=({sessionId,onToggleChat,onToggleParticipants,onEndClass,
             </button>
           </div>
 
+          {/* Raise hand for students / board for teachers */}
+          {isPrivileged ? (
+            <button onClick={onToggleWhiteboard} title="Whiteboard" style={{width:40,height:42,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:whiteboardOpen?"#d2e3fc":"#e2e5e9",color:"#202124",flexShrink:0}}>
+              <PenTool style={{width:19,height:19}}/>
+            </button>
+          ) : (
+            <button onClick={toggleHand} title={handUp?"Lower hand":"Raise hand"} style={{width:40,height:42,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:handUp?"#fef3c7":"#e2e5e9",color:handUp?"#92400e":"#202124",flexShrink:0}}>
+              <Hand style={{width:19,height:19}}/>
+            </button>
+          )}
+
           {/* Chat */}
-          <button onClick={onToggleChat} style={{width:44,height:44,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:"#e2e5e9",color:"#202124",position:"relative",flexShrink:0}}>
-            <MessageCircle style={{width:20,height:20}}/>
-            {chatUnread>0&&<span style={{position:"absolute",top:5,right:5,background:"#ea4335",color:"#fff",borderRadius:"50%",width:14,height:14,fontSize:8,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>{chatUnread>9?"9+":chatUnread}</span>}
+          <button onClick={onToggleChat} title="Class chat" style={{width:40,height:42,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:"#e2e5e9",color:"#202124",position:"relative",flexShrink:0}}>
+            <MessageCircle style={{width:19,height:19}}/>
+            {chatUnread>0&&<span style={{position:"absolute",top:4,right:4,background:"#ea4335",color:"#fff",borderRadius:"50%",width:14,height:14,fontSize:8,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>{chatUnread>9?"9+":chatUnread}</span>}
+          </button>
+
+          {/* Participants */}
+          <button onClick={onTogglePartPanel||onToggleParticipants} title="People in class" style={{width:40,height:42,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:partPanelOpen?"#d2e3fc":"#e2e5e9",color:"#202124",flexShrink:0}}>
+            <Users style={{width:19,height:19}}/>
+          </button>
+
+          {/* Lesson materials */}
+          <button onClick={onToggleMaterials} title="Lesson materials" style={{width:40,height:42,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:matPanelOpen?"#d2e3fc":"#e2e5e9",color:"#202124",flexShrink:0}}>
+            <BookOpen style={{width:19,height:19}}/>
           </button>
 
           {/* More ⋮ */}
           <div ref={moreBtnRef} style={{flexShrink:0}}>
-            <button onClick={openMore} style={{width:44,height:44,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:moreOpen?"#d2e3fc":"#e2e5e9",color:"#202124"}}>
-              <MoreVertical style={{width:20,height:20}}/>
+            <button onClick={openMore} title="More classroom tools" style={{width:40,height:42,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",background:moreOpen?"#d2e3fc":"#e2e5e9",color:"#202124"}}>
+              <MoreVertical style={{width:19,height:19}}/>
             </button>
           </div>
 
           {/* Leave */}
-          <button onClick={isPrivileged?onEndClass:onLeaveClass} style={{height:44,padding:"0 16px",borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:5,background:"#ea4335",color:"#fff",flexShrink:0,boxShadow:"0 2px 8px rgba(234,67,53,.35)"}}>
+          <button onClick={isPrivileged?onEndClass:onLeaveClass} title={isPrivileged?"End class":"Leave class"} style={{width:42,height:42,padding:0,borderRadius:12,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:5,background:"#ea4335",color:"#fff",flexShrink:0,boxShadow:"0 2px 8px rgba(234,67,53,.35)"}}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
               <polyline points="16 17 21 12 16 7"/>
