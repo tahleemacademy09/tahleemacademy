@@ -72,6 +72,7 @@ interface ClassControlsProps {
   /** Optional: re-purpose the side-panel button (e.g. the virtual interview uses it for "Questions"). */
   chatButtonTitle?:      string;
   chatButtonIcon?:       React.ReactNode;
+  moreInHeader?:         boolean;
 }
 
 const REACTION_EMOJIS = ["👏", "👍", "❤️", "🤲", "🙏", "😂", "💡", "🎉"];
@@ -361,7 +362,7 @@ const SettingsModal = ({ onClose, room, initialTab }: { onClose: () => void; roo
 const ClassControls = ({
   sessionId, onToggleChat, onToggleParticipants, onEndClass, onLeaveClass,
   chatUnread, onLaunchPoll, onLaunchQuiz, isHostOverride, extraMenuItems, camLocked, camLockedReason, collapsed,
-  handRaiseEnabled = true, chatButtonTitle, chatButtonIcon,
+  handRaiseEnabled = true, chatButtonTitle, chatButtonIcon, moreInHeader = false,
 }: ClassControlsProps) => {
   const room = useRoomContext();
   const { user, hasRole } = useAuth();
@@ -1106,7 +1107,9 @@ const ClassControls = ({
         <MenuBackdrop open={moreMenuOpen} onClose={() => setMoreMenuOpen(false)} />
         <DropdownMenu open={moreMenuOpen} onOpenChange={setMoreMenuOpen}>
           <DropdownMenuTrigger asChild>
-            <button title="More" style={sqBtn({width:"auto",flex:"1 1 0",maxWidth:64,minWidth:40})}>
+            <button title="More" aria-label="More class options" style={sqBtn(moreInHeader
+              ? {position:"fixed",top:"calc(env(safe-area-inset-top, 0px) + 14px)",right:12,zIndex:70,width:44,height:44,flex:"none",borderRadius:14,background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)"}
+              : {width:"auto",flex:"1 1 0",maxWidth:64,minWidth:40})}>
               <MoreHorizontal className="h-5 w-5" />
             </button>
           </DropdownMenuTrigger>
