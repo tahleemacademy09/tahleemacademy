@@ -1904,6 +1904,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
               <CameraUnmirrorEngine/>
               {/* Participant count */}
               <ParticipantCountBadge participantCountRef={participantCountRef} onOpen={()=>{setPartOpen(v=>!v);setPartPanelOpen(v=>!v);}}/>
+              <div id="class-header-more-slot" style={{display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,minWidth:40,minHeight:40}}/>
               {/* Student "Record" control — moved here (beside the participant
                   badge) from a separate floating pill below the header, and
                   out of the ⋮ More menu before that. Only shown once
