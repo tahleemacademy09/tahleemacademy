@@ -19,8 +19,16 @@ interface MvAyah {
 
 // Simple in-memory cache so flipping between pages is instant.
 const MV_CACHE = new Map<number, Promise<MvAyah[]>>();
+const MV_STORAGE_PREFIX = "tahleem_mushaf_page_v1_";
 
 async function mvFetchPage(page: number): Promise<MvAyah[]> {
+  try {
+    const saved = localStorage.getItem(`${MV_STORAGE_PREFIX}${page}`);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length) return parsed as MvAyah[];
+    }
+  } catch { /* ignore unavailable or corrupt local cache */ }
   try {
     const r = await fetch(
       `https://api.qurancdn.com/api/qdc/verses/by_page/${page}?words=true&per_page=50&fields=text_uthmani`,
@@ -29,7 +37,7 @@ async function mvFetchPage(page: number): Promise<MvAyah[]> {
       const j = await r.json();
       const verses: any[] = j?.verses ?? [];
       if (verses.length) {
-        return verses.map((v) => {
+        const result = verses.map((v) => {
           const apiWords: any[] = (v.words || []).filter((w: any) => w.char_type_name !== "end");
           const text: string = v.text_uthmani ?? apiWords.map((w: any) => w.text_uthmani ?? w.text).join(" ");
           const split = text.split(/\s+/).filter(Boolean);
@@ -45,13 +53,15 @@ async function mvFetchPage(page: number): Promise<MvAyah[]> {
             text, words,
           };
         });
+        try { localStorage.setItem(`${MV_STORAGE_PREFIX}${page}`, JSON.stringify(result)); } catch { /* storage full — ignore */ }
+        return result;
       }
     }
   } catch { /* fall through to fallback */ }
   const r = await fetch(`https://api.alquran.cloud/v1/page/${page}/quran-uthmani`);
   if (!r.ok) return [];
   const j = await r.json();
-  return (j?.data?.ayahs ?? []).map((a: any) => ({
+  const fallback = (j?.data?.ayahs ?? []).map((a: any) => ({
     numberInSurah: a.numberInSurah, text: a.text, surahNum: a.surah?.number ?? 0,
     words: String(a.text).split(/\s+/).filter(Boolean).map((t: string) => ({ t, line: 0 })),
   }));
