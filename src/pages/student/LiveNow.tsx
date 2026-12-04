@@ -45,11 +45,11 @@ function LiveClassCard({
     <div style={{
       background: "#fff", borderRadius: 18,
       border: "1.5px solid #DC2626",
-      padding: "16px", display: "flex", gap: 14, alignItems: "center",
+      padding: "10px 12px", display: "flex", gap: 10, alignItems: "center",
       boxShadow: "0 0 0 3px #DC262622, 0 2px 10px rgba(0,0,0,.05)",
     }}>
       <div style={{
-        width: 52, height: 52, borderRadius: 14, flexShrink: 0,
+        width: 44, height: 44, borderRadius: 12, flexShrink: 0,
         background: `linear-gradient(135deg,${G},${GM})`,
         display: "flex", alignItems: "center", justifyContent: "center",
         overflow: "hidden",
@@ -78,7 +78,7 @@ function LiveClassCard({
             </span>
           )}
         </div>
-        <p style={{ fontSize: 14, fontWeight: 800, color: G, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <p style={{ fontSize: 13, fontWeight: 800, color: G, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {title || t("Live Class", "حصة مباشرة")}
         </p>
         {session.topic && (
@@ -92,24 +92,24 @@ function LiveClassCard({
           </div>
         )}
         {participants.length > 0 && (
-          <div style={{ marginTop: 9, paddingTop: 8, borderTop: "1px solid #f1f5f9" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, color: "#64748b", marginBottom: 8 }}>
+          <div style={{ marginTop: 5, paddingTop: 5, borderTop: "1px solid #f1f5f9" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, fontWeight: 800, color: "#64748b", marginBottom: 4 }}>
               <Users style={{ width: 11, height: 11 }} />
               {participants.filter((p:any) => p.currently_inside).length} online now
             </div>
-            <div style={{ display: "flex", gap: 12, overflowX: "auto", padding: "2px 1px 7px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
+            <div style={{ display: "flex", gap: 8, overflowX: "auto", padding: "1px 1px 2px", scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
               {participants.filter((p:any) => p.currently_inside).map((p:any) => {
                 const name = p.profiles?.full_name || p.profiles?.full_name_ar || "Student";
                 const initials = name.trim().split(/\s+/).slice(0,2).map((part:string) => part[0]).join("").toUpperCase();
                 return (
-                  <div key={p.id} title={name} style={{ width: 54, flex: "0 0 54px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-                    <div style={{ width: 42, height: 42, borderRadius: "50%", background: "linear-gradient(145deg,#d1fae5,#a7f3d0)", color: "#065f46", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, position: "relative", border: "2px solid #fff", boxShadow: "0 0 0 1px #d1d5db", overflow: "visible" }}>
+                  <div key={p.id} title={name} style={{ width: 38, flex: "0 0 38px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+                    <div style={{ width: 30, height: 30, borderRadius: "50%", background: "linear-gradient(145deg,#d1fae5,#a7f3d0)", color: "#065f46", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 900, position: "relative", border: "2px solid #fff", boxShadow: "0 0 0 1px #d1d5db", overflow: "visible" }}>
                       {p.profiles?.avatar_url
                         ? <img src={p.profiles.avatar_url} alt={name} loading="lazy" referrerPolicy="no-referrer" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
                         : <span>{initials || "S"}</span>}
                       <span style={{ position: "absolute", right: -1, bottom: 0, width: 11, height: 11, borderRadius: "50%", background: "#16a34a", border: "2px solid #fff" }} />
                     </div>
-                    <span style={{ width: "100%", fontSize: 9, color: "#475569", fontWeight: 700, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name.split(" ")[0]}</span>
+                    <span style={{ width: "100%", fontSize: 8, color: "#475569", fontWeight: 700, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name.split(" ")[0]}</span>
                   </div>
                 );
               })}
@@ -121,7 +121,7 @@ function LiveClassCard({
       </div>
 
       <button onClick={onJoin} style={{
-        display: "flex", alignItems: "center", gap: 6, padding: "11px 16px",
+        display: "flex", alignItems: "center", gap: 6, padding: "9px 12px",
         borderRadius: 13, border: "none", background: "#DC2626", color: "#fff",
         fontSize: 12, fontWeight: 900, cursor: "pointer", flexShrink: 0,
       }}>
