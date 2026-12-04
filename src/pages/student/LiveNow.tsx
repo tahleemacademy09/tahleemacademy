@@ -103,8 +103,10 @@ function LiveClassCard({
                 const initials = name.trim().split(/\s+/).slice(0,2).map((part:string) => part[0]).join("").toUpperCase();
                 return (
                   <div key={p.id} title={name} style={{ width: 54, flex: "0 0 54px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-                    <div style={{ width: 42, height: 42, borderRadius: "50%", background: "linear-gradient(145deg,#d1fae5,#a7f3d0)", color: "#065f46", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, position: "relative", border: "2px solid #fff", boxShadow: "0 0 0 1px #d1d5db" }}>
-                      {initials || "S"}
+                    <div style={{ width: 42, height: 42, borderRadius: "50%", background: "linear-gradient(145deg,#d1fae5,#a7f3d0)", color: "#065f46", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, position: "relative", border: "2px solid #fff", boxShadow: "0 0 0 1px #d1d5db", overflow: "visible" }}>
+                      {p.profiles?.avatar_url
+                        ? <img src={p.profiles.avatar_url} alt={name} loading="lazy" referrerPolicy="no-referrer" style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
+                        : <span>{initials || "S"}</span>}
                       <span style={{ position: "absolute", right: -1, bottom: 0, width: 11, height: 11, borderRadius: "50%", background: "#16a34a", border: "2px solid #fff" }} />
                     </div>
                     <span style={{ width: "100%", fontSize: 9, color: "#475569", fontWeight: 700, textAlign: "center", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name.split(" ")[0]}</span>
@@ -246,7 +248,7 @@ export default function LiveNow() {
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const { data, error } = await supabase.from("class_participants")
-        .select("id,session_id,student_id,joined_at,left_at,profiles:student_id(full_name)")
+        .select("id,session_id,student_id,joined_at,left_at,profiles:student_id(full_name,avatar_url)")
         .in("session_id", participantSessionIds).order("joined_at");
       if (error) throw error;
       return data || [];
