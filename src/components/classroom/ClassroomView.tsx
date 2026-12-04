@@ -110,7 +110,6 @@ import {
   LayoutSwitcher,
   MicKeepAlive,
   MicKeepAliveFromContext,
-  GroupReciteAutoMic,
   WBTool,
   WBStroke,
   WBShape,
@@ -156,6 +155,7 @@ import {
   RoomToContextBridge,
   syncManualAttendanceFromSession,
   queuePublish,
+  queueMediaOp,
   ClassroomAdminContext,
   JoinRequestBanner,
   CameraUnmirrorEngine,
@@ -683,6 +683,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
   const[raisedHands,setRaisedHands]=useState<RaisedHand[]>([]);
   const[layout,setLayout]=useState<LayoutMode>("grid");
   const[groupReciteDialog,setGroupReciteDialog]=useState(false);
+  const[groupReciteJoined,setGroupReciteJoined]=useState(false);
   const emojiIdRef=useRef(0);
   const wbBuffer=useRef<any[]|null>(null);
   // FIX BUG 10: roomRef stores the LiveKit Room object via RoomDataListener — replaces __lkRoom__ global
@@ -1302,10 +1303,25 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
     try{room?.localParticipant?.publishData(new TextEncoder().encode(JSON.stringify({type:"group_recite",active:n})),{reliable:true});}catch{}
     if(sessionId&&user)await supabase.from("class_chat_messages").insert({session_id:sessionId,sender_id:user.id,message:n?"🎙️ Group Recitation Mode — all mics ON":"🔇 Recitation ended",type:"system"});
   };
-  const handleGroupReciteFromTeacher=(active:boolean)=>{
+  const handleGroupReciteFromTeacher=async(active:boolean)=>{
     setGroupRecite(active);
-    if(active&&!isPrivileged){setGroupReciteDialog(true);}
-    else if(!active&&!isPrivileged){setGroupReciteDialog(false);}
+    if(isPrivileged)return;
+    if(active){
+      setGroupReciteDialog(true);
+      return;
+    }
+    setGroupReciteDialog(false);
+    if(groupReciteJoined){
+      try{
+        const room=roomRef.current;
+        if(room?.localParticipant?.isMicrophoneEnabled){
+          await queueMediaOp(room,()=>room.localParticipant.setMicrophoneEnabled(false));
+        }
+      }catch{
+        toast({title:"Could not mute your microphone",description:"Please check your microphone control.",variant:"destructive"});
+      }
+      setGroupReciteJoined(false);
+    }
   };
 
   // ══ Feature 1: Screen Share ══
@@ -1782,7 +1798,6 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
           {isPrivileged&&isHifdhReviewRoom(subject)&&<HifdhReviewPanel subject={subject}/>}
           {isPrivileged&&!isHifdhReviewRoom(subject)&&<HifdhMemorizationPanel subject={subject}/>}
           {!isPrivileged&&!isHifdhReviewRoom(subject)&&<HifdhFollowAlong subject={subject}/>}
-          <GroupReciteAutoMic active={groupRecite} isPrivileged={isPrivileged}/>
           {/* onDisconnected wired to autoReconnect — handles Android tab suspension */}
           <ReconnectMonitor
             onReconnecting={()=>setReconnecting(true)}
@@ -2119,8 +2134,19 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
           {wbOpen&&<WhiteboardBridge onClose={()=>setWbOpen(false)} isTeacher={isPrivileged} initialStrokes={wbBuffer.current} subjectId={subject.id} canStudentWrite={canStudentWrite}/>}
           {groupReciteDialog&&!isPrivileged&&(
             <GroupRecitePermDialog
-              onAccept={()=>{setGroupReciteDialog(false);}}
-              onDecline={()=>{setGroupReciteDialog(false);setGroupRecite(false);}}
+              onAccept={async()=>{
+                const room=roomRef.current;
+                if(!room?.localParticipant)return;
+                try{
+                  await queueMediaOp(room,()=>room.localParticipant.setMicrophoneEnabled(true));
+                  setGroupReciteJoined(true);
+                  setGroupReciteDialog(false);
+                  toast({title:"🎙️ You joined Group Recitation"});
+                }catch{
+                  toast({title:"Microphone permission needed",description:"Allow microphone access, then tap Join Recitation again.",variant:"destructive"});
+                }
+              }}
+              onDecline={()=>setGroupReciteDialog(false)}
             />
           )}
           {/* RESET TO GUESTROOM DEFAULT — same control bar, same props shape GuestClassroom
