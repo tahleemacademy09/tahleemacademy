@@ -6964,7 +6964,7 @@ export const DuoPipLayout=({participants,localIdentity}:{participants:any[];loca
 };
 
 export const GRID_PAGE_SIZE=9;
-// Four large tiles per phone page keep faces readable and touch targets usable.
+// Six participant tiles per phone page balance visibility and readable faces.
 export const GRID_MOBILE_PAGE_SIZE=6;
 
 /* ══ PAGED GRID — equal WhatsApp-style participant tiles ══ */
