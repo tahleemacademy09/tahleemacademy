@@ -124,12 +124,23 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const [majlisFooterVisible, setMajlisFooterVisible] = useState(true);
+  const majlisFooterTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (!location.pathname.includes("/majlis")) return;
     setMajlisFooterVisible(true);
-    const timer = window.setTimeout(() => setMajlisFooterVisible(false), 3500);
-    return () => window.clearTimeout(timer);
-  }, [location.pathname, majlisFooterVisible]);
+    majlisFooterTimer.current = window.setTimeout(() => setMajlisFooterVisible(false), 3500);
+    return () => {
+      if (majlisFooterTimer.current) window.clearTimeout(majlisFooterTimer.current);
+      majlisFooterTimer.current = null;
+    };
+  }, [location.pathname]);
+
+  const revealMajlisFooter = () => {
+    setMajlisFooterVisible(true);
+    if (majlisFooterTimer.current) window.clearTimeout(majlisFooterTimer.current);
+    majlisFooterTimer.current = window.setTimeout(() => setMajlisFooterVisible(false), 3500);
+  };
 
 
   // TasjeelGuard is the single registration gate. A second useTasjeel instance
@@ -767,8 +778,8 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     ];
     return (
       <div style={{ position: "fixed", inset: 0, zIndex: 40 }}
-        onPointerDown={() => setMajlisFooterVisible(true)}
-        onKeyDown={() => setMajlisFooterVisible(true)}>
+        onPointerDown={revealMajlisFooter}
+        onKeyDown={revealMajlisFooter}>
         <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
         <nav aria-label="Quick navigation" className="majlis-auto-footer"
           style={{
