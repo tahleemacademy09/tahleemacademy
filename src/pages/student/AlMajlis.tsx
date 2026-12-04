@@ -198,15 +198,34 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     setLoading(true);
     const { data: memberships, error: memberError } = await supabase.from("chat_members" as any).select("channel_id,last_read_at").eq("user_id", user.id);
     if (memberError) {
-      toast({ title: "Couldn't load conversations", description: memberError.message, variant: "destructive" });
-      setLoading(false); return;
+      // Offline is not an empty inbox: restore the last list saved on this device.
+      let localChannels: ChatChannel[] = [];
+      try {
+        const raw = localStorage.getItem("majlis:channels:" + user.id);
+        if (raw) localChannels = JSON.parse(raw) as ChatChannel[];
+      } catch {}
+      if (!localChannels.length) {
+        try { localChannels = (await loadMajlisChannels(user.id)) || []; } catch {}
+      }
+      if (localChannels.length) {
+        setChannels(localChannels);
+        channelIdsRef.current = new Set(localChannels.map(ch => ch.id));
+        if (!activeIdRef.current) setActiveId(localChannels[0].id);
+      }
+      if (navigator.onLine) toast({ title: "Couldn't refresh conversations", description: memberError.message, variant: "destructive" });
+      setLoading(false);
+      return;
     }
     const readMap: Record<string, string | null> = {};
     (memberships || []).forEach((m: any) => { if (m.channel_id) readMap[m.channel_id] = m.last_read_at; });
     const ids = Object.keys(readMap);
     if (!ids.length) { setChannels([]); setLoading(false); return; }
     const { data, error } = await supabase.from("chat_channels" as any).select("*").in("id", ids).order("last_message_at", { ascending: false, nullsFirst: false });
-    if (error) toast({ title: "Couldn't load conversations", description: error.message, variant: "destructive" });
+    if (error) {
+      if (navigator.onLine) toast({ title: "Couldn't refresh conversations", description: error.message, variant: "destructive" });
+      setLoading(false);
+      return;
+    }
     const rows = (data || []) as unknown as ChatChannel[];
     channelIdsRef.current = new Set(rows.map(r => r.id));
     const direct = rows.filter(isDm);
