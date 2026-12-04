@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { readOfflineData, writeOfflineData } from "@/lib/offlineDataCache";
 import { CheckCircle2, XCircle, Clock, CalendarDays, TrendingUp } from "lucide-react";
 
 const G      = "#0f2d1f";
@@ -41,36 +42,52 @@ const StudentAttendance = () => {
     queryKey: ["student-attendance", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const { data: enrolled } = await supabase
-        .from("student_subject_enrollments")
-        .select("subject_id")
-        .eq("student_id", user!.id)
-        .eq("status", "active");
-      const subjectIds = [...new Set((enrolled || []).map((e: any) => e.subject_id))];
-      if (subjectIds.length === 0) return [];
+      const cacheKey = "student-attendance";
+      try {
+        const { data: enrolled, error: enrollmentError } = await supabase
+          .from("student_subject_enrollments")
+          .select("subject_id")
+          .eq("student_id", user!.id)
+          .eq("status", "active");
+        if (enrollmentError) throw enrollmentError;
+        const subjectIds = [...new Set((enrolled || []).map((e: any) => e.subject_id))];
+        if (subjectIds.length === 0) {
+          await writeOfflineData(user!.id, cacheKey, []);
+          return [];
+        }
 
-      const { data: sessions } = await supabase
-        .from("live_sessions")
-        .select("id, subject_id, scheduled_at, subjects(title, title_ar)")
-        .in("subject_id", subjectIds)
-        .not("status", "in", "(scheduled,cancelled)")
-        .order("scheduled_at", { ascending: false })
-        .limit(200);
+        const { data: sessions, error: sessionsError } = await supabase
+          .from("live_sessions")
+          .select("id, subject_id, scheduled_at, subjects(title, title_ar)")
+          .in("subject_id", subjectIds)
+          .not("status", "in", "(scheduled,cancelled)")
+          .order("scheduled_at", { ascending: false })
+          .limit(200);
+        if (sessionsError) throw sessionsError;
 
-      const { data: logs } = await supabase
-        .from("attendance_logs")
-        .select("session_id")
-        .eq("user_id", user!.id);
-      const attended = new Set((logs || []).map((l: any) => l.session_id));
+        const { data: logs, error: logsError } = await supabase
+          .from("attendance_logs")
+          .select("session_id")
+          .eq("user_id", user!.id);
+        if (logsError) throw logsError;
+        const attended = new Set((logs || []).map((l: any) => l.session_id));
 
-      return (sessions || []).map((s: any) => ({
-        id: s.id,
-        date: s.scheduled_at,
-        status: attended.has(s.id) ? "present" : "absent",
-        notes: null,
-        subject_id: s.subject_id,
-        subjects: s.subjects,
-      })) as any[];
+        const result = (sessions || []).map((s: any) => ({
+          id: s.id,
+          date: s.scheduled_at,
+          status: attended.has(s.id) ? "present" : "absent",
+          notes: null,
+          subject_id: s.subject_id,
+          subjects: s.subjects,
+        })) as any[];
+        await writeOfflineData(user!.id, cacheKey, result).catch(() => {});
+        return result;
+      } catch (error) {
+        const cached = await readOfflineData<any[]>(user!.id, cacheKey).catch(() => null);
+        if (cached) return cached;
+        throw error;
+      }
+
     },
   });
 
