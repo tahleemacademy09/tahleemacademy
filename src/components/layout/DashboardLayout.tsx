@@ -1116,7 +1116,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
           ] : [
             { to: "/admin", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/admin" },
             { to: "/admin/students", label: "Students", icon: Users, match: (p: string) => p.startsWith("/admin/students") },
-            { to: "/admin/classes", label: "Classes", icon: Video, match: (p: string) => p.startsWith("/admin/classes") },
+            { to: "/admin/live-classes", label: "Live", icon: Video, match: (p: string) => p.startsWith("/admin/live-classes") || p.startsWith("/admin/live-class-management") },
             { to: "/admin/majlis-moderation", label: "Majlis", icon: MessageCircle, match: (p: string) => p.startsWith("/admin/majlis-moderation") },
             { to: "/admin/notifications", label: "Alerts", icon: Bell, match: (p: string) => p.startsWith("/admin/notifications") },
             { to: "/admin/settings", label: "Settings", icon: Settings, match: (p: string) => p.startsWith("/admin/settings") },
