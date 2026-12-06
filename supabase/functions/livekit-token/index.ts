@@ -121,30 +121,39 @@ Deno.serve(async (req) => {
       // by the client-side "instant class" path) so every code path that
       // creates/starts a session sorts consistently by the same column.
       if (action === 'start_session' && isPrivileged) {
-        const { data: existingLive } = await serviceClient
+        // ONE live session per subject: look up with limit(1) (NOT maybeSingle — it errors
+        // when 2+ rows exist, which made existingLive null and created yet another duplicate).
+        const { data: liveRows } = await serviceClient
           .from('live_sessions').select('id')
-          .eq('subject_id', subject_id).eq('status', 'live').maybeSingle();
+          .eq('subject_id', subject_id).in('status', ['live', 'active'])
+          .order('actual_start_time', { ascending: false, nullsFirst: false }).limit(1);
+        const existingLive = liveRows?.[0] ?? null;
 
         if (!existingLive) {
           const nowIso = new Date().toISOString();
-          const { data: existingScheduled } = await serviceClient
+          const { data: scheduledRows } = await serviceClient
             .from('live_sessions').select('id')
             .eq('subject_id', subject_id).eq('status', 'scheduled')
             .order('scheduled_at', { ascending: true })
-            .limit(1).maybeSingle();
+            .limit(1);
 
+          const existingScheduled = scheduledRows?.[0] ?? null;
           if (existingScheduled) {
             await serviceClient.from('live_sessions')
               .update({ status: 'live', started_at: nowIso, actual_start_time: nowIso })
               .eq('id', existingScheduled.id);
           } else {
-            await serviceClient.from('live_sessions').insert({
+            // The unique index live_sessions_one_live_per_subject makes a concurrent
+            // second insert fail with 23505 — that just means someone else already
+            // started this class, so reuse theirs instead of creating a copy.
+            const { error: insErr } = await serviceClient.from('live_sessions').insert({
               subject_id,
               host_id:           user.id,
               status:            'live',
               started_at:        nowIso,
               actual_start_time: nowIso,
             });
+            if (insErr && insErr.code !== '23505') console.warn('[start_session] insert failed:', insErr);
           }
         }
       }
