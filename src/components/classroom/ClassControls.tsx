@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import {
   Mic, MicOff, Video, VideoOff, Monitor, MonitorOff, Hand,
-  MessageCircle, MoreHorizontal, Phone, Smile, LogOut,
+  MessageCircle, MoreHorizontal, MoreVertical, Phone, Smile, LogOut,
   BarChart3, Zap, Settings, X, Check, Volume2,
   Captions, CaptionsOff, Blend, BarChart2, MessageSquareText,
 } from "lucide-react";
