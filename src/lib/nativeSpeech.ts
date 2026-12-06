@@ -75,16 +75,18 @@ class NativeSpeech implements SpeechInstance {
     this.onresult?.({ results: { length: 1, 0: res } });
     if (final) this.finalSent = true;
   }
-  private cleanup() {
+  private async cleanup() {
     const hs = this.handles; this.handles = [];
-    hs.forEach((h) => { try { void h.remove(); } catch { /* noop */ } });
+    await Promise.allSettled(hs.map(async (h) => { await h.remove(); }));
   }
   private end() {
     if (!this.alive) return;
     this.alive = false;
     if (!this.finalSent) this.emit(true);   // what was heard when the session closed counts as final
-    this.cleanup();
-    this.onend?.();
+    // Do not let the next Android recogniser session attach listeners while the old session's
+    // listeners are still being removed. The microphone capture/recorder belongs to the page
+    // and remains active while this short-lived platform recogniser session is recycled.
+    void this.cleanup().finally(() => this.onend?.());
   }
 
   start() {
@@ -116,7 +118,7 @@ class NativeSpeech implements SpeechInstance {
           // the session is over either way: 'listeningState: stopped' normally follows, but do not rely on it
           setTimeout(() => this.end(), 150);
         }));
-        if (!this.alive) { this.cleanup(); return; }
+        if (!this.alive) { void this.cleanup(); return; }
         // not awaited: with some plugin versions this promise only settles when the session ends, and a stop() queued behind it would never run
         Native.start({ language: this.lang, maxResults: this.maxAlternatives, partialResults: true, popup: false })
           .catch((err) => this.fail(mapError("", String((err as { message?: string })?.message ?? err))));
@@ -135,7 +137,7 @@ class NativeSpeech implements SpeechInstance {
   abort() {
     // the screens clear their handlers before aborting, so nothing is reported
     this.onresult = null; this.onerror = null; this.onend = null;
-    this.alive = false; this.cleanup();
+    this.alive = false; void this.cleanup();
     void queue(async () => { await Native.stop().catch(() => { /* noop */ }); await settle(150); });   // the next session waits for this one to be gone
   }
 }
