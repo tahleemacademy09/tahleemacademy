@@ -136,10 +136,11 @@ function LiveClassesTab({user,t}:any){
   const startClass=async(subId:string,subTitle:string)=>{
     setStarting(subId);
     try{
-      const ex=sessions.find(s=>s.subject_id===subId&&s.status==="live");
-      if(!ex){
+      // Check the DB (not the possibly-stale local list) so a class is only ever created once.
+      const {data:liveNow}=await supabase.from("live_sessions").select("id").eq("subject_id",subId).in("status",["live","active"]).limit(1);
+      if(!liveNow?.length){
         const {error}=await supabase.from("live_sessions").insert({subject_id:subId,host_id:user.id,status:"live",actual_start_time:new Date().toISOString()});
-        if(error)throw error;
+        if(error&&(error as any).code!=="23505")throw error;
         await load();
       }
       joinClass({id:subId,title:subTitle},{autoJoin:true});
@@ -345,10 +346,11 @@ function TimetableTab({user,t,language}:any){
     const title=slot.subjects?.title||"Class";
     setStarting(slot.id);
     try{
-      const ex=sessions.find(s=>s.subject_id===slot.subject_id&&s.status==="live");
-      if(!ex){
+      // Check the DB (not the possibly-stale local list) so a class is only ever created once.
+      const {data:liveNow}=await supabase.from("live_sessions").select("id").eq("subject_id",slot.subject_id).in("status",["live","active"]).limit(1);
+      if(!liveNow?.length){
         const {error}=await supabase.from("live_sessions").insert({subject_id:slot.subject_id,host_id:user.id,status:"live",actual_start_time:new Date().toISOString()});
-        if(error)throw error;
+        if(error&&(error as any).code!=="23505")throw error;
         await load();
       }
       joinClass({id:slot.subject_id,title},{autoJoin:true});
