@@ -292,13 +292,6 @@ const TeacherDashboard = () => {
     return () => { active = false; };
   }, [user, staffTermId]);
 
-  if (loading) return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 400 }}>
-      <style>{`@keyframes tdSpin{to{transform:rotate(360deg)}}`}</style>
-      <div style={{ width: 40, height: 40, borderRadius: "50%", border: `4px solid ${GOLD}`, borderTopColor: "transparent", animation: "tdSpin .8s linear infinite" }} />
-    </div>
-  );
-
   const QUICK_ACTIONS = [
     { icon: Video,         label: t("My Classes",   "فصولي"),       to: "/teacher/classes",       grad: `linear-gradient(135deg,#4299e1,#2b6cb0)`,         iconColor: "#fff", live: todaySessions.some(s => s.status === "active") },
     { icon: CheckSquare,   label: t("Grading",      "التصحيح"),      to: "/teacher/grading",       grad: `linear-gradient(135deg,#f56565,#c0392b)`,          iconColor: "#fff", live: false },
@@ -312,6 +305,7 @@ const TeacherDashboard = () => {
 
   return (
     <div style={{ minHeight: "100vh", background: "#F3F4F6", fontFamily: "system-ui, sans-serif" }}>
+      {loading && <div role="status" aria-live="polite" style={{ position: "fixed", top: 8, right: 12, zIndex: 80, display: "flex", alignItems: "center", gap: 7, padding: "6px 10px", borderRadius: 20, background: "#fff", color: G, boxShadow: "0 2px 8px rgba(0,0,0,.12)", fontSize: 11 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: GOLD }} />{t("Updating dashboard…", "جارٍ تحديث لوحة التحكم…")}</div>}
       <style>{`
         @keyframes tdSpin   { to { transform: rotate(360deg); } }
         @keyframes tdPulse  { 0%,100%{opacity:1} 50%{opacity:.5} }
