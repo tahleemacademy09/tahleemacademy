@@ -18,6 +18,7 @@
 //  • At Finish it hands the page a grade for every printed word (same order as refTokens of the assigned ayahs), so the
 //    page's result screen, saved results and staff review work exactly as before.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
 import { AlertCircle, Loader2, MicOff, Pause, Play, RotateCcw } from "lucide-react";
 import { getGlyphPage, loadGlyphFont, type GlyphLine } from "@/components/quran/mushafGlyphs";
 import { buildQcfPlanRanges, rangesOf, type QcfPlan } from "@/lib/qcfPlan";
@@ -62,7 +63,18 @@ export function warmKhata() {
     arVoice = window.speechSynthesis?.getVoices().find((v) => v.lang.toLowerCase().startsWith("ar")) ?? arVoice;
   } catch { /* noop */ }
 }
-function speakTts() {
+async function speakTts() {
+  // Android WebView does not consistently expose SpeechSynthesis voices. Use Android's
+  // native TextToSpeech engine in the installed app, with the same Arabic phrase/settings.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const { TextToSpeech } = await import("@capacitor-community/text-to-speech");
+      await TextToSpeech.speak({ text: "خطأ", lang: "ar-SA", rate: 0.95, pitch: 1, volume: 1 });
+      return;
+    } catch (e) {
+      console.warn("[hifdh] native Arabic TTS unavailable; trying web/audio fallback", e);
+    }
+  }
   try {
     const sy = window.speechSynthesis;
     if (!sy) return;
@@ -74,8 +86,9 @@ function speakTts() {
   } catch { /* noop */ }
 }
 function speakKhata() {
-  if (khata && !khataBad) { try { khata.currentTime = 0; khata.play().catch(speakTts); return; } catch { /* fall through */ } }
-  speakTts();
+  if (Capacitor.isNativePlatform()) { void speakTts(); return; }
+  if (khata && !khataBad) { try { khata.currentTime = 0; khata.play().catch(() => { void speakTts(); }); return; } catch { /* fall through */ } }
+  void speakTts();
 }
 
 /* ── public types ────────────────────────────────────────────────────────────────────────────────────────── */
@@ -392,19 +405,19 @@ export default function DailyReadReveal({
       // The engine ends its session on silence — start the next one right away (no gap in which words could be lost).
       const now = Date.now();
       restarts.current = [...restarts.current.filter((x) => now - x < 4000), now];
-      if (restarts.current.length > 5) {
-        hardStop();
-        if (audioOnRef.current && !conflictHandled.current) {   // most likely the recorder is in the way
-          conflictHandled.current = true; onMicConflict();
-          retryListening(400);
-        } else {
-          failStreak.current++;
-          if (failStreak.current > 12) { setError("توقّف التعرّف على الصوت. اضغط استئناف للمحاولة من جديد."); failStreak.current = 0; onPause(); }
-          else retryListening(1000);
-        }
-        return;
+      // Android's SpeechRecognizer ends short recognition sessions on its own (often after silence).
+      // That is a recogniser lifecycle event, NOT proof that the page recorder lost the microphone.
+      // Never stop the student's continuous MediaRecorder stream or call onMicConflict merely
+      // because several recognition sessions ended close together.
+      const rapidlyCycling = restarts.current.length > 5;
+      const restartDelay = rapidlyCycling
+        ? Math.min(700, 120 + (restarts.current.length - 5) * 100)
+        : 40;
+      if (rapidlyCycling && !softNote.current) {
+        softNote.current = true;
+        setVerseNote("يستمر التسجيل — يُعاد تشغيل التعرّف الصوتي تلقائيًا.");
       }
-      setTimeout(() => { if (listeningRef.current && recRef.current === rec) spawn(SR); }, 40);
+      setTimeout(() => { if (listeningRef.current && recRef.current === rec) spawn(SR); }, restartDelay);
     };
     recRef.current = rec;
     try {
