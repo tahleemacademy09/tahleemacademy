@@ -173,42 +173,73 @@ const LiveClassManagement = () => {
   useEffect(()=>{ fetchData(); },[fetchData]);
   useEffect(()=>{ const iv=setInterval(fetchData,15000); return ()=>clearInterval(iv); },[fetchData]);
 
+  // PERF FIX: this used to run 2 queries PER session (including every finished class — 300+) every
+  // 10s, ~11 requests/second per table for as long as an admin had this page open, which starved the
+  // database right when students were joining (slow/lagging "start class"). Now: ONE batched query pair
+  // per chunk of sessions, only LIVE sessions are polled, and finished sessions are loaded once.
   const fetchParticipants = useCallback(async (classSessions: any[]) => {
-    if (!classSessions.length) { setParticipants({}); return; }
+    if (!classSessions.length) return;
+    const statusById: Record<string,string> = {};
+    classSessions.forEach(s => { statusById[s.id] = s.status; });
     const map: Record<string,any[]> = {};
-    await Promise.all(classSessions.map(async s => {
+    classSessions.forEach(s => { map[s.id] = []; });
+    const ids = classSessions.map(s => s.id);
+    for (let i = 0; i < ids.length; i += 10) {
+      const chunk = ids.slice(i, i + 10);
       const [{ data }, { data: att }] = await Promise.all([
         // Keep the complete join history. left_at determines whether someone
         // is currently inside; it must not decide whether they appear at all.
         supabase.from("class_participants")
           .select("*,profiles:student_id(full_name,level)")
-          .eq("session_id", s.id).order("joined_at"),
+          .in("session_id", chunk).order("joined_at").limit(5000),
         supabase.from("attendance_logs")
-          .select("id,user_id,joined_at,left_at,profiles:user_id(full_name,level)")
-          .eq("session_id", s.id).order("joined_at"),
+          .select("id,session_id,user_id,joined_at,left_at,profiles:user_id(full_name,level)")
+          .in("session_id", chunk).order("joined_at").limit(5000),
       ]);
-      const rows: any[] = [...(data || [])];
-      const seen = new Set(rows.map(r => r.student_id));
+      const seenBySession: Record<string,Set<string>> = {};
+      (data || []).forEach((r: any) => {
+        (map[r.session_id] ||= []).push(r);
+        (seenBySession[r.session_id] ||= new Set()).add(r.student_id);
+      });
       (att || []).forEach((a: any) => {
+        const seen = (seenBySession[a.session_id] ||= new Set());
         if (seen.has(a.user_id)) return;
         seen.add(a.user_id);
-        rows.push({ id: `att-${a.id}`, student_id: a.user_id, joined_at: a.joined_at, left_at: a.left_at, profiles: a.profiles, is_muted: false, hand_raised: false });
+        (map[a.session_id] ||= []).push({ id: `att-${a.id}`, student_id: a.user_id, joined_at: a.joined_at, left_at: a.left_at, profiles: a.profiles, is_muted: false, hand_raised: false });
       });
-      map[s.id] = rows.map((p:any) => ({
+    }
+    const out: Record<string,any[]> = {};
+    Object.keys(map).forEach(sid => {
+      out[sid] = map[sid].map((p:any) => ({
         ...p,
-        currently_inside: ["live","active"].includes(s.status) && !p.left_at,
+        currently_inside: ["live","active"].includes(statusById[sid]) && !p.left_at,
       }));
-    }));
-    setParticipants(map);
+    });
+    setParticipants(prev => ({ ...prev, ...out }));
   }, []);
 
+  // Keys are stable strings, so the effects below only re-run when the SET of sessions changes —
+  // not every time fetchData (every 15s) hands back a new `sessions` array.
+  const liveKey = sessions.filter(s => ["live","active"].includes(s.status)).map(s => s.id).sort().join(",");
+  const endedKey = sessions.filter(s => !["scheduled","cancelled","live","active"].includes(s.status))
+    .slice(0, 30).map(s => s.id).sort().join(",");
+  const sessionsRef = useRef<any[]>(sessions);
+  sessionsRef.current = sessions;
+
+  // Finished sessions: load their join history once (most recent 30 only).
   useEffect(() => {
-    // Include ended sessions too so their join history remains visible.
-    fetchParticipants(sessions.filter(s => !["scheduled","cancelled"].includes(s.status)));
-    // Refresh active counts and attendance history together.
-    const iv = setInterval(() => fetchParticipants(sessions.filter(s => !["scheduled","cancelled"].includes(s.status))), 10_000);
+    const ids = new Set(endedKey ? endedKey.split(",") : []);
+    fetchParticipants(sessionsRef.current.filter(s => ids.has(s.id)));
+  }, [endedKey, fetchParticipants]);
+
+  // Live sessions: refresh every 10s, and not at all while the tab is hidden.
+  useEffect(() => {
+    const ids = new Set(liveKey ? liveKey.split(",") : []);
+    const run = () => { if (typeof document !== "undefined" && document.hidden) return; fetchParticipants(sessionsRef.current.filter(s => ids.has(s.id))); };
+    run();
+    const iv = setInterval(run, 10_000);
     return () => clearInterval(iv);
-  }, [sessions, fetchParticipants]);
+  }, [liveKey, fetchParticipants]);
 
   useEffect(()=>{
     (async()=>{
