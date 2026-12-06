@@ -84,7 +84,7 @@ function bumpRecentReloadCount(): void {
 }
 
 export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode; fallback?: React.ReactNode },
+  { children: React.ReactNode; fallback?: React.ReactNode; fallbackRender?: (error: Error) => React.ReactNode },
   State
 > {
   state: State = { hasError: false, error: null, didAutoReload: false };
@@ -98,7 +98,7 @@ export class ErrorBoundary extends React.Component<
 
     // If caller supplied a fallback (e.g. null for the classroom overlay),
     // don't auto-reload — just render the fallback silently.
-    if (this.props.fallback !== undefined) return;
+    if (this.props.fallback !== undefined || this.props.fallbackRender) return;
 
     // ── Debug bypass ─────────────────────────────────────────────────────
     // Add ?ta_debug=1 to the URL (or run `localStorage.setItem('ta_debug','1')`
@@ -151,6 +151,7 @@ export class ErrorBoundary extends React.Component<
     if (!hasError) return this.props.children;
 
     // If a fallback was supplied, render it silently (no crash screen, no reload)
+    if (this.props.fallbackRender && error) return this.props.fallbackRender(error);
     if (this.props.fallback !== undefined) return this.props.fallback;
 
     const debugMode = isDebugMode();
