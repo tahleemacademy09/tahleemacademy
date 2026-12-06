@@ -1926,9 +1926,11 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
               {/* Layout switcher — desktop only */}
               {!isMobile&&<LayoutSwitcher layout={layout} onChange={setLayout}/>}
               {/* RecController — admin only, icon-only on mobile */}
-              {isPrivileged&&<RecController sessionId={sessionId} subjectId={subject.id} userEmail={user?.email||""} getRoom={()=>roomRef.current} onSavingChange={setSavingRec} stopRecRef={recStopRef} isRecordingRef={isRecordingRef}/>}
+              {isPrivileged&&<div data-header-recording-controls="1" style={{display:"flex",alignItems:"center",gap:6,flex:"0 0 auto",order:1,minWidth:0}}>
+                <RecController sessionId={sessionId} subjectId={subject.id} userEmail={user?.email||""} getRoom={()=>roomRef.current} onSavingChange={setSavingRec} stopRecRef={recStopRef} isRecordingRef={isRecordingRef}/>
+              </div>}
               {/* The More menu is last, after all recording controls. */}
-              <div id="class-header-more-slot" style={{display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,minWidth:40,minHeight:40}}/>
+              <div id="class-header-more-slot" style={{display:"flex",alignItems:"center",justifyContent:"center",flex:"0 0 40px",order:2,width:40,minWidth:40,minHeight:40,marginLeft:2}}/>
             </div>
           </div>
           {/* Content — material panels render here so footer always stays visible */}
