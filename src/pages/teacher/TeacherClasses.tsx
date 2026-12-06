@@ -461,14 +461,9 @@ const TeacherClasses = () => {
   };
 
   // ── Render ──────────────────────────────────────────────────────────────────
-  if (loading) return (
-    <div className="flex items-center justify-center min-h-[400px]">
-      <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-    </div>
-  );
-
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white pb-24">
+      {loading && <div role="status" aria-live="polite" className="px-4 pt-2 text-center text-xs text-muted-foreground">{t("Loading your classes…", "جارٍ تحميل فصولك…")}</div>}
       {/* ── Sticky Header ── */}
       <div className="sticky top-0 z-40 border-b border-white/10 shadow-lg backdrop-blur-md" style={{ background: "linear-gradient(135deg, #064E3B 0%, #083320 100%)" }}>
         <div className="mx-auto max-w-5xl px-3 py-3 sm:px-6 sm:py-5">
