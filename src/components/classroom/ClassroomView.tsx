@@ -1849,7 +1849,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
           {/* ══ GOOGLE MEET STYLE TOP BAR ══ */}
           <div data-class-header="1" style={{
             position:"fixed",top:0,left:0,right:0,zIndex:60,
-            height:56,boxSizing:"content-box",
+            height:"calc(56px + env(safe-area-inset-top, 0px))",boxSizing:"border-box",
             transform:uiHidden?"translateY(-100%)":"translateY(0)",
             opacity:uiHidden?0:1,
             pointerEvents:uiHidden?"none":"auto",
