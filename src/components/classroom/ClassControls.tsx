@@ -1115,7 +1115,7 @@ const ClassControls = ({
           {moreInHeader && headerMoreSlot ? createPortal(
             <DropdownMenuTrigger asChild>
               <button title="More" aria-label="More class options" style={{width:40,height:40,minWidth:40,display:"flex",alignItems:"center",justifyContent:"center",borderRadius:13,background:"rgba(255,255,255,.1)",border:"1px solid rgba(255,255,255,.18)",color:"#fff",cursor:"pointer",boxShadow:"0 2px 12px rgba(0,0,0,.35)"}}>
-                <MoreHorizontal className="h-5 w-5" />
+                <MoreVertical className="h-5 w-5" />
               </button>
             </DropdownMenuTrigger>, headerMoreSlot
           ) :           <DropdownMenuTrigger asChild>
