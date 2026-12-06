@@ -1,6 +1,16 @@
 name: Build Android debug APK
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/android-debug.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "src/components/hifdh/DailyReadReveal.tsx"
+      - "src/lib/nativeSpeech.ts"
+      - "capacitor.config.ts"
+      - "android/**"
 jobs:
   build:
     runs-on: ubuntu-latest
