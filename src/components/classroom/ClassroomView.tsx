@@ -1861,7 +1861,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
             gap:8,
           }}>
             {/* LEFT — LIVE badge + subject title only (keeps mobile header uncluttered) */}
-            <div style={{display:"flex",alignItems:"center",gap:6,flex:1,minWidth:0,overflow:"hidden",maxWidth:"calc(50% - 46px)"}}>
+            <div style={{display:"flex",alignItems:"center",gap:6,flex:"1 1 0",minWidth:0,overflow:"hidden",maxWidth:"none"}}>
               <div className="gm-badge" style={{background:"rgba(234,67,53,.12)",border:"1px solid rgba(234,67,53,.25)",color:"#fff",flexShrink:1,minWidth:0,maxWidth:"100%"}}>
                 <span style={{width:7,height:7,borderRadius:"50%",background:"#ea4335",display:"inline-block",flexShrink:0,animation:"pip-pulse 1.8s ease-in-out infinite"}}/>
                 <span style={{minWidth:0,fontSize:13,fontWeight:500,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontFamily:"'Google Sans',sans-serif"}}>{subject.title}</span>
@@ -1887,7 +1887,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
             </div>
 
             {/* CENTRE — session timer, dead-centre of the bar */}
-            <div style={{position:"absolute",left:"50%",top:"env(safe-area-inset-top, 0px)",height:56,transform:"translateX(-50%)",display:"flex",alignItems:"center",pointerEvents:"none"}}>
+            <div style={{position:"relative",left:"auto",top:"auto",height:56,transform:"none",display:"flex",alignItems:"center",pointerEvents:"none",flexShrink:0}}>
               <div style={{display:"flex",alignItems:"center",gap:5,background:"rgba(0,0,0,.35)",border:"1px solid rgba(255,255,255,.12)",borderRadius:20,padding:"4px 10px",flexShrink:0}}>
                 <Circle style={{width:6,height:6,fill:"#ea4335",color:"#ea4335",animation:"rec-pulse 1.4s ease-in-out infinite",flexShrink:0}}/>
                 <span style={{fontSize:13,fontWeight:500,fontVariantNumeric:"tabular-nums",fontFamily:"'Google Sans',sans-serif",color:"rgba(255,255,255,.9)"}}><ClassClock durationRef={durationRef}/></span>
@@ -1895,7 +1895,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
             </div>
 
             {/* RIGHT — timer · network(degraded only) · participants · [layout] · [rec admin] */}
-            <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0,marginRight:48}}>
+            <div style={{display:"flex",alignItems:"center",gap:4,flexShrink:0,minWidth:0,marginRight:0}}>
               {/* Network indicator moved to per-participant name pills (ParticipantSignalIcon)
                   so you can see everyone's connection at a glance instead of just your own
                   in the header — removed from here per request. Adaptive video/bitrate
@@ -1904,7 +1904,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
               <CameraUnmirrorEngine/>
               {/* Participant count */}
               <ParticipantCountBadge participantCountRef={participantCountRef} onOpen={()=>{setPartOpen(v=>!v);setPartPanelOpen(v=>!v);}}/>
-              <div id="class-header-more-slot" style={{display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,minWidth:40,minHeight:40}}/>
+              
               {/* Student "Record" control — moved here (beside the participant
                   badge) from a separate floating pill below the header, and
                   out of the ⋮ More menu before that. Only shown once
@@ -1927,6 +1927,8 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
               {!isMobile&&<LayoutSwitcher layout={layout} onChange={setLayout}/>}
               {/* RecController — admin only, icon-only on mobile */}
               {isPrivileged&&<RecController sessionId={sessionId} subjectId={subject.id} userEmail={user?.email||""} getRoom={()=>roomRef.current} onSavingChange={setSavingRec} stopRecRef={recStopRef} isRecordingRef={isRecordingRef}/>}
+              {/* The More menu is last, after all recording controls. */}
+              <div id="class-header-more-slot" style={{display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,minWidth:40,minHeight:40}}/>
             </div>
           </div>
           {/* Content — material panels render here so footer always stays visible */}
