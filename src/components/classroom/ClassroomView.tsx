@@ -975,7 +975,7 @@ const ClassroomView=({subject,onLeave,onMinimize,autoJoin=false}:ClassroomViewPr
             const freshSessionId=sessions[0].id;
             // Announce the join FIRST (fire-and-forget): it used to run after the settings update below, so the
             // teacher/admin notification waited on extra round trips before it was even sent.
-            try{(supabase as any).rpc("announce_class_join",{_subject_id:subject.id,_session_id:freshSessionId}).then((r:any)=>{if(r?.error)console.warn("[announce_class_join]",r.error.message);},()=>{});}catch{}
+            // announce_class_join RPC removed: it does not exist in the database (404 on every join).
             // FIX BUG 1: Apply class settings using the freshly-retrieved session ID, not the
             // stale sessionId state (which is null when a teacher starts a new class for the first time).
             // FIX: a session must flip to "live" whenever ANYONE connects to the room — student,
