@@ -451,7 +451,14 @@ const AppMain = () => (
                 </Routes>
               </Suspense>
             </ErrorBoundary>
-            <ErrorBoundary fallback={null}>
+            <ErrorBoundary fallbackRender={(err) => (
+              <div style={{position:"fixed",inset:0,zIndex:2147483000,background:"#0b1f17",color:"#fff",padding:20,overflow:"auto",fontFamily:"monospace",fontSize:12}}>
+                <p style={{fontSize:15,fontWeight:700,marginBottom:8}}>The live class crashed</p>
+                <p style={{marginBottom:8,wordBreak:"break-word"}}>{err.name}: {err.message}</p>
+                <pre style={{whiteSpace:"pre-wrap",opacity:.7,marginBottom:16}}>{(err.stack||"").split("\n").slice(0,6).join("\n")}</pre>
+                <button onClick={()=>{try{localStorage.removeItem("tahleem_live_class");sessionStorage.removeItem("tahleem_live_class");}catch{} window.location.reload();}} style={{padding:"10px 18px",borderRadius:8,background:"#10b981",color:"#fff",border:0,fontWeight:700}}>Close and reload</button>
+              </div>
+            )}>
             <Suspense fallback={null}>
               <GlobalClassroomOverlay />
             </Suspense>
