@@ -274,7 +274,8 @@ export default function GeneralMusabaqahExamRoom() {
 
   const loadQuestions = useCallback(async () => {
     if (!eventId) return [];
-    const { data } = await supabase.from("general_musabaqah_questions").select("*").eq("event_id", eventId).eq("status", "approved").order("created_at");
+    const questionSource = isJudge ? "general_musabaqah_questions" : "general_musabaqah_questions_student";
+    const { data } = await supabase.from(questionSource as any).select("*").eq("event_id", eventId).eq("status", "approved").order("created_at");
     setQuestions(data || []);
     return data || [];
   }, [eventId]);
