@@ -8,6 +8,7 @@ const RecitationReveal = lazy(() => import("@/components/ramadan/RecitationRevea
 const RecitationChecker = lazy(() => import("@/components/ramadan/RecitationChecker"));
 const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"));
 const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanProgrammeManager"));
+const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
 const JOURNEY_PUBLIC = false;
@@ -98,7 +99,7 @@ export default function RamadanPrograms() {
   if (loading) return <Spinner />;
   if (!hasRole("admin")) {
     return JOURNEY_PUBLIC
-      ? <Suspense fallback={<Spinner />}><RamadanJourney /></Suspense>
+      ? <Suspense fallback={<Spinner />}><RamadanParticipantExperience /></Suspense>
       : <ComingSoon />;
   }
   return <AdminTools />;
