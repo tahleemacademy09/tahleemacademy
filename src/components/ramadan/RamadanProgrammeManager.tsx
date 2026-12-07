@@ -241,7 +241,7 @@ export default function RamadanProgrammeManager() {
         <button className={buttonClass} onClick={() => void createDay()} disabled={busy || !dayTitle.trim()}><Save size={15}/>{t("Save day", "حفظ اليوم")}</button>
         <button className="min-h-10 w-full rounded-xl border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900 disabled:opacity-50" onClick={() => void createThirtyDayStructure()} disabled={busy}>{t("Create missing 30-day structure", "إنشاء الأيام الثلاثين الناقصة")}</button>
         <div className="space-y-2">
-          <button key={d.id} onClick={() => { setDayId(d.id); setDayNumber(String(d.day_number)); setDayTitle(d.title); setDayTitleAr(d.title_ar || ""); setDayTheme(d.theme || ""); setDayThemeAr(d.theme_ar || ""); setDayIntro(d.introduction || ""); setDayIntroAr(d.introduction_ar || ""); }} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
+          {days.map((d) => <button key={d.id} onClick={() => { setDayId(d.id); setDayNumber(String(d.day_number)); setDayTitle(d.title); setDayTitleAr(d.title_ar || ""); setDayTheme(d.theme || ""); setDayThemeAr(d.theme_ar || ""); setDayIntro(d.introduction || ""); setDayIntroAr(d.introduction_ar || ""); }} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
             <span className="text-sm font-semibold">{t("Day", "اليوم")} {d.day_number}: {d.title}</span><span className="text-xs text-gray-500">{d.published ? t("Published", "منشور") : t("Draft", "مسودة")}</span>
           </button>)}
         </div>
