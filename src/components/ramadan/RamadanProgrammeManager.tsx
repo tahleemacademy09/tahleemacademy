@@ -28,6 +28,12 @@ export default function RamadanProgrammeManager() {
   const [activityTitle, setActivityTitle] = useState("");
   const [activityTitleAr, setActivityTitleAr] = useState("");
   const [activityDescription, setActivityDescription] = useState("");
+  const [quizQuestion, setQuizQuestion] = useState("");
+  const [quizQuestionAr, setQuizQuestionAr] = useState("");
+  const [quizOptions, setQuizOptions] = useState("");
+  const [quizAnswer, setQuizAnswer] = useState("1");
+  const [quizExplanation, setQuizExplanation] = useState("");
+  const [quizExplanationAr, setQuizExplanationAr] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -97,6 +103,26 @@ export default function RamadanProgrammeManager() {
     setActivityTitle(""); setActivityTitleAr(""); setActivityDescription("");
     setMessage(t("Activity added as a draft.", "أُضيف النشاط كمسودة."));
     await loadActivities(dayId);
+  };
+
+  const createQuizQuestion = async (activityId: string) => {
+    const options = quizOptions.split("\\n").map((value) => value.trim()).filter(Boolean);
+    const answerIndex = Number(quizAnswer) - 1;
+    if (!quizQuestion.trim() || options.length < 2 || answerIndex < 0 || answerIndex >= options.length) {
+      setMessage(t("Enter a question, at least two options (one per line), and a valid correct option number.", "أدخل السؤال وخيارين على الأقل (كل خيار في سطر) ورقم الإجابة الصحيحة."));
+      return;
+    }
+    setBusy(true); setMessage("");
+    const { error } = await (supabase as any).from("ramadan_quiz_questions").insert({
+      activity_id: activityId, question: quizQuestion.trim(), question_ar: quizQuestionAr.trim() || null,
+      options, answer_key: options[answerIndex], explanation: quizExplanation.trim() || null,
+      explanation_ar: quizExplanationAr.trim() || null,
+    });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setQuizQuestion(""); setQuizQuestionAr(""); setQuizOptions(""); setQuizAnswer("1");
+    setQuizExplanation(""); setQuizExplanationAr("");
+    setMessage(t("Quiz question saved. The answer key stays private and is graded on the server.", "تم حفظ السؤال. تبقى الإجابة الصحيحة سرية ويجري التصحيح على الخادم."));
   };
 
   const toggleDay = async (day: Day) => {
@@ -171,6 +197,16 @@ export default function RamadanProgrammeManager() {
             <input className={inputClass} placeholder={t("Short description", "وصف مختصر")} value={activityDescription} onChange={(e) => setActivityDescription(e.target.value)}/>
           </div>
           <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim()}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
+          {activities.filter((a) => a.activity_type === "quiz").map((a) => <div key={a.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+            <h5 className="text-sm font-bold text-gray-900">{t("Add questions · ", "إضافة أسئلة · ")}{a.title}</h5>
+            <input className={inputClass} placeholder={t("Question", "السؤال")} value={quizQuestion} onChange={(e) => setQuizQuestion(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Arabic question", "السؤال بالعربية")} value={quizQuestionAr} onChange={(e) => setQuizQuestionAr(e.target.value)}/>
+            <textarea className="min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Options — one per line", "الخيارات — كل خيار في سطر")} value={quizOptions} onChange={(e) => setQuizOptions(e.target.value)}/>
+            <input className={inputClass} type="number" min="1" placeholder={t("Correct option number", "رقم الخيار الصحيح")} value={quizAnswer} onChange={(e) => setQuizAnswer(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Explanation (optional)", "التوضيح (اختياري)")} value={quizExplanation} onChange={(e) => setQuizExplanation(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Arabic explanation (optional)", "التوضيح بالعربية (اختياري)")} value={quizExplanationAr} onChange={(e) => setQuizExplanationAr(e.target.value)}/>
+            <button className={buttonClass} disabled={busy || !quizQuestion.trim()} onClick={() => void createQuizQuestion(a.id)}><Plus size={15}/>{t("Save quiz question", "حفظ سؤال الاختبار")}</button>
+          </div>)}
           {activities.map((a) => <div key={a.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
             <div className="flex min-w-0 items-center gap-2">{a.activity_type === "video" ? <Video size={16}/> : a.activity_type === "audio" ? <Headphones size={16}/> : <BookOpen size={16}/>}<span className="truncate text-sm font-medium">{a.title}</span></div>
             <button className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => void toggleActivity(a)}>{a.is_published ? t("Unpublish", "إلغاء النشر") : t("Publish", "نشر")}</button>
