@@ -13,6 +13,48 @@ type Completion = { activity_id: string };
 const card = "rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm";
 const iconFor = (type: string) => type === "audio" ? Headphones : type === "video" || type === "live" ? PlayCircle : type === "quiz" ? Trophy : type === "challenge" ? Sparkles : BookOpen;
 
+
+type QuizQuestion = { question_id: string; question: string; question_ar: string | null; options: string[]; sort_order: number };
+function RamadanQuiz({ activityId }: { activityId: string }) {
+  const { t, dir } = useLanguage();
+  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [result, setResult] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    (supabase as any).rpc("get_ramadan_quiz_questions", { p_activity_id: activityId })
+      .then(({ data, error }: any) => {
+        if (!active) return;
+        if (error) setError(error.message);
+        else setQuestions((data ?? []) as QuizQuestion[]);
+      });
+    return () => { active = false; };
+  }, [activityId]);
+  const submit = async () => {
+    setBusy(true); setError("");
+    const { data, error } = await (supabase as any).rpc("submit_ramadan_quiz", { p_activity_id: activityId, p_answers: answers });
+    setBusy(false);
+    if (error) { setError(error.message); return; }
+    setResult(data);
+  };
+  if (!questions.length) return <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{error || t("Quiz questions are being prepared.", "يجري إعداد أسئلة الاختبار.")}</p>;
+  return <div dir={dir} className="mt-3 space-y-3 rounded-xl bg-amber-50/70 p-3">
+    {questions.map((q, index) => <fieldset key={q.question_id} className="space-y-2">
+      <legend className="text-sm font-bold text-gray-900">{index + 1}. {t(q.question, q.question_ar || q.question)}</legend>
+      {q.options.map((option) => <label key={option} className="flex min-h-10 items-center gap-2 rounded-lg border border-amber-100 bg-white px-3 text-sm">
+        <input type="radio" name={q.question_id} value={option} disabled={!!result} checked={answers[q.question_id] === option} onChange={() => setAnswers((prev) => ({ ...prev, [q.question_id]: option }))}/>
+        <span>{option}</span>
+      </label>)}
+      {result?.feedback?.find((f: any) => f.question_id === q.question_id)?.explanation && <p className="text-xs text-gray-600">{result.feedback.find((f: any) => f.question_id === q.question_id).explanation}</p>}
+    </fieldset>)}
+    {result ? <p className="rounded-lg bg-emerald-100 p-3 text-sm font-black text-emerald-900">{t("Your score", "نتيجتك")}: {result.score}/{result.total}</p>
+      : <button className="min-h-10 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50" disabled={busy || Object.keys(answers).length !== questions.length} onClick={() => void submit()}>{busy ? t("Submitting…", "جارٍ الإرسال…") : t("Submit answers", "إرسال الإجابات")}</button>}
+    {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
+  </div>;
+}
+
 export default function RamadanParticipantExperience() {
   const { user } = useAuth();
   const { t, dir } = useLanguage();
@@ -116,6 +158,7 @@ export default function RamadanParticipantExperience() {
       <div className="mt-4 space-y-3">
         {dayActivities.map((a) => { const Icon = iconFor(a.activity_type); const done = completed.has(a.id); return <article key={a.id} className="rounded-2xl border border-gray-100 p-3">
           <div className="flex items-start gap-3"><span className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><Icon size={19}/></span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><h3 className="font-bold text-gray-900">{t(a.title, a.title_ar || a.title)}</h3>{a.is_required && <span className="shrink-0 text-[10px] font-bold text-amber-700">{t("CORE", "أساسي")}</span>}</div>{(a.description || a.description_ar) && <p className="mt-1 text-sm leading-5 text-gray-600">{t(a.description || "", a.description_ar || a.description || "")}</p>}
+          {a.activity_type === "quiz" && <RamadanQuiz activityId={a.id}/>}
           {a.resource_url && <a href={a.resource_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-sm font-bold text-emerald-800 underline">{t("Open resource", "افتح المورد")}</a>}
           {a.content?.body && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">{String(a.content.body)}</p>}
           {a.content?.body_ar && <p dir="rtl" className="mt-2 whitespace-pre-wrap text-sm leading-7 text-gray-700">{String(a.content.body_ar)}</p>}
