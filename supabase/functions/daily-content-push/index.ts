@@ -123,7 +123,7 @@ async function sendDailyContentToUser(
       message: `${verse.en} — ${verse.ref}`,
       type:    "daily_content",
       dedup_key: `daily-content:${userId}:verse:${dateStr}`,
-      link:    "/student/dashboard",
+      link:    "/student/quran",
       is_read: false,
     },
     {
@@ -132,7 +132,7 @@ async function sendDailyContentToUser(
       message: `"${hadith.en}" — ${hadith.source}`,
       type:    "daily_content",
       dedup_key: `daily-content:${userId}:hadith:${dateStr}`,
-      link:    "/student/dashboard",
+      link:    "/student",
       is_read: false,
     },
     {
@@ -150,7 +150,7 @@ async function sendDailyContentToUser(
       message: seerah.body.slice(0, 200),
       type:    "daily_content",
       dedup_key: `daily-content:${userId}:seerah:${dateStr}`,
-      link:    "/student/dashboard",
+      link:    "/student/seerah",
       is_read: false,
     },
   ]);
