@@ -108,7 +108,7 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
   // ── Ramadan Programs (coming soon) ───────────────────────────────
   {
     type: "link",
-    link: { to: "/teacher/ramadan", icon: MoonIcon, label: t("Ramadan Programs", "برامج رمضان"), soon: true },
+    link: { to: "/teacher/ramadan", icon: MoonIcon, label: t("Ramadan Programs", "برامج رمضان") },
   },
 
   // ── Communication ────────────────────────────────────────────────
