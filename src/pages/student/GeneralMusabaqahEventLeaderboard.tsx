@@ -55,7 +55,7 @@ export default function GeneralMusabaqahEventLeaderboard() {
       const visible = isJudge || (ev?.results_visibility === "published" && ev?.leaderboard_enabled);
       if (visible) {
         const { data: parts } = await supabase
-          .from("general_musabaqah_participants")
+          .from(isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_leaderboard")
           .select("id, participant_name, total_score, status")
           .eq("event_id", eventId)
           .in("status", ["completed", "finalized"])
