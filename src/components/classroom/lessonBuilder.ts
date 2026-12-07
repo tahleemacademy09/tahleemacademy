@@ -214,12 +214,12 @@ h1{font:700 clamp(32px,9vw,56px)/1.5 'Amiri',serif;color:var(--gold);margin:0;te
 .vc b{font:700 clamp(24px,5.6vw,32px)/1.5 'Amiri',serif;color:var(--ph)}
 .content.lg .vc{padding:10px 16px;text-align:right;align-items:stretch;border-top:1px solid var(--line);border-right:4px solid var(--ph);border-radius:8px;gap:0}
 .content.lg .vc b{font-size:clamp(21px,5vw,27px);line-height:2}
-.content.lg .vc i{text-align:left;font-size:clamp(14px,3.6vw,16px);line-height:1.7;font-weight:400;color:var(--dim)}
+.content.lg .vc i{direction:rtl;text-align:right;font-size:clamp(18px,4.4vw,21px);line-height:1.9;font-weight:600;color:var(--ink)}
 .vc i{font-style:normal;direction:ltr;font-weight:600;font-size:15px;color:var(--ink)}
 .rd,.qq,.nt,.dd{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
-.rd p,.bb p{font:700 clamp(21px,5vw,27px)/2 'Amiri',serif;margin:0}
+.rd p,.bb p{font:700 clamp(25px,6vw,31px)/1.9 'Amiri',serif;margin:0;direction:rtl;text-align:right}
 .na{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
-.na p{font:700 clamp(21px,5vw,27px)/2 'Amiri',serif;margin:0}.na p b{color:var(--ph)}
+.na p{font:700 clamp(25px,6vw,31px)/1.9 'Amiri',serif;margin:0;direction:rtl;text-align:right}.na p b{color:var(--ph)}
 mark{background:rgba(169,121,30,.18);color:var(--ph);border-radius:5px;padding:0 5px;font-weight:700}
 .en{direction:ltr;text-align:left;color:var(--dim);font-size:clamp(14px,3.6vw,16px);line-height:1.7}
 /* The meaning stays hidden until its own click: first click = Arabic, next click = English */
