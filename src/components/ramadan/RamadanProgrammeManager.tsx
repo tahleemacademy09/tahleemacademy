@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 type Programme = { id: string; season: number; slug: string; title: string; title_ar: string | null; status: string; starts_on: string | null; duration_days: number };
-type Day = { id: string; day_number: number; title: string; title_ar: string | null; published: boolean };
+type Day = { id: string; day_number: number; title: string; title_ar: string | null; theme?: string | null; theme_ar?: string | null; introduction?: string | null; introduction_ar?: string | null; published: boolean };
 type Activity = { id: string; activity_type: string; title: string; title_ar: string | null; description: string | null; content: any; resource_url: string | null; is_published: boolean; sort_order: number };
 
 const inputClass = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
@@ -60,7 +60,7 @@ export default function RamadanProgrammeManager() {
 
   const loadDays = async (id: string) => {
     if (!id) { setDays([]); return; }
-    const { data, error } = await (supabase as any).from("ramadan_programme_days").select("id,day_number,title,title_ar,published").eq("programme_id", id).order("day_number");
+    const { data, error } = await (supabase as any).from("ramadan_programme_days").select("id,day_number,title,title_ar,theme,theme_ar,introduction,introduction_ar,published").eq("programme_id", id).order("day_number");
     if (error) { setMessage(error.message); return; }
     const rows = (data ?? []) as Day[];
     setDays(rows);
@@ -241,7 +241,7 @@ export default function RamadanProgrammeManager() {
         <button className={buttonClass} onClick={() => void createDay()} disabled={busy || !dayTitle.trim()}><Save size={15}/>{t("Save day", "حفظ اليوم")}</button>
         <button className="min-h-10 w-full rounded-xl border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900 disabled:opacity-50" onClick={() => void createThirtyDayStructure()} disabled={busy}>{t("Create missing 30-day structure", "إنشاء الأيام الثلاثين الناقصة")}</button>
         <div className="space-y-2">
-          {days.map((d) => <button key={d.id} onClick={() => setDayId(d.id)} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
+          <button key={d.id} onClick={() => { setDayId(d.id); setDayNumber(String(d.day_number)); setDayTitle(d.title); setDayTitleAr(d.title_ar || ""); setDayTheme(d.theme || ""); setDayThemeAr(d.theme_ar || ""); setDayIntro(d.introduction || ""); setDayIntroAr(d.introduction_ar || ""); }} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
             <span className="text-sm font-semibold">{t("Day", "اليوم")} {d.day_number}: {d.title}</span><span className="text-xs text-gray-500">{d.published ? t("Published", "منشور") : t("Draft", "مسودة")}</span>
           </button>)}
         </div>
