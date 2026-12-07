@@ -9,7 +9,7 @@ const RecitationChecker = lazy(() => import("@/components/ramadan/RecitationChec
 const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
-const JOURNEY_PUBLIC = true;
+const JOURNEY_PUBLIC = false;
 
 /** "Coming soon" screen shown to everyone except admins. */
 function ComingSoon() {
@@ -90,7 +90,7 @@ function AdminTools() {
   );
 }
 
-/** Ramadan Live — public journey for everyone; admin-only preparation tools remain protected. */
+/** Ramadan Live — public-facing placeholder stays closed until the rebuilt programme passes testing. */
 export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
   if (loading) return <Spinner />;
