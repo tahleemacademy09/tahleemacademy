@@ -84,7 +84,28 @@ export default function GeneralMusabaqahExamRoom() {
   const navigate = useNavigate();
   const { user, hasRole } = useAuth();
   const { toast } = useToast();
-  const isJudge = hasRole("admin") || hasRole("teacher");
+  const [isAssignedJudge, setIsAssignedJudge] = useState(false);
+  const isJudge = hasRole("admin") || hasRole("teacher") || isAssignedJudge;
+
+  // Judges assigned specifically to this event must enter the examiner
+  // experience even when they are not academy-wide admins or teachers.
+  useEffect(() => {
+    let active = true;
+    if (!eventId || !user?.id || hasRole("admin") || hasRole("teacher")) {
+      setIsAssignedJudge(false);
+      return () => { active = false; };
+    }
+    supabase
+      .from("general_musabaqah_judges")
+      .select("id")
+      .eq("event_id", eventId)
+      .eq("user_id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setIsAssignedJudge(!!data);
+      });
+    return () => { active = false; };
+  }, [eventId, user?.id, hasRole]);
 
   const [event, setEvent]           = useState<any>(null);
   const [participant, setP]         = useState<any>(null); // the person "on stage"
