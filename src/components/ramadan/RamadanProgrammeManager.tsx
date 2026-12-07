@@ -24,6 +24,12 @@ export default function RamadanProgrammeManager() {
   const [dayNumber, setDayNumber] = useState("1");
   const [dayTitle, setDayTitle] = useState("");
   const [dayTitleAr, setDayTitleAr] = useState("");
+  const [dayTheme, setDayTheme] = useState("");
+  const [dayThemeAr, setDayThemeAr] = useState("");
+  const [dayIntro, setDayIntro] = useState("");
+  const [dayIntroAr, setDayIntroAr] = useState("");
+  const [activityContent, setActivityContent] = useState("");
+  const [activityResource, setActivityResource] = useState("");
   const [activityType, setActivityType] = useState("lesson");
   const [activityTitle, setActivityTitle] = useState("");
   const [activityTitleAr, setActivityTitleAr] = useState("");
@@ -82,12 +88,27 @@ export default function RamadanProgrammeManager() {
     if (!programmeId || !dayTitle.trim()) return;
     setBusy(true); setMessage("");
     const { error } = await (supabase as any).from("ramadan_programme_days").upsert({
-      programme_id: programmeId, day_number: Number(dayNumber), title: dayTitle.trim(), title_ar: dayTitleAr.trim() || null,
+      programme_id: programmeId, day_number: Number(dayNumber), title: dayTitle.trim(), title_ar: dayTitleAr.trim() || null, theme: dayTheme.trim() || null, theme_ar: dayThemeAr.trim() || null, introduction: dayIntro.trim() || null, introduction_ar: dayIntroAr.trim() || null,
     }, { onConflict: "programme_id,day_number" });
     setBusy(false);
     if (error) { setMessage(error.message); return; }
-    setDayTitle(""); setDayTitleAr("");
+    setDayTitle(""); setDayTitleAr(""); setDayTheme(""); setDayThemeAr(""); setDayIntro(""); setDayIntroAr("");
     setMessage(t("Day saved.", "تم حفظ اليوم."));
+    await loadDays(programmeId);
+  };
+
+  const createThirtyDayStructure = async () => {
+    if (!programmeId) return;
+    setBusy(true); setMessage("");
+    const existing = new Set(days.map((day) => day.day_number));
+    const rows = Array.from({ length: 30 }, (_, index) => index + 1)
+      .filter((number) => !existing.has(number))
+      .map((number) => ({ programme_id: programmeId, day_number: number, title: `Day ${number}`, title_ar: `اليوم ${number}`, published: false }));
+    if (!rows.length) { setBusy(false); setMessage(t("All 30 day placeholders already exist.", "الأيام الثلاثون موجودة بالفعل.")); return; }
+    const { error } = await (supabase as any).from("ramadan_programme_days").insert(rows);
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setMessage(t("Created missing day placeholders as drafts. Add verified content before publishing.", "تم إنشاء الأيام الناقصة كمسودات. أضف المحتوى الموثق قبل النشر."));
     await loadDays(programmeId);
   };
 
@@ -96,11 +117,11 @@ export default function RamadanProgrammeManager() {
     setBusy(true); setMessage("");
     const { error } = await (supabase as any).from("ramadan_activities").insert({
       day_id: dayId, activity_type: activityType, title: activityTitle.trim(), title_ar: activityTitleAr.trim() || null,
-      description: activityDescription.trim() || null, sort_order: activities.length, is_published: false,
+      description: activityDescription.trim() || null, content: activityContent.trim() ? { body: activityContent.trim() } : {}, resource_url: activityResource.trim() || null, sort_order: activities.length, is_published: false,
     });
     setBusy(false);
     if (error) { setMessage(error.message); return; }
-    setActivityTitle(""); setActivityTitleAr(""); setActivityDescription("");
+    setActivityTitle(""); setActivityTitleAr(""); setActivityDescription(""); setActivityContent(""); setActivityResource("");
     setMessage(t("Activity added as a draft.", "أُضيف النشاط كمسودة."));
     await loadActivities(dayId);
   };
@@ -179,8 +200,13 @@ export default function RamadanProgrammeManager() {
           <label className="text-xs font-semibold text-gray-600">{t("Day number", "رقم اليوم")}<input className={inputClass} type="number" min="1" max="31" value={dayNumber} onChange={(e) => setDayNumber(e.target.value)}/></label>
           <label className="text-xs font-semibold text-gray-600">{t("Day title", "عنوان اليوم")}<input className={inputClass} value={dayTitle} onChange={(e) => setDayTitle(e.target.value)}/></label>
           <label className="col-span-2 text-xs font-semibold text-gray-600">{t("Arabic day title", "عنوان اليوم بالعربية")}<input className={inputClass} value={dayTitleAr} onChange={(e) => setDayTitleAr(e.target.value)}/></label>
+          <input className={inputClass} placeholder={t("Theme (optional)", "المحور (اختياري)")} value={dayTheme} onChange={(e) => setDayTheme(e.target.value)}/>
+          <input className={inputClass} placeholder={t("Arabic theme (optional)", "المحور بالعربية (اختياري)")} value={dayThemeAr} onChange={(e) => setDayThemeAr(e.target.value)}/>
+          <textarea className="col-span-2 min-h-20 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Day introduction (optional)", "مقدمة اليوم (اختياري)")} value={dayIntro} onChange={(e) => setDayIntro(e.target.value)}/>
+          <textarea className="col-span-2 min-h-20 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Arabic introduction (optional)", "مقدمة اليوم بالعربية (اختياري)")} value={dayIntroAr} onChange={(e) => setDayIntroAr(e.target.value)}/>
         </div>
         <button className={buttonClass} onClick={() => void createDay()} disabled={busy || !dayTitle.trim()}><Save size={15}/>{t("Save day", "حفظ اليوم")}</button>
+        <button className="min-h-10 w-full rounded-xl border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900 disabled:opacity-50" onClick={() => void createThirtyDayStructure()} disabled={busy}>{t("Create missing 30-day structure", "إنشاء الأيام الثلاثين الناقصة")}</button>
         <div className="space-y-2">
           {days.map((d) => <button key={d.id} onClick={() => setDayId(d.id)} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
             <span className="text-sm font-semibold">{t("Day", "اليوم")} {d.day_number}: {d.title}</span><span className="text-xs text-gray-500">{d.published ? t("Published", "منشور") : t("Draft", "مسودة")}</span>
@@ -195,6 +221,8 @@ export default function RamadanProgrammeManager() {
             <input className={inputClass} placeholder={t("Activity title", "عنوان النشاط")} value={activityTitle} onChange={(e) => setActivityTitle(e.target.value)}/>
             <input className={inputClass} placeholder={t("Arabic title", "العنوان العربي")} value={activityTitleAr} onChange={(e) => setActivityTitleAr(e.target.value)}/>
             <input className={inputClass} placeholder={t("Short description", "وصف مختصر")} value={activityDescription} onChange={(e) => setActivityDescription(e.target.value)}/>
+            <textarea className="col-span-2 min-h-24 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Lesson/content text (optional)", "نص الدرس أو المحتوى (اختياري)")} value={activityContent} onChange={(e) => setActivityContent(e.target.value)}/>
+            <input className="col-span-2 ${inputClass}" placeholder={t("Resource URL (optional)", "رابط المورد (اختياري)")} value={activityResource} onChange={(e) => setActivityResource(e.target.value)}/>
           </div>
           <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim()}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
           {activities.filter((a) => a.activity_type === "quiz").map((a) => <div key={a.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
