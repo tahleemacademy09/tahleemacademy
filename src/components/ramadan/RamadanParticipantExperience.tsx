@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { BookOpen, CalendarDays, CheckCircle2, Circle, Clock3, Headphones, PlayCircle, Sparkles, Trophy, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -94,7 +95,7 @@ export default function RamadanParticipantExperience() {
       </div>
     </section>
 
-    {!user && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("You can explore all published lessons without an account. Sign in when you want your progress saved across devices.", "يمكنك استكشاف الدروس المنشورة دون حساب. سجّل الدخول عندما تريد حفظ تقدمك ومزامنته بين أجهزتك.")}</div>}
+    {!user && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p>{t("You can explore all published lessons without an account. Sign in when you want your progress saved across devices.", "يمكنك استكشاف الدروس المنشورة دون حساب. سجّل الدخول عندما تريد حفظ تقدمك ومزامنته بين أجهزتك.")}</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/login" className="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-bold text-white">{t("Sign in", "تسجيل الدخول")}</Link><Link to="/register" className="rounded-lg border border-emerald-800 px-4 py-2 text-xs font-bold text-emerald-900">{t("Create account", "إنشاء حساب")}</Link></div></div>}
     <section className={card}>
       <div className="mb-3 flex items-center justify-between"><h2 className="font-black text-gray-900">{t("Your 30-day journey", "رحلتك خلال ٣٠ يومًا")}</h2><span className="text-xs text-gray-500">{days.length} {t("days ready", "أيام جاهزة")}</span></div>
       <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
