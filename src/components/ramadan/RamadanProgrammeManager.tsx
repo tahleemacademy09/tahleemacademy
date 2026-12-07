@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 type Programme = { id: string; season: number; slug: string; title: string; title_ar: string | null; status: string; starts_on: string | null; duration_days: number };
 type Day = { id: string; day_number: number; title: string; title_ar: string | null; published: boolean };
-type Activity = { id: string; activity_type: string; title: string; title_ar: string | null; is_published: boolean; sort_order: number };
+type Activity = { id: string; activity_type: string; title: string; title_ar: string | null; description: string | null; content: any; resource_url: string | null; is_published: boolean; sort_order: number };
 
 const inputClass = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
 const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
@@ -30,6 +30,13 @@ export default function RamadanProgrammeManager() {
   const [dayIntroAr, setDayIntroAr] = useState("");
   const [activityContent, setActivityContent] = useState("");
   const [activityResource, setActivityResource] = useState("");
+  const [editingActivityId, setEditingActivityId] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editTitleAr, setEditTitleAr] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [editContentAr, setEditContentAr] = useState("");
+  const [editResource, setEditResource] = useState("");
   const [activityType, setActivityType] = useState("lesson");
   const [activityTitle, setActivityTitle] = useState("");
   const [activityTitleAr, setActivityTitleAr] = useState("");
@@ -63,7 +70,7 @@ export default function RamadanProgrammeManager() {
 
   const loadActivities = async (id: string) => {
     if (!id) { setActivities([]); return; }
-    const { data, error } = await (supabase as any).from("ramadan_activities").select("id,activity_type,title,title_ar,is_published,sort_order").eq("day_id", id).order("sort_order");
+    const { data, error } = await (supabase as any).from("ramadan_activities").select("id,activity_type,title,title_ar,description,content,resource_url,is_published,sort_order").eq("day_id", id).order("sort_order");
     if (error) { setMessage(error.message); return; }
     setActivities((data ?? []) as Activity[]);
   };
@@ -144,6 +151,32 @@ export default function RamadanProgrammeManager() {
     setQuizQuestion(""); setQuizQuestionAr(""); setQuizOptions(""); setQuizAnswer("1");
     setQuizExplanation(""); setQuizExplanationAr("");
     setMessage(t("Quiz question saved. The answer key stays private and is graded on the server.", "تم حفظ السؤال. تبقى الإجابة الصحيحة سرية ويجري التصحيح على الخادم."));
+  };
+
+  const beginEditActivity = (activity: Activity) => {
+    setEditingActivityId(activity.id);
+    setEditTitle(activity.title);
+    setEditTitleAr(activity.title_ar || "");
+    setEditDescription(activity.description || "");
+    setEditContent(activity.content?.body || "");
+    setEditContentAr(activity.content?.body_ar || "");
+    setEditResource(activity.resource_url || "");
+  };
+
+  const saveActivityEdits = async () => {
+    if (!editingActivityId || !editTitle.trim()) return;
+    setBusy(true); setMessage("");
+    const { error } = await (supabase as any).from("ramadan_activities").update({
+      title: editTitle.trim(), title_ar: editTitleAr.trim() || null,
+      description: editDescription.trim() || null,
+      content: { body: editContent.trim(), body_ar: editContentAr.trim() },
+      resource_url: editResource.trim() || null,
+    }).eq("id", editingActivityId);
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setEditingActivityId("");
+    setMessage(t("Activity changes saved.", "تم حفظ تعديلات النشاط."));
+    await loadActivities(dayId);
   };
 
   const toggleDay = async (day: Day) => {
@@ -235,9 +268,19 @@ export default function RamadanProgrammeManager() {
             <input className={inputClass} placeholder={t("Arabic explanation (optional)", "التوضيح بالعربية (اختياري)")} value={quizExplanationAr} onChange={(e) => setQuizExplanationAr(e.target.value)}/>
             <button className={buttonClass} disabled={busy || !quizQuestion.trim()} onClick={() => void createQuizQuestion(a.id)}><Plus size={15}/>{t("Save quiz question", "حفظ سؤال الاختبار")}</button>
           </div>)}
+          {editingActivityId && <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
+            <h5 className="font-bold text-sm">{t("Edit activity", "تعديل النشاط")}</h5>
+            <input className={inputClass} placeholder={t("Title", "العنوان")} value={editTitle} onChange={(e) => setEditTitle(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Arabic title", "العنوان بالعربية")} value={editTitleAr} onChange={(e) => setEditTitleAr(e.target.value)}/>
+            <textarea className="min-h-16 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Description", "الوصف")} value={editDescription} onChange={(e) => setEditDescription(e.target.value)}/>
+            <textarea className="min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("English lesson content", "محتوى الدرس بالإنجليزية")} value={editContent} onChange={(e) => setEditContent(e.target.value)}/>
+            <textarea dir="rtl" className="min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Arabic lesson content", "محتوى الدرس بالعربية")} value={editContentAr} onChange={(e) => setEditContentAr(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Resource URL", "رابط المورد")} value={editResource} onChange={(e) => setEditResource(e.target.value)}/>
+            <div className="flex gap-2"><button className={buttonClass} disabled={busy || !editTitle.trim()} onClick={() => void saveActivityEdits()}><Save size={15}/>{t("Save changes", "حفظ التعديلات")}</button><button className="rounded-xl border px-4 text-sm" onClick={() => setEditingActivityId("")}>{t("Cancel", "إلغاء")}</button></div>
+          </div>}
           {activities.map((a) => <div key={a.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
             <div className="flex min-w-0 items-center gap-2">{a.activity_type === "video" ? <Video size={16}/> : a.activity_type === "audio" ? <Headphones size={16}/> : <BookOpen size={16}/>}<span className="truncate text-sm font-medium">{a.title}</span></div>
-            <button className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => void toggleActivity(a)}>{a.is_published ? t("Unpublish", "إلغاء النشر") : t("Publish", "نشر")}</button>
+            <div className="flex shrink-0 gap-1"><button className="rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => beginEditActivity(a)}>{t("Edit", "تعديل")}</button><button className="rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => void toggleActivity(a)}>{a.is_published ? t("Unpublish", "إلغاء النشر") : t("Publish", "نشر")}</button></div>
           </div>)}
           {days.find((d) => d.id === dayId) && <button className="w-full rounded-xl border border-emerald-700 py-2.5 text-sm font-bold text-emerald-800" onClick={() => void toggleDay(days.find((d) => d.id === dayId)!)}>{days.find((d) => d.id === dayId)?.published ? t("Unpublish this day", "إلغاء نشر هذا اليوم") : t("Publish this day", "نشر هذا اليوم")}</button>}
         </div>}
