@@ -222,7 +222,7 @@ export default function RamadanProgrammeManager() {
             <input className={inputClass} placeholder={t("Arabic title", "العنوان العربي")} value={activityTitleAr} onChange={(e) => setActivityTitleAr(e.target.value)}/>
             <input className={inputClass} placeholder={t("Short description", "وصف مختصر")} value={activityDescription} onChange={(e) => setActivityDescription(e.target.value)}/>
             <textarea className="col-span-2 min-h-24 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Lesson/content text (optional)", "نص الدرس أو المحتوى (اختياري)")} value={activityContent} onChange={(e) => setActivityContent(e.target.value)}/>
-            <input className="col-span-2 ${inputClass}" placeholder={t("Resource URL (optional)", "رابط المورد (اختياري)")} value={activityResource} onChange={(e) => setActivityResource(e.target.value)}/>
+            <input className={inputClass + " col-span-2"} placeholder={t("Resource URL (optional)", "رابط المورد (اختياري)")} value={activityResource} onChange={(e) => setActivityResource(e.target.value)}/>
           </div>
           <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim()}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
           {activities.filter((a) => a.activity_type === "quiz").map((a) => <div key={a.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
