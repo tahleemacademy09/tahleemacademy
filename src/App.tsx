@@ -305,9 +305,11 @@ const AppMain = () => (
                     <Route path="/student/quran"                element={<QuranPage />} />
                     <Route path="/student/adhkaar"              element={<AdhkaarPage />} />
                     <Route path="/student/courses"             element={<LearningHub />} />
+                    <Route path="/student/learning-hub"         element={<LearningHub />} />
                     <Route path="/student/courses/:courseId"   element={<LearningHub />} />
                     <Route path="/student/subjects/:subjectId" element={<SubjectView />} />
                     <Route path="/student/exams"               element={<StudentExams />} />
+                    <Route path="/student/exams/:examId"        element={<StudentExams />} />
                     <Route path="/student/oral-exams"          element={<StudentOralExams />} />
                     <Route path="/student/exams/register"      element={<ExamRegistration />} />
                     <Route path="/student/register-subjects"   element={<SubjectRegistration />} />
