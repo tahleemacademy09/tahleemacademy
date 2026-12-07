@@ -294,7 +294,9 @@ export default function DailyReadReveal({
   function pickAlt(res: SRResult, base: RevealState, final: boolean, idx: number) {
     let best: { full: string[]; fresh: string[] } | null = null;
     let bestGain = -Infinity;
-    const count = final ? res.length : 1;
+    // Keep evaluating all recogniser alternatives, including interim updates. Arabic ASR often places
+    // the correct Qur'anic word in alternative 2/3; trusting only alternative 0 creates false mistakes.
+    const count = Math.max(1, res.length);
     for (let a = 0; a < count; a++) {
       const full = tokenize(res[a].transcript);
       const fresh = freshOf(idx, full);
@@ -321,7 +323,8 @@ export default function DailyReadReveal({
     if (processed.current < res.length) {
       shown = cloneState(c);
       for (let i = processed.current; i < res.length; i++) {
-        feed(w, shown, freshOf(i, tokenize(res[i][0].transcript)), false, true);
+        const pick = pickAlt(res[i], shown, false, i);
+        feed(w, shown, pick.fresh, false, true);
       }
     }
     setView(cloneState(shown));
