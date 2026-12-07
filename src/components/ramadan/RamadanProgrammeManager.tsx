@@ -106,7 +106,7 @@ export default function RamadanProgrammeManager() {
   };
 
   const createQuizQuestion = async (activityId: string) => {
-    const options = quizOptions.split("\\n").map((value) => value.trim()).filter(Boolean);
+    const options = quizOptions.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
     const answerIndex = Number(quizAnswer) - 1;
     if (!quizQuestion.trim() || options.length < 2 || answerIndex < 0 || answerIndex >= options.length) {
       setMessage(t("Enter a question, at least two options (one per line), and a valid correct option number.", "أدخل السؤال وخيارين على الأقل (كل خيار في سطر) ورقم الإجابة الصحيحة."));
