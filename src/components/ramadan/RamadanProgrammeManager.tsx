@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 type Programme = { id: string; season: number; slug: string; title: string; title_ar: string | null; status: string; starts_on: string | null; duration_days: number };
 type Day = { id: string; day_number: number; title: string; title_ar: string | null; theme?: string | null; theme_ar?: string | null; introduction?: string | null; introduction_ar?: string | null; published: boolean };
 type Activity = { id: string; activity_type: string; title: string; title_ar: string | null; description: string | null; content: any; resource_url: string | null; is_published: boolean; sort_order: number };
+type LiveSessionOption = { id: string; subject_id: string; topic: string | null; topic_ar: string | null; status: string | null; scheduled_at: string | null };
 
 const inputClass = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
 const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
@@ -30,6 +31,8 @@ export default function RamadanProgrammeManager() {
   const [dayIntroAr, setDayIntroAr] = useState("");
   const [activityContent, setActivityContent] = useState("");
   const [activityResource, setActivityResource] = useState("");
+  const [liveSessions, setLiveSessions] = useState<LiveSessionOption[]>([]);
+  const [selectedLiveSession, setSelectedLiveSession] = useState("");
   const [editingActivityId, setEditingActivityId] = useState("");
   const [editTitle, setEditTitle] = useState("");
   const [editTitleAr, setEditTitleAr] = useState("");
@@ -76,6 +79,7 @@ export default function RamadanProgrammeManager() {
   };
 
   useEffect(() => { void loadProgrammes(); }, []);
+  useEffect(() => { (async () => { const { data, error } = await (supabase as any).from("live_sessions").select("id,subject_id,topic,topic_ar,status,scheduled_at").in("status", ["scheduled", "live", "active"]).order("scheduled_at", { ascending: true }); if (!error) setLiveSessions((data || []) as LiveSessionOption[]); })(); }, []);
   useEffect(() => { void loadDays(programmeId); }, [programmeId]);
   useEffect(() => { void loadActivities(dayId); }, [dayId]);
 
@@ -124,11 +128,11 @@ export default function RamadanProgrammeManager() {
     setBusy(true); setMessage("");
     const { error } = await (supabase as any).from("ramadan_activities").insert({
       day_id: dayId, activity_type: activityType, title: activityTitle.trim(), title_ar: activityTitleAr.trim() || null,
-      description: activityDescription.trim() || null, content: activityContent.trim() ? { body: activityContent.trim() } : {}, resource_url: activityResource.trim() || null, sort_order: activities.length, is_published: false,
+      description: activityDescription.trim() || null, content: activityType === "live" ? { live_session_id: selectedLiveSession || null } : (activityContent.trim() ? { body: activityContent.trim() } : {}), resource_url: activityResource.trim() || null, sort_order: activities.length, is_published: false,
     });
     setBusy(false);
     if (error) { setMessage(error.message); return; }
-    setActivityTitle(""); setActivityTitleAr(""); setActivityDescription(""); setActivityContent(""); setActivityResource("");
+    setActivityTitle(""); setActivityTitleAr(""); setActivityDescription(""); setActivityContent(""); setActivityResource(""); setSelectedLiveSession("");
     setMessage(t("Activity added as a draft.", "أُضيف النشاط كمسودة."));
     await loadActivities(dayId);
   };
@@ -257,7 +261,8 @@ export default function RamadanProgrammeManager() {
             <textarea className="col-span-2 min-h-24 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Lesson/content text (optional)", "نص الدرس أو المحتوى (اختياري)")} value={activityContent} onChange={(e) => setActivityContent(e.target.value)}/>
             <input className={inputClass + " col-span-2"} placeholder={t("Resource URL (optional)", "رابط المورد (اختياري)")} value={activityResource} onChange={(e) => setActivityResource(e.target.value)}/>
           </div>
-          <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim()}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
+          {activityType === "live" && <select className={inputClass} value={selectedLiveSession} onChange={(e) => setSelectedLiveSession(e.target.value)}><option value="">{t("Select an existing LiveClass session", "اختر حصة مباشرة موجودة")}</option>{liveSessions.map((session) => <option key={session.id} value={session.id}>{session.topic || session.topic_ar || session.id.slice(0, 8)} · {session.status || "scheduled"}{session.scheduled_at ? ` · ${new Date(session.scheduled_at).toLocaleString()}` : ""}</option>)}</select>}
+          <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim() || (activityType === "live" && !selectedLiveSession)}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
           {activities.filter((a) => a.activity_type === "quiz").map((a) => <div key={a.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
             <h5 className="text-sm font-bold text-gray-900">{t("Add questions · ", "إضافة أسئلة · ")}{a.title}</h5>
             <input className={inputClass} placeholder={t("Question", "السؤال")} value={quizQuestion} onChange={(e) => setQuizQuestion(e.target.value)}/>
