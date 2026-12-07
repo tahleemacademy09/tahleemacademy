@@ -267,7 +267,8 @@ export default function GeneralMusabaqahExamRoom() {
       setMyP(mine);
     }
     if (!ev.current_participant_id) { setP(null); return null; }
-    const { data } = await supabase.from("general_musabaqah_participants").select("*").eq("id", ev.current_participant_id).single();
+    const participantSource = isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_room";
+    const { data } = await supabase.from(participantSource as any).select("*").eq("id", ev.current_participant_id).single();
     setP(data);
     return data;
   }, [eventId, isJudge, user?.id]);
@@ -308,8 +309,9 @@ export default function GeneralMusabaqahExamRoom() {
 
   const loadQueueCounts = useCallback(async () => {
     if (!eventId) return;
-    const { count: waiting }   = await supabase.from("general_musabaqah_participants").select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["admitted", "waiting"]);
-    const { count: completed } = await supabase.from("general_musabaqah_participants").select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["completed", "finalized"]);
+    const participantSource = isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_room";
+    const { count: waiting } = await supabase.from(participantSource as any).select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["admitted", "waiting"]);
+    const { count: completed } = await supabase.from(participantSource as any).select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["completed", "finalized"]);
     setQueueCount({ waiting: waiting || 0, completed: completed || 0 });
   }, [eventId]);
 
@@ -319,7 +321,8 @@ export default function GeneralMusabaqahExamRoom() {
   // except for their own row.
   const loadRoster = useCallback(async () => {
     if (!eventId) return;
-    const { data } = await supabase.from("general_musabaqah_participants").select("*").eq("event_id", eventId).order("created_at");
+    const participantSource = isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_room";
+    const { data } = await supabase.from(participantSource as any).select("*").eq("event_id", eventId).order("created_at");
     setRoster(data || []);
   }, [eventId]);
 
