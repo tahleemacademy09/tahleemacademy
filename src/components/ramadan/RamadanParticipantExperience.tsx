@@ -146,6 +146,20 @@ export default function RamadanParticipantExperience() {
       </div>
     </section>
 
+    <section className={card}>
+      <div className="flex items-center gap-2"><Trophy size={18} className="text-amber-600"/><h2 className="font-black text-gray-900">{t("Learning milestones", "إنجازات التعلم")}</h2></div>
+      <p className="mt-1 text-xs text-gray-500">{t("Recognition is based only on completed learning activities, never private worship or journal entries.", "تعتمد الإنجازات على الأنشطة التعليمية المكتملة فقط، ولا تشمل العبادات الخاصة أو اليوميات.")}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[{n:1,en:"First Step",ar:"الخطوة الأولى"},{n:5,en:"Curious Learner",ar:"متعلم محب للمعرفة"},{n:10,en:"Knowledge Builder",ar:"باني المعرفة"},{n:20,en:"Dedicated Learner",ar:"متعلم مجتهد"}].map((milestone) => {
+          const earned = completedCount >= milestone.n;
+          return <div key={milestone.n} className={`rounded-xl border p-3 text-center ${earned ? "border-amber-300 bg-amber-50" : "border-gray-100 bg-gray-50 opacity-70"}`}>
+            <Trophy size={18} className={`mx-auto mb-1 ${earned ? "text-amber-600" : "text-gray-400"}`}/>
+            <p className="text-xs font-black text-gray-800">{t(milestone.en, milestone.ar)}</p>
+            <p className="mt-1 text-[10px] text-gray-500">{completedCount}/{milestone.n} {t("activities", "أنشطة")}</p>
+          </div>;
+        })}
+      </div>
+    </section>
     {!user && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><p>{t("You can explore all published lessons without an account. Sign in when you want your progress saved across devices.", "يمكنك استكشاف الدروس المنشورة دون حساب. سجّل الدخول عندما تريد حفظ تقدمك ومزامنته بين أجهزتك.")}</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/login" className="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-bold text-white">{t("Sign in", "تسجيل الدخول")}</Link><Link to="/register" className="rounded-lg border border-emerald-800 px-4 py-2 text-xs font-bold text-emerald-900">{t("Create account", "إنشاء حساب")}</Link></div></div>}
     <section className={card}>
       <div className="mb-3 flex items-center justify-between"><h2 className="font-black text-gray-900">{t("Your 30-day journey", "رحلتك خلال ٣٠ يومًا")}</h2><span className="text-xs text-gray-500">{days.length} {t("days ready", "أيام جاهزة")}</span></div>
