@@ -117,12 +117,19 @@ export default function GeneralMusabaqahEventDetail() {
 
   const [participants, setParticipants]   = useState<any[]>([]);
   const [pLoading, setPLoading]           = useState(true);
+  const [assignedJudges, setAssignedJudges] = useState<any[]>([]);
+  const [judgeCandidates, setJudgeCandidates] = useState<any[]>([]);
+  const [judgesLoading, setJudgesLoading] = useState(false);
+  const [selectedJudgeId, setSelectedJudgeId] = useState("");
+  const [judgeRole, setJudgeRole] = useState("lead");
+  const [judgeCategories, setJudgeCategories] = useState<string[]>([]);
+  const [judgeSaving, setJudgeSaving] = useState(false);
 
   // Lets links from elsewhere (e.g. the live exam room's "Finalize
   // Competition" action) land directly on a specific tab, such as
   // ?tab=results to jump straight to the leaderboard after finalizing.
   const initialTab = new URLSearchParams(window.location.search).get("tab");
-  const [activeTab, setActiveTab] = useState(initialTab && ["overview", "questions", "registrations", "queue", "results"].includes(initialTab) ? initialTab : "overview");
+  const [activeTab, setActiveTab] = useState(initialTab && ["overview", "questions", "registrations", "queue", "judges", "results"].includes(initialTab) ? initialTab : "overview");
 
   const [resultsLoading, setResultsLoading] = useState(true);
   const [scoresByParticipant, setScoresByParticipant] = useState<Record<string, any[]>>({});
@@ -189,7 +196,7 @@ export default function GeneralMusabaqahEventDetail() {
     setStagesLoading(false);
   };
 
-  useEffect(() => { loadEvent(); loadQuestions(); loadRegistrations(); loadParticipants(); loadResults(); loadStages(); }, [id]);
+  useEffect(() => { loadEvent(); loadQuestions(); loadRegistrations(); loadParticipants(); loadResults(); loadStages(); loadJudges(); }, [id]);
 
   // Every question must belong to a stage — keep the AI form's stage pinned
   // to a real stage once one exists, instead of defaulting to "none".
@@ -289,6 +296,47 @@ export default function GeneralMusabaqahEventDetail() {
     if (error) toast({ title: "Failed to load participants", description: error.message, variant: "destructive" });
     else setParticipants(data || []);
     setPLoading(false);
+  };
+
+  const loadJudges = async () => {
+    if (!id) return;
+    setJudgesLoading(true);
+    const [{ data: judges, error: judgeError }, { data: candidates, error: candidateError }] = await Promise.all([
+      supabase.from("general_musabaqah_judges").select("*").eq("event_id", id).order("created_at"),
+      supabase.from("profiles").select("user_id, full_name, email, role").in("role", ["admin", "teacher"]).order("full_name"),
+    ]);
+    if (judgeError) toast({ title: "Failed to load judges", description: judgeError.message, variant: "destructive" });
+    else setAssignedJudges(judges || []);
+    if (candidateError) toast({ title: "Failed to load eligible staff", description: candidateError.message, variant: "destructive" });
+    else setJudgeCandidates(candidates || []);
+    setJudgesLoading(false);
+  };
+
+  const assignJudge = async () => {
+    if (!id || !selectedJudgeId) return;
+    const profile = judgeCandidates.find(p => p.user_id === selectedJudgeId);
+    if (!profile) return;
+    if (assignedJudges.some(j => j.user_id === selectedJudgeId)) {
+      toast({ title: "Already assigned", description: "This staff member is already assigned to this event.", variant: "destructive" });
+      return;
+    }
+    setJudgeSaving(true);
+    const { error } = await supabase.from("general_musabaqah_judges").insert({
+      event_id: id, user_id: profile.user_id,
+      judge_name: profile.full_name || profile.email || "Assigned judge",
+      judge_role: judgeRole, categories_assigned: judgeCategories,
+      weight: 1, can_finalize: judgeRole === "lead",
+    });
+    setJudgeSaving(false);
+    if (error) toast({ title: "Judge assignment failed", description: error.message, variant: "destructive" });
+    else { toast({ title: "Judge assigned", description: profile.full_name || profile.email }); setSelectedJudgeId(""); setJudgeCategories([]); await loadJudges(); }
+  };
+
+  const removeJudge = async (judge: any) => {
+    if (!window.confirm(`Remove ${judge.judge_name} from this competition's judging panel?`)) return;
+    const { error } = await supabase.from("general_musabaqah_judges").delete().eq("id", judge.id);
+    if (error) toast({ title: "Could not remove judge", description: error.message, variant: "destructive" });
+    else { toast({ title: "Judge removed" }); loadJudges(); }
   };
 
   const generateCode = (subject: string) => {
@@ -836,6 +884,7 @@ Do not invent content outside the given subject/topic/source. Every "question_te
                   <Badge className="ml-1.5" style={{ background: "#FBBF24", color: "#1a1400" }}>{registrations.filter(r => r.status === "pending").length}</Badge>}
               </TabsTrigger>
               <TabsTrigger className="whitespace-nowrap" value="queue">Queue</TabsTrigger>
+              <TabsTrigger className="whitespace-nowrap" value="judges">Judges {assignedJudges.length > 0 && <Badge className="ml-1.5" variant="secondary">{assignedJudges.length}</Badge>}</TabsTrigger>
               <TabsTrigger className="whitespace-nowrap" value="results">Results</TabsTrigger>
             </TabsList>
           </div>
@@ -1299,6 +1348,33 @@ Do not invent content outside the given subject/topic/source. Every "question_te
                 ))}
               </div>
             )}
+          </TabsContent>
+
+          {/* ── JUDGES ───────────────────────────────────────────────── */}
+          <TabsContent value="judges" className="mt-4">
+            <Card style={{ background: GM, border: "1px solid rgba(201,168,76,0.2)" }}>
+              <CardContent className="pt-5 grid gap-4 text-white">
+                <div><p className="font-semibold">Judging panel</p><p className="text-xs text-white/60 mt-1">Assign academy admins or teachers to this event. Lead judges can finalise; supporting judges can be assigned specific categories.</p></div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-1.5"><Label className="text-white">Staff member</Label>
+                    <Select value={selectedJudgeId} onValueChange={setSelectedJudgeId}>
+                      <SelectTrigger className={DARK_FIELD}><SelectValue placeholder="Choose a teacher or admin" /></SelectTrigger>
+                      <SelectContent>{judgeCandidates.filter(p => !assignedJudges.some(j => j.user_id === p.user_id)).map(p => <SelectItem key={p.user_id} value={p.user_id}>{p.full_name || p.email} · {p.role}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-1.5"><Label className="text-white">Judge responsibility</Label>
+                    <Select value={judgeRole} onValueChange={setJudgeRole}><SelectTrigger className={DARK_FIELD}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="lead">Lead judge</SelectItem><SelectItem value="support">Supporting judge</SelectItem></SelectContent></Select>
+                  </div>
+                </div>
+                <div className="grid gap-2"><Label className="text-white">Assigned categories (optional)</Label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{CATEGORIES.map(category => <label key={category} className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={judgeCategories.includes(category)} onChange={e => setJudgeCategories(prev => e.target.checked ? [...prev, category] : prev.filter(v => v !== category))} className="accent-[#c9a84c]" />{labelize(category)}</label>)}</div>
+                </div>
+                <div><Button size="sm" disabled={!selectedJudgeId || judgeSaving} onClick={assignJudge} style={{ background: GOLD, color: "#172316" }}>{judgeSaving ? <Loader2 size={14} className="mr-1 animate-spin" /> : <Plus size={14} className="mr-1" />}Assign judge</Button></div>
+                <div className="border-t border-white/10 pt-3 grid gap-2"><p className="text-sm font-semibold">Assigned judges ({assignedJudges.length})</p>
+                  {judgesLoading ? <Loader2 className="animate-spin" size={20} /> : assignedJudges.length === 0 ? <p className="text-sm text-white/55">No judges assigned yet.</p> : assignedJudges.map(judge => <div key={judge.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3"><div><p className="font-medium">{judge.judge_name}</p><p className="text-xs text-white/60">{labelize(judge.judge_role)} · {judge.categories_assigned?.length ? judge.categories_assigned.map(labelize).join(", ") : "All categories"} · {judge.can_finalize ? "Can finalise" : "Cannot finalise"}</p></div><Button size="sm" variant="destructive" onClick={() => removeJudge(judge)}><Trash2 size={14} className="mr-1" />Remove</Button></div>)}
+                </div>
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* ── RESULTS ──────────────────────────────────────────────── */}
