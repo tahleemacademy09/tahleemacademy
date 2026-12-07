@@ -39,6 +39,44 @@ const Native = registerPlugin<NativePlugin>("SpeechRecognition");
 let chain: Promise<unknown> = Promise.resolve();
 const queue = <T>(fn: () => Promise<T>): Promise<T> => { const p = chain.then(fn, fn); chain = p.catch(() => undefined); return p; };
 const settle = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+// Android emits this only after SpeechRecognizer has released its native resources.
+// Use it as the primary restart gate; older plugin builds fall back to a short settle.
+let readySequence = 0;
+let pendingReadyAfter: number | null = null;
+let readyListenerPromise: Promise<unknown> | null = null;
+const readyWaiters = new Set<() => void>();
+
+function ensureReadyListener(): Promise<unknown> {
+  if (!readyListenerPromise) {
+    readyListenerPromise = Native.addListener("readyForNextSession", () => {
+      readySequence += 1;
+      for (const resolve of [...readyWaiters]) resolve();
+    }).catch(() => null);
+  }
+  return readyListenerPromise;
+}
+
+function waitForReadyAfter(sequence: number, timeoutMs = 1200): Promise<boolean> {
+  if (readySequence > sequence) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = (ready: boolean) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      readyWaiters.delete(onReady);
+      resolve(ready);
+    };
+    const onReady = () => {
+      if (readySequence > sequence) finish(true);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    readyWaiters.add(onReady);
+    if (readySequence > sequence) finish(true);
+  });
+}
+
 let permissionOk = false;   // asked once per app run — asking again on every restart only adds delay
 
 /** true inside the installed app when this build contains the native speech plugin */
@@ -66,6 +104,7 @@ class NativeSpeech implements SpeechInstance {
   private alive = false;          // between start() and the session ending
   private last: string[] = [];    // the latest transcript(s) of this session
   private finalSent = false;
+  private readySequenceAtStart = 0;
 
   private emit(final: boolean) {
     if (!this.last.length) return;
@@ -82,6 +121,11 @@ class NativeSpeech implements SpeechInstance {
   private end() {
     if (!this.alive) return;
     this.alive = false;
+    // If the ready event arrived before the stopped event, the recognizer is
+    // already free. Otherwise, the next instance must wait for that event.
+    pendingReadyAfter = readySequence > this.readySequenceAtStart
+      ? null
+      : this.readySequenceAtStart;
     if (!this.finalSent) this.emit(true);   // what was heard when the session closed counts as final
     // Do not let the next Android recogniser session attach listeners while the old session's
     // listeners are still being removed. The microphone capture/recorder belongs to the page
@@ -95,6 +139,16 @@ class NativeSpeech implements SpeechInstance {
     void queue(async () => {
       if (!this.alive) return;                       // aborted while waiting for its turn
       try {
+        await ensureReadyListener();
+        if (!this.alive) return;
+        if (pendingReadyAfter !== null) {
+          const waitingFor = pendingReadyAfter;
+          const ready = await waitForReadyAfter(waitingFor);
+          if (!ready) await settle(250); // compatibility fallback for older native plugin builds
+          if (pendingReadyAfter === waitingFor) pendingReadyAfter = null;
+        }
+        if (!this.alive) return;
+        this.readySequenceAtStart = readySequence;
         if (!permissionOk) {
           const perm = await Native.requestPermissions().catch(() => null);
           if (perm && perm.speechRecognition === "denied") { this.fail("not-allowed"); return; }
@@ -137,8 +191,16 @@ class NativeSpeech implements SpeechInstance {
   abort() {
     // the screens clear their handlers before aborting, so nothing is reported
     this.onresult = null; this.onerror = null; this.onend = null;
-    this.alive = false; void this.cleanup();
-    void queue(async () => { await Native.stop().catch(() => { /* noop */ }); await settle(150); });   // the next session waits for this one to be gone
+    this.alive = false;
+    pendingReadyAfter = this.readySequenceAtStart;
+    void this.cleanup();
+    void queue(async () => {
+      await ensureReadyListener();
+      await Native.stop().catch(() => { /* noop */ });
+      const ready = await waitForReadyAfter(this.readySequenceAtStart);
+      if (!ready) await settle(250); // bounded fallback; do not block future sessions indefinitely
+      if (pendingReadyAfter === this.readySequenceAtStart) pendingReadyAfter = null;
+    });
   }
 }
 
