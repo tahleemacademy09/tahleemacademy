@@ -249,6 +249,8 @@ const AppMain = () => (
                   {/* Public layout */}
                   <Route element={<PublicLayout />}>
                     <Route path="/"               element={<Index />} />
+                    {/* Public Ramadan programme preview; no Tahleem account required */}
+                    <Route path="/ramadan"          element={<RamadanPrograms />} />
                     <Route path="/courses"        element={<Courses />} />
                     <Route path="/about"          element={<About />} />
                     <Route path="/contact"        element={<Contact />} />
