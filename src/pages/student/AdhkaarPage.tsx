@@ -60,7 +60,7 @@ const FAMILIES: Family[] = [
 // Reputable free audio source (Arabic recitation + translation) for the
 // full Hisnul Muslim collection — used as an external "full audio" link
 // since we don't bundle/host per-dua reciter files in the app itself.
-const EXTERNAL_AUDIO_URL = "https://falah.io/en/hisnul-muslim/";
+const EXTERNAL_AUDIO_URL = "https://opendua.org/";
 
 // Characters removed before the phone's voice reads the text (same as before)
 const STRIP_RE = /[﴿﴾]/g;
@@ -419,7 +419,7 @@ export default function AdhkaarPage() {
                       title={t("Open reciter audio in browser", "افتح تسجيل القارئ في المتصفح")}
                     >
                       <ExternalLink className="h-3 w-3" />
-                      {t("Reciter audio", "صوت القارئ")}
+                      {t("Licensed audio library", "مكتبة التسجيلات")}
                     </a>
                   </div>
                 </div>
@@ -505,6 +505,7 @@ export default function AdhkaarPage() {
         <div className="mt-4 text-center text-[11px]" style={{ color: `${CREAM}66` }}>
           <div className="mb-0.5">{t("Swipe left or right to move between adhkaar", "اسحب يمينًا أو يسارًا للتنقل")}</div>
           {completedCount}/{list.length} {t("completed today", "أُنجزت اليوم")}
+          <div className="mt-2 px-3 leading-relaxed">{t("Audio library: Recitation by Muhammad Jumah for OpenDua. Licensed under CC BY 4.0.", "مكتبة الصوت: تلاوة محمد جمعة لصالح OpenDua، بترخيص المشاع الإبداعي نَسب المصنف 4.0.")} <a href="https://opendua.org/licence/audio" target="_blank" rel="noopener noreferrer" className="underline">{t("Audio licence", "ترخيص الصوت")}</a></div>
         </div>
         </>
         )}
