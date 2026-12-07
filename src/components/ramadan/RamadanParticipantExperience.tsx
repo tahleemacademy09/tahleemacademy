@@ -144,6 +144,9 @@ export default function RamadanParticipantExperience() {
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-amber-300 transition-all" style={{ width: progress + "%" }}/></div>
         <p className="mt-2 text-[11px] text-emerald-100/80">{user ? t("Progress is saved to your account.", "يُحفظ تقدمك في حسابك.") : t("Browsing as a guest · sign in to save progress.", "تتصفح كزائر · سجّل الدخول لحفظ تقدمك.")}</p>
       </div>
+      <Link to="/student/musabaqah/general" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-amber-300 px-4 text-sm font-extrabold text-emerald-950 shadow-sm">
+        <Trophy size={16} /> {t("Explore Ramadan competitions", "استكشف مسابقات رمضان")}
+      </Link>
     </section>
 
     <section className={card}>
