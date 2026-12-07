@@ -278,7 +278,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
 
     { type:"group", key:"programmes", icon:Trophy, label:t("Al-Baramij","Al-Baramij"), children:[
       { to:"/student/musabaqah", icon:Trophy, label:t("Al-Musabaqah","Al-Musabaqah") },
-      { to:"/student/ramadan", icon:MoonIcon, label:t("Baramij Ramadan","Baramij Ramadan"), soon:true },
+      { to:"/student/ramadan", icon:MoonIcon, label:t("Baramij Ramadan","Baramij Ramadan") },
     ]},
     { type:"link", to:"/student/profile", icon:UserCircle, label:t("Settings","Settings") },
   ];
