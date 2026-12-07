@@ -59,7 +59,7 @@ export default function GeneralMusabaqahResult() {
 
       if (ev?.leaderboard_enabled && ev?.results_visibility === "published") {
         const { data: lb } = await supabase
-          .from("general_musabaqah_participants")
+          .from("general_musabaqah_participants_leaderboard")
           .select("id, participant_name, total_score")
           .eq("event_id", eventId)
           .in("status", ["completed", "finalized"])
