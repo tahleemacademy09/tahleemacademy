@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon } from "lucide-react";
+import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -7,6 +7,7 @@ import { useAuth } from "@/contexts/AuthContext";
 const RecitationReveal = lazy(() => import("@/components/ramadan/RecitationReveal"));
 const RecitationChecker = lazy(() => import("@/components/ramadan/RecitationChecker"));
 const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"));
+const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanProgrammeManager"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
 const JOURNEY_PUBLIC = false;
@@ -59,13 +60,14 @@ const Spinner = () => (
   </div>
 );
 
-type Tab = "journey" | "reveal" | "check";
+type Tab = "manager" | "journey" | "reveal" | "check";
 
 /** Admin tools: live Read & Reveal + recording-based word check. */
 function AdminTools() {
   const { t, dir } = useLanguage();
-  const [tab, setTab] = useState<Tab>("journey");
+  const [tab, setTab] = useState<Tab>("manager");
   const tabs = [
+    { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
     { id: "journey" as const, icon: MapIcon, en: "Journey",         ar: "الرحلة" },
     { id: "reveal" as const, icon: EyeOff,    en: "Read & Reveal",   ar: "اقرأ وستظهر" },
     { id: "check" as const,  icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل" },
@@ -84,7 +86,7 @@ function AdminTools() {
         </div>
       </div>
       <Suspense fallback={<Spinner />}>
-        {tab === "journey" ? <RamadanJourney /> : tab === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
+        {tab === "manager" ? <RamadanProgrammeManager /> : tab === "journey" ? <RamadanJourney /> : tab === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
       </Suspense>
     </div>
   );
