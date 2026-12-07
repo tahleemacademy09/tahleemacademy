@@ -67,6 +67,7 @@ const LiveClasses          = lazy(() => import("./pages/public/LiveClasses"));
 
 // ── Student pages ──────────────────────────────────────────────────────────
 const StudentDashboard    = lazyRoute("student", () => import("./pages/student/StudentDashboard"));
+const StudentSeerahPage   = lazyRoute("student", () => import("./pages/student/StudentSeerahPage"));
 const StudentExams        = lazyRoute("student", () => import("./pages/student/StudentExams"));
 const StudentOralExams    = lazyRoute("student", () => import("./pages/student/StudentOralExams"));
 const ExamRegistration    = lazyRoute("student", () => import("./pages/student/ExamRegistration"));
@@ -294,6 +295,9 @@ const AppMain = () => (
                   {/* TasjeelGuard blocks dashboard access for mid-registration students */}
                   <Route element={<ProtectedRoute><TasjeelGuard><DashboardLayout role="student" /></TasjeelGuard></ProtectedRoute>}>
                     <Route path="/student"                     element={<StudentDashboard />} />
+                    {/* Keep legacy notification links working */}
+                    <Route path="/student/dashboard"            element={<Navigate to="/student" replace />} />
+                    <Route path="/student/seerah"               element={<StudentSeerahPage />} />
                     <Route path="/student/quran"                element={<QuranPage />} />
                     <Route path="/student/adhkaar"              element={<AdhkaarPage />} />
                     <Route path="/student/courses"             element={<LearningHub />} />
