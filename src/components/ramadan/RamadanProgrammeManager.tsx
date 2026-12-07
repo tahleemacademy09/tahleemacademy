@@ -1,0 +1,185 @@
+import { useEffect, useState } from "react";
+import { Plus, RefreshCw, Save, Send, BookOpen, Video, Headphones, FileText } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+type Programme = { id: string; season: number; slug: string; title: string; title_ar: string | null; status: string; starts_on: string | null; duration_days: number };
+type Day = { id: string; day_number: number; title: string; title_ar: string | null; published: boolean };
+type Activity = { id: string; activity_type: string; title: string; title_ar: string | null; is_published: boolean; sort_order: number };
+
+const inputClass = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
+const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
+
+export default function RamadanProgrammeManager() {
+  const { t, dir } = useLanguage();
+  const [programmes, setProgrammes] = useState<Programme[]>([]);
+  const [programmeId, setProgrammeId] = useState("");
+  const [days, setDays] = useState<Day[]>([]);
+  const [dayId, setDayId] = useState("");
+  const [activities, setActivities] = useState<Activity[]>([]);
+  const [season, setSeason] = useState("1448");
+  const [title, setTitle] = useState("Ramadan Live");
+  const [titleAr, setTitleAr] = useState("رمضان لايف");
+  const [startDate, setStartDate] = useState("2027-02-08");
+  const [dayNumber, setDayNumber] = useState("1");
+  const [dayTitle, setDayTitle] = useState("");
+  const [dayTitleAr, setDayTitleAr] = useState("");
+  const [activityType, setActivityType] = useState("lesson");
+  const [activityTitle, setActivityTitle] = useState("");
+  const [activityTitleAr, setActivityTitleAr] = useState("");
+  const [activityDescription, setActivityDescription] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const loadProgrammes = async () => {
+    const { data, error } = await (supabase as any).from("ramadan_programmes").select("id,season,slug,title,title_ar,status,starts_on,duration_days").order("season", { ascending: false });
+    if (error) { setMessage(error.message); return; }
+    const rows = (data ?? []) as Programme[];
+    setProgrammes(rows);
+    if (!programmeId && rows[0]) setProgrammeId(rows[0].id);
+  };
+
+  const loadDays = async (id: string) => {
+    if (!id) { setDays([]); return; }
+    const { data, error } = await (supabase as any).from("ramadan_programme_days").select("id,day_number,title,title_ar,published").eq("programme_id", id).order("day_number");
+    if (error) { setMessage(error.message); return; }
+    const rows = (data ?? []) as Day[];
+    setDays(rows);
+    if (rows.length) setDayId((current) => rows.some((d) => d.id === current) ? current : rows[0].id);
+    else setDayId("");
+  };
+
+  const loadActivities = async (id: string) => {
+    if (!id) { setActivities([]); return; }
+    const { data, error } = await (supabase as any).from("ramadan_activities").select("id,activity_type,title,title_ar,is_published,sort_order").eq("day_id", id).order("sort_order");
+    if (error) { setMessage(error.message); return; }
+    setActivities((data ?? []) as Activity[]);
+  };
+
+  useEffect(() => { void loadProgrammes(); }, []);
+  useEffect(() => { void loadDays(programmeId); }, [programmeId]);
+  useEffect(() => { void loadActivities(dayId); }, [dayId]);
+
+  const createProgramme = async () => {
+    setBusy(true); setMessage("");
+    const year = Number(season);
+    const { error } = await (supabase as any).from("ramadan_programmes").insert({
+      season: year, slug: `ramadan-${year}`, title, title_ar: titleAr, starts_on: startDate || null, duration_days: 30, status: "draft",
+    });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setMessage(t("Draft programme created.", "تم إنشاء البرنامج كمسودة."));
+    await loadProgrammes();
+  };
+
+  const createDay = async () => {
+    if (!programmeId || !dayTitle.trim()) return;
+    setBusy(true); setMessage("");
+    const { error } = await (supabase as any).from("ramadan_programme_days").upsert({
+      programme_id: programmeId, day_number: Number(dayNumber), title: dayTitle.trim(), title_ar: dayTitleAr.trim() || null,
+    }, { onConflict: "programme_id,day_number" });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setDayTitle(""); setDayTitleAr("");
+    setMessage(t("Day saved.", "تم حفظ اليوم."));
+    await loadDays(programmeId);
+  };
+
+  const createActivity = async () => {
+    if (!dayId || !activityTitle.trim()) return;
+    setBusy(true); setMessage("");
+    const { error } = await (supabase as any).from("ramadan_activities").insert({
+      day_id: dayId, activity_type: activityType, title: activityTitle.trim(), title_ar: activityTitleAr.trim() || null,
+      description: activityDescription.trim() || null, sort_order: activities.length, is_published: false,
+    });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setActivityTitle(""); setActivityTitleAr(""); setActivityDescription("");
+    setMessage(t("Activity added as a draft.", "أُضيف النشاط كمسودة."));
+    await loadActivities(dayId);
+  };
+
+  const toggleDay = async (day: Day) => {
+    const { error } = await (supabase as any).from("ramadan_programme_days").update({ published: !day.published }).eq("id", day.id);
+    if (error) setMessage(error.message); else await loadDays(programmeId);
+  };
+  const toggleActivity = async (activity: Activity) => {
+    const { error } = await (supabase as any).from("ramadan_activities").update({ is_published: !activity.is_published }).eq("id", activity.id);
+    if (error) setMessage(error.message); else await loadActivities(dayId);
+  };
+  const publishProgramme = async () => {
+    if (!programmeId) return;
+    setBusy(true);
+    const { error } = await (supabase as any).from("ramadan_programmes").update({ status: "published" }).eq("id", programmeId);
+    setBusy(false);
+    if (error) setMessage(error.message); else { setMessage(t("Programme published in the database. Public app access remains gated until QA approval.", "نُشر البرنامج في قاعدة البيانات، لكن الوصول العام للتطبيق يبقى مغلقًا حتى اعتماد الاختبار.")); await loadProgrammes(); }
+  };
+
+  const selected = programmes.find((p) => p.id === programmeId);
+  return (
+    <section dir={dir} className="mx-auto max-w-3xl space-y-4 px-4 py-5">
+      <header className="flex items-center justify-between gap-3">
+        <div><h2 className="text-xl font-black text-gray-900">{t("Ramadan Programme Manager", "إدارة برنامج رمضان")}</h2>
+          <p className="mt-1 text-xs text-gray-500">{t("Create and prepare bilingual programme content. New content starts as draft.", "أنشئ محتوى البرنامج باللغتين. يبدأ المحتوى الجديد كمسودة.")}</p></div>
+        <button className="rounded-xl border p-2" onClick={() => void loadProgrammes()} aria-label="Refresh"><RefreshCw size={17}/></button>
+      </header>
+
+      <div className="rounded-2xl border bg-white p-4 shadow-sm space-y-3">
+        <h3 className="font-bold text-gray-900">{t("Create a season", "إنشاء موسم")}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs font-semibold text-gray-600">{t("Hijri year", "السنة الهجرية")}<input className={inputClass} value={season} onChange={(e) => setSeason(e.target.value)} inputMode="numeric"/></label>
+          <label className="text-xs font-semibold text-gray-600">{t("Start date (estimate)", "تاريخ البداية (تقديري)")}<input className={inputClass} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}/></label>
+          <label className="text-xs font-semibold text-gray-600">{t("Programme title", "عنوان البرنامج")}<input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)}/></label>
+          <label className="text-xs font-semibold text-gray-600">{t("Arabic title", "العنوان العربي")}<input className={inputClass} value={titleAr} onChange={(e) => setTitleAr(e.target.value)}/></label>
+        </div>
+        <button className={buttonClass} onClick={() => void createProgramme()} disabled={busy || !season || !title.trim()}><Plus size={16}/>{t("Create draft season", "إنشاء موسم كمسودة")}</button>
+      </div>
+
+      <div className="rounded-2xl border bg-white p-4 shadow-sm space-y-3">
+        <h3 className="font-bold text-gray-900">{t("Manage content", "إدارة المحتوى")}</h3>
+        <select className={inputClass} value={programmeId} onChange={(e) => setProgrammeId(e.target.value)}>
+          <option value="">{t("Select a season", "اختر الموسم")}</option>
+          {programmes.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.season} · {p.status}</option>)}
+        </select>
+        {selected && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+          <span>{selected.duration_days} {t("days", "يومًا")} · {selected.starts_on || t("Date not set", "لم يحدد التاريخ")}</span>
+          <button className={buttonClass} disabled={busy || selected.status === "published"} onClick={() => void publishProgramme()}><Send size={15}/>{t("Publish season", "نشر الموسم")}</button>
+        </div>}
+      </div>
+
+      {selected && <div className="rounded-2xl border bg-white p-4 shadow-sm space-y-3">
+        <h3 className="font-bold text-gray-900">{t("Daily content", "المحتوى اليومي")}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs font-semibold text-gray-600">{t("Day number", "رقم اليوم")}<input className={inputClass} type="number" min="1" max="31" value={dayNumber} onChange={(e) => setDayNumber(e.target.value)}/></label>
+          <label className="text-xs font-semibold text-gray-600">{t("Day title", "عنوان اليوم")}<input className={inputClass} value={dayTitle} onChange={(e) => setDayTitle(e.target.value)}/></label>
+          <label className="col-span-2 text-xs font-semibold text-gray-600">{t("Arabic day title", "عنوان اليوم بالعربية")}<input className={inputClass} value={dayTitleAr} onChange={(e) => setDayTitleAr(e.target.value)}/></label>
+        </div>
+        <button className={buttonClass} onClick={() => void createDay()} disabled={busy || !dayTitle.trim()}><Save size={15}/>{t("Save day", "حفظ اليوم")}</button>
+        <div className="space-y-2">
+          {days.map((d) => <button key={d.id} onClick={() => setDayId(d.id)} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
+            <span className="text-sm font-semibold">{t("Day", "اليوم")} {d.day_number}: {d.title}</span><span className="text-xs text-gray-500">{d.published ? t("Published", "منشور") : t("Draft", "مسودة")}</span>
+          </button>)}
+        </div>
+        {dayId && <div className="space-y-3 border-t pt-3">
+          <div className="flex items-center justify-between gap-2"><h4 className="font-bold">{t("Activities for selected day", "أنشطة اليوم المحدد")}</h4><span className="text-xs text-gray-500">{activities.length}</span></div>
+          <div className="grid grid-cols-2 gap-2">
+            <select className={inputClass} value={activityType} onChange={(e) => setActivityType(e.target.value)}>
+              <option value="lesson">{t("Lesson", "درس")}</option><option value="quran">{t("Qur'an", "القرآن")}</option><option value="audio">{t("Audio", "صوت")}</option><option value="video">{t("Video", "فيديو")}</option><option value="live">{t("Live session", "لقاء مباشر")}</option><option value="quiz">{t("Quiz", "اختبار")}</option><option value="challenge">{t("Challenge", "تحدٍّ")}</option><option value="reflection">{t("Reflection", "تأمل")}</option><option value="resource">{t("Resource", "مورد")}</option>
+            </select>
+            <input className={inputClass} placeholder={t("Activity title", "عنوان النشاط")} value={activityTitle} onChange={(e) => setActivityTitle(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Arabic title", "العنوان العربي")} value={activityTitleAr} onChange={(e) => setActivityTitleAr(e.target.value)}/>
+            <input className={inputClass} placeholder={t("Short description", "وصف مختصر")} value={activityDescription} onChange={(e) => setActivityDescription(e.target.value)}/>
+          </div>
+          <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim()}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
+          {activities.map((a) => <div key={a.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
+            <div className="flex min-w-0 items-center gap-2">{a.activity_type === "video" ? <Video size={16}/> : a.activity_type === "audio" ? <Headphones size={16}/> : <BookOpen size={16}/>}<span className="truncate text-sm font-medium">{a.title}</span></div>
+            <button className="shrink-0 rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => void toggleActivity(a)}>{a.is_published ? t("Unpublish", "إلغاء النشر") : t("Publish", "نشر")}</button>
+          </div>)}
+          {days.find((d) => d.id === dayId) && <button className="w-full rounded-xl border border-emerald-700 py-2.5 text-sm font-bold text-emerald-800" onClick={() => void toggleDay(days.find((d) => d.id === dayId)!)}>{days.find((d) => d.id === dayId)?.published ? t("Unpublish this day", "إلغاء نشر هذا اليوم") : t("Publish this day", "نشر هذا اليوم")}</button>}
+        </div>}
+      </div>}
+      {message && <p role="status" className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">{message}</p>}
+      <p className="text-xs leading-relaxed text-gray-500">{t("Publishing content here does not open the public Ramadan page. The public release switch remains controlled separately after testing.", "نشر المحتوى هنا لا يفتح صفحة رمضان للعامة. يبقى فتح الصفحة خاضعًا لإعداد منفصل بعد الاختبار.")}</p>
+    </section>
+  );
+}
