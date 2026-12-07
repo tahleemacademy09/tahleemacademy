@@ -304,47 +304,18 @@ export default function GeneralMusabaqahEventDetail() {
     if (!id || !event) return;
     setActingOn(reg.id);
     try {
-      let code = generateCode(event.subject);
-      let codeRow: any = null;
-      for (let attempt = 0; attempt < 3 && !codeRow; attempt++) {
-        const { data, error } = await supabase
-          .from("general_musabaqah_access_codes")
-          .insert({ registration_id: reg.id, event_id: id, code })
-          .select()
-          .single();
-        if (!error) { codeRow = data; break; }
-        if (error.code === "23505") { code = generateCode(event.subject); continue; } // unique violation → retry
-        throw error;
-      }
-      if (!codeRow) throw new Error("Could not generate a unique access code, please try again.");
-
-      const { data: participant, error: pErr } = await supabase
-        .from("general_musabaqah_participants")
-        .insert({
-          event_id: id,
-          registration_id: reg.id,
-          access_code_id: codeRow.id,
-          user_id: reg.user_id,
-          participant_name: reg.full_name,
-          status: "admitted",
-        })
-        .select().single();
-      if (pErr) throw pErr;
-
-      const { error: rErr } = await supabase
-        .from("general_musabaqah_registrations")
-        .update({ status: "admitted", reviewed_by: user?.id ?? null, reviewed_at: new Date().toISOString() })
-        .eq("id", reg.id);
-      if (rErr) throw rErr;
-
-      await supabase.from("general_musabaqah_event_log").insert({
-        event_id: id, participant_id: participant.id, action_type: "admitted",
-        description: `${reg.full_name} approved and admitted`, created_by: user?.id ?? null,
+      // One database transaction creates the access code, participant,
+      // registration status change and audit log. A failure rolls back all.
+      const { data, error } = await supabase.rpc("admit_general_musabaqah_registration", {
+        p_registration_id: reg.id,
       });
-
-      toast({ title: `${reg.full_name} admitted`, description: `Access code: ${code}` });
-      loadRegistrations();
-      loadParticipants();
+      if (error) throw error;
+      const admitted = data as { participant_id: string; participant_name: string; access_code: string };
+      toast({
+        title: `${admitted.participant_name} admitted`,
+        description: `Access code: ${admitted.access_code}`,
+      });
+      await Promise.all([loadRegistrations(), loadParticipants()]);
     } catch (err: any) {
       toast({ title: "Approval failed", description: err.message, variant: "destructive" });
     } finally {
