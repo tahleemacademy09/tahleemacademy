@@ -62,6 +62,7 @@ export default function RamadanParticipantExperience() {
   const [days, setDays] = useState<Day[]>([]);
   const [activities, setActivities] = useState<Activity[]>([]);
   const [completed, setCompleted] = useState<Set<string>>(new Set());
+  const [linkedLiveSessions, setLinkedLiveSessions] = useState<Record<string, { subject_id: string; status: string | null }>>({});
   const [activeDay, setActiveDay] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
@@ -90,6 +91,14 @@ export default function RamadanParticipantExperience() {
         .in("day_id", ids).eq("is_published", true).order("sort_order");
       if (ae) throw ae;
       setActivities((acts ?? []) as Activity[]);
+      const liveIds = (acts ?? []).filter((a: any) => a.activity_type === "live" && a.content?.live_session_id).map((a: any) => a.content.live_session_id);
+      if (liveIds.length) {
+        const { data: sessions, error: liveError } = await (supabase as any).from("live_sessions").select("id,subject_id,status").in("id", liveIds);
+        if (liveError) throw liveError;
+        const sessionMap: Record<string, { subject_id: string; status: string | null }> = {};
+        (sessions || []).forEach((session: any) => { sessionMap[session.id] = { subject_id: session.subject_id, status: session.status }; });
+        setLinkedLiveSessions(sessionMap);
+      } else setLinkedLiveSessions({});
       if (user?.id) {
         const { error: je } = await (supabase as any).from("ramadan_participants")
           .upsert({ programme_id: p.id, user_id: user.id }, { onConflict: "programme_id,user_id", ignoreDuplicates: true });
@@ -159,6 +168,7 @@ export default function RamadanParticipantExperience() {
         {dayActivities.map((a) => { const Icon = iconFor(a.activity_type); const done = completed.has(a.id); return <article key={a.id} className="rounded-2xl border border-gray-100 p-3">
           <div className="flex items-start gap-3"><span className="rounded-xl bg-emerald-50 p-2 text-emerald-800"><Icon size={19}/></span><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><h3 className="font-bold text-gray-900">{t(a.title, a.title_ar || a.title)}</h3>{a.is_required && <span className="shrink-0 text-[10px] font-bold text-amber-700">{t("CORE", "أساسي")}</span>}</div>{(a.description || a.description_ar) && <p className="mt-1 text-sm leading-5 text-gray-600">{t(a.description || "", a.description_ar || a.description || "")}</p>}
           {a.activity_type === "quiz" && <RamadanQuiz activityId={a.id}/>}
+          {a.activity_type === "live" && a.content?.live_session_id && linkedLiveSessions[a.content.live_session_id] && <Link to={`/student/live-classes?subject=${linkedLiveSessions[a.content.live_session_id].subject_id}&autoJoin=true`} className="mt-2 inline-flex min-h-10 items-center rounded-xl bg-rose-700 px-3 text-sm font-bold text-white">{t("Join Ramadan LiveClass", "انضم إلى مجلس رمضان المباشر")}</Link>}
           {a.resource_url && <a href={a.resource_url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-sm font-bold text-emerald-800 underline">{t("Open resource", "افتح المورد")}</a>}
           {a.content?.body && <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">{String(a.content.body)}</p>}
           {a.content?.body_ar && <p dir="rtl" className="mt-2 whitespace-pre-wrap text-sm leading-7 text-gray-700">{String(a.content.body_ar)}</p>}
