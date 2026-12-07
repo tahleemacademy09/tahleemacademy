@@ -60,13 +60,21 @@ function notificationsHomePath(): string {
   return "/student/notifications";
 }
 
-function resolvePath(link: string | null): string | null {
+function resolvePath(link: string | null, notification?: AppNotification): string | null {
+  // Repair legacy daily-content links already stored in the database.
+  if (notification?.type === "daily_content") {
+    const title = notification.title.toLowerCase();
+    if (title.includes("seerah")) return "/student/seerah";
+    if (title.includes("quranic verse")) return "/student/quran";
+    if (title.includes("hadith")) return "/student";
+    if (title.includes("hifdh")) return "/student/hifdh";
+  }
   if (!link) return null;
   if (link.startsWith("/")) return link;
   if (link.startsWith("http")) {
     try {
       const u = new URL(link);
-      return u.pathname + u.search;
+      return u.origin === window.location.origin ? u.pathname + u.search + u.hash : null;
     } catch { return null; }
   }
   return null;
@@ -84,7 +92,7 @@ export default function NotificationBell() {
 
   const handleClick = (n: AppNotification) => {
     if (!n.is_read) markRead(n.id);
-    const path = resolvePath(n.link);
+    const path = resolvePath(n.link, n);
     if (path) {
       setOpen(false);
       navigate(path);
