@@ -34,3 +34,23 @@ where n.type = 'app_update' and n.link = '/app-update';
 update public.notifications
 set link = regexp_replace(link, '^/exams/[^/]+/results/([^/?#]+).*$','/student/results/\1')
 where type = 'result_released' and link like '/exams/%/results/%';
+
+-- Give older notifications with no destination a useful role-specific landing page.
+update public.notifications n
+set link = case
+  when n.type in ('announcement','general') then
+    case
+      when exists (select 1 from public.user_roles ur where ur.user_id=n.user_id and ur.role::text='admin') then '/admin/notifications'
+      when exists (select 1 from public.user_roles ur where ur.user_id=n.user_id and ur.role::text='teacher') then '/teacher/announcements'
+      else '/student'
+    end
+  when n.type = 'exam' then
+    case
+      when exists (select 1 from public.user_roles ur where ur.user_id=n.user_id and ur.role::text='admin') then '/admin/exams'
+      when exists (select 1 from public.user_roles ur where ur.user_id=n.user_id and ur.role::text='teacher') then '/teacher/exams'
+      else '/student/exams'
+    end
+  else n.link
+end
+where (n.link is null or btrim(n.link) = '')
+  and n.type in ('announcement','general','exam');
