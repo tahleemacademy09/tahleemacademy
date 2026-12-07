@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
-import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -66,6 +67,7 @@ type Tab = "manager" | "journey" | "reveal" | "check";
 /** Admin tools: live Read & Reveal + recording-based word check. */
 function AdminTools() {
   const { t, dir } = useLanguage();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("manager");
   const tabs = [
     { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
@@ -75,7 +77,13 @@ function AdminTools() {
   ];
   return (
     <div dir={dir}>
-      <div className="mx-auto max-w-2xl px-4 pt-4">
+      <div className="mx-auto flex max-w-2xl justify-end px-4 pt-4">
+        <button type="button" onClick={() => navigate("/musabaqah/general")}
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 text-sm font-bold text-emerald-900 shadow-sm">
+          <Trophy size={16} /> {t("Competition Manager", "إدارة المسابقات")}
+        </button>
+      </div>
+      <div className="mx-auto max-w-2xl px-4 pt-2">
         <div className="grid grid-cols-3 gap-1 rounded-2xl bg-gray-100 p-1" role="tablist">
           {tabs.map(({ id, icon: Icon, en, ar }) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
