@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { BookOpen, Mail, Phone, MessageCircle, Globe, Home, BookOpenCheck, Info, FileText, PhoneCall } from "lucide-react";
+import { Mail, Phone, MessageCircle, Globe, Home, BookOpenCheck, Info, FileText, PhoneCall } from "lucide-react";
 
 const Footer = () => {
   const { t } = useLanguage();
@@ -13,7 +13,7 @@ const Footer = () => {
           <div>
             <div className="flex items-center gap-2.5 mb-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gold/20">
-                <BookOpen className="h-5 w-5 text-gold" />
+                <img src="/brand-logo.png" alt="Tahleem Academy" className="h-8 w-8 object-contain" />
               </div>
               <div>
                 <span className="text-lg font-bold font-heading text-white">

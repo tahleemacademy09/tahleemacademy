@@ -26,7 +26,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { TASJEEL_ROUTES, resolveTasjeelStep } from "@/hooks/useTasjeel";
-import { BookOpen } from "lucide-react";
 
 const G    = "#064E3B";
 const GOLD = "#C9973A";
@@ -205,7 +204,7 @@ const AuthCallback = () => {
             backdropFilter: "blur(8px)",
           }}
         >
-          <BookOpen style={{ width: 38, height: 38, color: GOLD }} />
+          <img src="/brand-logo.png" alt="Tahleem Academy" style={{ width: 58, height: 58, objectFit: "contain" }} />
         </div>
 
         {/* Spinner */}
