@@ -1019,16 +1019,18 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   if (aiFacts.length >= 3 && earlierTafsirPool.length > 0) {
     const a = shuffle(earlierTafsirPool)[0];
     const t = tafsir[`${a.surah.number}:${a.numberInSurah}`];
-    const alternatives = shuffle([...earlierTafsirPool, ...allAyahs].filter(x =>
-      x.surah.number !== a.surah.number || x.numberInSurah !== a.numberInSurah
-    )).slice(0, 3);
+    const alternatives = shuffle([...earlierTafsirPool, ...allAyahs].filter(x => {
+      const other = tafsir[`${x.surah.number}:${x.numberInSurah}`];
+      return (x.surah.number !== a.surah.number || x.numberInSurah !== a.numberInSurah) &&
+        !!other && other.ar.length >= 25 && other.en.length >= 15;
+    })).slice(0, 3);
     if (t && alternatives.length >= 2) {
-      const correctText = t.ar.replace(/\\s+/g, " ").trim().slice(0, 170);
+      const correctText = t.ar.replace(/\s+/g, " ").trim().slice(0, 170);
       const opts = shuffle([
-        { ar: correctText, en: t.en.replace(/\\s+/g, " ").trim().slice(0, 150) },
+        { ar: correctText, en: t.en.replace(/\s+/g, " ").trim().slice(0, 150) },
         ...alternatives.map(x => {
           const other = tafsir[`${x.surah.number}:${x.numberInSurah}`];
-          return { ar: other.ar.replace(/\\s+/g, " ").trim().slice(0, 170), en: other.en.replace(/\\s+/g, " ").trim().slice(0, 150) };
+          return { ar: other.ar.replace(/\s+/g, " ").trim().slice(0, 170), en: other.en.replace(/\s+/g, " ").trim().slice(0, 150) };
         }),
       ]);
       tafQs.push({ id:id++, type:"tafsir_verse", section:"B", snippet:false,
