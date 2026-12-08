@@ -1906,9 +1906,18 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     if (phase !== "pre_test_review" && phase !== "proctor_intro") return;
     let cancelled = false;
     (async () => {
-      const todayMap = await fetchTafsirForPages(todayPages);   // today's pages only
-      if (cancelled || !Object.keys(todayMap).length) return;
-      setTafsirMap(todayMap);
+      const earlierPages = assignment ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
+      const [todayMap, earlierParts] = await Promise.all([
+        fetchTafsirForPages(todayPages),
+        fetchTafsirForPages(earlierPages),
+      ]);
+      if (cancelled) return;
+      const earlierMap: Record<string, TafsirEntry> = {};
+      for (const part of earlierParts) {
+        for (const [key, value] of Object.entries(part)) earlierMap[key] = { ...value, prev: true };
+      }
+      const combined = { ...earlierMap, ...todayMap };
+      if (Object.keys(combined).length) setTafsirMap(combined);
     })();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1937,8 +1946,15 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     if (phase !== "pre_test_review" && phase !== "proctor_intro") return;
     let cancelled = false;
     (async () => {
-      const t = await fetchWordsForPages(todayPages);   // today's pages only
-      if (!cancelled) setWordsList(t);
+      const earlierPages = assignment ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
+      const [todayWords, earlierWords] = await Promise.all([
+        fetchWordsForPages(todayPages),
+        fetchWordsForPages(earlierPages),
+      ]);
+      if (!cancelled) setWordsList([
+        ...todayWords,
+        ...earlierWords.map(w => ({ ...w, prev: true })),
+      ]);
     })();
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
