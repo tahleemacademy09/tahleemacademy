@@ -735,17 +735,24 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     if (i >= pool.length - 1) return null;
     const cur  = pool[i];
     const next = pool[i + 1];
-    if (next.surah.number !== cur.surah.number) return null;   // the next verse must be in the same surah (no basmalah / new-surah jump)
-    const curFull  = fullVerse(cur);
+    if (next.surah.number !== cur.surah.number) return null;
+    const curFull = fullVerse(cur);
     if (used.has(key("rec", curFull))) return null;
+    const candidates: Ayah[] = [];
+    for (let j = i + 1; j < pool.length && candidates.length < 3; j++) {
+      if (pool[j].surah.number !== cur.surah.number) break;
+      candidates.push(pool[j]);
+    }
+    if (!candidates.length) return null;
+    const count = 1 + Math.floor(Math.random() * candidates.length);
+    const passage = candidates.slice(0, count);
+    const expected = passage.map(fullVerse).join(" ");
     used.add(key("rec", curFull));
-    // Student must recite exactly the next verse — matches the recordPrompt text below.
-    const expected = fullVerse(next);
     return { id:id++, type:"record_continue", section:sec, isErrorFocused:isErr, snippet:false,
       prompt: curFull,
-      promptLabel: `${sec==="A"?"§A Today":"§B Review"} · ${cur.surah.englishName} ${cur.numberInSurah} — Recite what comes after`,
-      options: [], correct: -1, correctText: expected, revealAyahs: [next],
-      recordPrompt: `After this verse — recite the next verse` };
+      promptLabel: `${sec==="A"?"§A Today":"§B Previous memorisation"} · ${cur.surah.englishName} ${cur.numberInSurah} — Continue for ${count} verse${count===1?"":"s"}`,
+      options: [], correct: -1, correctText: expected, revealAyahs: passage,
+      recordPrompt: `Continue from this point and recite the next ${count} complete verse${count===1?"":"s"}` };
   };
 
   // ── LISTEN + CHOOSE ────────────────────────────────────────────────────────
@@ -785,12 +792,21 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const curFull = fullVerse(cur), nextFull = fullVerse(next);
     if (!nextFull || used.has(key("lrec", curFull))) return null;
     used.add(key("lrec", curFull));
+    const candidates: Ayah[] = [];
+    for (let j = from + 1; j < pool.length && candidates.length < 3; j++) {
+      if (pool[j].surah.number !== cur.surah.number) break;
+      candidates.push(pool[j]);
+    }
+    if (!candidates.length) return null;
+    const count = 1 + Math.floor(Math.random() * candidates.length);
+    const passage = candidates.slice(0, count);
+    const expected = passage.map(fullVerse).join(" ");
     return { id:id++, type:"listen_record", section:sec, isErrorFocused:isErr, snippet:false,
       listenText: curFull, listenGlobalNum: cur.number, listenAyahNum: cur.numberInSurah, listenSurahNum: cur.surah.number,
       prompt: curFull,
-      promptLabel: `${sec==="A"?"§A Today":"§B Review"} · ${cur.surah.englishName} ${cur.numberInSurah} → ${next.numberInSurah}`,
-      options: [], correct: -1, correctText: nextFull, revealAyahs: [next],
-      recordPrompt: "Listen to the reciter, then recite the next verse from memory" };
+      promptLabel: `${sec==="A"?"§A Today":"§B Previous memorisation"} · ${cur.surah.englishName} ${cur.numberInSurah} → ${passage[0].numberInSurah} (+${count-1})`,
+      options: [], correct: -1, correctText: expected, revealAyahs: passage,
+      recordPrompt: `Listen to the reciter, then recite the next ${count} complete verse${count===1?"":"s"} from memory` };
   };
 
   // ── QUESTION MIX (13 questions) ──────────────────────────────────────────────
@@ -828,6 +844,26 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       const q = makeListenRecord(i, juzAyahs, "B");
       if (q) qs.push(q);
     }
+  }
+
+  // Pure memory continuation: randomly chosen 1–3 verse passages, without reciter audio.
+  let memoryToday = 0;
+  for (const a of shuffle(errorAyahs)) {
+    if (memoryToday >= 1) break;
+    const idx = allAyahs.indexOf(a);
+    const q = idx > 0 ? makeRecordContinue(idx - 1, allAyahs, "A", true) : null;
+    if (q) { qs.push(q); memoryToday++; }
+  }
+  for (const i of spread(allAyahs.map((_,i)=>i), 16)) {
+    if (memoryToday >= 2) break;
+    const q = makeRecordContinue(i, allAyahs, "A", false);
+    if (q) { qs.push(q); memoryToday++; }
+  }
+  let memoryPrevious = 0;
+  for (const i of spread(juzAyahs.map((_,i)=>i), 14)) {
+    if (memoryPrevious >= 2) break;
+    const q = makeRecordContinue(i, juzAyahs, "B", false);
+    if (q) { qs.push(q); memoryPrevious++; }
   }
 
   // 2) FILL IN THE GAP ×2 (error areas first)
@@ -883,13 +919,12 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
         if (seen.has(k)) return false; seen.add(k); return true;
       });
     if (aiFacts.length < 3 && todayPool.length >= 3) {
-      const withPrev = false;   // today's pages only
-      // 2 verse↔tafseer matching questions (1 today + 1 earlier page when available); the rest of the knowledge block is below
+      const withPrev = prevPool.length > 0;
       const picks: { a: Ayah; prev: boolean }[] = [
         ...shuffle(todayPool).slice(0, 3).map(a => ({ a, prev: false })),
         ...(withPrev ? shuffle(prevPool).slice(0, 1).map(a => ({ a, prev: true })) : []),
       ];
-      const kinds = ["verse", "meaning", "verse"];
+      const kinds = ["verse", "meaning", "verse", "meaning"];
       picks.forEach(({ a, prev }, n) => {
         const t = tafsir[keyOf(a)];
         const group = prev ? prevPool : todayPool;
@@ -946,13 +981,15 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const KIND_LABEL: Record<string, string> = { reason: "Reason of revelation", event: "Major event", tafseer: "Tafseer" };
     const todayHits = KNOWLEDGE.filter(k => covers(inPages, k));
     const earlierHits = KNOWLEDGE.filter(k => !covers(inPages, k) && covers(inEarlier, k));
-    void earlierHits;   // today's pages only
-    const chosen = shuffle(todayHits).slice(0, 2);
+    const chosen = [
+      ...shuffle(todayHits).slice(0, earlierHits.length ? 1 : 2),
+      ...shuffle(earlierHits).slice(0, 1),
+    ];
     for (const k of chosen) {
       const opts = shuffle([k.correct, ...k.wrong]);
       const surahName = SURAHS.find(x => x.num === k.s)?.name ?? `Surah ${k.s}`;
       factQs.push({ id: id++, type: "quiz_fact", section: "A", snippet: false, prompt: "",
-        promptLabel: `§A ${KIND_LABEL[k.kind]} · ${surahName} ${k.from}${k.to > k.from ? "–" + k.to : ""}`,
+        promptLabel: `${earlierHits.includes(k) ? "§B Previous memorisation" : "§A Today"} · ${KIND_LABEL[k.kind]} · ${surahName} ${k.from}${k.to > k.from ? "–" + k.to : ""}`,
         promptEn: k.q, promptAr: k.qAr, options: opts, correct: opts.indexOf(k.correct), correctText: k.correct });
     }
     // meanings of words, taken word-by-word from today's pages (and earlier pages to fill up to 4 in total)
@@ -961,7 +998,9 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const uniq = (arr: WordMeaning[]) => { const seen = new Set<string>(); return arr.filter(w => { const k = normalizeArabic(w.ar); if (seen.has(k) || seen.has("en:" + w.en.toLowerCase())) return false; seen.add(k); seen.add("en:" + w.en.toLowerCase()); return true; }); };
     const poolAll = uniq(words.filter(good));
     const needWords = Math.max(0, 3 - factQs.length);
-    const wordPicks = shuffle(poolAll.filter(w => !w.prev)).slice(0, needWords);
+    const previousWord = shuffle(poolAll.filter(w => w.prev)).slice(0, 1);
+    const todayWords = shuffle(poolAll.filter(w => !w.prev)).slice(0, Math.max(0, needWords - previousWord.length));
+    const wordPicks = [...todayWords, ...previousWord].slice(0, needWords);
     for (const w of wordPicks) {
       const wrongs = shuffle(poolAll.filter(x => x.en.toLowerCase() !== w.en.toLowerCase())).slice(0, 3).map(x => x.en);
       if (wrongs.length < 3) continue;
@@ -993,12 +1032,12 @@ function questionTimeLimit(q: Question): number {
     case "mcq_blank":        return 20;                     // single-word recognition
     case "mcq_next":         return 25;                     // recognise the next full verse
     case "mcq_continuation": return 30;                     // harder — error-focused area
-    case "listen_record":    return q.isErrorFocused ? 50 : 40;   // clock starts after the reciter finishes
+    case "listen_record":    return Math.min(100, (q.isErrorFocused ? 35 : 30) + (q.revealAyahs?.length ?? 1) * 18);
     case "listen_choose":    return 30;                     // clock only starts AFTER the audio has played once
     case "quiz_fact":         return 35;                     // short English options
     case "tafsir_verse":
     case "tafsir_meaning":   return 45;                     // read Arabic + English options
-    case "record_continue":  return q.isErrorFocused ? 60 : 45; // recall + recite from memory
+    case "record_continue":  return Math.min(100, (q.isErrorFocused ? 35 : 30) + (q.revealAyahs?.length ?? 1) * 20);
     case "record_complete":  return 75;                     // multi-verse recall + recite
     default:                 return 30;
   }
@@ -4018,7 +4057,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             pageNumbers={[]}
             textOnly
             title={`Test Recitation — Q${qIdx+1}/${questions.length}`}
-            subtitle="Recite the verse shown — words reveal as you read"
+            subtitle={`Recite ${questions[qIdx]?.revealAyahs?.length ?? 1} complete verse${(questions[qIdx]?.revealAyahs?.length ?? 1)===1?"":"s"} — words reveal from your live recitation`}
             backButton={<span/>}
             recSecs={qRecSecs}
             paused={qRevealPaused}
