@@ -1738,6 +1738,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const [qRecErr,     setQRecErr]     = useState("");
   const [qRevealOn, setQRevealOn] = useState(false);
   const qRevealOnRef = useRef(false);
+  const [qRevealPaused, setQRevealPaused] = useState(false);
+  const qRevealPausedRef = useRef(false);
   const [qRevealKey, setQRevealKey] = useState(0);
   const qRevealHandleRef = useRef<RevealHandle | null>(null);
   const pendingAdvanceRef = useRef(false);                    // time ran out while recording → advance after scoring
@@ -2659,6 +2661,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     stopListenAudio();
     setQRecording(false); setQRecSecs(0); setQRecChunks([]); setQRecResult(null); setQRecDone(false);
     qRevealOnRef.current = false; setQRevealOn(false); qRevealHandleRef.current = null;
+    qRevealPausedRef.current = false; setQRevealPaused(false);
     setListenDone(false); setShowListenText(false);
     setListenError(false);
     setListenErrorUrl("");
@@ -2750,6 +2753,20 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     stopListenAudio();
     setQRecErr(""); setQRecResult(null); setQRecDone(false); setQRecSecs(0);
     qRevealOnRef.current = true; setQRevealOn(true); setQRecording(true);
+    qRevealPausedRef.current = false; setQRevealPaused(false);
+    clearInterval(qRecTimerRef.current);
+    qRecTimerRef.current = setInterval(() => setQRecSecs(s => s + 1), 1000);
+  };
+
+  const pauseQReveal = () => {
+    if (!qRevealOnRef.current || qRevealPausedRef.current) return;
+    qRevealPausedRef.current = true; setQRevealPaused(true);
+    clearInterval(qRecTimerRef.current);
+  };
+
+  const resumeQReveal = () => {
+    if (!qRevealOnRef.current || !qRevealPausedRef.current) return;
+    qRevealPausedRef.current = false; setQRevealPaused(false);
     clearInterval(qRecTimerRef.current);
     qRecTimerRef.current = setInterval(() => setQRecSecs(s => s + 1), 1000);
   };
@@ -2774,6 +2791,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       setAnswers(prev => { const a = [...prev]; a[idx] = sc >= 60 ? 0 : 1; return a; });
     }
     qRevealOnRef.current = false; setQRevealOn(false); setQRecording(false);
+    qRevealPausedRef.current = false; setQRevealPaused(false);
     setQRecResult({ transcript: "", score: sc }); setQRecDone(true); setQChecking(false);
     if (pendingAdvanceRef.current) {
       pendingAdvanceRef.current = false;
@@ -2786,6 +2804,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     qRevealHandleRef.current?.finish();
     qRevealHandleRef.current = null;
     setQRecSecs(0);
+    qRevealPausedRef.current = false; setQRevealPaused(false);
     clearInterval(qRecTimerRef.current);
     qRecTimerRef.current = setInterval(() => setQRecSecs(s => s + 1), 1000);
     setQRevealKey(k => k + 1);
@@ -2987,7 +3006,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   // failed, so the student is never stuck). It also pauses while a recorded answer is being checked.
   const curQ = questions[qIdx];
   const listenGateOpen = !curQ || !isListenType(curQ) || listenDone || listenError;
-  const timerRunning = phase === "testing" && testScore === null && !!curQ && listenGateOpen && !qChecking;
+  const timerRunning = phase === "testing" && testScore === null && !!curQ && listenGateOpen && !qChecking && !qRevealPaused;
   const qLeftRef = useRef(0);
 
   // 1) new question → reset the clock to that question's limit (not yet ticking)
@@ -4002,9 +4021,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             subtitle="Recite the verse shown — words reveal as you read"
             backButton={<span/>}
             recSecs={qRecSecs}
-            paused={false}
-            onPause={()=>{}}
-            onResume={()=>{}}
+            paused={qRevealPaused}
+            onPause={pauseQReveal}
+            onResume={resumeQReveal}
             onFinish={finishQReveal}
             onRetry={retryQReveal}
             handleRef={qRevealHandleRef}
