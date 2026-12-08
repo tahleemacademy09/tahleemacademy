@@ -1736,6 +1736,10 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const qMediaRecRef  = useRef<MediaRecorder|null>(null);
   const [qChecking,   setQChecking]   = useState(false);      // transcribing / scoring the recorded answer
   const [qRecErr,     setQRecErr]     = useState("");
+  const [qRevealOn, setQRevealOn] = useState(false);
+  const qRevealOnRef = useRef(false);
+  const [qRevealKey, setQRevealKey] = useState(0);
+  const qRevealHandleRef = useRef<RevealHandle | null>(null);
   const pendingAdvanceRef = useRef(false);                    // time ran out while recording → advance after scoring
   const skippedQRef = useRef<Set<number>>(new Set());
   const [listenLoading, setListenLoading] = useState(false);
@@ -2654,6 +2658,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     // Stop any CDN audio or TTS that was playing for the previous question
     stopListenAudio();
     setQRecording(false); setQRecSecs(0); setQRecChunks([]); setQRecResult(null); setQRecDone(false);
+    qRevealOnRef.current = false; setQRevealOn(false); qRevealHandleRef.current = null;
     setListenDone(false); setShowListenText(false);
     setListenError(false);
     setListenErrorUrl("");
@@ -2736,6 +2741,54 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     qMediaRecRef.current = mr;
     setQRecording(true);
     qRecTimerRef.current = setInterval(() => setQRecSecs(s => s+1), 1000);
+  };
+
+  const startQReveal = () => {
+    const idx = qIdxRef.current;
+    const q = questions[idx];
+    if (!q?.revealAyahs?.length || qRevealOnRef.current || qChecking) return;
+    stopListenAudio();
+    setQRecErr(""); setQRecResult(null); setQRecDone(false); setQRecSecs(0);
+    qRevealOnRef.current = true; setQRevealOn(true); setQRecording(true);
+    clearInterval(qRecTimerRef.current);
+    qRecTimerRef.current = setInterval(() => setQRecSecs(s => s + 1), 1000);
+  };
+
+  const finishQReveal = () => {
+    const idx = qIdxRef.current;
+    const g: RevealFinish | null = qRevealHandleRef.current?.finish() ?? null;
+    if (!g) {
+      if (pendingAdvanceRef.current) {
+        pendingAdvanceRef.current = false;
+        setAnswers(prev => { const a = [...prev]; a[idx] = 1; return a; });
+        qRevealOnRef.current = false; setQRevealOn(false); setQRecording(false);
+        clearInterval(qRecTimerRef.current);
+        setTimeout(() => { if (qIdxRef.current === idx) nextQRef.current(); }, 80);
+      }
+      return;
+    }
+    clearInterval(qRecTimerRef.current);
+    const credits = g.words.reduce((sum, w) => sum + (typeof w.credit === "number" ? w.credit : w.grade === "ok" ? 1 : w.grade === "close" ? 0.5 : 0), 0);
+    const sc = g.words.length ? Math.round((credits / g.words.length) * 100) : 0;
+    if (!skippedQRef.current.has(idx)) {
+      setAnswers(prev => { const a = [...prev]; a[idx] = sc >= 60 ? 0 : 1; return a; });
+    }
+    qRevealOnRef.current = false; setQRevealOn(false); setQRecording(false);
+    setQRecResult({ transcript: "", score: sc }); setQRecDone(true); setQChecking(false);
+    if (pendingAdvanceRef.current) {
+      pendingAdvanceRef.current = false;
+      setTimeout(() => { if (qIdxRef.current === idx) nextQRef.current(); }, 80);
+    }
+  };
+
+  const retryQReveal = () => {
+    if (!qRevealOnRef.current) return;
+    qRevealHandleRef.current?.finish();
+    qRevealHandleRef.current = null;
+    setQRecSecs(0);
+    clearInterval(qRecTimerRef.current);
+    qRecTimerRef.current = setInterval(() => setQRecSecs(s => s + 1), 1000);
+    setQRevealKey(k => k + 1);
   };
 
   const stopQRecording = () => {
@@ -2957,6 +3010,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         // Time's up. A recording in progress is stopped and scored first, THEN the test moves on.
         const mr = qMediaRecRef.current;
         if (mr && mr.state !== "inactive") { pendingAdvanceRef.current = true; try { mr.stop(); } catch { /* noop */ } }
+        else if (qRevealOnRef.current) { pendingAdvanceRef.current = true; finishQReveal(); }
         else nextQRef.current();
       }
     }, 1000);
