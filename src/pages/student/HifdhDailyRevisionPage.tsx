@@ -145,6 +145,8 @@ interface Question {
   // For MCQ
   prompt: string; promptLabel: string;
   options: string[]; correct: number; correctText: string;
+  /** Exact Qur'an ayah(s) the student must recite in a Read & Reveal test question. */
+  revealAyahs?: Ayah[];
   // For LISTEN questions: a fragment of an ayah to play (TTS via Web Speech or stored text)
   listenText?: string;
   // Global ayah number (1-6236) — used as fallback CDN key when surah+verse CDN fails.
@@ -742,7 +744,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     return { id:id++, type:"record_continue", section:sec, isErrorFocused:isErr, snippet:false,
       prompt: curFull,
       promptLabel: `${sec==="A"?"§A Today":"§B Review"} · ${cur.surah.englishName} ${cur.numberInSurah} — Recite what comes after`,
-      options: [], correct: -1, correctText: expected,
+      options: [], correct: -1, correctText: expected, revealAyahs: [next],
       recordPrompt: `After this verse — recite the next verse` };
   };
 
@@ -787,7 +789,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       listenText: curFull, listenGlobalNum: cur.number, listenAyahNum: cur.numberInSurah, listenSurahNum: cur.surah.number,
       prompt: curFull,
       promptLabel: `${sec==="A"?"§A Today":"§B Review"} · ${cur.surah.englishName} ${cur.numberInSurah} → ${next.numberInSurah}`,
-      options: [], correct: -1, correctText: nextFull,
+      options: [], correct: -1, correctText: nextFull, revealAyahs: [next],
       recordPrompt: "Listen to the reciter, then recite the next verse from memory" };
   };
 
