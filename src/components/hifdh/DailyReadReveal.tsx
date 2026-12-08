@@ -140,11 +140,13 @@ const fmt = (s: number) => `${Math.floor(s / 60).toString().padStart(2, "0")}:${
 
 export default function DailyReadReveal({
   ayahs, pageNumbers, title, subtitle, dots, backButton, recSecs, paused, onPause, onResume, onFinish, onRetry, handleRef,
-  getMicLevel, onMicConflict, onAudioSilent, audioOn, getAudioTrack,
+  getMicLevel, onMicConflict, onAudioSilent, audioOn, getAudioTrack, textOnly = false,
 }: {
   ayahs: RevealAyah[];
   /** the Mushaf page(s) of today's assignment (the admin's setting — the page decides them) */
   pageNumbers: number[];
+  /** Use the same progressive word reveal in compact test prompts that do not have a printed Mushaf page. */
+  textOnly?: boolean;
   title: string; subtitle: string;
   dots?: { total: number; idx: number } | null;
   backButton: ReactNode;
@@ -226,7 +228,7 @@ export default function DailyReadReveal({
   );
   const words = plan && plan.words.length ? plan.words : textWords;
   const wordsRef = useRef(words); wordsRef.current = words;
-  const waitingPages = !mushafFail && !plan;
+  const waitingPages = !textOnly && !mushafFail && !plan;
 
   /* ── session state ─────────────────────────────────────────────────────────────────────────────────── */
   const [rawView, setView] = useState<RevealState>(() => initialState(0));
@@ -521,7 +523,7 @@ export default function DailyReadReveal({
   const cur = words[Math.min(view.cursor, Math.max(0, words.length - 1))];
   const skip = () => { const n = skipWord(words, committed.current); committed.current = n; setView(cloneState(n)); setShowAnswer(false); };
   const noop = () => undefined;
-  const useText = mushafFail;
+  const useText = textOnly || mushafFail;
   const blockedNow = view.blocked && !paused;
   const hasNotice = blockedNow || !!error || !!verseNote || !!note;
   // the banner closes by itself as soon as the reciter moves on (word corrected / skipped / verse restarted)
