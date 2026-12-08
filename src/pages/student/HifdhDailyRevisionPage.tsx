@@ -1010,13 +1010,16 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     }
   }
 
-  // When the Ibn Kathir fact generator has enough current-page questions, still reserve
-  // one bilingual tafseer question for earlier memorisation instead of letting today's facts
-  // crowd Section B out.
-  if (aiFacts.length >= 3 && prevPool.length > 0) {
-    const a = shuffle(prevPool)[0];
+  // When current-page Ibn Kathir facts are available, reserve one bilingual tafseer
+  // question for previously memorised material as well.
+  const earlierTafsirPool: Ayah[] = Object.values(tafsir)
+    .filter(t => t.prev && t.text && t.surahNum && t.verse && t.ar.length >= 25 && t.en.length >= 15)
+    .map(t => ({ number:0, numberInSurah:t.verse!, text:t.text!,
+      surah:{ number:t.surahNum!, name:"", englishName:t.surahName || `Surah ${t.surahNum}` } }));
+  if (aiFacts.length >= 3 && earlierTafsirPool.length > 0) {
+    const a = shuffle(earlierTafsirPool)[0];
     const t = tafsir[`${a.surah.number}:${a.numberInSurah}`];
-    const alternatives = shuffle([...prevPool, ...todayPool].filter(x =>
+    const alternatives = shuffle([...earlierTafsirPool, ...allAyahs].filter(x =>
       x.surah.number !== a.surah.number || x.numberInSurah !== a.numberInSurah
     )).slice(0, 3);
     if (t && alternatives.length >= 2) {
@@ -1029,7 +1032,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
         }),
       ]);
       tafQs.push({ id:id++, type:"tafsir_verse", section:"B", snippet:false,
-        prompt: fullVerse(a), promptLabel:`§B Previous memorisation · Tafseer · ${a.surah.englishName} ${a.numberInSurah}`,
+        prompt:fullVerse(a), promptLabel:`§B Previous memorisation · Tafseer · ${a.surah.englishName} ${a.numberInSurah}`,
         promptAr:"ما تفسير هذه الآية؟", promptEn:"What is the tafseer (meaning) of this verse?",
         options:opts.map(o=>o.ar), optionsEn:opts.map(o=>o.en),
         correct:opts.findIndex(o=>o.ar===correctText), correctText });
