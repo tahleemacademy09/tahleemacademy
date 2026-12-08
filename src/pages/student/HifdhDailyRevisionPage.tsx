@@ -127,6 +127,7 @@ interface Ayah {
   number: number; numberInSurah: number; text: string;
   surah: { number: number; name: string; englishName: string };
   words?: AyahWord[];
+  pageNumber?: number;
 }
 interface PageResult {
   pageNum: number; score: number; errorWords: string[]; ayahs: Ayah[];
@@ -646,9 +647,11 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   // Full verse text (no waqf marks) — always show complete verses for meaning
   const fullVerse = (ayah: Ayah): string => stripWaqf(ayah.text);
   const pagesForPassage = (passage: Ayah[]): number[] => {
+    const fromAyahs = passage.map(a => a.pageNumber).filter((p): p is number => Number.isFinite(p));
     const keys = new Set(passage.map(a => `${a.surah.number}:${a.numberInSurah}`));
-    return results.filter(r => (r.ayahs ?? []).some(a => keys.has(`${a.surah.number}:${a.numberInSurah}`)))
-      .map(r => r.pageNum).filter((p, i, arr) => arr.indexOf(p) === i).sort((a, b) => a - b);
+    const fromResults = results.filter(r => (r.ayahs ?? []).some(a => keys.has(`${a.surah.number}:${a.numberInSurah}`)))
+      .map(r => r.pageNum);
+    return [...new Set([...fromAyahs, ...fromResults])].sort((a, b) => a - b);
   };
 
   // For listen/MCQ: show the COMPLETE current verse as prompt,
@@ -763,6 +766,30 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       recordPrompt: `Continue from this point and recite the next ${count} complete verse${count===1?"":"s"}` };
   };
 
+  // Reverse recall: the displayed cue is the END of the requested passage.
+  // The student must retrieve the preceding verses in their normal Qur'anic order.
+  const makeRecordBefore = (anchorIndex: number, pool: Ayah[]): Question | null => {
+    if (anchorIndex <= 0 || anchorIndex >= pool.length) return null;
+    const anchor = pool[anchorIndex];
+    const candidates: Ayah[] = [];
+    for (let j = anchorIndex - 1; j >= 0 && candidates.length < 3; j--) {
+      if (pool[j].surah.number !== anchor.surah.number) break;
+      candidates.unshift(pool[j]);
+    }
+    if (!candidates.length) return null;
+    const count = 1 + Math.floor(Math.random() * candidates.length);
+    const passage = candidates.slice(-count);
+    const cue = fullVerse(anchor);
+    if (used.has(key("reverse", cue))) return null;
+    used.add(key("reverse", cue));
+    return { id:id++, type:"record_continue", section:"B", snippet:false,
+      prompt: cue,
+      promptLabel: `§B Reverse recall · ${anchor.surah.englishName} ${anchor.numberInSurah} — What comes before?`,
+      options: [], correct:-1, correctText: passage.map(fullVerse).join(" "),
+      revealAyahs: passage, revealPageNumbers: pagesForPassage(passage),
+      recordPrompt: `The displayed verse is your ending cue. Recite the ${count} complete verse${count===1?"":"s"} immediately before it, in the correct order` };
+  };
+
   // ── LISTEN + CHOOSE ────────────────────────────────────────────────────────
   // Play the COMPLETE verse[i] via audio (reciter reads the whole verse).
   // Student chooses the COMPLETE verse[i+1] from 4 options.
@@ -873,6 +900,20 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     if (memoryPrevious >= 2) break;
     const q = makeRecordContinue(i, juzAyahs, "B", false);
     if (q) { qs.push(q); memoryPrevious++; }
+  }
+  // One reverse-recall question from earlier memorisation, plus a page-boundary continuation.
+  for (const i of shuffle(juzAyahs.map((_,i)=>i)).slice(0, 24)) {
+    const q = makeRecordBefore(i, juzAyahs);
+    if (q) { qs.push(q); break; }
+  }
+  const boundaryIndex = allAyahs.findIndex((a, i) =>
+    i < allAyahs.length - 1 &&
+    results.find(r => r.ayahs?.some(x => x.surah.number === a.surah.number && x.numberInSurah === a.numberInSurah))?.pageNum !==
+    results.find(r => r.ayahs?.some(x => x.surah.number === allAyahs[i+1].surah.number && x.numberInSurah === allAyahs[i+1].numberInSurah))?.pageNum
+  );
+  if (boundaryIndex >= 0) {
+    const boundaryQ = makeRecordContinue(boundaryIndex, allAyahs, "A", false);
+    if (boundaryQ) qs.push(boundaryQ);
   }
 
   // 2) FILL IN THE GAP ×2 (error areas first)
@@ -1850,9 +1891,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const fetchClipped = (pn: number): Promise<Ayah[]> =>
     fetchPageAyahs(pn).then(a => {
       const c = clipFor(pn);
-      if (!c) return a;
-      const kept = a.filter(x => c.includes(x.surah?.number));
-      return kept.length ? kept : a;
+      const kept = c ? a.filter(x => c.includes(x.surah?.number)) : a;
+      return (kept.length ? kept : a).map(x => ({ ...x, pageNumber: pn }));
     });
   const recSecsRef   = useRef(0);
   const wakeLockRef  = useRef<any>(null);
