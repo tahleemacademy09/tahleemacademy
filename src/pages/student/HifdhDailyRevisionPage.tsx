@@ -4159,7 +4159,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                   {questions[qIdx]?.section==="A"?"Section A":"Section B"} — Q{qIdx+1}/{questions.length}
                 </p>
                 <p style={{margin:0,fontSize:10,color:`${GOLD}cc`}}>
-                  {questions[qIdx]?.section==="A"?"Today's pages (error-focused)":"Juz review from start"}
+                  {questions[qIdx]?.section==="A"?"Today's pages, weak verses & page transitions":"Previous memorisation & reverse recall"}
                 </p>
               </div>
               <div style={{padding:"3px 10px",borderRadius:8,fontSize:10,fontWeight:900,
@@ -4224,7 +4224,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                   q.type==="mcq_next"       ?"🔤 What comes after this?"
                   :q.type==="mcq_blank"     ?"✏️ Fill in the missing word"
                   :q.type==="mcq_continuation"?"⚠️ Continue from error area"
-                  :q.type==="record_continue"?"🎙️ Continue from where the reciter stopped"
+                  :q.type==="record_continue"?"🎙️ Recall and continue from the displayed cue"
                   :q.type==="record_complete"?"🎙️ Record the missing verses"
                   :q.type==="listen_record" ?"👂 Listen, then recite — the reciter stops, you continue"
                   :q.type==="listen_choose" ?"👂 Listen — what comes after the reciter stops?"
