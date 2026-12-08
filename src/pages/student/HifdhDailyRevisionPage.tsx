@@ -2735,7 +2735,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         // Auto-mark answer: score >= 60 = correct (0 = pass sentinel). Functional update → never clobbers other answers.
         setAnswers(prev => { const a = [...prev]; a[idx] = sc >= 60 ? 0 : 1; return a; });
       }
-      if (stillHere()) { setQRecResult({ transcript: raw, score: sc }); setQRecDone(true); setQChecking(false); }
+      if (stillHere()) { setQRecResult({ transcript: "", score: sc }); setQRecDone(true); setQChecking(false); }
       advanceIfTimeUp(null);
     };
     qMediaRecRef.current = mr;
@@ -4254,7 +4254,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                         {!qRecDone&&!qChecking&&(
                           <button
                             onClick={qRecording?(qRevealOn?finishQReveal:stopQRecording):(readRevealSupported()&&q.revealAyahs?.length?startQReveal:startQRecording)}
-                            disabled={!qRecording&&(!listenGateOpen||(!q.revealAyahs?.length&&!readRevealSupported()&&!readRevealSupported()))}
+                            disabled={!qRecording&&!listenGateOpen}
                             style={{padding:"14px",borderRadius:12,border:"none",cursor:(!qRecording&&!listenGateOpen)?"not-allowed":"pointer",
                               opacity:(!qRecording&&!listenGateOpen)?.45:1,
                               background:qRecording
