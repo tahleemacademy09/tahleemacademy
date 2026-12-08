@@ -1010,6 +1010,32 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     }
   }
 
+  // When the Ibn Kathir fact generator has enough current-page questions, still reserve
+  // one bilingual tafseer question for earlier memorisation instead of letting today's facts
+  // crowd Section B out.
+  if (aiFacts.length >= 3 && prevPool.length > 0) {
+    const a = shuffle(prevPool)[0];
+    const t = tafsir[`${a.surah.number}:${a.numberInSurah}`];
+    const alternatives = shuffle([...prevPool, ...todayPool].filter(x =>
+      x.surah.number !== a.surah.number || x.numberInSurah !== a.numberInSurah
+    )).slice(0, 3);
+    if (t && alternatives.length >= 2) {
+      const correctText = t.ar.replace(/\\s+/g, " ").trim().slice(0, 170);
+      const opts = shuffle([
+        { ar: correctText, en: t.en.replace(/\\s+/g, " ").trim().slice(0, 150) },
+        ...alternatives.map(x => {
+          const other = tafsir[`${x.surah.number}:${x.numberInSurah}`];
+          return { ar: other.ar.replace(/\\s+/g, " ").trim().slice(0, 170), en: other.en.replace(/\\s+/g, " ").trim().slice(0, 150) };
+        }),
+      ]);
+      tafQs.push({ id:id++, type:"tafsir_verse", section:"B", snippet:false,
+        prompt: fullVerse(a), promptLabel:`§B Previous memorisation · Tafseer · ${a.surah.englishName} ${a.numberInSurah}`,
+        promptAr:"ما تفسير هذه الآية؟", promptEn:"What is the tafseer (meaning) of this verse?",
+        options:opts.map(o=>o.ar), optionsEn:opts.map(o=>o.en),
+        correct:opts.findIndex(o=>o.ar===correctText), correctText });
+    }
+  }
+
   // ── KNOWLEDGE: reason of revelation / major events / tafseer facts, and meanings of words ──
   const factQs: Question[] = [];
   if (aiFacts.length >= 3) {
