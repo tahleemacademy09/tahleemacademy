@@ -1767,7 +1767,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const [pageIdx,      setPageIdx]     = useState(0);
   // Multi-page daily revisions use ONE continuous recording and ONE grading pass
   // across every assigned page. Page-level results are split out after the full recitation.
-  const isGroup = false as boolean;
+  const isGroup = todayPages.length > 1;
   const [viewIdx, setViewIdx] = useState(0);
   const pageGroupsRef = useRef<Ayah[][]>([]);
   const pagesKey = todayPages.join(",");
