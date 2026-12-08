@@ -147,6 +147,8 @@ interface Question {
   options: string[]; correct: number; correctText: string;
   /** Exact Qur'an ayah(s) the student must recite in a Read & Reveal test question. */
   revealAyahs?: Ayah[];
+  /** Printed Mushaf pages containing the requested passage; non-current review uses text fallback. */
+  revealPageNumbers?: number[];
   // For LISTEN questions: a fragment of an ayah to play (TTS via Web Speech or stored text)
   listenText?: string;
   // Global ayah number (1-6236) — used as fallback CDN key when surah+verse CDN fails.
@@ -643,6 +645,11 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   // ── helpers ────────────────────────────────────────────────────
   // Full verse text (no waqf marks) — always show complete verses for meaning
   const fullVerse = (ayah: Ayah): string => stripWaqf(ayah.text);
+  const pagesForPassage = (passage: Ayah[]): number[] => {
+    const keys = new Set(passage.map(a => `${a.surah.number}:${a.numberInSurah}`));
+    return results.filter(r => (r.ayahs ?? []).some(a => keys.has(`${a.surah.number}:${a.numberInSurah}`)))
+      .map(r => r.pageNum).filter((p, i, arr) => arr.indexOf(p) === i).sort((a, b) => a - b);
+  };
 
   // For listen/MCQ: show the COMPLETE current verse as prompt,
   // ask the student to choose the COMPLETE next verse.
@@ -752,6 +759,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       prompt: curFull,
       promptLabel: `${sec==="A"?"§A Today":"§B Previous memorisation"} · ${cur.surah.englishName} ${cur.numberInSurah} — Continue for ${count} verse${count===1?"":"s"}`,
       options: [], correct: -1, correctText: expected, revealAyahs: passage,
+      revealPageNumbers: pagesForPassage(passage),
       recordPrompt: `Continue from this point and recite the next ${count} complete verse${count===1?"":"s"}` };
   };
 
@@ -806,6 +814,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       prompt: curFull,
       promptLabel: `${sec==="A"?"§A Today":"§B Previous memorisation"} · ${cur.surah.englishName} ${cur.numberInSurah} → ${passage[0].numberInSurah} (+${count-1})`,
       options: [], correct: -1, correctText: expected, revealAyahs: passage,
+      revealPageNumbers: pagesForPassage(passage),
       recordPrompt: `Listen to the reciter, then recite the next ${count} complete verse${count===1?"":"s"} from memory` };
   };
 
@@ -931,13 +940,13 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
         let others = shuffle(group.filter(x => x !== a)).slice(0, 3);
         if (others.length < 3) others = [...others, ...shuffle([...todayPool, ...prevPool].filter(x => x !== a && !others.includes(x)))].slice(0, 3);
         if (others.length < 2) return;
-        const label = `§A Tafseer · ${a.surah.englishName} ${a.numberInSurah} · ${prev ? "earlier page" : "today's page"}`;
+        const label = `${prev ? "§B" : "§A"} Tafseer · ${a.surah.englishName} ${a.numberInSurah} · ${prev ? "earlier page" : "today's page"}`;
         if (kinds[n] === "verse") {
           // verse → which tafseer explains it?
           const correctTxt = clip(t.ar, 170);
           const opts = shuffle([{ ar: correctTxt, en: clip(t.en, 150) },
             ...others.map(o => ({ ar: clip(tafsir[keyOf(o)].ar, 170), en: clip(tafsir[keyOf(o)].en, 150) }))]);
-          tafQs.push({ id: id++, type: "tafsir_verse", section: "A", snippet: false,
+          tafQs.push({ id: id++, type: "tafsir_verse", section: prev ? "B" : "A", snippet: false,
             prompt: fullVerse(a), promptLabel: label,
             promptAr: "ما تفسير هذه الآية؟", promptEn: "What is the tafseer (meaning) of this verse?",
             options: opts.map(o => o.ar), optionsEn: opts.map(o => o.en),
@@ -947,7 +956,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
           const correctTxt = fullVerse(a);
           const opts = shuffle([{ ar: correctTxt, en: clip(t.en, 150) },
             ...others.map(o => ({ ar: fullVerse(o), en: clip(tafsir[keyOf(o)].en, 150) }))]);
-          tafQs.push({ id: id++, type: "tafsir_meaning", section: "A", snippet: false,
+          tafQs.push({ id: id++, type: "tafsir_meaning", section: prev ? "B" : "A", snippet: false,
             prompt: clip(t.ar, 220), promptSubEn: clip(t.en, 200), promptLabel: label,
             promptAr: "أيُّ آية يوافق هذا التفسير؟", promptEn: "Which verse does this tafseer explain?",
             options: opts.map(o => o.ar), optionsEn: opts.map(o => o.en),
@@ -988,7 +997,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     for (const k of chosen) {
       const opts = shuffle([k.correct, ...k.wrong]);
       const surahName = SURAHS.find(x => x.num === k.s)?.name ?? `Surah ${k.s}`;
-      factQs.push({ id: id++, type: "quiz_fact", section: "A", snippet: false, prompt: "",
+      factQs.push({ id: id++, type: "quiz_fact", section: earlierHits.includes(k) ? "B" : "A", snippet: false, prompt: "",
         promptLabel: `${earlierHits.includes(k) ? "§B Previous memorisation" : "§A Today"} · ${KIND_LABEL[k.kind]} · ${surahName} ${k.from}${k.to > k.from ? "–" + k.to : ""}`,
         promptEn: k.q, promptAr: k.qAr, options: opts, correct: opts.indexOf(k.correct), correctText: k.correct });
     }
@@ -4054,8 +4063,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
           <DailyReadReveal
             key={qRevealKey}
             ayahs={questions[qIdx]?.revealAyahs ?? []}
-            pageNumbers={[]}
-            textOnly
+            pageNumbers={questions[qIdx]?.revealPageNumbers ?? []}
+            textOnly={!questions[qIdx]?.revealPageNumbers?.length}
             title={`Test Recitation — Q${qIdx+1}/${questions.length}`}
             subtitle={`Recite ${questions[qIdx]?.revealAyahs?.length ?? 1} complete verse${(questions[qIdx]?.revealAyahs?.length ?? 1)===1?"":"s"} — words reveal from your live recitation`}
             backButton={<span/>}
