@@ -1645,9 +1645,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     phase === "testing" && !!hifdhProctoringEnabled && !!userId,
   );
   const [pageIdx,      setPageIdx]     = useState(0);
-  // Multi-page days are recited PAGE BY PAGE: each page is its own recording + grading, and passing a page moves
-  // on to the next one (pageIdx). (The old "one recording for all pages" mode — isGroup — is switched off.)
-  const isGroup = false as boolean;
+  // Multi-page daily revisions use ONE continuous recording and ONE grading pass
+  // across every assigned page. Page-level results are split out after the full recitation.
+  const isGroup = true as boolean;
   const [viewIdx, setViewIdx] = useState(0);
   const pageGroupsRef = useRef<Ayah[][]>([]);
   const pagesKey = todayPages.join(",");
