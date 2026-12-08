@@ -3888,7 +3888,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                 <SwipePages key={isGroup?"group":String(todayPages[pageIdx])}
                   pages={isGroup?todayPages:[todayPages[pageIdx]]}
                   viewIdx={isGroup?viewIdx:0} onView={isGroup?setViewIdx:()=>{}}
-                  onBg={setPrintedBg} clipFor={clipFor}/>
+                  onBg={setPrintedBg}/>
               </div>
             )}
           </div>
