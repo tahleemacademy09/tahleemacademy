@@ -10,7 +10,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { useRegistrationSettings } from "@/hooks/useRegistrationSettings";
 import {
-  Eye, EyeOff, Check, X, User, Mail, Lock, BookOpen,
+  Eye, EyeOff, Check, X, User, Mail, Lock,
   ArrowRight, Globe, Star, FileText, GraduationCap, Mic,
   CheckCircle2, AlertCircle, Loader2, MailCheck, RefreshCw,
 } from "lucide-react";
@@ -51,7 +51,7 @@ const Shell = ({ children, language, setLanguage, config, currencySymbol }: Shel
         {[160, 240, 340].map((sz, i) => <div key={i} style={{ position: "absolute", width: sz, height: sz, borderRadius: "50%", border: `1px solid rgba(201,168,76,${.12 - i * .03})`, top: "50%", left: "50%", transform: "translate(-50%,-50%)" }} />)}
         <div style={{ position: "relative", textAlign: "center", animation: "fadeUp .8s ease" }}>
           <div style={{ width: 72, height: 72, borderRadius: 20, background: "rgba(201,168,76,.15)", border: "1.5px solid rgba(201,168,76,.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 24px" }}>
-            <BookOpen style={{ width: 34, height: 34, color: GOLD }} />
+            <img src="/brand-logo.png" alt="Tahleem Academy logo" style={{ width: 48, height: 48, objectFit: "contain" }} />
           </div>
           <h1 style={{ fontSize: 32, fontWeight: 900, color: "#fff", margin: "0 0 8px" }}>Tahleem<span style={{ color: GOLD }}> Academy</span></h1>
           <p style={{ fontSize: 15, color: "rgba(255,255,255,.55)", margin: "0 0 36px", lineHeight: 1.6 }}>أكاديمية التعليم الإسلامية<br />Your journey to Islamic knowledge</p>
@@ -83,7 +83,7 @@ const Shell = ({ children, language, setLanguage, config, currencySymbol }: Shel
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 24 }}>
           <div style={{ width: 40, height: 40, borderRadius: 12, background: G, display: "flex", alignItems: "center", justifyContent: "center" }}>
-            <BookOpen style={{ width: 20, height: 20, color: GOLD }} />
+            <img src="/brand-logo.png" alt="Tahleem Academy logo" style={{ width: 34, height: 34, objectFit: "contain" }} />
           </div>
           <div>
             <div style={{ fontSize: 16, fontWeight: 900, color: G }}>Tahleem <span style={{ color: GOLD }}>Academy</span></div>
@@ -240,7 +240,7 @@ const Register = () => {
         <style>{`@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}`}</style>
         <div style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 24, border: "1px solid rgba(15,45,31,.1)", boxShadow: "0 8px 40px rgba(15,45,31,.1)", padding: "40px 32px", textAlign: "center", animation: "fadeUp .5s ease" }}>
           <div style={{ width: 64, height: 64, borderRadius: 18, background: G, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 20px" }}>
-            <BookOpen style={{ width: 30, height: 30, color: GOLD }} />
+            <img src="/brand-logo.png" alt="Tahleem Academy logo" style={{ width: 42, height: 42, objectFit: "contain" }} />
           </div>
           <h1 style={{ fontSize: 22, fontWeight: 900, color: G, margin: "0 0 6px" }}>Tahleem <span style={{ color: GOLD }}>Academy</span></h1>
           <p style={{ fontSize: 12, color: "#7a9e88", margin: "0 0 28px" }}>أكاديمية التعليم</p>
@@ -266,7 +266,7 @@ const Register = () => {
         <div style={{ position: "relative", zIndex: 2, textAlign: "center", padding: "40px 28px", maxWidth: 520, animation: "fadeUp .8s ease" }}>
           <p style={{ fontFamily: "'Amiri',serif", fontSize: 26, color: "rgba(201,168,76,.9)", margin: "0 0 24px", direction: "rtl", letterSpacing: 2 }}>بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ</p>
           <div style={{ width: 80, height: 80, borderRadius: 24, background: "rgba(201,168,76,.15)", border: "2px solid rgba(201,168,76,.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 28px" }}>
-            <BookOpen style={{ width: 38, height: 38, color: GOLD }} />
+            <img src="/brand-logo.png" alt="Tahleem Academy logo" style={{ width: 54, height: 54, objectFit: "contain" }} />
           </div>
           <h1 style={{ fontSize: 28, fontWeight: 900, color: "#fff", margin: "0 0 6px", lineHeight: 1.3 }}>Welcome to Tahleem Academy</h1>
           <p style={{ fontSize: 16, color: GOLD, fontFamily: "'Amiri',serif", margin: "0 0 28px", direction: "rtl" }}>مرحباً بك في رحلة طلب العلم</p>
