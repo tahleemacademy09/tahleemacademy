@@ -1621,8 +1621,8 @@ function PreTestReview({audioUrl,pageResults,onContinue}:{audioUrl:string|null;p
 /* ── Swipeable pager: one Mushaf page per slide. Fills whatever space it is given; swipe only (no buttons/dots) ── */
 // Each slide is memoised, and only the pages next to the current one are mounted, so a swipe never has to
 // re-render the whole session screen or paint 20 pages at once — that was what made the swipe stutter.
-const SwipeSlide = React.memo(function SwipeSlide({ page, height, show, only, first, onBg, coverUnrevealed, revealProgress, onUnavailable }: {
-  page: number; height: number; show: boolean; only?: number[]; first: boolean; onBg?: (css: string) => void;
+const SwipeSlide = React.memo(function SwipeSlide({ page, height, show, first, onBg, coverUnrevealed, revealProgress, onUnavailable }: {
+  page: number; height: number; show: boolean; first: boolean; onBg?: (css: string) => void;
   coverUnrevealed?: boolean; revealProgress?: Record<string, { m: number; n: number; f: number }>; onUnavailable?: () => void;
 }) {
   return (
@@ -1631,7 +1631,6 @@ const SwipeSlide = React.memo(function SwipeSlide({ page, height, show, only, fi
       {show && (
         <div style={{ width: "100%" }}>
           <MushafPageView page={page} seamless pureWhite availableHeight={height} maxStretch={1.4}
-            onlySurahs={only}
             coverUnrevealed={coverUnrevealed} revealProgress={revealProgress} onUnavailable={onUnavailable}
             onBackground={first ? onBg : undefined} />
         </div>
@@ -1640,8 +1639,8 @@ const SwipeSlide = React.memo(function SwipeSlide({ page, height, show, only, fi
   );
 });
 
-function SwipePages({ pages, viewIdx, onView, onBg, clipFor, coverUnrevealed, revealProgress, onUnavailable }: {
-  pages: number[]; viewIdx: number; clipFor?: (page: number) => number[] | null;
+function SwipePages({ pages, viewIdx, onView, onBg, coverUnrevealed, revealProgress, onUnavailable }: {
+  pages: number[]; viewIdx: number;
   onView: (i: number) => void; onBg?: (css: string) => void;
   /** live recitation: hide the printed page and uncover it word by word following `revealProgress` ("surah:ayah" keys) */
   coverUnrevealed?: boolean; revealProgress?: Record<string, { m: number; n: number; f: number }>; onUnavailable?: () => void;
@@ -1654,10 +1653,6 @@ function SwipePages({ pages, viewIdx, onView, onBg, clipFor, coverUnrevealed, re
   const notifiedRef = useRef(viewIdx);           // last index reported to the parent
   const timerRef = useRef<number | null>(null);
   const lastW = useRef(0);
-  const clipRef = useRef(clipFor); clipRef.current = clipFor;
-  const pagesKey = pages.join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const only = React.useMemo(() => pages.map(pn => clipRef.current?.(pn) ?? undefined), [pagesKey]);
 
   // The page uses ALL the height available between the top bar and the Start button.
   useLayoutEffect(() => {
@@ -1712,7 +1707,7 @@ function SwipePages({ pages, viewIdx, onView, onBg, clipFor, coverUnrevealed, re
           scrollSnapType: "x mandatory", overscrollBehaviorX: "contain",
           WebkitOverflowScrolling: "touch", scrollbarWidth: "none" as any, msOverflowStyle: "none" as any }}>
         {pages.map((pn, i) => (
-          <SwipeSlide key={pn} page={pn} height={h} show={h > 0 && Math.abs(i - cur) <= 2} only={only[i]} first={i === 0}
+          <SwipeSlide key={pn} page={pn} height={h} show={h > 0 && Math.abs(i - cur) <= 2} first={i === 0}
             onBg={onBg} coverUnrevealed={coverUnrevealed} revealProgress={revealProgress} onUnavailable={onUnavailable} />
         ))}
       </div>
