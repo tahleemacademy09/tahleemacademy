@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getSignedUrl } from "../../integrations/supabase/storageClient";
 import { isInlineLessonRow } from "./lessonBuilder";
 import { useInlineLesson } from "./useInlineLesson";
+import PresentTenseAnimatedExplainer from "./PresentTenseAnimatedExplainer";
 import { Button } from "@/components/ui/button";
 import {
   FileText, Video, Music, Link as LinkIcon, Image, Download,
@@ -471,12 +472,19 @@ function FileViewer({
                   <p style={{ fontSize:13,color:"#6b7280",margin:0 }}>Loading…</p>
                 </div>
               ) : (
-                <iframe
-                  srcDoc={htmlDoc}
-                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
-                  style={{ width:"100%",flex:1,border:"none",display:"block",minHeight:400,background:"#fff" }}
-                  title={mat.title}
-                />
+                <div style={{ flex:1, minHeight:0, overflowY:"auto", background:"#f8faf7" }}>
+                  {(mat.title || "").toLowerCase().includes("week 2") && (mat.title || "").toLowerCase().includes("present tense") && (
+                    <div style={{ padding:12 }}>
+                      <PresentTenseAnimatedExplainer />
+                    </div>
+                  )}
+                  <iframe
+                    srcDoc={htmlDoc}
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                    style={{ width:"100%",height:"min(78vh,900px)",minHeight:560,border:"none",display:"block",background:"#fff" }}
+                    title={mat.title}
+                  />
+                </div>
               )
             )}
             {kind==="text" && <div style={{ padding:16,maxWidth:720,margin:"0 auto",width:"100%" }}><div style={{ background:"#fff",borderRadius:14,padding:16,border:"1px solid #e5e7eb",fontSize:14,lineHeight:1.8,color:"#374151",whiteSpace:"pre-wrap" }}>{mat.content||"No content."}</div></div>}
