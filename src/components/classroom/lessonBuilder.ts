@@ -354,8 +354,10 @@ export const isBuilderLessonFile = (fileUrl?: string | null) =>
    A lesson can live in subject_materials.content as its source document (JSON) — no file in storage,
    no upload. Every viewer builds the same interactive page from it on the fly. */
 export function parseInlineLesson(content?: string | null): LessonDoc | null {
-  if (typeof content !== "string" || !content.startsWith('{"v":1')) return null;
+  if (typeof content !== "string") return null;
   try {
+    // Accept valid lesson JSON even when the database serializer inserts spaces
+    // after the colon (e.g. {"v": 1). Do not depend on byte-for-byte formatting.
     const d = JSON.parse(content);
     return d && d.v === 1 && Array.isArray(d.slides) ? (d as LessonDoc) : null;
   } catch { return null; }
@@ -363,7 +365,7 @@ export function parseInlineLesson(content?: string | null): LessonDoc | null {
 /* True for a database-stored lesson row — or for the copy broadcast to students in a live class (content is
    left out of the broadcast and fetched by id, so the message stays small). */
 export const isInlineLessonRow = (m: any): boolean =>
-  !!m && (m.inline_lesson === true || (typeof m.content === "string" && m.content.startsWith('{"v":1')));
+  !!m && (m.inline_lesson === true || !!parseInlineLesson(m.content));
 export function inlineLessonHtml(content?: string | null): string | null {
   const d = parseInlineLesson(content);
   if (!d) return null;
