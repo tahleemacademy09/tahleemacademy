@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { Menu, LogOut, Globe, BookOpen, LayoutDashboard, Home } from "lucide-react";
+import { Menu, LogOut, Globe, LayoutDashboard, Home } from "lucide-react";
 
 /**
  * Minimal hamburger nav for standalone pages (onboarding, entrance exam, payment).
@@ -36,7 +36,7 @@ const StandaloneNav = () => {
           className="flex h-8 w-8 items-center justify-center rounded-lg"
           style={{ background: "#c9973a" }}
         >
-          <BookOpen className="h-4 w-4 text-white" />
+          <img src="/brand-logo.png" alt="Tahleem Academy" className="h-7 w-7 object-contain" />
         </div>
         <span
           className="text-lg font-bold text-white"
