@@ -3990,8 +3990,34 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         </>
       )}
 
+      {/* ══ TEST QUESTION READ & REVEAL ══ */}
+      {phase==="testing"&&testScore===null&&qRevealOn&&(
+        <div style={{position:"fixed",inset:0,zIndex:300,background:W,display:"flex",flexDirection:"column",fontFamily:"'Cairo',sans-serif"}}>
+          <DailyReadReveal
+            key={qRevealKey}
+            ayahs={questions[qIdx]?.revealAyahs ?? []}
+            pageNumbers={[]}
+            textOnly
+            title={`Test Recitation — Q${qIdx+1}/${questions.length}`}
+            subtitle="Recite the verse shown — words reveal as you read"
+            backButton={<span/>}
+            recSecs={qRecSecs}
+            paused={false}
+            onPause={()=>{}}
+            onResume={()=>{}}
+            onFinish={finishQReveal}
+            onRetry={retryQReveal}
+            handleRef={qRevealHandleRef}
+            getMicLevel={()=>0}
+            onMicConflict={()=>{}}
+            onAudioSilent={()=>{}}
+            audioOn={false}
+          />
+        </div>
+      )}
+
       {/* ══ TESTING ══ */}
-      {phase==="testing"&&testScore===null&&(
+      {phase==="testing"&&testScore===null&&!qRevealOn&&(
         questions.length>0?(
           <>
             {hifdhProctoringEnabled&&(
@@ -4227,8 +4253,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                         )}
                         {!qRecDone&&!qChecking&&(
                           <button
-                            onClick={qRecording?stopQRecording:startQRecording}
-                            disabled={!qRecording&&!listenGateOpen}
+                            onClick={qRecording?(qRevealOn?finishQReveal:stopQRecording):(readRevealSupported()&&q.revealAyahs?.length?startQReveal:startQRecording)}
+                            disabled={!qRecording&&(!listenGateOpen||(!q.revealAyahs?.length&&!readRevealSupported()&&!readRevealSupported()))}
                             style={{padding:"14px",borderRadius:12,border:"none",cursor:(!qRecording&&!listenGateOpen)?"not-allowed":"pointer",
                               opacity:(!qRecording&&!listenGateOpen)?.45:1,
                               background:qRecording
@@ -4238,7 +4264,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                               display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
                             {qRecording
                               ?<><MicOff size={16}/> Stop — {Math.floor(qRecSecs/60).toString().padStart(2,"0")}:{(qRecSecs%60).toString().padStart(2,"0")}</>
-                              :<><Mic size={16}/> {listenGateOpen?"Start Recording Answer":"Wait for the reciter…"}</>}
+                              :<><Mic size={16}/> {listenGateOpen?(readRevealSupported()&&q.revealAyahs?.length?"Start Read & Reveal":"Start Recording Answer"):"Wait for the reciter…"}</>}
                           </button>
                         )}
                         {qRecDone&&qRecResult&&(
@@ -4250,11 +4276,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                               {qRecResult.score>=60?"✓ Good recitation!":"✗ Needs more practice"}
                               {" "}— {qRecResult.score}% match
                             </p>
-                            {qRecResult.transcript&&(
-                              <p style={{...arQuran(20,2.2),margin:0,color:"#374151"}}>
-                                {qRecResult.transcript.slice(0,160)}
-                              </p>
-                            )}
+                            {/* Do not expose raw speech-to-text transcription in the test result. */}
                             {qRecResult.score<60&&(
                               <p style={{...arQuran(19,2.2),margin:"8px 0 0",paddingTop:8,borderTop:"1px dashed #FECACA",color:G2}}>
                                 {q.correctText}
