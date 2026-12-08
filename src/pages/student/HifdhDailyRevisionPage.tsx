@@ -906,10 +906,13 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const q = makeRecordBefore(i, juzAyahs);
     if (q) { qs.push(q); break; }
   }
+  const pageOfAyah = (a: Ayah) => results.find(r =>
+    r.ayahs?.some(x => x.surah.number === a.surah.number && x.numberInSurah === a.numberInSurah)
+  )?.pageNum;
   const boundaryIndex = allAyahs.findIndex((a, i) =>
     i < allAyahs.length - 1 &&
-    results.find(r => r.ayahs?.some(x => x.surah.number === a.surah.number && x.numberInSurah === a.numberInSurah))?.pageNum !==
-    results.find(r => r.ayahs?.some(x => x.surah.number === allAyahs[i+1].surah.number && x.numberInSurah === allAyahs[i+1].numberInSurah))?.pageNum
+    a.surah.number === allAyahs[i + 1].surah.number &&
+    pageOfAyah(a) !== pageOfAyah(allAyahs[i + 1])
   );
   if (boundaryIndex >= 0) {
     const boundaryQ = makeRecordContinue(boundaryIndex, allAyahs, "A", false);
