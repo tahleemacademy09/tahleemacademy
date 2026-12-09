@@ -169,6 +169,11 @@ public class IncomingClassRingActivity extends AppCompatActivity {
         actions.addView(acceptColumn, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(actions, params(-1, 126));
 
+        TextView footer = text("Tahleem Academy · Live classroom", 12, Color.rgb(160, 184, 170), false);
+        LinearLayout.LayoutParams footerParams = params(-1, 28);
+        footerParams.topMargin = dp(12);
+        root.addView(footer, footerParams);
+
         return root;
     }
 
@@ -258,7 +263,9 @@ public class IncomingClassRingActivity extends AppCompatActivity {
         ringing = false;
         ringHandler.removeCallbacks(ringLoopRunnable);
         ringHandler.removeCallbacks(timeoutRunnable);
-        if (ringtone != null && ringtone.isPlaying()) ringtone.stop();
+        if (ringtone != null) {
+            try { ringtone.stop(); } catch (Exception ignored) {}
+        }
         if (vibrator != null) vibrator.cancel();
     }
 
