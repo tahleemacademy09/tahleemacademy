@@ -3888,11 +3888,11 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
 
             {/* Printed Madinah Mushaf page — ALWAYS full page: it takes all the room between the top bar and
                 Start Reciting. Multi-page days swipe left/right (no buttons). */}
-            {!isRecording && (todayPages[isGroup?0:pageIdx]) && (
+            {!isRecording && todayPages.length > 0 && (
               <div style={{flex:1,minHeight:0,position:"relative"}}>
-                <SwipePages key={isGroup?"group":String(todayPages[pageIdx])}
-                  pages={isGroup?todayPages:[todayPages[pageIdx]]}
-                  viewIdx={isGroup?viewIdx:0} onView={isGroup?setViewIdx:()=>{}}
+                <SwipePages key={`preview-${pagesKey}`}
+                  pages={todayPages}
+                  viewIdx={viewIdx} onView={setViewIdx}
                   onBg={setPrintedBg}/>
               </div>
             )}
