@@ -1765,9 +1765,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     phase === "testing" && !!hifdhProctoringEnabled && !!userId,
   );
   const [pageIdx,      setPageIdx]     = useState(0);
-  // Multi-page daily revisions use ONE continuous recording and ONE grading pass
-  // across every assigned page. Page-level results are split out after the full recitation.
-  const isGroup = todayPages.length > 1;
+  // Daily revision must be recited and graded one page at a time.
+  // Each page gets its own Read & Reveal session before advancing.
+  const isGroup = false;
   const [viewIdx, setViewIdx] = useState(0);
   const pageGroupsRef = useRef<Ayah[][]>([]);
   const pagesKey = todayPages.join(",");
@@ -3109,6 +3109,16 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       fetchJuzAyahs().then(()=>{ setPhase("pre_test_review"); });
     }
   };
+
+  // Once a page has been scored successfully, briefly show its result and then
+  // advance automatically. The final page still proceeds to the normal test review.
+  const acceptPageRef = useRef(acceptPage);
+  acceptPageRef.current = acceptPage;
+  useEffect(() => {
+    if (phase !== "page_result" || score == null || score < PASS_THRESHOLD || pageIdx + 1 >= todayPages.length) return;
+    const timer = window.setTimeout(() => acceptPageRef.current(), 1400);
+    return () => window.clearTimeout(timer);
+  }, [phase, score, pageIdx, pagesKey]);
 
   const retryPage = () => {
     setRetryMsg(RETRY_MSGS[retryCount%RETRY_MSGS.length]);
