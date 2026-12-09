@@ -92,7 +92,8 @@ const PURPLE = "#7c3aed";
 // ─────────────────────────────────────────────────────────────────────────────
 import { idbSaveBlob, idbLoadBlob, idbDeleteBlob, recMetaKey, recSegKey, clearSavedRecording } from "@/lib/hifdhRecordingStore";
 
-const PASS_THRESHOLD = 60; // minimum recitation pass mark (%)
+const PASS_THRESHOLD = 90; // fallback only — the real pass mark is the admin setting (academy_settings.hifdh_pass_mark), read inside SessionOverlay
+const MAX_PAGE_MISTAKES = 7; // more mistakes than this on one page → that page is recited again before moving on
 const TEST_PASS_THRESHOLD = 55;
 
 import { isCumulative, pagesForWorkDay, newPagesForWorkDay, cycleDayOf, cycleNumberOf, CYCLE_LENGTH } from "@/lib/revisionCycle";
@@ -1727,7 +1728,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   // Admin-configured Hifdh settings (pass mark + "Hifdh Proctoring" on/off).
   // Falls back to the module defaults (55%) until loaded.
   const { settings: hifdhSettings } = useHifdhSettings();
-  const PASS_THRESHOLD      = hifdhSettings.pass_mark ?? DEFAULT_HIFDH_SETTINGS.pass_mark;
+  const PASS_THRESHOLD      = hifdhSettings.pass_mark ?? DEFAULT_HIFDH_SETTINGS.pass_mark;   // admin setting: overall recitation mark
   const TEST_PASS_THRESHOLD = PASS_THRESHOLD;
   const hifdhProctoringEnabled = hifdhSettings.proctoring_enabled;
 
@@ -1901,6 +1902,10 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const [ayahCorrectness, setAyahCorrectness] = useState<boolean[]>([]);
   // True when transcription returned nothing because no API key is configured
   const [noApiWarning, setNoApiWarning] = useState(false);
+  // Pages are recited back-to-back with no per-page result screen. After the last page one combined result
+  // (showSummary) lists every page; any page under the pass mark can be re-recited from there (redoIdx).
+  const [showSummary, setShowSummary] = useState(false);
+  const [redoIdx, setRedoIdx] = useState<number | null>(null);
   // Picked once per session — picking at every render made the complete screen jump around.
   const [hadith] = useState(() => HADITHS[Math.floor(Math.random()*HADITHS.length)]);
   const [finalDur, setFinalDur] = useState<number|null>(null);
@@ -2528,7 +2533,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     try {
       localStorage.setItem(SESSION_KEY, JSON.stringify({
         v: 2, savedAt: Date.now(),
-        phase, pageIdx, viewIdx, pageResults, recitationScore, retryCount,
+        phase, pageIdx, viewIdx, pageResults, recitationScore, retryCount, showSummary,
         recSecs: recSecsRef.current,
         score, errorWords, lastTranscript, ayahCorrectness, checkSecs, noApiWarning,
         pageAyahs: pageAyahs.length ? pageAyahs : undefined,
@@ -2542,7 +2547,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       }));
     } catch { /* storage full / private mode — non-critical */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, phase, pageIdx, viewIdx, pageResults, recitationScore, retryCount, score, errorWords,
+  }, [hydrated, phase, pageIdx, viewIdx, pageResults, recitationScore, retryCount, showSummary, score, errorWords,
       lastTranscript, ayahCorrectness, checkSecs, noApiWarning, pageAyahs, questions, answers, qIdx,
       juzAyahs, testScore, sectionAScore, sectionBScore, finalScore, audioReadyTick]);
 
@@ -2571,6 +2576,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
           if (d.pageResults) setPageResults(d.pageResults);
           if (d.recitationScore != null) setRecitationScore(d.recitationScore);
           setRetryCount(d.retryCount ?? 0);
+          setShowSummary(!!d.showSummary);
           recSecsRef.current = d.recSecs ?? 0;
           if (Array.isArray(d.pageAyahs)) { setPageAyahs(d.pageAyahs); pageAyahsRef.current = d.pageAyahs; }
           if (Array.isArray(d.pageGroups)) pageGroupsRef.current = d.pageGroups;
@@ -2594,7 +2600,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             // Proctored test: the camera/permission screen must be passed again, but nothing answered is lost.
             setPhase("proctor_intro"); setReturnBanner("test");
           } else {
-            const wasAnalysing = d.phase === "page_result" && d.score == null;
+            const wasAnalysing = d.phase === "page_result" && d.score == null && !d.showSummary;
             setPhase(d.phase);
             idbLoadBlob(FINAL_BLOB_KEY).then(blob => {
               if (wasAnalysing) { setPhase("reading"); return; }   // the live grading cannot be rebuilt from the audio → recite again
@@ -3098,27 +3104,54 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       grades: encodeGrades(an.words), extras: an.extras,
       heard_words: revealHeardRef.current && revealHeardRef.current.length === an.words.length ? revealHeardRef.current : undefined,
     };
-    const newResults=[...pageResults,r];
+    // Re-reciting a page from the summary replaces its earlier result; otherwise the result is appended.
+    const newResults = redoIdx != null
+      ? pageResults.map((pr, i) => (i === redoIdx ? r : pr))
+      : [...pageResults, r];
     setPageResults(newResults); setRetryCount(0); setScore(null);
+    const avgRec = Math.round(newResults.reduce((a,pr)=>a+pr.score,0)/newResults.length);
+    if (redoIdx != null) {
+      setRedoIdx(null); setRecitationScore(avgRec); setShowSummary(true); setPhase("page_result");
+      return;
+    }
     const next=pageIdx+1;
-    if(next<todayPages.length){ setPageIdx(next); setPhase("reading"); }
+    if(next<todayPages.length){ setPageIdx(next); setViewIdx(next); setPhase("reading"); }
     else {
-      const avgRec = Math.round(newResults.reduce((s,pr)=>s+pr.score,0)/newResults.length);
-      setRecitationScore(avgRec);
-      // Go to pre-test review so student can listen to their recording
-      fetchJuzAyahs().then(()=>{ setPhase("pre_test_review"); });
+      // last page done → ONE combined result for the whole day (no result screen in between pages)
+      setRecitationScore(avgRec); setShowSummary(true);
     }
   };
 
-  // Once a page has been scored successfully, briefly show its result and then
-  // advance automatically. The final page still proceeds to the normal test review.
+  // Proceed from the combined result to the pre-test review (only once every page has passed).
+  const proceedToTest = () => {
+    setShowSummary(false);
+    fetchJuzAyahs().then(()=>{ setPhase("pre_test_review"); });
+  };
+
+  // Re-recite one page that was under the pass mark.
+  const redoPage = (i: number) => {
+    setRedoIdx(i); setShowSummary(false); setPageIdx(i); setViewIdx(i);
+    setScore(null); setRetryCount(c=>c+1); setRecSecs(0); setPhase("reading");
+  };
+
+  // As soon as a page has been scored it is stored and the next page opens straight away (the combined result
+  // is shown after the last page). A recitation that could not be scored (noApiWarning) still stops on the
+  // result screen so the student can record that page again.
   const acceptPageRef = useRef(acceptPage);
   acceptPageRef.current = acceptPage;
   useEffect(() => {
-    if (phase !== "page_result" || score == null || score < PASS_THRESHOLD || pageIdx + 1 >= todayPages.length) return;
-    const timer = window.setTimeout(() => acceptPageRef.current(), 1400);
-    return () => window.clearTimeout(timer);
-  }, [phase, score, pageIdx, pagesKey]);
+    if (phase !== "page_result" || showSummary || score == null || noApiWarning) return;
+    const tx = lastResultRef.current?.tx ?? "";
+    const mistakes = alignAyahs(tx, pageAyahsRef.current).words.filter(w => w.grade === "wrong" || w.grade === "missed").length;
+    if (mistakes > MAX_PAGE_MISTAKES) { retryTooManyMistakes(mistakes); return; }
+    acceptPageRef.current();
+  }, [phase, score, noApiWarning, showSummary, pageIdx, pagesKey]);
+
+  // A page with more than MAX_PAGE_MISTAKES wrong/missed words is recited again before moving on.
+  const retryTooManyMistakes = (n: number) => {
+    setRetryMsg(`This page had ${n} mistakes (the limit is ${MAX_PAGE_MISTAKES}). Look over it once more, then recite it again.`);
+    setScore(null); setRetryCount(c=>c+1); setRecSecs(0); setPhase("reading");
+  };
 
   const retryPage = () => {
     setRetryMsg(RETRY_MSGS[retryCount%RETRY_MSGS.length]);
@@ -3770,7 +3803,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
               </p>
               {[
                 {emoji:"📖",title:"Read the page",sub:"Study the Qur'an text shown on screen"},
-                {emoji:"🎙️",title:"Recite aloud",sub:`AI listens — score ≥${PASS_THRESHOLD}% to continue; retry if below`},
+                {emoji:"🎙️",title:"Recite aloud",sub:`Pages move on automatically — a page with more than ${MAX_PAGE_MISTAKES} mistakes is recited again; overall ≥${PASS_THRESHOLD}% to reach the test`},
                 {emoji:"🎯",title:"Answer questions",sub:"MCQ from today's pages — ≥75% to pass"},
                 {emoji:"✅",title:"Submit & done",sub:"Your teacher is notified automatically"},
               ].map((s,i)=>(
@@ -3846,7 +3879,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                 <span style={{fontSize:12,fontWeight:700,color:W,lineHeight:1.4}}>
                   {isGroup
                     ? `Recite all ${todayPages.length} pages in one recording — need ≥${PASS_THRESHOLD}% to proceed`
-                    : `Recite Page ${todayPages[pageIdx]} clearly — need ≥${PASS_THRESHOLD}% to proceed`}
+                    : `Recite Page ${todayPages[pageIdx]} clearly — more than ${MAX_PAGE_MISTAKES} mistakes means reciting it again`}
                   {retryCount>0?` · Attempt ${retryCount+1}`:""}
                 </span>
               </div>
@@ -3951,12 +3984,12 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       )}
 
       {/* ══ PAGE RESULT — transcribing loader ══ */}
-      {phase==="page_result"&&score===null&&(
+      {phase==="page_result"&&!showSummary&&(score===null||!noApiWarning)&&(
         <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",
           justifyContent:"center",gap:16,background:G0,padding:32}}>
           <Loader2 size={40} color={GOLD} style={{animation:"spin .9s linear infinite"}}/>
           <p style={{margin:0,color:"#e5c76b",fontWeight:700,fontSize:15,textAlign:"center"}}>
-            Checking your recitation…
+            {todayPages.length>1?`Checking page ${redoIdx!=null?redoIdx+1:pageIdx+1} of ${todayPages.length}…`:"Checking your recitation…"}
           </p>
           <p style={{margin:0,color:"#9CA3AF",fontSize:12,textAlign:"center",lineHeight:1.7,maxWidth:280}}>
             Adding up your recitation — almost done.
@@ -3965,7 +3998,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       )}
 
       {/* ══ PAGE RESULT ══ */}
-      {phase==="page_result"&&score!==null&&(()=>{
+      {phase==="page_result"&&!showSummary&&score!==null&&noApiWarning&&(()=>{
         /* ── Build word results exactly as مراجعة does ── */
         const ref       = pageAyahs.map((a:any)=>a.text).join(" ");
         const analysis  = ctcAnalysisFor(lastTranscript, ref) ?? analyzeRecitation(ref, lastTranscript);
@@ -4099,6 +4132,70 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         );
       })()}
 
+
+      {/* ══ COMBINED RESULT — shown once, after the last assigned page ══ */}
+      {phase==="page_result"&&showSummary&&(()=>{
+        const avg = pageResults.length ? Math.round(pageResults.reduce((a,r)=>a+r.score,0)/pageResults.length) : 0;
+        const passedAll = avg >= PASS_THRESHOLD;
+        const failed = passedAll ? [] : pageResults.map((r,i)=>({r,i})).filter(x=>x.r.score<PASS_THRESHOLD);
+        const sc = avg>=85 ? {bg:"#f0fdf4",border:"#16a34a",text:"#15803d"}
+          : avg>=70 ? {bg:"#fefce8",border:"#ca8a04",text:"#854d0e"}
+          : avg>=50 ? {bg:"#fff7ed",border:"#ea580c",text:"#9a3412"}
+          : {bg:"#fef2f2",border:"#dc2626",text:"#991b1b"};
+        return (
+          <>
+            <div style={{background:`linear-gradient(160deg,${G1},${G2})`,padding:"14px 16px",
+              display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
+              <div style={{flex:1}}>
+                <p style={{margin:0,fontWeight:800,fontSize:14,color:W}}>
+                  {pageResults.length>1?`Pages ${pageResults[0].pageNum} – ${pageResults[pageResults.length-1].pageNum}`:`Page ${pageResults[0]?.pageNum}`} — Result
+                </p>
+                <p style={{margin:0,fontSize:10,color:`${GOLD}cc`}}>
+                  {passedAll?"Passed ✓":`Overall is below ${PASS_THRESHOLD}% — recite the marked page${failed.length>1?"s":""} again`}
+                </p>
+              </div>
+              <div style={{padding:"6px 14px",borderRadius:20,fontWeight:900,fontSize:15,
+                background:passedAll?PASS:FAIL,color:W}}>{avg}%</div>
+            </div>
+            <div style={{flex:1,overflowY:"auto",WebkitOverflowScrolling:"touch",padding:"14px 14px 100px",
+              display:"flex",flexDirection:"column",gap:12,background:"#f9f9f9",animation:"fadeIn .3s ease"}}>
+              <div style={{borderRadius:18,padding:"20px 16px",textAlign:"center",background:sc.bg,border:`2px solid ${sc.border}`}}>
+                <div style={{fontSize:52,fontWeight:900,color:sc.text,lineHeight:1}}>{avg}%</div>
+                <div style={{fontSize:13,fontWeight:700,color:sc.text,marginTop:6}}>Average across {pageResults.length} page{pageResults.length>1?"s":""}</div>
+              </div>
+              {pageResults.map((r,i)=>{
+                const ok = passedAll || r.score>=PASS_THRESHOLD;
+                return (
+                  <div key={i} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 14px",borderRadius:14,
+                    background:W,border:`1.5px solid ${ok?`${PASS}55`:`${FAIL}55`}`}}>
+                    <div style={{flex:1}}>
+                      <p style={{margin:0,fontWeight:800,fontSize:14,color:G1}}>Page {r.pageNum}</p>
+                      <p style={{margin:0,fontSize:11,color:ok?PASS:FAIL,fontWeight:700}}>{ok?(r.score>=PASS_THRESHOLD?"Passed ✓":"Counted in the overall"):`Below ${PASS_THRESHOLD}% — recite again`}</p>
+                    </div>
+                    <div style={{fontWeight:900,fontSize:18,color:ok?PASS:FAIL}}>{r.score}%</div>
+                    {!ok&&(
+                      <button onClick={()=>redoPage(i)}
+                        style={{padding:"8px 12px",borderRadius:10,border:"none",cursor:"pointer",fontFamily:"inherit",
+                          background:FAIL,color:W,fontWeight:800,fontSize:12,display:"flex",alignItems:"center",gap:6}}>
+                        <Mic size={14}/> Again
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{padding:"12px 16px",background:W,borderTop:`1px solid ${BRD}`,flexShrink:0}}>
+              <button onClick={proceedToTest} disabled={!passedAll}
+                style={{width:"100%",padding:"15px",borderRadius:14,border:"none",fontFamily:"inherit",
+                  cursor:passedAll?"pointer":"not-allowed",opacity:passedAll?1:.45,
+                  background:`linear-gradient(135deg,${PASS},#15803d)`,color:W,fontWeight:900,fontSize:15,
+                  display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+                <CheckCircle2 size={18}/> Proceed to Test →
+              </button>
+            </div>
+          </>
+        );
+      })()}
 
       {/* ══ PRE-TEST REVIEW ══ */}
       {phase==="pre_test_review"&&(
