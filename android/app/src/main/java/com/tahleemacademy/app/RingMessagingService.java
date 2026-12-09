@@ -128,6 +128,7 @@ public class RingMessagingService extends FirebaseMessagingService {
         fullScreenIntent.putExtra("title", title);
         fullScreenIntent.putExtra("message", message);
         fullScreenIntent.putExtra("path", path);
+        fullScreenIntent.putExtra("notification_id", requestCode);
         fullScreenIntent.setFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK |
             Intent.FLAG_ACTIVITY_CLEAR_TOP |
