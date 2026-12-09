@@ -13,5 +13,9 @@ public class DismissRingReceiver extends BroadcastReceiver {
             NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.cancel(notificationId);
         }
+
+        Intent stop = new Intent(IncomingClassRingActivity.ACTION_STOP_RING);
+        stop.setPackage(context.getPackageName());
+        context.sendBroadcast(stop);
     }
 }
