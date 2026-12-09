@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { isNative } from "@/lib/nativeApp";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +76,9 @@ export default function ClassRingListener() {
     let cancelled = false;
 
     (async () => {
-      if (!uid || cancelled) return;
+      // Native Android/iOS receive rings through FCM + RingMessagingService.
+      // Do not also subscribe to the web realtime overlay or the same call rings twice.
+      if (isNative() || !uid || cancelled) return;
 
       // Catch a ring that fired moments before the app was opened
       const since = new Date(Date.now() - 2 * 60_000).toISOString();
@@ -123,7 +126,7 @@ export default function ClassRingListener() {
     stopRinging();
   };
 
-  if (!ring) return null;
+  if (isNative() || !ring) return null;
 
   return (
     <div
