@@ -358,7 +358,7 @@ export default function DailyReadReveal({
             resetVerse(c, va, vb);
             if (processed.current < res.length) dropRef.current = { idx: processed.current, n: tokenize(res[processed.current][0].transcript).length };
             errBuzzed.current = c.errors; pendingErr.current = null;
-            setView(cloneState(c)); setShowAnswer(false); setBannerOpen(false);
+            setView(cloneState(c)); setBannerOpen(false);
             setVerseNote(`أخطأتَ أكثر من مرة في الآية ${w[va].ayah} — أعد تلاوتها من أولها. ﴿وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا﴾`);
             if (verseNoteTimer.current) clearTimeout(verseNoteTimer.current);
             verseNoteTimer.current = setTimeout(() => setVerseNote(null), 8000);
@@ -536,7 +536,7 @@ export default function DailyReadReveal({
   const blockedNow = view.blocked && !paused;
   const hasNotice = blockedNow || !!error || !!verseNote || !!note;
   // the banner closes by itself as soon as the reciter moves on (word corrected / skipped / verse restarted)
-  useEffect(() => { setBannerOpen(false); setShowAnswer(false); }, [blockedNow, view.cursor]);
+  useEffect(() => { setBannerOpen(false); }, [blockedNow, view.cursor]);
 
   return (
     <>
