@@ -3921,14 +3921,37 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
 
             {/* Printed Madinah Mushaf page — ALWAYS full page: it takes all the room between the top bar and
                 Start Reciting. Multi-page days swipe left/right (no buttons). */}
-            {!isRecording && todayPages.length > 0 && (
-              <div style={{flex:1,minHeight:0,position:"relative"}}>
-                <SwipePages key={`preview-${pagesKey}`}
-                  pages={todayPages}
-                  viewIdx={viewIdx} onView={setViewIdx}
-                  onBg={setPrintedBg}/>
-              </div>
-            )}
+            {/* Pages after the first (single-page flow) stay HIDDEN until the student taps Start Reciting, so the
+                next page is recited from memory and not read first. A retry (too many mistakes / redo from the
+                summary) still shows the page: the student is told to "look over it once more". */}
+            {!isRecording && todayPages.length > 0 && (() => {
+              const hideNextPage = !isGroup && pageIdx > 0 && retryCount === 0 && redoIdx == null;
+              if (hideNextPage) {
+                return (
+                  <div style={{flex:1,minHeight:0,display:"flex",flexDirection:"column",alignItems:"center",
+                    justifyContent:"center",gap:10,padding:"0 28px",textAlign:"center",background:G0}}>
+                    <div style={{width:64,height:64,borderRadius:"50%",background:`${GOLD}22`,
+                      display:"flex",alignItems:"center",justifyContent:"center"}}>
+                      <Mic size={28} color={GOLD}/>
+                    </div>
+                    <p style={{margin:0,fontWeight:900,fontSize:16,color:G1}}>
+                      Page {pageIdx+1} of {todayPages.length}
+                    </p>
+                    <p style={{margin:0,fontSize:13,fontWeight:600,color:"#6B7280",lineHeight:1.7}}>
+                      The next page is hidden. Tap <strong>Start Reciting</strong> when you are ready and recite it from memory.
+                    </p>
+                  </div>
+                );
+              }
+              return (
+                <div style={{flex:1,minHeight:0,position:"relative"}}>
+                  <SwipePages key={`preview-${pagesKey}`}
+                    pages={todayPages}
+                    viewIdx={viewIdx} onView={setViewIdx}
+                    onBg={setPrintedBg}/>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Sticky bottom */}
