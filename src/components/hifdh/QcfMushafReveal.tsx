@@ -27,7 +27,7 @@ const LINE_H_FIT = 1.55;     // starting line height when the whole page has to 
 const LH_MIN = 1.4, LH_MAX = 2.9;   // how far the line spacing may stretch / tighten to fill the screen
 
 export default function QcfMushafReveal({
-  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false,
+  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap",
 }: {
   pageNumbers: number[];            // mushaf page number of each entry in `pages`
   pages: GlyphLine[][];
@@ -41,7 +41,13 @@ export default function QcfMushafReveal({
   onPeek: (i: number) => void;
   /** show the WHOLE page at once, static: tighter lines, and the page is scaled down to fit the box (no scrolling) */
   fit?: boolean;
+  /** "tap" (default): a tap on a hidden word toggles it open. "longpress": press and hold a hidden word to peek at it. */
+  peekMode?: "tap" | "longpress";
 }) {
+  const lpTimer = useRef<number | undefined>(undefined);
+  const cancelLp = () => { if (lpTimer.current !== undefined) { window.clearTimeout(lpTimer.current); lpTimer.current = undefined; } };
+  const startLp = (i: number) => { cancelLp(); lpTimer.current = window.setTimeout(() => { lpTimer.current = undefined; onPeek(i); }, 450); };
+  useEffect(() => cancelLp, []);
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [fs, setFs] = useState(24);
@@ -149,7 +155,7 @@ export default function QcfMushafReveal({
                     const endIdx = plan.endAfter.get(key);
                     const selected = ei !== undefined || endIdx !== undefined || plan.ungraded.has(key);
                     const style: CSSProperties = { flex: "0 0 auto", fontFamily: family, whiteSpace: "nowrap", borderRadius: "0.12em", transition: "filter .25s, background .25s, opacity .25s" };
-                    let onClick: (() => void) | undefined;
+                    let peekable = false;
                     let dataW: number | undefined;
                     if (!selected) {
                       style.filter = "blur(2.5px)"; style.opacity = 0.35;                   // other verses on the page
@@ -158,7 +164,7 @@ export default function QcfMushafReveal({
                       const st = view.status[ei];
                       const isCur = started && ei === view.cursor;
                       const bad = isCur && view.blocked;
-                      if (hidden(ei)) { style.filter = "blur(7px)"; style.opacity = 0.55; onClick = () => onPeek(ei); }
+                      if (hidden(ei)) { style.filter = "blur(7px)"; style.opacity = 0.55; peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
                       else if (started && !showAll && st !== "pending" && st !== "ok") { style.color = TINT[st as keyof typeof TINT].fg; style.background = TINT[st as keyof typeof TINT].bg; }
                       if (peeked.has(ei) && st === "pending") style.outline = "2px dashed #d97706";
                       if (isCur) style.background = "#fff2bf";
@@ -170,7 +176,7 @@ export default function QcfMushafReveal({
                     }
                     const isHintWord = ei !== undefined && started && ei === view.cursor && hintOn && hidden(ei);
                     return (
-                      <span key={wi} data-w={dataW} onClick={onClick} style={style}>
+                      <span key={wi} data-w={dataW} {...(peekable && ei !== undefined ? (peekMode === "longpress" ? { onPointerDown: () => startLp(ei), onPointerUp: cancelLp, onPointerLeave: cancelLp, onPointerCancel: cancelLp, onContextMenu: (e: { preventDefault(): void }) => e.preventDefault() } : { onClick: () => onPeek(ei) }) : {})} style={style}>
                         {isHintWord ? <span style={{ fontFamily: AMIRI, color: "#000", filter: "none" }}>{plan.words[ei!].text.slice(0, 2)}…</span> : glyphText(w.code)}
                       </span>
                     );

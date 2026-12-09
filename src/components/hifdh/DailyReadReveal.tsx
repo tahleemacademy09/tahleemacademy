@@ -234,7 +234,18 @@ export default function DailyReadReveal({
   const [rawView, setView] = useState<RevealState>(() => initialState(0));
   const view = useMemo(() => (rawView.status.length === words.length ? rawView : initialState(words.length)), [rawView, words.length]);
   const viewRef = useRef(view); viewRef.current = view;
-  const [showAnswer, setShowAnswer] = useState(false);
+  // Stuck on a word? Press and hold it on the page: it shows for 3 seconds, then blurs again so the reader carries on.
+  const [peeked, setPeeked] = useState<Set<number>>(new Set());
+  const peekTimers = useRef<Map<number, number>>(new Map());
+  const peekWord = (i: number) => {
+    const old = peekTimers.current.get(i); if (old !== undefined) window.clearTimeout(old);
+    setPeeked((p) => new Set(p).add(i));
+    peekTimers.current.set(i, window.setTimeout(() => {
+      peekTimers.current.delete(i);
+      setPeeked((p) => { const n = new Set(p); n.delete(i); return n; });
+    }, 3000));
+  };
+  useEffect(() => () => { peekTimers.current.forEach((t) => window.clearTimeout(t)); peekTimers.current.clear(); }, []);
   const [error, setError] = useState<string | null>(null);
   const [note] = useState<string | null>(null);
   const [verseNote, setVerseNote] = useState<string | null>(null);
@@ -520,9 +531,7 @@ export default function DailyReadReveal({
   /* ── screen ────────────────────────────────────────────────────────────────────────────────────────── */
   const sum = summarize(view);
   const mistakes = view.errors;
-  const cur = words[Math.min(view.cursor, Math.max(0, words.length - 1))];
-  const skip = () => { const n = skipWord(words, committed.current); committed.current = n; setView(cloneState(n)); setShowAnswer(false); };
-  const noop = () => undefined;
+  const skip = () => { const n = skipWord(words, committed.current); committed.current = n; setView(cloneState(n)); };
   const useText = textOnly || mushafFail;
   const blockedNow = view.blocked && !paused;
   const hasNotice = blockedNow || !!error || !!verseNote || !!note;
@@ -571,14 +580,8 @@ export default function DailyReadReveal({
             <div role="alert" style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "5px 8px", borderRadius: 12, background: "#FEF2F2", border: "2px solid #F87171", animation: "rrShake .35s" }}>
               <span style={{ fontFamily: "'Amiri',serif", fontWeight: 900, fontSize: 24, color: "#B91C1C", lineHeight: 1 }}>خطأ</span>
               <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 700, color: "#7F1D1D", lineHeight: 1.3 }}>
-                {showAnswer && cur
-                  ? <span dir="rtl" style={{ fontFamily: ARABIC, fontSize: 22, color: G1 }}>{cur.text}</span>
-                  : "انطق هذه الكلمة صحيحة لتتابع."}
+                انطق هذه الكلمة صحيحة لتتابع — أو اضغط مطوّلًا على الكلمة الحمراء في الصفحة لتظهر ٣ ثوانٍ.
               </span>
-              <button onClick={() => setShowAnswer((v) => !v)}
-                style={{ flexShrink: 0, height: 32, padding: "0 10px", borderRadius: 10, border: "1px solid #FCA5A5", background: W, color: "#991B1B", fontWeight: 800, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>
-                {showAnswer ? "إخفاء" : "أظهر الكلمة"}
-              </button>
               <button onClick={skip}
                 style={{ flexShrink: 0, height: 32, padding: "0 10px", borderRadius: 10, border: "1px solid #FCA5A5", background: W, color: "#991B1B", fontWeight: 800, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>
                 تخطَّ
@@ -601,14 +604,14 @@ export default function DailyReadReveal({
       <div style={{ flex: 1, minHeight: 0, position: "relative", background: "#fff", overflow: "hidden" }}>
         {useText ? (
           <TextReader words={words} view={view} mode="word" fontSize={32} started showAll={false} hintOn={false}
-            peeked={new Set()} onPeek={noop} showBism={false} />
+            peeked={peeked} onPeek={peekWord} peekMode="longpress" showBism={false} />
         ) : waitingPages ? (
           <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
             <Loader2 size={30} color={GOLD} className="animate-spin" />
           </div>
         ) : (
           <QcfMushafReveal pageNumbers={pages} pages={qcfLines} plan={plan!} view={view} started showAll={false}
-            mode="word" hintOn={false} peeked={new Set()} onPeek={noop} fit />
+            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit />
         )}
         {mushafFail && (
           <button onClick={() => setReloadTick((n) => n + 1)}

@@ -263,10 +263,16 @@ const toArabicDigits = (n: number) => String(n).replace(/\d/g, (d) => "٠١٢٣�
 
 /** Continuous Mushaf-style text: one flowing, justified block (never split by verse or boxed per word).
  *  Unrecited words stay in place but are blurred, so the lines never move while the reader progresses. */
-export function TextReader({ words, view, mode, fontSize, started, showAll, hintOn, peeked, onPeek, surahName, showBism }: {
+export function TextReader({ words, view, mode, fontSize, started, showAll, hintOn, peeked, onPeek, surahName, showBism, peekMode = "tap" }: {
   words: RevealWord[]; view: RevealState; mode: Mode; fontSize: number; started: boolean; showAll: boolean; hintOn: boolean;
   peeked: Set<number>; onPeek: (i: number) => void; surahName?: string; showBism: boolean;
+  /** "tap" (default): a tap on a hidden word toggles it open. "longpress": press and hold a hidden word to peek at it. */
+  peekMode?: "tap" | "longpress";
 }) {
+  const lpTimer = useRef<number | undefined>(undefined);
+  const cancelLp = () => { if (lpTimer.current !== undefined) { window.clearTimeout(lpTimer.current); lpTimer.current = undefined; } };
+  const startLp = (i: number) => { cancelLp(); lpTimer.current = window.setTimeout(() => { lpTimer.current = undefined; onPeek(i); }, 450); };
+  useEffect(() => cancelLp, []);
   useEffect(() => {
     if (started) document.querySelector(`[data-w="${view.cursor}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [view.cursor, started]);
@@ -293,7 +299,7 @@ export function TextReader({ words, view, mode, fontSize, started, showAll, hint
           const bad = isCur && view.blocked;
           const hideWhole = mode === "ayah" && !showAll && started && !doneAyah.get(w.ayah);
           const open = showAll || !started || peeked.has(i) || (graded && !hideWhole);
-          const style: CSSProperties = { cursor: graded ? "default" : "pointer", borderRadius: 6, transition: "color .2s, text-shadow .2s, background .2s" };
+          const style: CSSProperties = { cursor: graded ? "default" : "pointer", borderRadius: 6, transition: "color .2s, text-shadow .2s, background .2s", ...(peekMode === "longpress" && !graded && bad ? { userSelect: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" } as CSSProperties : {}) };
           if (!open) { style.color = "transparent"; style.textShadow = "0 0 9px rgba(0,0,0,.5)"; }
           if (open && graded && started && !showAll && st !== "ok") {
             style.color = WORD[st as keyof typeof WORD].fg;
@@ -304,7 +310,7 @@ export function TextReader({ words, view, mode, fontSize, started, showAll, hint
           if (bad) { style.background = "#fecaca"; style.outline = "2px solid #dc2626"; }
           const last = i === words.length - 1 || words[i + 1].ayah !== w.ayah;
           const word = (
-            <span key={i} data-w={i} onClick={() => !graded && onPeek(i)} style={style}>
+            <span key={i} data-w={i} {...(graded || (peekMode === "longpress" && !bad) ? {} : (peekMode === "longpress" ? { onPointerDown: () => startLp(i), onPointerUp: cancelLp, onPointerLeave: cancelLp, onPointerCancel: cancelLp, onContextMenu: (e: { preventDefault(): void }) => e.preventDefault() } : { onClick: () => onPeek(i) }))} style={style}>
               {!open && isCur && hintOn ? <span style={{ color: "#000", textShadow: "none" }}>{firstLetter(w.text)}…</span> : w.text}
             </span>
           );
