@@ -216,6 +216,8 @@ export default function QuranPage() {
 
   const verseRefs = useRef<Record<string, HTMLSpanElement | null>>({});
   const pageBoxRef = useRef<HTMLDivElement | null>(null);
+  // Height of the reading area — the printed page is stretched/fitted to fill exactly this (full-screen mushaf look)
+  const [pageBoxH, setPageBoxH] = useState(0);
   const scaleWrapperRef = useRef<HTMLDivElement | null>(null);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -492,6 +494,16 @@ export default function QuranPage() {
     ro.observe(wrapper);
     return () => { ro.disconnect(); };
   }, [qcfLines, pageFontSize, linesReady, showTranslation, currentPage, selected != null]);
+
+  useLayoutEffect(() => {
+    const el = pageBoxRef.current;
+    if (!el) return;
+    const upd = () => setPageBoxH(el.clientHeight);
+    upd();
+    const ro = new ResizeObserver(upd);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loading]);
 
   const isBookmarked = useCallback((surah: number, ayah: number) =>
     bookmarks.some(b => b.surah_number === surah && b.ayah_number === ayah), [bookmarks]);
@@ -808,7 +820,7 @@ export default function QuranPage() {
           // pages that DO fit exactly as static as before (no visible
           // scrollbar/movement) but means the rare page that doesn't fit
           // is still fully reachable by scrolling, instead of losing lines.
-          overflowY: "auto", overflowX: "hidden",
+          overflow: "hidden",
           padding: selected != null ? "0 0 64px" : "0",
           position: "relative",
           touchAction: "pan-y", display: "flex", justifyContent: "center", alignItems: "flex-start",
@@ -839,6 +851,8 @@ export default function QuranPage() {
                 page={currentPage}
                 seamless
                 pureWhite
+                availableHeight={pageBoxH || undefined}
+                maxSqueeze={0.55}
                 highlight={engine.currentSurah != null && engine.currentAyah != null ? { surah: engine.currentSurah, ayah: engine.currentAyah } : null}
                 selected={selected}
                 onAyahClick={handleVerseTap}
