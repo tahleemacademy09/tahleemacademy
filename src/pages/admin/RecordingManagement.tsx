@@ -225,7 +225,8 @@ function RecordingPlayback({ url, title, isVideo, onDownload }: {
   );
 }
 
-\nconst RecordingManagement = () => {
+
+const RecordingManagement = () => {
   const { t } = useLanguage();
   const { toast } = useToast();
   const [recordings, setRecordings]       = useState<any[]>([]);
