@@ -12,7 +12,7 @@ const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanP
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
-const JOURNEY_PUBLIC = false;
+const JOURNEY_PUBLIC = true;
 
 /** "Coming soon" screen shown to everyone except admins. */
 function ComingSoon() {
@@ -108,7 +108,7 @@ export default function RamadanPrograms() {
   if (!hasRole("admin")) {
     return JOURNEY_PUBLIC
       ? <Suspense fallback={<Spinner />}><RamadanParticipantExperience /></Suspense>
-      : <ComingSoon />;
+      : <Suspense fallback={<Spinner />}><RamadanJourney /></Suspense>;
   }
   return <AdminTools />;
 }
