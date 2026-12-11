@@ -132,7 +132,7 @@ export default function QcfMushafReveal({
                     let onClick: (() => void) | undefined;
                     let dataW: number | undefined;
                     if (!selected) {
-                      style.filter = "blur(2.5px)"; style.opacity = 0.35;                   // other verses on the page
+                      if (!showContext) { style.filter = "blur(2.5px)"; style.opacity = 0.35; } // other verses on the page
                     } else if (ei !== undefined) {
                       dataW = ei;
                       const st = view.status[ei];
