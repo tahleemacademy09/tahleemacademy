@@ -613,7 +613,7 @@ export default function DailyReadReveal({
           </div>
         ) : (
           <QcfMushafReveal pageNumbers={pages} pages={qcfLines} plan={plan!} view={view} started showAll={false}
-            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit showContext={showContext} />
+            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit showContext={showContext} concealPage />
         )}
         {mushafFail && (
           <button onClick={() => setReloadTick((n) => n + 1)}

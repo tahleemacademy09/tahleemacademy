@@ -1109,6 +1109,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   if (!aiFacts.length || aiFacts.length < 3) tafQs.splice(Math.max(0, 3 - factQs.length));   // fallback pools share the 3 slots
   const sA = shuffle(qs.filter(q=>q.section==="A"));
   const sB = shuffle(qs.filter(q=>q.section==="B"));
+    // Include recitation questions from today’s assigned pages and previously read/revision pages; exclude non-recitation question types.
   const recitationQs = shuffle([...sA, ...sB].filter(q => isRecType(q)));
   const recognitionQs = shuffle([...sA, ...sB].filter(q =>
     !isRecType(q) && (q.type === "mcq_blank" || q.type === "mcq_next" ||
@@ -1118,6 +1119,22 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   const remainingQs = shuffle([...sA, ...sB, ...tafQs, ...factQs].filter(q =>
     !isRecType(q) && !recognitionQs.includes(q) && !knowledgeQs.includes(q)
   ));
+
+  // Top up the spoken-question pool so the test can reach 10 distinct questions.
+  // Prefer earlier memorisation first, then today's pages. addUnique below prevents
+  // any requested ayah passage from being tested twice.
+  const recitationPoolCount = () => qs.filter(q => isRecType(q)).length;
+  for (const [pool, section] of [[juzAyahs, "B"], [allAyahs, "A"]] as const) {
+    if (pool.length < 2) continue;
+    for (let i = 0; i < pool.length - 1 && recitationPoolCount() < 20; i++) {
+      const q = makeRecordContinue(i, pool, section);
+      if (q) qs.push(q);
+    }
+    for (let i = 0; i < pool.length - 1 && recitationPoolCount() < 20; i++) {
+      const q = makeListenRecord(i, pool, section);
+      if (q) qs.push(q);
+    }
+  }
 
   // A student must never be asked to recite the same target ayah twice in one test.
   // Track the actual requested ayahs (not just the cue verse) across all spoken-answer questions.
