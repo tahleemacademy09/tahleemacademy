@@ -846,8 +846,8 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       recordPrompt: `Listen to the reciter, then recite the next ${count} complete verse${count===1?"":"s"} from memory` };
   };
 
-  // ── QUESTION MIX (13 questions) ──────────────────────────────────────────────
-  //   5 listen-and-recite · 2 fill-in-the-gap · 3 "what comes next" · 3 tafseer (Ibn Kathir, below)
+  // ── QUESTION POOL ────────────────────────────────────────────────────────────
+  // The final test is deliberately capped at 10 questions (see selection below).
   const spread = <T,>(arr: T[], n: number): T[] => {
     if (!arr.length || n <= 0) return [];
     const step = Math.max(1, Math.floor(arr.length / n));
@@ -1102,7 +1102,42 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   if (!aiFacts.length || aiFacts.length < 3) tafQs.splice(Math.max(0, 3 - factQs.length));   // fallback pools share the 3 slots
   const sA = shuffle(qs.filter(q=>q.section==="A"));
   const sB = shuffle(qs.filter(q=>q.section==="B"));
-  return [...sA, ...tafQs, ...factQs, ...sB];
+  const recitationQs = shuffle([...sA, ...sB].filter(q => isRecType(q)));
+  const recognitionQs = shuffle([...sA, ...sB].filter(q =>
+    !isRecType(q) && (q.type === "mcq_blank" || q.type === "mcq_next" ||
+      q.type === "mcq_continuation" || q.type === "listen_choose")
+  ));
+  const knowledgeQs = shuffle([...tafQs, ...factQs]);
+  const remainingQs = shuffle([...sA, ...sB, ...tafQs, ...factQs].filter(q =>
+    !isRecType(q) && !recognitionQs.includes(q) && !knowledgeQs.includes(q)
+  ));
+
+  // A student must never be asked to recite the same target ayah twice in one test.
+  // Track the actual requested ayahs (not just the cue verse) across all spoken-answer questions.
+  const selected: Question[] = [];
+  const spokenAyahs = new Set<string>();
+  const addUnique = (q: Question) => {
+    const keys = (q.revealAyahs ?? []).map(a => `${a.surah.number}:${a.numberInSurah}`);
+    if (keys.some(k => spokenAyahs.has(k))) return false;
+    keys.forEach(k => spokenAyahs.add(k));
+    selected.push(q);
+    return true;
+  };
+  const take = (pool: Question[], limit: number) => {
+    let count = 0;
+    for (const q of pool) {
+      if (selected.length >= 10 || count >= limit) break;
+      if (addUnique(q)) count++;
+    }
+  };
+
+  // Balanced ten-question paper: up to 5 recitation, 2 recognition, and 3 knowledge questions.
+  take(recitationQs, 5);
+  take(recognitionQs, 2);
+  take(knowledgeQs, 3);
+  // If a category has too few valid questions, fill the remaining places without repeating recitation passages.
+  take([...recitationQs, ...recognitionQs, ...knowledgeQs, ...remainingQs], 10);
+  return selected.slice(0, 10).map((q, i) => ({ ...q, id: i + 1 }));
 }
 
 
