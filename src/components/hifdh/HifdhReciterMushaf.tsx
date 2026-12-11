@@ -9,7 +9,7 @@ import QcfMushafReveal from "@/components/hifdh/QcfMushafReveal";
 type Timing = { wordIndex:number; startMs:number; endMs:number };
 type TimingData = { audioUrl:string; verseStartMs:number; verseEndMs:number; segments:Timing[] };
 
-export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:number;ayah:number;onStart?:()=>void;onDone:()=>void;onFail?:()=>void}) {
+export default function HifdhReciterMushaf({surah,ayah,onStart,onDone,onFail}:{surah:number;ayah:number;onStart?:()=>void;onDone:()=>void;onFail?:()=>void}) {
   const audioRef = useRef<HTMLAudioElement|null>(null);
   const doneRef = useRef(false);
   const [pageNo,setPageNo] = useState(0);
@@ -102,16 +102,14 @@ export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:nu
   useEffect(()=>()=>{audioRef.current?.pause();},[]);
   const initialised=!!lines&&!!plan&&!!view&&!!pageNo;
   return <div style={{display:"flex",flexDirection:"column",gap:8}}>
+    <div style={{display:"flex",alignItems:"center",gap:10,justifyContent:"space-between",flexWrap:"wrap",padding:"8px 10px",borderRadius:10,background:"#f5f0ff",border:"1px solid #e9d5ff"}}>
+      <div style={{fontSize:12,color:"#6b21a8",fontWeight:700,flex:"1 1 180px"}}>{playing?"Reciter is playing — follow the revealed words":doneRef.current?"Reciter finished — now recite the requested next verses":"Listen carefully. The Mushaf is concealed until the reciter begins."}</div>
+      <button type="button" onClick={play} disabled={loading||!timing||!plan||playing} style={{border:0,borderRadius:999,padding:"10px 18px",background:"#6d28d9",color:"#fff",fontWeight:800,opacity:playing||loading?0.6:1}}>{playing?"Playing…":doneRef.current?"Replay recitation":"Play reciter"}</button>
+    </div>
     <div style={{height:"min(54vh,470px)",minHeight:290,position:"relative",overflow:"hidden",border:"1px solid #e7dcc3",borderRadius:12,background:"#fffdf8"}}>
       {loading?<div style={{height:"100%",display:"grid",placeItems:"center",color:"#6b7280",fontSize:13}}>Loading the full Mushaf page and reciter timing…</div>
-      :initialised?<QcfMushafReveal pageNumbers={[pageNo]} pages={[lines!]} plan={plan!} view={view!} started showAll={false} mode="word" hintOn={false} peeked={new Set()} onPeek={()=>{}} fit peekMode="tap" showContext/>
+      :initialised?<QcfMushafReveal pageNumbers={[pageNo]} pages={[lines!]} plan={plan!} view={view!} started showAll={false} mode="word" hintOn={false} peeked={new Set()} onPeek={()=>{}} fit peekMode="tap" showContext concealPage/>
       :<div style={{height:"100%",display:"grid",placeItems:"center",padding:20,textAlign:"center",color:"#b91c1c",fontSize:13}}>{error||"Unable to display the Mushaf page."}</div>}
-    </div>
-    <div style={{display:"flex",alignItems:"center",gap:10,justifyContent:"space-between",flexWrap:"wrap"}}>
-      <div style={{fontSize:12,color:"#6b21a8",fontWeight:700}}>{playing?"Reciter is playing — follow the highlighted words":doneRef.current?"Reciter finished — continue with the next verses":"Listen and follow the highlighted words"}</div>
-      <button type="button" onClick={play} disabled={loading||!timing||!plan||playing} style={{border:0,borderRadius:999,padding:"10px 18px",background:"#6d28d9",color:"#fff",fontWeight:800,opacity:playing||loading?0.6:1}}>
-        {playing?"Playing…":doneRef.current?"Replay recitation":"Play reciter"}
-      </button>
     </div>
     {error&&<p style={{margin:0,color:"#b91c1c",fontSize:12}}>{error}</p>}
   </div>;
