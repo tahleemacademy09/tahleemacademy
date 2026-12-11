@@ -4477,6 +4477,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                               ayah={q.listenAyahNum!}
                               onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
                               onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
+                              onFail={()=>{setIsSpeaking(false);setListenError(true);}}
                             />
                             <p style={{margin:"4px 0 0",fontSize:12,fontWeight:800,color:listenDone? "#15803d":PURPLE}}>
                               {listenDone?"✓ Reciter finished — now recite the next verses":"Follow the highlighted words as the reciter reads."}
