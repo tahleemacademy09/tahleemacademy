@@ -27,7 +27,7 @@ const LINE_H_FIT = 1.55;     // starting line height when the whole page has to 
 const LH_MIN = 1.4, LH_MAX = 2.9;   // how far the line spacing may stretch / tighten to fill the screen
 
 export default function QcfMushafReveal({
-  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false, concealPage = false,
+  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false, concealPage = false, contextVerses,
 }: {
   pageNumbers: number[];            // mushaf page number of each entry in `pages`
   pages: GlyphLine[][];
@@ -47,6 +47,9 @@ export default function QcfMushafReveal({
   showContext?: boolean;
   /** Completely conceal all non-revealed page text (no blur) for reciter-led test questions. */
   concealPage?: boolean;
+  /** With showContext: the ONLY verses outside the assigned passage that stay readable (the verse the reciter just recited).
+   *  Every other verse on the page is concealed. When omitted, showContext keeps the whole page readable (old behaviour). */
+  contextVerses?: { surah: number; ayah: number }[];
 }) {
   const lpTimer = useRef<number | undefined>(undefined);
   const cancelLp = () => { if (lpTimer.current !== undefined) { window.clearTimeout(lpTimer.current); lpTimer.current = undefined; } };
@@ -164,13 +167,17 @@ export default function QcfMushafReveal({
                     let dataW: number | undefined;
                     if (!selected) {
                       if (concealPage) style.color = "transparent";
+                      else if (showContext && contextVerses) {
+                        // only the verse the reciter recited stays visible; later / earlier verses on the page are hidden
+                        if (!contextVerses.some((c) => c.surah === w.surah && c.ayah === w.ayah)) style.color = "transparent";
+                      }
                       else if (!showContext) { style.filter = "blur(2.5px)"; style.opacity = 0.35; } // other verses on the page
                     } else if (ei !== undefined) {
                       dataW = ei;
                       const st = view.status[ei];
                       const isCur = started && ei === view.cursor;
                       const bad = isCur && view.blocked;
-                      if (hidden(ei)) { if (concealPage && !isCur) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; } else if (!(showContext && started && isCur)) { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
+                      if (hidden(ei)) { if (concealPage && !isCur) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; } else { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
                       else if (started && !showAll && st !== "pending" && st !== "ok") { style.color = TINT[st as keyof typeof TINT].fg; style.background = TINT[st as keyof typeof TINT].bg; }
                       if (concealPage && st === "pending" && !isCur) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; }
                       if (peeked.has(ei) && st === "pending") style.outline = "2px dashed #d97706";
