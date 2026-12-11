@@ -45,7 +45,7 @@ import { audioUrl as quranAyahAudioUrl, SURAHS } from "@/components/hifdh/surahD
 import { useProctoring } from "@/hooks/useProctoring";
 import ProctoringOverlay from "@/components/exam/ProctoringOverlay";
 import MushafPageView from "@/components/hifdh/MushafPageView";
-import HifdhReciterMushaf from "@/components/hifdh/HifdhReciterMushaf";
+import HifdhReciterMushaf, { type ReciterHandle } from "@/components/hifdh/HifdhReciterMushaf";
 import RecitationResultGrid from "@/components/hifdh/RecitationResultGrid";
 // Read & Reveal hands its word-by-word grading to the page through this small registry (no model involved).
 import { registerCtcGrading, ctcScoringFor, ctcAnalysisFor } from "@/lib/ctcGrading";
@@ -179,6 +179,9 @@ type MainTab = "today"|"schedule"|"live"|"history";
 const isRecType = (q?: { type: string } | null): boolean => !!q && (q.type === "record_continue" || q.type === "record_complete" || q.type === "listen_record");
 /** questions that open with the reciter's audio */
 const isListenType = (q?: { type: string } | null): boolean => !!q && (q.type === "listen_choose" || q.type === "listen_record");
+
+/** a spoken-answer question whose cue verse is played by the reciter first (the full-page test screen) */
+const hasReciterCue = (q?: Question | null): boolean => !!q && isRecType(q) && !!q.listenSurahNum && !!q.listenAyahNum;
 
 /* ── Day descriptor ─────────────────────────────────────────────── */
 interface ProgramDay {
@@ -762,6 +765,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const expected = passage.map(fullVerse).join(" ");
     used.add(key("rec", curFull));
     return { id:id++, type:"record_continue", section:sec, isErrorFocused:isErr, snippet:false,
+      listenText: curFull, listenGlobalNum: cur.number, listenAyahNum: cur.numberInSurah, listenSurahNum: cur.surah.number,
       prompt: curFull,
       promptLabel: `${sec==="A"?"§A Today":"§B Previous memorisation"} · ${cur.surah.englishName} ${cur.numberInSurah} — Continue for ${count} verse${count===1?"":"s"}`,
       options: [], correct: -1, correctText: expected, revealAyahs: passage,
@@ -786,6 +790,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     if (used.has(key("reverse", cue))) return null;
     used.add(key("reverse", cue));
     return { id:id++, type:"record_continue", section:"B", snippet:false,
+      listenText: cue, listenGlobalNum: anchor.number, listenAyahNum: anchor.numberInSurah, listenSurahNum: anchor.surah.number,
       prompt: cue,
       promptLabel: `§B Reverse recall · ${anchor.surah.englishName} ${anchor.numberInSurah} — What comes before?`,
       options: [], correct:-1, correctText: passage.map(fullVerse).join(" "),
@@ -1904,6 +1909,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const [qChecking,   setQChecking]   = useState(false);      // transcribing / scoring the recorded answer
   const [qRecErr,     setQRecErr]     = useState("");
   const [qRevealOn, setQRevealOn] = useState(false);
+  const reciterCtlRef = useRef<ReciterHandle | null>(null);   // replay button on the full-page test screen
   const qRevealOnRef = useRef(false);
   const [qRevealPaused, setQRevealPaused] = useState(false);
   const qRevealPausedRef = useRef(false);
@@ -2077,6 +2083,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   }, [phase, isRecording]);
 
   /* ── fetch ayahs when phase=reading ── */
+  const ayahsForPageRef = useRef<number | null>(null);   // the page the loaded pageAyahs belong to
   useEffect(() => {
     if (phase!=="reading") return;
     if (isGroup) {
@@ -2093,8 +2100,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     }
     const pn = todayPages[pageIdx];
     if (!pn) return;
+    ayahsForPageRef.current = null;
     setFetchingPage(true); setPageAyahs([]);
-    fetchClipped(pn).then(a => { setPageAyahs(a); pageAyahsRef.current = a; setFetchingPage(false); });
+    fetchClipped(pn).then(a => { ayahsForPageRef.current = pn; setPageAyahs(a); pageAyahsRef.current = a; setFetchingPage(false); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, pageIdx, pagesKey]);
 
@@ -2980,10 +2988,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     qRevealOnRef.current = false; setQRevealOn(false); setQRecording(false);
     qRevealPausedRef.current = false; setQRevealPaused(false);
     setQRecResult({ transcript: "", score: sc }); setQRecDone(true); setQChecking(false);
-    if (pendingAdvanceRef.current) {
-      pendingAdvanceRef.current = false;
-      setTimeout(() => { if (qIdxRef.current === idx) nextQRef.current(); }, 80);
-    }
+    // No result card and no "Next Question" tap: as soon as the passage is recited the next question opens.
+    pendingAdvanceRef.current = false;
+    setTimeout(() => { if (qIdxRef.current === idx) nextQRef.current(); }, 80);
   };
 
   const retryQReveal = () => {
@@ -3163,12 +3170,23 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       return;
     }
     const next=pageIdx+1;
-    if(next<todayPages.length){ setPageIdx(next); setViewIdx(next); setPhase("reading"); }
+    if(next<todayPages.length){ autoNextPageRef.current = true; setPageIdx(next); setViewIdx(next); setPhase("reading"); }
     else {
       // last page done → ONE combined result for the whole day (no result screen in between pages)
       setRecitationScore(avgRec); setShowSummary(true);
     }
   };
+
+  // A finished page opens the next one and recitation carries straight on (no Start Reciting tap in between).
+  const autoNextPageRef = useRef(false);
+  useEffect(() => {
+    if (phase !== "reading") { if (phase !== "page_result") autoNextPageRef.current = false; return; }
+    if (!autoNextPageRef.current || isRecording || fetchingPage || !pageAyahs.length) return;
+    if (ayahsForPageRef.current !== todayPages[pageIdx]) return;   // still holding the previous page's verses
+    autoNextPageRef.current = false;
+    void startRecording();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, isRecording, fetchingPage, pageAyahs, pageIdx]);
 
   // Proceed from the combined result to the pre-test review (only once every page has passed).
   const proceedToTest = () => {
@@ -3229,7 +3247,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   // The clock for a LISTEN question only starts once the verse has finished playing once (or the audio
   // failed, so the student is never stuck). It also pauses while a recorded answer is being checked.
   const curQ = questions[qIdx];
-  const listenGateOpen = !curQ || !isListenType(curQ) || listenDone || listenError;
+  const listenGateOpen = !curQ || !(isListenType(curQ) || hasReciterCue(curQ)) || listenDone || listenError;
   const timerRunning = phase === "testing" && testScore === null && !!curQ && listenGateOpen && !qChecking && !qRevealPaused;
   const qLeftRef = useRef(0);
 
@@ -3986,7 +4004,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                       Page {pageIdx+1} of {todayPages.length}
                     </p>
                     <p style={{margin:0,fontSize:13,fontWeight:600,color:"#6B7280",lineHeight:1.7}}>
-                      The next page is hidden. Tap <strong>Start Reciting</strong> when you are ready and recite it from memory.
+                      {autoNextPageRef.current
+                        ? <>Opening the next page — carry on reciting from memory…</>
+                        : <>The next page is hidden. Tap <strong>Start Reciting</strong> when you are ready and recite it from memory.</>}
                     </p>
                   </div>
                 );
@@ -4328,8 +4348,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             ayahs={questions[qIdx]?.revealAyahs ?? []}
             pageNumbers={questions[qIdx]?.revealPageNumbers ?? []}
             textOnly={!questions[qIdx]?.revealPageNumbers?.length}
-            title={`Test Recitation — Q${qIdx+1}/${questions.length}`}
-            subtitle={`Recite ${questions[qIdx]?.revealAyahs?.length ?? 1} complete verse${(questions[qIdx]?.revealAyahs?.length ?? 1)===1?"":"s"} — words reveal from your live recitation`}
+            title={`${questions[qIdx]?.section==="A"?"Section A":"Section B"} — Q${qIdx+1}/${questions.length}`}
+            subtitle={questions[qIdx]?.recordPrompt || `Recite ${questions[qIdx]?.revealAyahs?.length ?? 1} complete verse${(questions[qIdx]?.revealAyahs?.length ?? 1)===1?"":"s"}`}
             backButton={<span/>}
             recSecs={qRecSecs}
             paused={qRevealPaused}
@@ -4347,8 +4367,75 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         </div>
       )}
 
+      {/* ══ TEST — FULL-PAGE RECITATION SCREEN (every spoken-answer question) ══
+          The whole Mushaf page is concealed; only the cue verse uncovers as the reciter plays it. The instruction sits in
+          the header, never on the page. When the reciter finishes the student taps Start Reciting in the footer, recites
+          (Read & Reveal), and the next question opens by itself. */}
+      {phase==="testing"&&testScore===null&&!qRevealOn&&questions.length>0&&hasReciterCue(questions[qIdx])
+        &&readRevealSupported()&&!!questions[qIdx]?.revealAyahs?.length&&(()=>{
+        const q=questions[qIdx];
+        const hot=timerRunning&&qTimeLeft<=10;
+        const col=!timerRunning?"#9CA3AF":hot?"#dc2626":GOLD;
+        return(
+        <div style={{position:"fixed",inset:0,zIndex:300,background:W,display:"flex",flexDirection:"column",fontFamily:"'Cairo',sans-serif"}}>
+          <div style={{background:`linear-gradient(160deg,${G1},${G2})`,padding:"8px 12px",display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+            <div style={{flex:1,minWidth:0}}>
+              <p style={{margin:0,fontWeight:800,fontSize:13,color:W,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
+                {q.section==="A"?"Section A":"Section B"} — Q{qIdx+1}/{questions.length}
+                {q.isErrorFocused&&<span style={{marginLeft:6,fontSize:10,fontWeight:800,color:"#FCA5A5"}}>• error area</span>}
+              </p>
+              <p style={{margin:"2px 0 0",fontSize:10.5,lineHeight:1.35,color:`${GOLD}dd`}}>
+                {q.recordPrompt||"Listen, then recite the next verses from memory"}
+              </p>
+            </div>
+            <div style={{display:"flex",flexDirection:"column",alignItems:"flex-end",gap:4,flexShrink:0}}>
+              {qTimeLeft>0&&(
+                <span style={{display:"flex",alignItems:"center",gap:4,padding:"3px 9px",borderRadius:20,
+                  background:hot?"#dc262633":"rgba(255,255,255,.08)",border:`1px solid ${hot?"#dc262666":`${GOLD}44`}`}}>
+                  <TimerIcon size={11} color={col}/>
+                  <span style={{fontSize:12,fontWeight:900,fontVariantNumeric:"tabular-nums",color:col}}>0:{qTimeLeft.toString().padStart(2,"0")}</span>
+                </span>
+              )}
+              <button type="button" onClick={()=>reciterCtlRef.current?.replay()} disabled={isSpeaking}
+                style={{padding:"2px 9px",borderRadius:20,border:`1px solid ${GOLD}55`,background:"transparent",color:GOLD,
+                  fontSize:10,fontWeight:800,cursor:isSpeaking?"default":"pointer",opacity:isSpeaking?.5:1,fontFamily:"inherit",whiteSpace:"nowrap"}}>
+                {isSpeaking?"🔊 Playing…":"↻ Replay reciter"}
+              </button>
+            </div>
+          </div>
+          <div style={{height:3,background:"rgba(0,0,0,.06)",flexShrink:0}}>
+            <div style={{height:"100%",width:`${((qIdx+1)/questions.length)*100}%`,background:`linear-gradient(to right,${GOLD},${G3})`,transition:"width .3s"}}/>
+          </div>
+          <div style={{flex:1,minHeight:0,position:"relative"}}>
+            <HifdhReciterMushaf
+              key={`${qIdx}:${q.listenSurahNum}:${q.listenAyahNum}`}
+              bare autoPlay controlRef={reciterCtlRef}
+              surah={q.listenSurahNum!} ayah={q.listenAyahNum!}
+              onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
+              onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
+              onFail={()=>{setIsSpeaking(false);setListenError(true);}}
+            />
+          </div>
+          <div style={{padding:"6px 12px",paddingBottom:"max(6px, env(safe-area-inset-bottom))",background:W,borderTop:`1px solid ${BRD}`,flexShrink:0}}>
+            <div style={{display:"flex",gap:8}}>
+              <button onClick={()=>{skippedQRef.current.add(qIdx);const i=qIdx;setAnswers(prev=>{const a=[...prev];a[i]=1;return a;});setTimeout(()=>nextQRef.current(),50);}}
+                style={{flexShrink:0,minWidth:76,height:42,padding:"0 12px",borderRadius:12,border:`1.5px solid ${BRD}`,background:W,color:"#6B7280",
+                  fontWeight:800,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>
+                Skip
+              </button>
+              <button onClick={startQReveal} disabled={!listenGateOpen}
+                style={{flex:1,minWidth:0,height:42,borderRadius:12,border:"none",cursor:listenGateOpen?"pointer":"wait",
+                  background:listenGateOpen?`linear-gradient(135deg,${G2},${G3})`:"#D1D5DB",color:W,fontWeight:900,fontSize:14,
+                  display:"flex",alignItems:"center",justifyContent:"center",gap:8,fontFamily:"inherit",whiteSpace:"nowrap"}}>
+                <Mic size={16}/> {listenGateOpen?"Start Reciting":"Listening to the reciter…"}
+              </button>
+            </div>
+          </div>
+        </div>);
+      })()}
+
       {/* ══ TESTING ══ */}
-      {phase==="testing"&&testScore===null&&!qRevealOn&&(
+      {phase==="testing"&&testScore===null&&!qRevealOn&&!(questions.length>0&&hasReciterCue(questions[qIdx])&&readRevealSupported()&&!!questions[qIdx]?.revealAyahs?.length)&&(
         questions.length>0?(
           <>
             {hifdhProctoringEnabled&&(
