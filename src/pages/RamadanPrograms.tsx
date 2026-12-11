@@ -68,7 +68,7 @@ type Tab = "manager" | "journey" | "reveal" | "check";
 function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("manager");
+  const [tab, setTab] = useState<Tab>("journey");
   const tabs = [
     { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
     { id: "journey" as const, icon: MapIcon, en: "Journey",         ar: "الرحلة" },
@@ -105,8 +105,6 @@ function AdminTools() {
 export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
   if (loading) return <Spinner />;
-  if (!hasRole("admin")) {
-    return <Suspense fallback={<Spinner />}><RamadanJourney /></Suspense>;
-  }
+  if (!hasRole("admin")) return <ComingSoon />;
   return <AdminTools />;
 }
