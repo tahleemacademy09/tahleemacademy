@@ -12,7 +12,7 @@ const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanP
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
-const JOURNEY_PUBLIC = true; // Student-facing journey is enabled.
+const JOURNEY_PUBLIC = false;
 
 /** "Coming soon" screen shown to everyone except admins. */
 function ComingSoon() {
@@ -68,7 +68,7 @@ type Tab = "manager" | "journey" | "reveal" | "check";
 function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("journey");
+  const [tab, setTab] = useState<Tab>("manager");
   const tabs = [
     { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
     { id: "journey" as const, icon: MapIcon, en: "Journey",         ar: "الرحلة" },
@@ -105,6 +105,10 @@ function AdminTools() {
 export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
   if (loading) return <Spinner />;
-  if (!hasRole("admin")) return <ComingSoon />;
+  if (!hasRole("admin")) {
+    return JOURNEY_PUBLIC
+      ? <Suspense fallback={<Spinner />}><RamadanParticipantExperience /></Suspense>
+      : <ComingSoon />;
+  }
   return <AdminTools />;
 }
