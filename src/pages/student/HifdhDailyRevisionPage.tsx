@@ -1120,6 +1120,22 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     !isRecType(q) && !recognitionQs.includes(q) && !knowledgeQs.includes(q)
   ));
 
+  // Top up the spoken-question pool so the test can reach 10 distinct questions.
+  // Prefer earlier memorisation first, then today's pages. addUnique below prevents
+  // any requested ayah passage from being tested twice.
+  const recitationPoolCount = () => qs.filter(q => isRecType(q)).length;
+  for (const [pool, section] of [[juzAyahs, "B"], [allAyahs, "A"]] as const) {
+    if (pool.length < 2) continue;
+    for (let i = 0; i < pool.length - 1 && recitationPoolCount() < 20; i++) {
+      const q = makeRecordContinue(i, pool, section);
+      if (q) qs.push(q);
+    }
+    for (let i = 0; i < pool.length - 1 && recitationPoolCount() < 20; i++) {
+      const q = makeListenRecord(i, pool, section);
+      if (q) qs.push(q);
+    }
+  }
+
   // A student must never be asked to recite the same target ayah twice in one test.
   // Track the actual requested ayahs (not just the cue verse) across all spoken-answer questions.
   const selected: Question[] = [];
