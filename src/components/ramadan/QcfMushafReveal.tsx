@@ -25,7 +25,7 @@ const MIN_GAP = 0.16;        // minimum space between two words, in em
 const LINE_H = 1.9;          // printed line height, in em
 
 export default function QcfMushafReveal({
-  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek,
+  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, showContext = false,
 }: {
   pageNumbers: number[];            // mushaf page number of each entry in `pages`
   pages: GlyphLine[][];
@@ -37,6 +37,8 @@ export default function QcfMushafReveal({
   hintOn: boolean;
   peeked: Set<number>;
   onPeek: (i: number) => void;
+  /** Keep the complete printed page readable while the assigned passage reveals word by word. */
+  showContext?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
