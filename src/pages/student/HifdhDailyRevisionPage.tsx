@@ -44,6 +44,7 @@ import { audioUrl as quranAyahAudioUrl, SURAHS } from "@/components/hifdh/surahD
 import { useProctoring } from "@/hooks/useProctoring";
 import ProctoringOverlay from "@/components/exam/ProctoringOverlay";
 import MushafPageView from "@/components/hifdh/MushafPageView";
+import HifdhReciterMushaf from "@/components/hifdh/HifdhReciterMushaf";
 import RecitationResultGrid from "@/components/hifdh/RecitationResultGrid";
 // Read & Reveal hands its word-by-word grading to the page through this small registry (no model involved).
 import { registerCtcGrading, ctcScoringFor, ctcAnalysisFor } from "@/lib/ctcGrading";
@@ -3117,7 +3118,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   useEffect(() => {
     if (phase !== "testing" || testScore !== null) return;
     const q = questions[qIdx];
-    if (!q || !isListenType(q)) return;
+    if (!q || !isListenType(q) || q.type === "listen_record") return;
     void playListenAudio(q.listenText || q.prompt, q.listenSurahNum, q.listenAyahNum, q.listenGlobalNum, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qIdx, phase, questions.length]);
@@ -4468,42 +4469,40 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                         </div>
                       )}
                       {isListenQ?(
-                        <>
-                        <div style={{display:"flex",alignItems:"center",gap:10}}>
-                          <button onClick={()=>playListenAudio(q.listenText||q.prompt, q.listenSurahNum, q.listenAyahNum, q.listenGlobalNum)}
-                            disabled={isSpeaking||listenLoading}
-                            style={{flexShrink:0,width:52,height:52,borderRadius:"50%",border:"none",cursor:(isSpeaking||listenLoading)?"default":"pointer",
-                              background:(isSpeaking||listenLoading)?`${PURPLE}22`:`linear-gradient(135deg,${PURPLE},#6d28d9)`,
-                              display:"flex",alignItems:"center",justifyContent:"center",
-                              boxShadow:(isSpeaking||listenLoading)?"none":`0 3px 12px ${PURPLE}55`}}>
-                            {listenLoading
-                              ?<Loader2 size={18} color={PURPLE} style={{animation:"spin .9s linear infinite"}}/>
-                              :isSpeaking
-                              ?<span style={{display:"flex",gap:2,alignItems:"center",height:16}}>
-                                  {[8,13,10].map((h,i)=><span key={i} style={{width:3,height:h,background:PURPLE,borderRadius:2,
-                                    animation:`wavePulse ${0.5+i*0.12}s ease-in-out ${i*0.08}s infinite`}}/>)}
-                               </span>
-                              :<Play size={16} color={W} style={{marginLeft:2}}/>}
-                          </button>
-                          <div>
-                            <p style={{margin:0,fontSize:12,fontWeight:700,color:listenError?FAIL:PURPLE}}>
-                              {listenLoading?"Loading the verse…":isSpeaking?"Playing…":listenError
-                                ?`⚠ Audio failed — tap to retry${listenErrorUrl?" ("+listenErrorUrl+")":""}`
-                                :listenDone?(isListenRec?"✓ Heard — now recite the next verse":"✓ Heard — now choose what comes next")
-                                :(isListenRec?"Listen to the reciter — recording unlocks when the verse ends":"Tap to hear the verse — your time starts when it ends")}
+                        isListenRec?(
+                          <>
+                            <HifdhReciterMushaf
+                              key={`${q.listenSurahNum}:${q.listenAyahNum}`}
+                              surah={q.listenSurahNum!}
+                              ayah={q.listenAyahNum!}
+                              onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
+                              onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
+                            />
+                            <p style={{margin:"4px 0 0",fontSize:12,fontWeight:800,color:listenDone? "#15803d":PURPLE}}>
+                              {listenDone?"✓ Reciter finished — now recite the next verses":"Follow the highlighted words as the reciter reads."}
                             </p>
-                            {listenDone&&!listenError&&<p style={{margin:"2px 0 0",fontSize:10,color:"#9CA3AF"}}>You can replay it</p>}
-                            {isListenRec&&(
-                              <button onClick={()=>setShowListenText(v=>!v)}
-                                style={{margin:"6px 0 0",padding:0,border:"none",background:"transparent",cursor:"pointer",
-                                  fontSize:11,fontWeight:700,color:G3,textDecoration:"underline",fontFamily:"inherit"}}>
-                                {showListenText?"Hide the verse text":"Can't hear? Show the verse text"}
-                              </button>
-                            )}
+                            <button onClick={()=>setShowListenText(v=>!v)}
+                              style={{margin:"2px 0 0",padding:0,border:"none",background:"transparent",cursor:"pointer",
+                                fontSize:11,fontWeight:700,color:G3,textDecoration:"underline",fontFamily:"inherit"}}>
+                              {showListenText?"Hide the verse text":"Can't hear? Show the verse text"}
+                            </button>
+                            {showListenText&&<p style={{...arQuran(24,2.5),margin:"8px 0 0"}}>{q.prompt}</p>}
+                          </>
+                        ):(
+                          <div style={{display:"flex",alignItems:"center",gap:10}}>
+                            <button onClick={()=>playListenAudio(q.listenText||q.prompt, q.listenSurahNum, q.listenAyahNum, q.listenGlobalNum)}
+                              disabled={isSpeaking||listenLoading}
+                              style={{flexShrink:0,width:52,height:52,borderRadius:"50%",border:"none",cursor:(isSpeaking||listenLoading)?"default":"pointer",
+                                background:(isSpeaking||listenLoading)?`${PURPLE}22`:`linear-gradient(135deg,${PURPLE},#6d28d9)`,
+                                display:"flex",alignItems:"center",justifyContent:"center",
+                                boxShadow:(isSpeaking||listenLoading)?"none":`0 3px 12px ${PURPLE}55`}}>
+                              {listenLoading?<Loader2 size={18} color={PURPLE} style={{animation:"spin .9s linear infinite"}}/>:isSpeaking?<span>•••</span>:<Play size={16} color={W} style={{marginLeft:2}}/>}
+                            </button>
+                            <div><p style={{margin:0,fontSize:12,fontWeight:700,color:listenError?FAIL:PURPLE}}>
+                              {listenLoading?"Loading the verse…":isSpeaking?"Playing…":listenError?"⚠ Audio failed — tap to retry":listenDone?"✓ Heard — now choose what comes next":"Tap to hear the verse — your time starts when it ends"}
+                            </p></div>
                           </div>
-                        </div>
-                        {isListenRec&&showListenText&&<p style={{...arQuran(24,2.5),margin:"10px 0 0"}}>{q.prompt}</p>}
-                        </>
+                        )
                       ):q.type==="tafsir_meaning"?(
                         <div>
                           {q.promptSubEn&&<p style={{margin:"0 0 6px",fontSize:15,lineHeight:1.6,fontWeight:600,color:"#111827",textAlign:"left",direction:"ltr"}}>{q.promptSubEn}</p>}
