@@ -4329,6 +4329,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             onMicConflict={()=>{}}
             onAudioSilent={()=>{}}
             audioOn={false}
+            showContext
           />
         </div>
       )}
