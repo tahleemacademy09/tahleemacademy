@@ -1,7 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import { componentTagger } from "lovable-tagger";
 import type { Plugin } from "vite";
 
 // ── iOS chunk-load recovery ───────────────────────────────────────────────────
@@ -37,7 +36,7 @@ function chunkLoadRecoveryPlugin(): Plugin {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(() => ({
   server: {
     host: "::",
     port: 8080,
@@ -47,7 +46,7 @@ export default defineConfig(({ mode }) => ({
   },
   // ES-module workers: ctcWorker.ts loads onnxruntime-web with a dynamic import() from the CDN.
   worker: { format: "es" },
-  plugins: [react(), chunkLoadRecoveryPlugin(), mode === "development" && componentTagger()].filter(Boolean),
+  plugins: [react(), chunkLoadRecoveryPlugin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
