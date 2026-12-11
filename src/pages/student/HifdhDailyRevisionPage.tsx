@@ -1133,12 +1133,9 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     }
   };
 
-  // Balanced ten-question paper: up to 5 recitation, 2 recognition, and 3 knowledge questions.
-  take(recitationQs, 5);
-  take(recognitionQs, 2);
-  take(knowledgeQs, 3);
-  // If a category has too few valid questions, fill the remaining places without repeating recitation passages.
-  take([...recitationQs, ...recognitionQs, ...knowledgeQs, ...remainingQs], 10);
+  // Every Quran test item is answered aloud. Never insert MCQ, tafsir-choice, or fact-choice items.
+  // Keep adding unique spoken-answer questions until the pool is exhausted or 10 are selected.
+  take(recitationQs, 10);
   return selected.slice(0, 10).map((q, i) => ({ ...q, id: i + 1 }));
 }
 
