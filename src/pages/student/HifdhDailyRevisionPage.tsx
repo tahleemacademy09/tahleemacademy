@@ -1109,7 +1109,8 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   if (!aiFacts.length || aiFacts.length < 3) tafQs.splice(Math.max(0, 3 - factQs.length));   // fallback pools share the 3 slots
   const sA = shuffle(qs.filter(q=>q.section==="A"));
   const sB = shuffle(qs.filter(q=>q.section==="B"));
-  const recitationQs = shuffle([...sA, ...sB].filter(q => isRecType(q)));
+    // Daily revision test questions must come only from today's assigned pages. Do not pull in previous-page / earlier-memorisation prompts.
+  const recitationQs = shuffle(sA.filter(q => isRecType(q)));
   const recognitionQs = shuffle([...sA, ...sB].filter(q =>
     !isRecType(q) && (q.type === "mcq_blank" || q.type === "mcq_next" ||
       q.type === "mcq_continuation" || q.type === "listen_choose")
