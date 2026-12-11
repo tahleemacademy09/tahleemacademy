@@ -108,7 +108,7 @@ export default function HifdhReciterMushaf({surah,ayah,onStart,onDone,onFail}:{s
     </div>
     <div style={{height:"min(54vh,470px)",minHeight:290,position:"relative",overflow:"hidden",border:"1px solid #e7dcc3",borderRadius:12,background:"#fffdf8"}}>
       {loading?<div style={{height:"100%",display:"grid",placeItems:"center",color:"#6b7280",fontSize:13}}>Loading the full Mushaf page and reciter timing…</div>
-      :initialised?<QcfMushafReveal pageNumbers={[pageNo]} pages={[lines!]} plan={plan!} view={view!} started showAll={false} mode="word" hintOn={false} peeked={new Set()} onPeek={()=>{}} fit peekMode="tap" showContext concealPage/>
+      :initialised?<QcfMushafReveal pageNumbers={[pageNo]} pages={[lines!]} plan={plan!} view={view!} started={playing || doneRef.current || view!.cursor > 0} showAll={false} mode="word" hintOn={false} peeked={new Set()} onPeek={()=>{}} fit peekMode="tap" showContext concealPage/>
       :<div style={{height:"100%",display:"grid",placeItems:"center",padding:20,textAlign:"center",color:"#b91c1c",fontSize:13}}>{error||"Unable to display the Mushaf page."}</div>}
     </div>
     {error&&<p style={{margin:0,color:"#b91c1c",fontSize:12}}>{error}</p>}
