@@ -4465,6 +4465,11 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                           {q.prompt&&<p style={{...arQuran(28,2.4),margin:"8px 0 0",textAlign:"center"}}>{q.prompt}</p>}
                         </div>
                       )}
+                      {isListenRec&&q.recordPrompt&&(
+                        <div style={{margin:"0 0 10px",padding:"10px 12px",borderRadius:10,background:GOLD+"0d",border:"1px solid "+GOLD+"33"}}>
+                          <p style={{margin:0,fontSize:12,color:"#78350F",fontWeight:700,lineHeight:1.6}}>🎙️ {q.recordPrompt}</p>
+                        </div>
+                      )}
                       {isListenQ?(
                         isListenRec?(
                           <>
@@ -4547,12 +4552,12 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                     {/* ── Record answer ── */}
                     {isRecQ&&(
                       <div style={{padding:"14px",display:"flex",flexDirection:"column",gap:12}}>
-                        <div style={{padding:"10px 12px",borderRadius:10,
+                        {!isListenRec&&<div style={{padding:"10px 12px",borderRadius:10,
                           background:`${GOLD}0d`,border:`1px solid ${GOLD}33`}}>
                           <p style={{margin:0,fontSize:12,color:"#78350F",fontWeight:600,lineHeight:1.6}}>
                             🎙️ {q.recordPrompt||"Record what comes after the shown text"}
                           </p>
-                        </div>
+                        </div>}
                         {qRecErr&&!qChecking&&!qRecording&&(
                           <div style={{padding:"10px 12px",borderRadius:10,background:"#FEF2F2",border:"1px solid #FECACA"}}>
                             <p style={{margin:0,fontSize:12,fontWeight:700,color:FAIL,lineHeight:1.5}}>⚠ {qRecErr}</p>
