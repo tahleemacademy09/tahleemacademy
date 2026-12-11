@@ -36,6 +36,7 @@ import SubjectAnnouncements from "@/components/classroom/SubjectAnnouncements";
 import LiveClassFilePanel   from "@/components/classroom/LiveClassFilePanel";
 import { useLiveClass }     from "@/contexts/LiveClassContext";
 import { useAcademicLevels, getLevelConfig } from "@/hooks/useAcademicLevels";
+import { useStaffTermRow } from "@/hooks/useCurrentTermId";
 import LessonPicker from "@/components/classroom/LessonPicker";
 
 /* ── brand tokens ── */
@@ -120,6 +121,17 @@ const LiveClassManagement = () => {
   const { joinClass } = useLiveClass();
   const { data: academicLevels = [] } = useAcademicLevels();
 
+  // Admins manage the LIVE academic term. Everything on this page (timetable,
+  // sessions, recordings, attendance, counts) is scoped to it; past terms'
+  // data stays in the database but is not listed here.
+  const termRow = useStaffTermRow();
+  const termId  = termRow?.id;
+  // Sessions have no term_id column, so they belong to a term by date.
+  const termStartISO = termRow?.start_date ? `${termRow.start_date}T00:00:00+01:00` : null;
+  const termEndISO   = termRow?.end_date
+    ? new Date(new Date(`${termRow.end_date}T00:00:00+01:00`).getTime() + 86_400_000).toISOString()
+    : null;
+
   const [sessions,     setSessions]     = useState<any[]>([]);
   const [subjects,     setSubjects]     = useState<any[]>([]);
   const [timetable,    setTimetable]    = useState<any[]>([]);
@@ -154,11 +166,17 @@ const LiveClassManagement = () => {
   const [recCounts, setRecCounts] = useState<Record<string,number>>({});
 
   const fetchData = useCallback(async () => {
+    if (!termId) return; // wait until the live term is known
+    let sessQ = supabase.from("live_sessions").select("*,subjects(title,title_ar)").order("scheduled_at",{ascending:false});
+    // Keep anything live right now, plus every session dated inside this term.
+    if (termStartISO && termEndISO) {
+      sessQ = sessQ.or(`status.in.(live,active),and(scheduled_at.gte.${termStartISO},scheduled_at.lt.${termEndISO})`);
+    }
     const [{ data: subs },{ data: sess },{ data: tt },{ data: recs }] = await Promise.all([
       supabase.from("subjects").select("id,title,title_ar,teacher_id,is_active,livekit_room_name"),
-      supabase.from("live_sessions").select("*,subjects(title,title_ar)").order("scheduled_at",{ascending:false}),
-      supabase.from("subject_timetable").select("*,subjects(id,title,title_ar)").order("day_of_week").order("start_time"),
-      supabase.from("session_recordings").select("id,subject_id"),
+      sessQ,
+      supabase.from("subject_timetable").select("*,subjects(id,title,title_ar)").eq("term_id", termId).order("day_of_week").order("start_time"),
+      supabase.from("session_recordings").select("id,subject_id").eq("term_id", termId),
     ]);
     setSubjects(subs||[]);
     setSessions(sess||[]);
@@ -168,7 +186,7 @@ const LiveClassManagement = () => {
     (recs||[]).forEach((r: any) => { counts[r.subject_id] = (counts[r.subject_id]||0)+1; });
     setRecCounts(counts);
     setLoading(false);
-  },[]);
+  },[termId, termStartISO, termEndISO]);
 
   useEffect(()=>{ fetchData(); },[fetchData]);
   useEffect(()=>{ const iv=setInterval(fetchData,15000); return ()=>clearInterval(iv); },[fetchData]);
@@ -242,6 +260,7 @@ const LiveClassManagement = () => {
   }, [liveKey, fetchParticipants]);
 
   useEffect(()=>{
+    if (!termId) return;
     (async()=>{
       // Attendance is derived from real attendance_logs (auto-tracked
       // join/leave events from the live class), not from manual_attendance
@@ -253,9 +272,13 @@ const LiveClassManagement = () => {
         supabase.from("student_subject_enrollments")
           .select("subject_id,student_id,profiles:student_id(level)")
           .eq("status","active"),
-        supabase.from("live_sessions")
-          .select("id,subject_id,status")
-          .not("status","in","(scheduled,cancelled)"),
+        (() => {
+          let q = supabase.from("live_sessions")
+            .select("id,subject_id,status")
+            .not("status","in","(scheduled,cancelled)");
+          if (termStartISO && termEndISO) q = q.gte("scheduled_at", termStartISO).lt("scheduled_at", termEndISO);
+          return q;
+        })(),
         supabase.from("attendance_logs").select("session_id,user_id"),
       ]);
 
@@ -282,7 +305,14 @@ const LiveClassManagement = () => {
 
       setGeneralAtt(rows);
     })();
-  },[]);
+  },[termId, termStartISO, termEndISO]);
+
+  // Subjects that actually run this term (a timetable slot or a session in it)
+  const termSubjectIds = new Set<string>([
+    ...timetable.map((x:any)=>x.subject_id),
+    ...sessions.map((x:any)=>x.subject_id),
+  ].filter(Boolean));
+  const termSubjects = subjects.filter(sub=>termSubjectIds.has(sub.id));
 
   const todayIdx  = now.getDay();
   const liveNow   = sessions.filter(s=>["live","active"].includes(s.status));
@@ -872,7 +902,7 @@ const LiveClassManagement = () => {
               {label:"Live",      v:liveNow.length,                                              c:"#ef4444",             pulse:liveNow.length>0,icon:"📡"},
               {label:"Scheduled", v:scheduled.length,                                            c:"#60a5fa",             pulse:false,            icon:"📅"},
               {label:"Done",      v:sessions.filter(s=>["completed","ended"].includes(s.status)).length,c:"rgba(255,255,255,.6)",pulse:false,icon:"✓"},
-              {label:"Subjects",  v:subjects.length,                                             c:GOLD,                  pulse:false,            icon:"📚"},
+              {label:"Subjects",  v:termSubjects.length,                                             c:GOLD,                  pulse:false,            icon:"📚"},
             ].map((s,i)=>(
               <div key={i} style={{background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.12)",borderRadius:14,padding:"11px 8px",textAlign:"center"}}>
                 <div style={{fontSize:10,marginBottom:2}}>{s.icon}</div>
@@ -1091,9 +1121,9 @@ const LiveClassManagement = () => {
         {/* ════ SUBJECTS ════ */}
         {activeTab==="subjects" && (
           <div style={{animation:"lc-up .25s ease"}}>
-            <p className="lc-section">All Subjects · {subjects.length}</p>
+            <p className="lc-section">All Subjects · {termSubjects.length}</p>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
-              {subjects.map(sub=>{
+              {termSubjects.map(sub=>{
                 const liveSess=sessions.find(s=>s.subject_id===sub.id&&s.status==="live");
                 const cnt=sessions.filter(s=>s.subject_id===sub.id).length;
                 const recCnt=recCounts[sub.id]||0;
@@ -1177,7 +1207,7 @@ const LiveClassManagement = () => {
               const total  =generalAtt.length;
               const present=generalAtt.filter((r:any)=>["present","late"].includes(r.status)).length;
               const overall=total?Math.round(present/total*100):0;
-              const poor   =subjects.filter(sub=>{
+              const poor   =termSubjects.filter(sub=>{
                 const rows=generalAtt.filter(r=>r.subject_id===sub.id);
                 if (!rows.length) return false;
                 return Math.round(rows.filter((r:any)=>["present","late"].includes(r.status)).length/rows.length*100)<60;
@@ -1229,7 +1259,7 @@ const LiveClassManagement = () => {
             </div>
 
             <p className="lc-section">By Subject</p>
-            {subjects.map(sub=>{
+            {termSubjects.map(sub=>{
               const rows=generalAtt.filter(r=>r.subject_id===sub.id);
               const pct=rows.length?Math.round(rows.filter((r:any)=>["present","late"].includes(r.status)).length/rows.length*100):0;
               return (
