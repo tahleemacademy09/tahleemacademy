@@ -4,7 +4,7 @@ import { getAyahPage } from "@/lib/quranTextApi";
 import { getGlyphPage, loadGlyphFont, type GlyphLine } from "@/components/quran/mushafGlyphs";
 import { buildQcfPlan } from "@/lib/qcfPlan";
 import { initialState, type RevealState } from "@/lib/revealEngine";
-import QcfMushafReveal from "@/components/ramadan/QcfMushafReveal";
+import QcfMushafReveal from "@/components/hifdh/QcfMushafReveal";
 
 type Timing = { wordIndex:number; startMs:number; endMs:number };
 type TimingData = { audioUrl:string; verseStartMs:number; verseEndMs:number; segments:Timing[] };
@@ -60,7 +60,8 @@ export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:nu
     if(!audio||!timing||!plan) return;
     const ms=audio.currentTime*1000;
     if(ms>=timing.verseEndMs){ stop(true); return; }
-    const active=timing.segments.filter(s=>s.startMs<=ms).at(-1);
+    let active:Timing|undefined;
+    for(const segment of timing.segments){ if(segment.startMs<=ms) active=segment; else break; }
     if(!active) return;
     const idx=Math.max(0,Math.min(plan.words.length-1,active.wordIndex-1));
     setView(prev=>{
