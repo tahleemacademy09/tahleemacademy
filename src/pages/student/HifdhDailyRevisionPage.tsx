@@ -4363,6 +4363,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             onAudioSilent={()=>{}}
             audioOn={false}
             showContext
+            contextVerses={questions[qIdx]?.listenSurahNum&&questions[qIdx]?.listenAyahNum
+              ?[{surah:questions[qIdx].listenSurahNum!,ayah:questions[qIdx].listenAyahNum!}]:[]}
           />
         </div>
       )}
