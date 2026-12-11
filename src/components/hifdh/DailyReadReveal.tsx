@@ -140,13 +140,15 @@ const fmt = (s: number) => `${Math.floor(s / 60).toString().padStart(2, "0")}:${
 
 export default function DailyReadReveal({
   ayahs, pageNumbers, title, subtitle, dots, backButton, recSecs, paused, onPause, onResume, onFinish, onRetry, handleRef,
-  getMicLevel, onMicConflict, onAudioSilent, audioOn, getAudioTrack, textOnly = false,
+  getMicLevel, onMicConflict, onAudioSilent, audioOn, getAudioTrack, textOnly = false, showContext = false,
 }: {
   ayahs: RevealAyah[];
   /** the Mushaf page(s) of today's assignment (the admin's setting — the page decides them) */
   pageNumbers: number[];
   /** Use the same progressive word reveal in compact test prompts that do not have a printed Mushaf page. */
   textOnly?: boolean;
+  /** Show the whole printed page as readable context while the requested passage reveals progressively. */
+  showContext?: boolean;
   title: string; subtitle: string;
   dots?: { total: number; idx: number } | null;
   backButton: ReactNode;
@@ -611,7 +613,7 @@ export default function DailyReadReveal({
           </div>
         ) : (
           <QcfMushafReveal pageNumbers={pages} pages={qcfLines} plan={plan!} view={view} started showAll={false}
-            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit />
+            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit showContext={showContext} />
         )}
         {mushafFail && (
           <button onClick={() => setReloadTick((n) => n + 1)}

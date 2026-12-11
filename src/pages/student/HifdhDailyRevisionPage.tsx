@@ -27,6 +27,7 @@ import { startListening } from "@/lib/browserSpeech";
 import { useHifdhSettings, DEFAULT_HIFDH_SETTINGS } from "@/hooks/useHifdhSettings";
 import HifdhLiveClass from "@/components/hifdh/HifdhLiveClass";
 import { prefetchGlyphPage } from "@/components/quran/mushafGlyphs";
+import { getAyahPage } from "@/lib/quranTextApi";
 import DailyReadReveal, { readRevealSupported, type RevealHandle, type RevealFinish } from "@/components/hifdh/DailyReadReveal";
 import {
   ArrowLeft, Mic, MicOff, BookOpen, CalendarDays, Clock, Trophy,
@@ -44,6 +45,7 @@ import { audioUrl as quranAyahAudioUrl, SURAHS } from "@/components/hifdh/surahD
 import { useProctoring } from "@/hooks/useProctoring";
 import ProctoringOverlay from "@/components/exam/ProctoringOverlay";
 import MushafPageView from "@/components/hifdh/MushafPageView";
+import HifdhReciterMushaf from "@/components/hifdh/HifdhReciterMushaf";
 import RecitationResultGrid from "@/components/hifdh/RecitationResultGrid";
 // Read & Reveal hands its word-by-word grading to the page through this small registry (no model involved).
 import { registerCtcGrading, ctcScoringFor, ctcAnalysisFor } from "@/lib/ctcGrading";
@@ -846,8 +848,8 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
       recordPrompt: `Listen to the reciter, then recite the next ${count} complete verse${count===1?"":"s"} from memory` };
   };
 
-  // ── QUESTION MIX (13 questions) ──────────────────────────────────────────────
-  //   5 listen-and-recite · 2 fill-in-the-gap · 3 "what comes next" · 3 tafseer (Ibn Kathir, below)
+  // ── QUESTION POOL ────────────────────────────────────────────────────────────
+  // The final test is deliberately capped at 10 questions (see selection below).
   const spread = <T,>(arr: T[], n: number): T[] => {
     if (!arr.length || n <= 0) return [];
     const step = Math.max(1, Math.floor(arr.length / n));
@@ -1102,7 +1104,40 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   if (!aiFacts.length || aiFacts.length < 3) tafQs.splice(Math.max(0, 3 - factQs.length));   // fallback pools share the 3 slots
   const sA = shuffle(qs.filter(q=>q.section==="A"));
   const sB = shuffle(qs.filter(q=>q.section==="B"));
-  return [...sA, ...tafQs, ...factQs, ...sB];
+  const recitationQs = shuffle([...sA, ...sB].filter(q => isRecType(q)));
+  const recognitionQs = shuffle([...sA, ...sB].filter(q =>
+    !isRecType(q) && (q.type === "mcq_blank" || q.type === "mcq_next" ||
+      q.type === "mcq_continuation" || q.type === "listen_choose")
+  ));
+  const knowledgeQs = shuffle([...tafQs, ...factQs]);
+  const remainingQs = shuffle([...sA, ...sB, ...tafQs, ...factQs].filter(q =>
+    !isRecType(q) && !recognitionQs.includes(q) && !knowledgeQs.includes(q)
+  ));
+
+  // A student must never be asked to recite the same target ayah twice in one test.
+  // Track the actual requested ayahs (not just the cue verse) across all spoken-answer questions.
+  const selected: Question[] = [];
+  const spokenAyahs = new Set<string>();
+  const addUnique = (q: Question) => {
+    if (selected.includes(q)) return false;
+    const keys = (q.revealAyahs ?? []).map(a => `${a.surah.number}:${a.numberInSurah}`);
+    if (keys.some(k => spokenAyahs.has(k))) return false;
+    keys.forEach(k => spokenAyahs.add(k));
+    selected.push(q);
+    return true;
+  };
+  const take = (pool: Question[], limit: number) => {
+    let count = 0;
+    for (const q of pool) {
+      if (selected.length >= 10 || count >= limit) break;
+      if (addUnique(q)) count++;
+    }
+  };
+
+  // Every Quran test item is answered aloud. Never insert MCQ, tafsir-choice, or fact-choice items.
+  // Keep adding unique spoken-answer questions until the pool is exhausted or 10 are selected.
+  take(recitationQs, 10);
+  return selected.slice(0, 10).map((q, i) => ({ ...q, id: i + 1 }));
 }
 
 
@@ -1826,6 +1861,19 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     () => (phase === "proctor_intro" && questions.length === 0 ? buildQuestions(pageResults, juzAyahs, tafsirMap, wordsList, aiFacts) : []),
     [phase, questions.length, pageResults, juzAyahs, tafsirMap, wordsList, aiFacts],
   );
+  // Warm Mushaf glyph data and fonts before each question is opened.
+  // Preload the first three during proctor setup, then maintain a three-question look-ahead.
+  useEffect(() => {
+    if (phase !== "proctor_intro" && phase !== "testing") return;
+    const pool = questions.length ? questions : previewQs;
+    const start = phase === "testing" ? qIdx : 0;
+    pool.slice(start, start + 3).forEach(q => {
+      (q.revealPageNumbers ?? []).forEach(page => prefetchGlyphPage(page));
+      if (q.type === "listen_record" && q.listenSurahNum && q.listenAyahNum) {
+        getAyahPage(q.listenSurahNum, q.listenAyahNum).then(prefetchGlyphPage).catch(() => {});
+      }
+    });
+  }, [phase, questions, previewQs, qIdx]);
   const [recitationScore, setRecitationScore] = useState<number|null>(
     recitationAlreadyDone ? (todayLog?.session_data?.recitation_score ?? null) : null
   );
@@ -3081,7 +3129,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   useEffect(() => {
     if (phase !== "testing" || testScore !== null) return;
     const q = questions[qIdx];
-    if (!q || !isListenType(q)) return;
+    if (!q || !isListenType(q) || q.type === "listen_record") return;
     void playListenAudio(q.listenText || q.prompt, q.listenSurahNum, q.listenAyahNum, q.listenGlobalNum, true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qIdx, phase, questions.length]);
@@ -4294,6 +4342,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             onMicConflict={()=>{}}
             onAudioSilent={()=>{}}
             audioOn={false}
+            showContext
           />
         </div>
       )}
@@ -4430,43 +4479,47 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                           {q.prompt&&<p style={{...arQuran(28,2.4),margin:"8px 0 0",textAlign:"center"}}>{q.prompt}</p>}
                         </div>
                       )}
-                      {isListenQ?(
-                        <>
-                        <div style={{display:"flex",alignItems:"center",gap:10}}>
-                          <button onClick={()=>playListenAudio(q.listenText||q.prompt, q.listenSurahNum, q.listenAyahNum, q.listenGlobalNum)}
-                            disabled={isSpeaking||listenLoading}
-                            style={{flexShrink:0,width:52,height:52,borderRadius:"50%",border:"none",cursor:(isSpeaking||listenLoading)?"default":"pointer",
-                              background:(isSpeaking||listenLoading)?`${PURPLE}22`:`linear-gradient(135deg,${PURPLE},#6d28d9)`,
-                              display:"flex",alignItems:"center",justifyContent:"center",
-                              boxShadow:(isSpeaking||listenLoading)?"none":`0 3px 12px ${PURPLE}55`}}>
-                            {listenLoading
-                              ?<Loader2 size={18} color={PURPLE} style={{animation:"spin .9s linear infinite"}}/>
-                              :isSpeaking
-                              ?<span style={{display:"flex",gap:2,alignItems:"center",height:16}}>
-                                  {[8,13,10].map((h,i)=><span key={i} style={{width:3,height:h,background:PURPLE,borderRadius:2,
-                                    animation:`wavePulse ${0.5+i*0.12}s ease-in-out ${i*0.08}s infinite`}}/>)}
-                               </span>
-                              :<Play size={16} color={W} style={{marginLeft:2}}/>}
-                          </button>
-                          <div>
-                            <p style={{margin:0,fontSize:12,fontWeight:700,color:listenError?FAIL:PURPLE}}>
-                              {listenLoading?"Loading the verse…":isSpeaking?"Playing…":listenError
-                                ?`⚠ Audio failed — tap to retry${listenErrorUrl?" ("+listenErrorUrl+")":""}`
-                                :listenDone?(isListenRec?"✓ Heard — now recite the next verse":"✓ Heard — now choose what comes next")
-                                :(isListenRec?"Listen to the reciter — recording unlocks when the verse ends":"Tap to hear the verse — your time starts when it ends")}
-                            </p>
-                            {listenDone&&!listenError&&<p style={{margin:"2px 0 0",fontSize:10,color:"#9CA3AF"}}>You can replay it</p>}
-                            {isListenRec&&(
-                              <button onClick={()=>setShowListenText(v=>!v)}
-                                style={{margin:"6px 0 0",padding:0,border:"none",background:"transparent",cursor:"pointer",
-                                  fontSize:11,fontWeight:700,color:G3,textDecoration:"underline",fontFamily:"inherit"}}>
-                                {showListenText?"Hide the verse text":"Can't hear? Show the verse text"}
-                              </button>
-                            )}
-                          </div>
+                      {isListenRec&&q.recordPrompt&&(
+                        <div style={{margin:"0 0 10px",padding:"10px 12px",borderRadius:10,background:GOLD+"0d",border:"1px solid "+GOLD+"33"}}>
+                          <p style={{margin:0,fontSize:12,color:"#78350F",fontWeight:700,lineHeight:1.6}}>🎙️ {q.recordPrompt}</p>
                         </div>
-                        {isListenRec&&showListenText&&<p style={{...arQuran(24,2.5),margin:"10px 0 0"}}>{q.prompt}</p>}
-                        </>
+                      )}
+                      {isListenQ?(
+                        isListenRec?(
+                          <>
+                            <HifdhReciterMushaf
+                              key={`${q.listenSurahNum}:${q.listenAyahNum}`}
+                              surah={q.listenSurahNum!}
+                              ayah={q.listenAyahNum!}
+                              onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
+                              onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
+                              onFail={()=>{setIsSpeaking(false);setListenError(true);}}
+                            />
+                            <p style={{margin:"4px 0 0",fontSize:12,fontWeight:800,color:listenDone? "#15803d":PURPLE}}>
+                              {listenDone?"✓ Reciter finished — now recite the next verses":"Follow the highlighted words as the reciter reads."}
+                            </p>
+                            <button onClick={()=>setShowListenText(v=>!v)}
+                              style={{margin:"2px 0 0",padding:0,border:"none",background:"transparent",cursor:"pointer",
+                                fontSize:11,fontWeight:700,color:G3,textDecoration:"underline",fontFamily:"inherit"}}>
+                              {showListenText?"Hide the verse text":"Can't hear? Show the verse text"}
+                            </button>
+                            {showListenText&&<p style={{...arQuran(24,2.5),margin:"8px 0 0"}}>{q.prompt}</p>}
+                          </>
+                        ):(
+                          <div style={{display:"flex",alignItems:"center",gap:10}}>
+                            <button onClick={()=>playListenAudio(q.listenText||q.prompt, q.listenSurahNum, q.listenAyahNum, q.listenGlobalNum)}
+                              disabled={isSpeaking||listenLoading}
+                              style={{flexShrink:0,width:52,height:52,borderRadius:"50%",border:"none",cursor:(isSpeaking||listenLoading)?"default":"pointer",
+                                background:(isSpeaking||listenLoading)?`${PURPLE}22`:`linear-gradient(135deg,${PURPLE},#6d28d9)`,
+                                display:"flex",alignItems:"center",justifyContent:"center",
+                                boxShadow:(isSpeaking||listenLoading)?"none":`0 3px 12px ${PURPLE}55`}}>
+                              {listenLoading?<Loader2 size={18} color={PURPLE} style={{animation:"spin .9s linear infinite"}}/>:isSpeaking?<span>•••</span>:<Play size={16} color={W} style={{marginLeft:2}}/>}
+                            </button>
+                            <div><p style={{margin:0,fontSize:12,fontWeight:700,color:listenError?FAIL:PURPLE}}>
+                              {listenLoading?"Loading the verse…":isSpeaking?"Playing…":listenError?"⚠ Audio failed — tap to retry":listenDone?"✓ Heard — now choose what comes next":"Tap to hear the verse — your time starts when it ends"}
+                            </p></div>
+                          </div>
+                        )
                       ):q.type==="tafsir_meaning"?(
                         <div>
                           {q.promptSubEn&&<p style={{margin:"0 0 6px",fontSize:15,lineHeight:1.6,fontWeight:600,color:"#111827",textAlign:"left",direction:"ltr"}}>{q.promptSubEn}</p>}
@@ -4513,12 +4566,12 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                     {/* ── Record answer ── */}
                     {isRecQ&&(
                       <div style={{padding:"14px",display:"flex",flexDirection:"column",gap:12}}>
-                        <div style={{padding:"10px 12px",borderRadius:10,
+                        {!isListenRec&&<div style={{padding:"10px 12px",borderRadius:10,
                           background:`${GOLD}0d`,border:`1px solid ${GOLD}33`}}>
                           <p style={{margin:0,fontSize:12,color:"#78350F",fontWeight:600,lineHeight:1.6}}>
                             🎙️ {q.recordPrompt||"Record what comes after the shown text"}
                           </p>
-                        </div>
+                        </div>}
                         {qRecErr&&!qChecking&&!qRecording&&(
                           <div style={{padding:"10px 12px",borderRadius:10,background:"#FEF2F2",border:"1px solid #FECACA"}}>
                             <p style={{margin:0,fontSize:12,fontWeight:700,color:FAIL,lineHeight:1.5}}>⚠ {qRecErr}</p>
