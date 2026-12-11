@@ -179,50 +179,50 @@ export default function RamadanJourney() {
   const R = 26, CIRC = 2 * Math.PI * R;
 
   return (
-    <div dir={dir} className="mx-auto w-full max-w-md px-2 pb-28 pt-2 sm:px-0">
+    <div dir={dir} className="mx-auto w-full max-w-md pb-24 pt-2">
       <style>{`
         @keyframes rj-pulse{0%{box-shadow:0 0 0 0 rgba(233,169,59,.6)}70%{box-shadow:0 0 0 16px rgba(233,169,59,0)}100%{box-shadow:0 0 0 0 rgba(233,169,59,0)}}
         @keyframes rj-glow{0%,100%{filter:drop-shadow(0 0 5px rgba(251,146,60,.5))}50%{filter:drop-shadow(0 0 12px rgba(251,146,60,1))}}
         @media (prefers-reduced-motion: reduce){ .rj-anim{animation:none!important} }
       `}</style>
 
-      <div className="overflow-hidden rounded-[28px] border" style={{ background: "linear-gradient(180deg,#102a43 0%,#071a33 48%,#101d2b 100%)", color: "#f8f1dc", borderColor: "rgba(245,210,137,.28)", boxShadow: "0 18px 48px rgba(0,0,0,.35)" }}>
+      <div className="overflow-hidden rounded-[30px]" style={{ background: PAPER, color: INK, boxShadow: "0 12px 40px rgba(18,55,42,.18)" }}>
         {/* ── header ── */}
-        <div className="px-5 pb-8 pt-7 text-center" style={{ background: "radial-gradient(ellipse at 50% 0%,rgba(212,169,94,.22),transparent 58%),linear-gradient(165deg,#0c2036 0%,#102b47 58%,#071a33 100%)" }}>
-          <p className="text-[11px] font-bold tracking-[0.24em]" style={{ color: "#f4d99a" }}>{t("RAMADAN · THE 30-DAY QUEST", "رمضان · رحلة الثلاثين يومًا")} · {RAMADAN_YEAR}</p>
-          <h1 className="mt-2 text-[26px] font-bold uppercase leading-[1.15] text-white" style={{ fontFamily: SERIF }}>{t("The 30-Day Quest", "رحلة الثلاثين يومًا")}</h1>
-          <p className="mt-2 text-[13px]" style={{ color: "rgba(255,255,255,.72)" }}>{t(`Chapter ${chapterOf(todayDay - 1) + 1}: ${CHAPTERS[chapterOf(todayDay - 1)].name.en} · Day ${todayDay} of 30`, `الفصل ${chapterOf(todayDay - 1) + 1} · اليوم ${todayDay} من ٣٠`)}</p>
+        <div className="px-5 pb-14 pt-6" style={{ background: "linear-gradient(165deg,#10513a 0%,#0c3a2a 60%,#0a2f23 100%)" }}>
+          <p className="text-[11px] font-bold tracking-[0.24em]" style={{ color: GOLDW }}>{t("RAMADAN JOURNEY", "رحلة رمضان")} · {RAMADAN_YEAR}</p>
+          <h1 className="mt-2 text-[28px] font-bold leading-[1.15] text-white" style={{ fontFamily: SERIF }}>{t("Walk the road of Ramadan", "سِر في طريق رمضان")}</h1>
+          <p className="mt-2 text-[13px]" style={{ color: "rgba(255,255,255,.72)" }}>{t("Tahleem Academy · 30 days · 3 chapters", "أكاديمية تعليم · ٣٠ يومًا · ٣ فصول")}</p>
         </div>
 
         {/* ── summary card, floating over the header ── */}
-        <div className="relative z-10 px-3">
-          <div className="rounded-2xl p-3.5" style={{ background: "rgba(255,255,255,.08)", backdropFilter: "blur(14px)", boxShadow: "0 10px 30px rgba(0,0,0,.22)", border: "1px solid rgba(255,255,255,.12)" }}>
+        <div className="relative z-10 -mt-10 px-4">
+          <div className="rounded-3xl bg-white p-4" style={{ boxShadow: "0 10px 30px rgba(18,55,42,.14)", border: "1px solid rgba(18,55,42,.06)" }}>
             <div className="flex items-center gap-3.5">
               <div className="relative h-[62px] w-[62px] shrink-0" role="img" aria-label={t(`${pctDone}% complete`, `${pctDone}% مكتمل`)}>
                 <svg viewBox="0 0 62 62" className="h-full w-full -rotate-90" aria-hidden>
-                  <circle cx="31" cy="31" r={R} fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="7" />
+                  <circle cx="31" cy="31" r={R} fill="none" stroke="#efe6cc" strokeWidth="7" />
                   <motion.circle cx="31" cy="31" r={R} fill="none" stroke={GOLDW} strokeWidth="7" strokeLinecap="round" strokeDasharray={CIRC}
                     initial={false} animate={{ strokeDashoffset: CIRC * (1 - prog.daysDone / TOTAL_DAYS) }} transition={{ type: "spring", stiffness: 90, damping: 18 }} />
                 </svg>
                 <span className="absolute inset-0 flex items-center justify-center text-[14px] font-extrabold" style={{ fontFamily: SERIF }}>{pctDone}%</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[19px] font-bold leading-tight" style={{ fontFamily: SERIF, color: "#fff" }}>{user?.email?.split("@")[0] || t(rank.name.en, rank.name.ar)}</p>
-                <p className="mt-0.5 text-[12.5px]" style={{ color: "rgba(255,255,255,.68)" }}>{t(`${prog.daysDone} / ${TOTAL_DAYS} Days Accomplished`, `${prog.daysDone} / ${TOTAL_DAYS} يومًا مكتملًا`)}</p>
+                <p className="truncate text-[19px] font-bold leading-tight" style={{ fontFamily: SERIF }}>{t(rank.name.en, rank.name.ar)}</p>
+                <p className="mt-0.5 text-[12.5px]" style={{ color: MUTED }}>{t(`${prog.daysDone} of ${TOTAL_DAYS} days`, `${prog.daysDone} من ${TOTAL_DAYS} يومًا`)}</p>
               </div>
               <div className="text-end">
-                <p className="text-[26px] font-bold leading-none" style={{ color: "#f5d58e", fontFamily: SERIF }}>{prog.xp}</p>
-                <p className="mt-1 text-[11px]" style={{ color: "rgba(255,255,255,.66)" }}>XP</p>
+                <p className="text-[26px] font-bold leading-none" style={{ color: GOLDW, fontFamily: SERIF }}>{prog.xp}</p>
+                <p className="mt-1 text-[11px]" style={{ color: MUTED }}>XP</p>
               </div>
             </div>
-            <div className="mt-3.5 flex items-center gap-2 border-t pt-3" style={{ borderColor: "rgba(255,255,255,.14)" }}>
-              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold" style={{ background: "rgba(245,190,83,.18)", color: "#f7d994" }} aria-label={t("Daily streak", "سلسلة الأيام")}>
+            <div className="mt-3.5 flex items-center gap-2 border-t pt-3" style={{ borderColor: "#efe9d8" }}>
+              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold" style={{ background: "#fdeedb", color: "#b45309" }} aria-label={t("Daily streak", "سلسلة الأيام")}>
                 <Flame size={14} className={prog.streak > 0 ? "rj-anim" : ""} style={prog.streak > 0 ? { animation: "rj-glow 2s ease-in-out infinite" } : { opacity: 0.45 }} /> {prog.streak}
               </span>
-              <span className="min-w-0 flex-1 truncate text-[12px]" style={{ color: "rgba(255,255,255,.7)", textShadow: "0 1px 4px rgba(0,0,0,.6)" }}>
+              <span className="min-w-0 flex-1 truncate text-[12px]" style={{ color: MUTED }}>
                 {upNext ? t(`${xpToNext} more day${xpToNext === 1 ? "" : "s"} to ${upNext.name.en}`, `${xpToNext} للوصول إلى «${upNext.name.ar}»`) : t("Highest rank reached", "بلغتَ أعلى رتبة")}
               </span>
-              <button onClick={() => setBadgesOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-extrabold" style={{ background: "rgba(255,255,255,.12)", color: "#fff", border: "1px solid rgba(255,255,255,.16)" }} aria-label={t("Badges", "الأوسمة")}>
+              <button onClick={() => setBadgesOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-extrabold" style={{ background: INK, color: "#fff" }} aria-label={t("Badges", "الأوسمة")}>
                 <Trophy size={13} color={GOLDW} /> {t("Badges", "الأوسمة")}
               </button>
             </div>
@@ -248,11 +248,11 @@ export default function RamadanJourney() {
         </div>
 
         {/* ── the road ── */}
-        <div dir="ltr" className="relative mt-3 overflow-hidden" style={{ aspectRatio: `${W} / ${H}`, background: "radial-gradient(ellipse at 50% 8%,rgba(58,93,124,.5),transparent 38%),radial-gradient(ellipse at 50% 90%,rgba(180,119,52,.22),transparent 44%),linear-gradient(180deg,#102b47 0%,#172b3a 48%,#241f20 100%)" }}>
+        <div dir="ltr" className="relative mt-2" style={{ aspectRatio: `${W} / ${H}` }}>
           <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
-            {Array.from({ length: TOTAL_DAYS }, (_, k) => <path key={`b${k}`} ref={(el) => { segRefs.current[k] = el; }} d={segD(k)} fill="none" stroke="rgba(245,218,160,.36)" strokeWidth="5" strokeLinecap="round" strokeDasharray="0.5 11" />)}
+            {Array.from({ length: TOTAL_DAYS }, (_, k) => <path key={`b${k}`} ref={(el) => { segRefs.current[k] = el; }} d={segD(k)} fill="none" stroke={LINE} strokeWidth="4.5" strokeLinecap="round" strokeDasharray="0.5 11" />)}
             {Array.from({ length: TOTAL_DAYS }, (_, k) => (
-              <motion.path key={`l${k}`} d={segD(k)} fill="none" stroke="#e8b85f" strokeWidth="5.5" strokeLinecap="round"
+              <motion.path key={`l${k}`} d={segD(k)} fill="none" stroke={GOLDW} strokeWidth="5.5" strokeLinecap="round"
                 initial={false} animate={{ pathLength: doneSegments[k] ? 1 : 0, opacity: doneSegments[k] ? 1 : 0 }} transition={{ duration: reduce ? 0 : 0.9, ease: "easeInOut" }} />
             ))}
           </svg>
@@ -264,10 +264,10 @@ export default function RamadanJourney() {
               <div key={ci} className="absolute left-1/2 z-[1] w-[84%] -translate-x-1/2 -translate-y-1/2 text-center" style={{ top: pct(y, H) }}>
                 <div className="flex items-center gap-2.5">
                   <span className="h-px flex-1" style={{ background: `linear-gradient(90deg,transparent,${GOLDW})` }} />
-                  <span className="text-[10px] font-extrabold tracking-[0.2em]" style={{ color: "#f4d99a" }}>{t(`CHAPTER ${ci + 1} · DAYS ${c.from}–${c.to}`, `الفصل ${ci + 1} · الأيام ${c.from}–${c.to}`)}</span>
+                  <span className="text-[10px] font-extrabold tracking-[0.2em]" style={{ color: "#a9731a" }}>{t(`CHAPTER ${ci + 1} · DAYS ${c.from}–${c.to}`, `الفصل ${ci + 1} · الأيام ${c.from}–${c.to}`)}</span>
                   <span className="h-px flex-1" style={{ background: `linear-gradient(270deg,transparent,${GOLDW})` }} />
                 </div>
-                <div className="mt-1 text-[19px] font-bold leading-tight" style={{ fontFamily: SERIF, color: "#fff1cf", textShadow: "0 2px 8px rgba(0,0,0,.55)" }}>{t(c.name.en, c.name.ar)}</div>
+                <div className="mt-1 text-[19px] font-bold leading-tight" style={{ fontFamily: SERIF, color: INK }}>{t(c.name.en, c.name.ar)}</div>
               </div>
             );
           })}
@@ -342,22 +342,22 @@ function Node({ d, i, status, count, current, onOpen, t }: { d: JourneyDay; i: n
     <div className="absolute z-[2]" style={{ left: pct(x, W), top: pct(y, H), transform: "translate(-50%,-50%)", width: NODE, height: NODE }}>
       <motion.button onClick={onOpen} whileTap={{ scale: 0.92 }} whileHover={locked ? undefined : { scale: 1.06 }}
         aria-label={t(`Day ${d.day}: ${d.title.en}`, `اليوم ${d.day}: ${d.title.ar}`)}
-        className="relative flex h-full w-full items-center justify-center rounded-[15px]"
+        className="relative flex h-full w-full items-center justify-center rounded-full"
         style={{
-          background: done ? "linear-gradient(145deg,#4ade80,#12623d)" : locked ? "linear-gradient(145deg,#536171,#273444)" : current ? "linear-gradient(145deg,#ffe7a1,#c98b32)" : "linear-gradient(145deg,#f8e7bd,#b98a4c)", color: done ? "#073b26" : locked ? "#d3d9df" : "#422b12",
-          border: done ? "2.5px solid #b4f3c8" : `2.5px solid ${locked ? "#84909b" : status === "partial" ? "#ffe29a" : "#f8d89a"}`,
-          boxShadow: done ? "0 0 18px rgba(74,222,128,.32),0 5px 12px rgba(0,0,0,.32)" : current ? "0 0 22px rgba(245,190,83,.62)" : "0 5px 14px rgba(0,0,0,.3)",
+          background: done ? "#14452f" : "#fff", color: done ? GOLDW : locked ? "#b9b096" : INK,
+          border: done ? "2.5px solid #0e3322" : `2.5px solid ${locked ? "#e3dcc3" : status === "partial" ? GOLDW : LINE}`,
+          boxShadow: done ? "0 4px 12px rgba(20,69,47,.35)" : "0 2px 8px rgba(18,55,42,.08)",
         }}>
         {done ? <Check size={22} strokeWidth={3.4} /> : locked ? <Lock size={15} /> : <span className="text-[17px] font-bold" style={{ fontFamily: SERIF }}>{d.day}</span>}
         {d.qadr && !locked && <Star size={15} fill={GOLDW} color={GOLDW} className="absolute -right-1.5 -top-1.5" />}
       </motion.button>
       <div className="pointer-events-none absolute top-1/2 w-[96px] -translate-y-1/2"
         style={{ [onLeft ? "right" : "left"]: `calc(100% + 11px)`, textAlign: onLeft ? "right" : "left", opacity: locked ? 0.55 : 1 } as any}>
-        <p className="text-[13.5px] font-bold leading-[1.22]" style={{ fontFamily: SERIF, color: "#fff1cf", textShadow: "0 1px 5px rgba(0,0,0,.65)" }}>{t(d.title.en, d.title.ar)}</p>
+        <p className="text-[13.5px] font-bold leading-[1.22]" style={{ fontFamily: SERIF, color: INK }}>{t(d.title.en, d.title.ar)}</p>
         <p className="mt-0.5 text-[10.5px] leading-tight" style={{ color: MUTED }}>
           {current ? t(`Now · ${count}/${d.tasks.length} quests`, `الآن · ${count}/${d.tasks.length}`) : `${t(`Day ${d.day}`, `اليوم ${d.day}`)} · ${fmtDate(d.day)}`}
         </p>
-        {current && <span className="mt-1 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide" style={{ background: "rgba(245,190,83,.22)", color: "#ffe5a6", border: "1px solid rgba(255,226,154,.35)" }}>+{d.tasks.reduce((a, x) => a + x.xp, 0)} XP</span>}
+        {current && <span className="mt-1 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide" style={{ background: "#fbe7b5", color: "#a8650c" }}>+{d.tasks.reduce((a, x) => a + x.xp, 0)} XP</span>}
       </div>
     </div>
   );
