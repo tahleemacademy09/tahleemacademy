@@ -65,9 +65,11 @@ export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:nu
     if(!active) return;
     const idx=Math.max(0,Math.min(plan.words.length-1,active.wordIndex-1));
     setView(prev=>{
-      if(!prev || idx<=prev.cursor) return prev;
+      if(!prev || idx===prev.cursor) return prev;
       const status=prev.status.slice();
       for(let i=0;i<idx;i++) status[i]="ok";
+      // Quran Foundation timing follows playback order; repeated phrases can move back to an earlier word index.
+      // Keep already revealed words visible, but move the highlight to the repeated word.
       return {...prev,status,cursor:idx};
     });
   },[timing,plan,stop]);
