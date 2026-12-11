@@ -1,181 +1,260 @@
-import { useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
-  BookOpen, Check, ChevronRight, Flame, Heart, Lock, Moon,
-  Sparkles, Star, Trophy, Volume2, Home, ScrollText,
+  BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Compass, Flame,
+  HandHeart, Headphones, ListChecks, Lock, Moon, Sparkles, Trophy,
 } from "lucide-react";
-import { useLanguage } from "@/contexts/LanguageContext";
 
-type QuestTab = "journey" | "story" | "deeds" | "duas" | "leaderboard";
+interface QuestTask {
+  id: string;
+  label: string;
+  detail: string;
+  xp: number;
+}
+interface QuestDay {
+  day: number;
+  arcTitle: string;
+  chapterTitle: string;
+  story: string;
+  milestoneBonusXp?: number;
+  milestoneLabel?: string;
+  tasks: QuestTask[];
+}
+type BottomTab = "map" | "story" | "deeds" | "duas" | "rank";
 
-const tabs: { id: QuestTab; label: string; ar: string; icon: typeof Moon }[] = [
-  { id: "journey", label: "Journey Map", ar: "خريطة الرحلة", icon: Home },
-  { id: "story", label: "Story Reader", ar: "قارئ القصص", icon: BookOpen },
-  { id: "deeds", label: "My Deeds", ar: "أعمالي", icon: Heart },
-  { id: "duas", label: "Duas & Dhikr", ar: "الأدعية والأذكار", icon: ScrollText },
-  { id: "leaderboard", label: "Leaderboard", ar: "لوحة المتصدرين", icon: Trophy },
-];
+const TOTAL_DAYS = 30;
+const PRESETS: Record<number, {
+  title: string;
+  story: string;
+  tasks: Omit<QuestTask, "id">[];
+  bonus?: number;
+  bonusLabel?: string;
+}> = {
+  1: {
+    title: "The Sighting of the Crescent",
+    story: "Dusk settles over the clay rooftops. The town falls silent as eyes scan the western horizon. A sliver of silver light pierces the violet sky, and a murmur of Allahu Akbar ripples across every courtyard.",
+    tasks: [
+      { label: "Seal the Intention (Niyyah)", detail: "Set your sincere goal for all 30 days.", xp: 30 },
+      { label: "First Night Prayer", detail: "Pray Maghrib, Isha, and Taraweeh with presence.", xp: 40 },
+      { label: "Tongue of Peace", detail: "Speak only gentle, uplifting words at home.", xp: 30 },
+    ],
+  },
+  2: {
+    title: "The Pre-Dawn Lanterns",
+    story: "Before sunrise, footsteps echo on the cobblestones. Warm golden light flickers down narrow lanes as you sit before a simple meal of dates and water in quiet brotherhood.",
+    tasks: [
+      { label: "Blessed Suhoor", detail: "Eat Suhoor with gratitude and make Dua before Fajr.", xp: 35 },
+      { label: "Dawn Congregation", detail: "Pray Fajr on time and stay for 10m morning Dhikr.", xp: 40 },
+      { label: "Zero Complaints", detail: "Avoid complaining about hunger or fatigue all day.", xp: 25 },
+    ],
+  },
+  3: {
+    title: "The Stranger at the Oasis",
+    story: "Near sunset, a weary traveler arrives at the courtyard with an empty waterskin. Hands reach out with cool water, dates, and warm food—turning a stranger into family.",
+    tasks: [
+      { label: "Read Story: The Stranger in the Oasis", detail: "Complete today's narrative chapter.", xp: 30 },
+      { label: "Pray Dhuhr & Tasbeeh (10 mins)", detail: "Perform calm obligatory prayer and Dhikr.", xp: 40 },
+      { label: "Act of Kindness: Share Food/Dates", detail: "Share Iftar food, dates, or water with someone.", xp: 30 },
+    ],
+  },
+  10: {
+    title: "Crossing the Gate of Mercy",
+    story: "Ten stone steps behind you, a carved archway glows with emerald and gold lanterns. You cross the first third of Ramadan—the ten days of Mercy—stepping toward deeper devotion.",
+    tasks: [
+      { label: "Dua for Mercy", detail: "Ask Allah for mercy for yourself, parents, and loved ones.", xp: 40 },
+      { label: "Milestone Charity", detail: "Give a special Day-10 Sadaqah.", xp: 35 },
+      { label: "Daily Quran Portion", detail: "Complete today's Quran reading on schedule.", xp: 25 },
+    ],
+    bonus: 50,
+    bonusLabel: "Gate of Mercy Bonus",
+  },
+  20: {
+    title: "Crossing the Gate of Forgiveness",
+    story: "Twenty pedestals glow along the path. You stand before the Gate of Forgiveness, laying down past regrets and forgiving old hurts before entering the sacred final ten nights.",
+    tasks: [
+      { label: "Dua of Pardon", detail: "Repeat the forgiveness supplication throughout the day.", xp: 40 },
+      { label: "Clean Slate", detail: "Seek forgiveness from anyone you may have wronged.", xp: 35 },
+      { label: "Prepare for the Last Ten", detail: "Clear distractions for the final ten nights.", xp: 25 },
+    ],
+    bonus: 50,
+    bonusLabel: "Gate of Forgiveness Bonus",
+  },
+  30: {
+    title: "The Summit Mosque & Eid Al-Fitr",
+    story: "You reach the final pedestal at the top of the hill. All 30 lanterns blaze behind you as morning light floods the Grand Mosque—not as an ending, but as a new beginning.",
+    tasks: [
+      { label: "Eid Morning Sunnah", detail: "Follow morning Sunnahs and attend Eid prayer.", xp: 40 },
+      { label: "Spread Joy & Salam", detail: "Greet family, neighbors, and community warmly.", xp: 35 },
+      { label: "Day 1 of Your New Self", detail: "Practice your post-Ramadan habit today.", xp: 25 },
+    ],
+    bonus: 50,
+    bonusLabel: "Grand Journey Bonus",
+  },
+};
 
-const dayTitles = [
-  "A Beautiful Beginning", "The Gift of Intention", "The First Light", "A Generous Heart", "The Power of Dua",
-  "A Moment of Gratitude", "Kindness to Others", "The Night Prayer", "The Qur'an Companion", "A Secret Good Deed",
-  "Patience and Hope", "The Art of Giving", "Remembering Allah", "A Clean Heart", "The Blessed Night",
-  "A Family of Faith", "The Value of Time", "A Gentle Word", "The Beauty of Charity", "The Mid-Ramadan Promise",
-  "A Night of Reflection", "Forgive and Be Forgiven", "The Joy of Sharing", "A Heart at Peace", "The Last Ten Nights",
-  "Seeking Laylatul Qadr", "A Du'a from the Heart", "Finishing with Excellence", "A Promise to Continue", "Eid Is Near",
-];
-
-const sampleDeeds = [
-  "Pray the five daily prayers on time",
-  "Read and reflect on a portion of the Qur'an",
-  "Make du'a for someone without telling them",
-];
+function buildThirtyDays(): QuestDay[] {
+  return Array.from({ length: TOTAL_DAYS }, (_, index) => {
+    const day = index + 1;
+    const arcTitle = day <= 10 ? "Chapter 1: The Crescent Dawn" : day <= 20 ? "Chapter 2: Valley of Forgiveness" : "Chapter 3: Summit of Light";
+    const preset = PRESETS[day];
+    if (preset) {
+      return {
+        day, arcTitle, chapterTitle: preset.title, story: preset.story,
+        milestoneBonusXp: preset.bonus, milestoneLabel: preset.bonusLabel,
+        tasks: preset.tasks.map((task, i) => ({ ...task, id: "d" + day + "-t" + (i + 1) })),
+      };
+    }
+    return {
+      day,
+      arcTitle,
+      chapterTitle: "Step " + day + " on the Lantern Trail",
+      story: day <= 10
+        ? "Along the twilight stone lane, you guard your words, notice quiet needs around you, and keep your intention steady."
+        : day <= 20
+          ? "Higher in the hills, steady endurance replaces novelty as you let go of resentment and deepen reflection."
+          : "In the quiet final nights, every prayer and act of generosity draws you closer to the summit.",
+      tasks: [
+        { id: "d" + day + "-t1", label: "Daily Story & Reflection (Day " + day + ")", detail: "Read today's scene and apply one character lesson.", xp: 30 },
+        { id: "d" + day + "-t2", label: "Obligatory Prayer & Quran Portion", detail: "Pray on time with focus and read today's Quran target.", xp: 40 },
+        { id: "d" + day + "-t3", label: "Silent Kindness or Dhikr", detail: "Perform a quiet good deed or evening remembrance.", xp: 30 },
+      ],
+    };
+  });
+}
 
 export default function AdminRamadanQuestExperience() {
-  const { t, dir } = useLanguage();
-  const [activeTab, setActiveTab] = useState<QuestTab>("journey");
-  const [selectedDay, setSelectedDay] = useState(2);
-  const [notice, setNotice] = useState("");
-  const completedDays = 1;
-  const streak = 1;
-  const progress = Math.round((completedDays / 30) * 100);
+  const days = useMemo(buildThirtyDays, []);
+  const unlockedUpToDay = 3;
+  const streakDays = 3;
+  const [selectedDay, setSelectedDay] = useState(3);
+  const [activeTab, setActiveTab] = useState<BottomTab>("map");
+  const [completedTaskIds, setCompletedTaskIds] = useState<Record<string, boolean>>({
+    "d1-t1": true, "d1-t2": true, "d1-t3": true,
+    "d2-t1": true, "d2-t2": true, "d2-t3": true, "d3-t1": true,
+  });
+  const [audioBonusClaimed, setAudioBonusClaimed] = useState<Record<number, boolean>>({});
+  const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+  const touchStartX = useRef<number | null>(null);
+  const currentQuest = days[selectedDay - 1];
+  const isDayLocked = selectedDay > unlockedUpToDay;
 
-  const openDay = (day: number) => {
-    if (day > 2) {
-      setNotice(t("This day is locked. Complete the previous day to continue.", "هذا اليوم مغلق. أكمل اليوم السابق للمتابعة."));
-      window.setTimeout(() => setNotice(""), 2600);
+  const totalXp = useMemo(() => {
+    let xp = 0;
+    days.forEach((day) => {
+      const allDone = day.tasks.every((task) => completedTaskIds[task.id]);
+      day.tasks.forEach((task) => { if (completedTaskIds[task.id]) xp += task.xp; });
+      if (allDone && day.milestoneBonusXp) xp += day.milestoneBonusXp;
+      if (audioBonusClaimed[day.day]) xp += 10;
+    });
+    return xp + (streakDays > 0 ? 50 : 0);
+  }, [days, completedTaskIds, audioBonusClaimed]);
+
+  const completedTasksCount = currentQuest.tasks.filter((task) => completedTaskIds[task.id]).length;
+  const dayEarnedXp = currentQuest.tasks.reduce((sum, task) => completedTaskIds[task.id] ? sum + task.xp : sum, 0) + (audioBonusClaimed[currentQuest.day] ? 10 : 0);
+  const progressPercent = Math.round((completedTasksCount / currentQuest.tasks.length) * 100);
+
+  const goToDay = (targetDay: number) => {
+    const day = Math.min(Math.max(targetDay, 1), TOTAL_DAYS);
+    setSelectedDay(day);
+    setLockedNotice(day > unlockedUpToDay ? "Day " + day + " is locked. Complete previous days & wait for daily unlock." : null);
+  };
+  const toggleTask = (taskId: string) => {
+    if (isDayLocked) {
+      setLockedNotice("Day " + selectedDay + " is locked until unlocked.");
       return;
     }
-    setSelectedDay(day);
-    setActiveTab("journey");
+    setCompletedTaskIds((previous) => ({ ...previous, [taskId]: !previous[taskId] }));
+  };
+  const handleTouchStart = (event: React.TouchEvent) => { touchStartX.current = event.touches[0].clientX; };
+  const handleTouchEnd = (event: React.TouchEvent) => {
+    if (touchStartX.current === null) return;
+    const delta = event.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) > 45) goToDay(selectedDay + (delta < 0 ? 1 : -1));
   };
 
+  const tabs: { id: BottomTab; label: string; icon: typeof Compass }[] = [
+    { id: "map", label: "Journey Map", icon: Compass },
+    { id: "story", label: "Story Reader", icon: BookOpen },
+    { id: "deeds", label: "My Deeds", icon: ListChecks },
+    { id: "duas", label: "Duas & Dhikr", icon: HandHeart },
+    { id: "rank", label: "Leaderboard", icon: Trophy },
+  ];
+
   return (
-    <main dir={dir} className="min-h-screen bg-[#071827] px-3 pb-28 pt-4 text-white sm:px-6 sm:pt-7">
-      <div className="mx-auto max-w-5xl overflow-hidden rounded-[30px] border border-white/10 bg-[#102b3c] shadow-2xl shadow-black/30">
-        <header className="relative overflow-hidden bg-[radial-gradient(ellipse_at_top,#31566b_0%,#17394b_48%,#102b3c_100%)] px-5 pb-7 pt-6 sm:px-8 sm:pb-9">
-          <div className="pointer-events-none absolute -right-8 -top-10 h-48 w-48 rounded-full border border-amber-200/10" />
-          <div className="pointer-events-none absolute -right-1 top-2 h-28 w-28 rounded-full border border-amber-200/10" />
-          <div className="relative flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-black tracking-[.28em] text-amber-200/90">{t("TAHLEEM ACADEMY PRESENTS", "أكاديمية تعليم تقدم")}</p>
-              <h1 className="mt-2 max-w-xl font-serif text-[28px] font-black leading-tight sm:text-4xl">{t("Ramadan: The 30-Day Quest", "رمضان: رحلة الثلاثين يومًا")}</h1>
-              <p className="mt-2 text-sm text-slate-200/80">{t("A month of little steps, beautiful deeds and a heart closer to Allah.", "شهر من الخطوات الصغيرة والأعمال الجميلة والقلب الأقرب إلى الله.")}</p>
-            </div>
-            <div className="hidden h-20 w-20 shrink-0 items-center justify-center rounded-full border border-amber-200/30 bg-amber-100/10 sm:flex">
-              <Moon className="h-10 w-10 fill-amber-200 text-amber-200" />
-            </div>
+    <div onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}
+      className="relative mx-auto flex min-h-[680px] h-dvh max-h-[900px] w-full max-w-md flex-col overflow-hidden select-none bg-[#0b1626] text-amber-50">
+      <header className="shrink-0 border-b border-amber-400/20 bg-[#0d1b2e]/95 px-3.5 pt-2.5 pb-2">
+        <div className="text-center">
+          <h1 className="font-serif text-base font-bold tracking-wide text-amber-200">RAMADAN: THE 30-DAY QUEST</h1>
+          <p className="text-[11px] text-amber-100/75">{currentQuest.arcTitle} • Day {selectedDay} of {TOTAL_DAYS}</p>
+        </div>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 rounded-lg border border-amber-300/20 bg-slate-900/80 px-2.5 py-1">
+            <Moon className="h-3.5 w-3.5 text-amber-300" />
+            <div className="leading-tight"><div className="text-xs font-semibold text-amber-100">Preview Student</div><div className="text-[10px] text-amber-200/70">{totalXp.toLocaleString()} / 3,150 Total XP</div></div>
           </div>
+          <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-[11px] font-semibold text-amber-200"><Flame className="h-3.5 w-3.5 text-amber-400" /><span>Streak: {streakDays} Days (+50 XP)</span></div>
+        </div>
+        <div className="mt-2 flex items-center justify-between rounded-full border border-amber-300/20 bg-slate-950/70 px-2 py-1 text-xs">
+          <button type="button" onClick={() => goToDay(selectedDay - 1)} disabled={selectedDay === 1} aria-label="Previous Day" className="rounded-full px-2 py-0.5 text-amber-200 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+          <div className="flex items-center gap-1.5 font-medium text-amber-100"><span>Day {selectedDay}</span><span className="text-amber-300/50">•</span><span className="text-[11px] text-amber-300">Swiping Mode</span>{isDayLocked && <Lock className="h-3 w-3 text-amber-400" />}</div>
+          <button type="button" onClick={() => goToDay(selectedDay + 1)} disabled={selectedDay === TOTAL_DAYS} aria-label="Next Day" className="rounded-full px-2 py-0.5 text-amber-200 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+        </div>
+      </header>
 
-          <div className="relative mt-6 grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="rounded-2xl border border-white/10 bg-black/15 p-3 sm:p-4">
-              <div className="flex items-center gap-2 text-amber-200"><Star size={15} /><span className="text-[10px] font-bold uppercase tracking-wider">{t("Your progress", "تقدمك")}</span></div>
-              <p className="mt-2 text-2xl font-black tabular-nums sm:text-3xl">{completedDays}<span className="text-sm font-semibold text-slate-300"> / 30</span></p>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-amber-300" style={{ width: progress + "%" }} /></div>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/15 p-3 sm:p-4">
-              <div className="flex items-center gap-2 text-orange-200"><Flame size={15} /><span className="text-[10px] font-bold uppercase tracking-wider">{t("Day streak", "سلسلة الأيام")}</span></div>
-              <p className="mt-2 text-2xl font-black tabular-nums sm:text-3xl">{streak}<span className="ml-1 text-sm font-semibold text-slate-300">{t("day", "يوم")}</span></p>
-              <p className="mt-2 text-[10px] text-slate-300">{t("Keep your good habits glowing", "حافظ على نور عاداتك الحسنة")}</p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/15 p-3 sm:p-4">
-              <div className="flex items-center gap-2 text-emerald-200"><Trophy size={15} /><span className="text-[10px] font-bold uppercase tracking-wider">{t("Your rank", "رتبتك")}</span></div>
-              <p className="mt-2 text-lg font-black sm:text-2xl">{t("New Moon", "الهلال الجديد")}</p>
-              <p className="mt-2 text-[10px] text-slate-300">{t("Every deed counts", "كل عمل له أجر")}</p>
-            </div>
+      <main className="flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-hidden px-3.5 py-2">
+        <div className="relative flex h-28 shrink-0 flex-col justify-between overflow-hidden rounded-xl border border-amber-400/25 bg-gradient-to-b from-[#162844] via-[#1b2b3d] to-[#1d1914] p-2.5">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="rounded border border-emerald-500/30 bg-emerald-950/90 px-2 py-0.5 font-semibold text-emerald-300">DAY 1-{Math.max(1, unlockedUpToDay - 1)} • UNLOCKED</span>
+            <span className="rounded border border-amber-400/30 bg-amber-500/20 px-2 py-0.5 font-semibold text-amber-200">DAY 30: EID (+50 XP)</span>
           </div>
-        </header>
+          <div className="my-auto flex items-center justify-between gap-1">
+            {[selectedDay - 2, selectedDay - 1, selectedDay, selectedDay + 1, selectedDay + 2].map((day) => Math.min(TOTAL_DAYS, Math.max(1, day))).filter((day, index, list) => list.indexOf(day) === index).map((day) => {
+              const locked = day > unlockedUpToDay;
+              const active = day === selectedDay;
+              const done = days[day - 1].tasks.every((task) => completedTaskIds[task.id]);
+              return <button key={day} type="button" onClick={() => goToDay(day)} className={"flex flex-1 flex-col items-center justify-center rounded-lg border py-1.5 text-[11px] font-bold transition " + (active ? "border-amber-300 bg-amber-500/25 text-amber-100 shadow-sm" : locked ? "border-slate-700/80 bg-slate-900/75 text-slate-400" : "border-emerald-500/40 bg-emerald-950/60 text-emerald-200")}>
+                <span className="flex items-center gap-0.5">{locked ? <Lock className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}{String(day).padStart(2, "0")}</span>
+                <span className="text-[9px] font-normal opacity-80">{locked ? "Locked" : done ? "Done" : "Active"}</span>
+              </button>;
+            })}
+          </div>
+          <div className="flex items-center justify-between gap-2 text-[10px] text-amber-200/80"><span className="truncate">{lockedNotice || (isDayLocked ? "Day " + selectedDay + " • Locked" : "Day " + selectedDay + " • Active Story (+100 XP)")}</span><span className="shrink-0 font-medium text-amber-300">&lt; SWIPE FOR TODAY'S STORY &amp; TASKS &gt;</span></div>
+        </div>
 
-        <section className="border-b border-white/10 bg-[#173849] px-4 py-3 sm:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-amber-200/70 bg-[#c28a43] text-sm font-black text-[#38230f]">PS</div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-extrabold">{t("Preview Student", "طالب تجريبي")}</p>
-              <p className="text-[11px] text-slate-300">{t("Your Ramadan adventure starts here", "تبدأ مغامرتك الرمضانية من هنا")}</p>
+        <section className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden rounded-xl border border-amber-400/25 bg-[#121e31]/95 p-2.5">
+          <div className="shrink-0">
+            <div className="flex items-center justify-between gap-2"><h2 className="truncate text-xs font-bold uppercase tracking-wider text-amber-300">DAY {selectedDay} • {currentQuest.chapterTitle}</h2><span className="shrink-0 rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">{dayEarnedXp} / 100 XP</span></div>
+            <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-amber-100/85">{currentQuest.story}</p>
+          </div>
+          <div className="my-1.5 flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden">
+            {currentQuest.tasks.map((task) => {
+              const checked = !!completedTaskIds[task.id];
+              return <button key={task.id} type="button" onClick={() => toggleTask(task.id)} className={"flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left transition " + (checked ? "border-emerald-500/40 bg-emerald-950/35 text-emerald-100" : isDayLocked ? "border-slate-800 bg-slate-900/50 text-slate-500" : "border-amber-300/20 bg-slate-900/75 text-amber-50 hover:border-amber-300/40")}>
+                <div className="min-w-0 flex-1"><div className="truncate text-[11px] font-semibold">{task.label}</div><div className="truncate text-[10px] opacity-75">{task.detail}</div></div>
+                <div className="flex shrink-0 items-center gap-1.5"><span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">+{task.xp} XP</span><span className={"rounded px-1.5 py-0.5 text-[10px] font-semibold " + (checked ? "bg-emerald-500/25 text-emerald-300" : "bg-slate-800 text-amber-100/80")}>{checked ? "✓ Done" : isDayLocked ? "Locked" : "Complete"}</span></div>
+              </button>;
+            })}
+          </div>
+          <div className="shrink-0 space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[10px] text-amber-200/80"><span>Day {selectedDay} Progress: {completedTasksCount} of {currentQuest.tasks.length} Tasks Done ({progressPercent}%)</span>{currentQuest.milestoneBonusXp && <span className="shrink-0 font-semibold text-amber-300">+{currentQuest.milestoneBonusXp} XP Bonus</span>}</div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all" style={{ width: progressPercent + "%" }} /></div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button type="button" onClick={() => { const next = currentQuest.tasks.find((task) => !completedTaskIds[task.id]); if (next) toggleTask(next.id); }} disabled={isDayLocked || completedTasksCount === currentQuest.tasks.length} className="flex items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-amber-500 to-yellow-400 px-2.5 py-1.5 text-[11px] font-bold text-slate-950 disabled:opacity-40"><CheckCircle2 className="h-3.5 w-3.5" /><span>{completedTasksCount === currentQuest.tasks.length ? "Day Completed" : "Complete Next Deed"}</span></button>
+              <button type="button" onClick={() => { if (!isDayLocked) setAudioBonusClaimed((previous) => ({ ...previous, [selectedDay]: true })); else setLockedNotice("Day " + selectedDay + " audio unlocks with the day."); }} className="flex items-center justify-center gap-1 rounded-lg border border-amber-300/25 bg-slate-900/90 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200"><Headphones className="h-3.5 w-3.5 text-amber-300" /><span>{audioBonusClaimed[selectedDay] ? "Audio Heard (+10 XP)" : "Listen Audio (+10 XP)"}</span></button>
             </div>
-            <span className="rounded-full border border-amber-200/20 bg-amber-200/10 px-3 py-1 text-[10px] font-bold text-amber-100">{t("30-Day Challenge", "تحدي ٣٠ يومًا")}</span>
           </div>
         </section>
 
-        <div className="min-h-[520px] bg-[radial-gradient(ellipse_at_50%_0%,#24475a_0%,#142f40_58%,#102b3c_100%)] px-4 py-5 sm:px-8 sm:py-7">
-          {activeTab === "journey" && (
-            <>
-              <div className="mb-5 flex items-end justify-between gap-3">
-                <div><p className="text-[10px] font-black tracking-[.22em] text-amber-200">{t("YOUR ADVENTURE", "مغامرتك")}</p><h2 className="mt-1 text-xl font-black sm:text-2xl">{t("The Ramadan Journey", "رحلة رمضان")}</h2><p className="mt-1 text-xs text-slate-300">{t("Unlock each lantern as you grow through the month.", "افتح كل فانوس مع تقدمك خلال الشهر.")}</p></div>
-                <span className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-amber-100">{t("Day 2 of 30", "اليوم ٢ من ٣٠")}</span>
-              </div>
-
-              <div className="relative overflow-hidden rounded-[26px] border border-white/10 bg-[linear-gradient(180deg,#193d50_0%,#1b3544_55%,#332e35_100%)] px-3 py-6 sm:px-6">
-                <div className="pointer-events-none absolute inset-0 opacity-50" style={{ backgroundImage: "radial-gradient(#f5d99a 0.7px,transparent 0.7px)", backgroundSize: "27px 27px" }} />
-                <div className="relative mb-5 flex items-center justify-center gap-3">
-                  <span className="h-px w-10 bg-amber-200/50" /><span className="text-[10px] font-black tracking-[.25em] text-amber-100">{t("THE 30 LANTERNS", "الفوانيس الثلاثون")}</span><span className="h-px w-10 bg-amber-200/50" />
-                </div>
-                <div className="relative grid grid-cols-5 gap-x-2 gap-y-5 sm:grid-cols-6 sm:gap-x-5 sm:gap-y-7">
-                  {Array.from({ length: 30 }, (_, index) => {
-                    const day = index + 1;
-                    const done = day === 1;
-                    const active = day === 2;
-                    const locked = day > 2;
-                    return (
-                      <button key={day} type="button" onClick={() => openDay(day)} aria-label={t("Day " + day, "اليوم " + day)}
-                        className="group flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-1 transition hover:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-amber-200">
-                        <span className={`relative flex h-12 w-10 items-center justify-center rounded-[13px] border shadow-lg transition sm:h-14 sm:w-12 ${done ? "border-emerald-200 bg-gradient-to-b from-emerald-300 to-emerald-700 text-emerald-950 shadow-emerald-950/30" : active ? "border-amber-100 bg-gradient-to-b from-amber-100 to-amber-500 text-amber-950 shadow-amber-300/30 ring-2 ring-amber-200/30" : "border-slate-400/40 bg-gradient-to-b from-slate-500 to-slate-700 text-slate-200 shadow-black/20 opacity-75"}`}>
-                          <span className="absolute -top-2 h-2 w-3 rounded-t-full border border-current/50" />
-                          {done ? <Check size={18} strokeWidth={3} /> : locked ? <Lock size={14} /> : <span className="font-serif text-base font-black">{day}</span>}
-                          {active && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 animate-pulse rounded-full bg-amber-200 ring-2 ring-[#1b3544]" />}
-                        </span>
-                        <span className={`text-[9px] font-bold sm:text-[10px] ${active ? "text-amber-100" : done ? "text-emerald-200" : "text-slate-400"}`}>{t("Day " + day, "اليوم " + day)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="pointer-events-none relative mt-6 flex items-end justify-between border-t border-white/10 pt-4">
-                  <div className="flex items-center gap-2 text-[10px] text-slate-300"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />{t("Completed", "مكتمل")}<span className="ml-2 h-2.5 w-2.5 rounded-sm bg-amber-300" />{t("Active", "نشط")}<span className="ml-2 h-2.5 w-2.5 rounded-sm bg-slate-500" />{t("Locked", "مغلق")}</div>
-                  <Moon className="h-7 w-7 fill-amber-200/80 text-amber-100/80" />
-                </div>
-              </div>
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-[1.1fr_.9fr]">
-                <article className="rounded-2xl border border-white/10 bg-white/[.06] p-4">
-                  <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-black tracking-[.18em] text-amber-200">{t("TODAY'S STORY", "قصة اليوم")}</span><span className="rounded-full bg-amber-200/10 px-2.5 py-1 text-[10px] font-bold text-amber-100">{t("Day " + selectedDay, "اليوم " + selectedDay)}</span></div>
-                  <h3 className="mt-2 text-lg font-black">{dayTitles[selectedDay - 1]}</h3>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">{t("A short story and reflection to help you discover one beautiful lesson from Ramadan.", "قصة قصيرة وتأمل يساعدانك على اكتشاف درس جميل من رمضان.")}</p>
-                  <button type="button" onClick={() => setActiveTab("story")} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-300 px-4 py-2.5 text-xs font-black text-[#38250e] shadow-lg shadow-amber-950/20">{t("Continue Story & Deeds", "تابع القصة والأعمال")}<ChevronRight size={15} /></button>
-                </article>
-                <article className="rounded-2xl border border-emerald-200/15 bg-emerald-950/20 p-4">
-                  <div className="flex items-center gap-2 text-emerald-200"><Heart size={15} /><span className="text-[10px] font-black tracking-[.18em]">{t("TODAY'S DEEDS", "أعمال اليوم")}</span></div>
-                  <p className="mt-2 text-sm font-bold">{t("Small deeds, great rewards.", "أعمال صغيرة وأجور عظيمة.")}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-300">{t("Your daily deed list is ready for this stage of the journey.", "قائمة أعمالك اليومية جاهزة لهذه المرحلة من الرحلة.")}</p>
-                  <button type="button" onClick={() => setActiveTab("deeds")} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-200/20 bg-emerald-200/10 px-4 py-2.5 text-xs font-bold text-emerald-100">{t("View My Deeds", "عرض أعمالي")}<ChevronRight size={15} /></button>
-                </article>
-              </div>
-              <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-white/10 bg-black/10 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2 text-xs text-slate-300"><Sparkles size={15} className="text-amber-200" />{t("A new lantern opens as you complete each day's journey.", "يفتح فانوس جديد عند إكمال رحلة كل يوم.")}</div>
-                <button type="button" onClick={() => { setActiveTab("story"); setSelectedDay(2); }} className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200/20 bg-amber-200/10 px-3 py-2 text-xs font-bold text-amber-100"><Volume2 size={15} />{t("Start Audio Story", "ابدأ القصة الصوتية")}</button>
-              </div>
-            </>
-          )}
-
-          {activeTab === "story" && <section className="mx-auto max-w-2xl rounded-3xl border border-white/10 bg-white/[.06] p-5 sm:p-8"><p className="text-[10px] font-black tracking-[.2em] text-amber-200">{t("STORY READER · DAY " + selectedDay, "قارئ القصص · اليوم " + selectedDay)}</p><h2 className="mt-3 font-serif text-3xl font-black">{dayTitles[selectedDay - 1]}</h2><p className="mt-4 text-sm leading-7 text-slate-200">{t("Every Ramadan journey begins with an intention. Take a quiet moment to renew your intention, seek Allah's pleasure, and make this day a step towards a better heart.", "تبدأ كل رحلة رمضانية بالنية. خذ لحظة هادئة لتجديد نيتك وابتغاء مرضاة الله واجعل هذا اليوم خطوة نحو قلب أفضل.")}</p><div className="mt-6 rounded-2xl border border-amber-200/15 bg-amber-200/[.07] p-4"><p className="text-xs font-bold text-amber-100">{t("A moment to reflect", "لحظة للتأمل")}</p><p className="mt-2 text-sm text-slate-200">{t("What is one sincere deed you can do today, even if nobody sees it?", "ما العمل الصادق الذي يمكنك فعله اليوم ولو لم يرك أحد؟")}</p></div><button type="button" onClick={() => setActiveTab("deeds")} className="mt-5 rounded-xl bg-amber-300 px-5 py-3 text-sm font-black text-[#38250e]">{t("Continue to My Deeds", "تابع إلى أعمالي")}</button></section>}
-
-          {activeTab === "deeds" && <section className="mx-auto max-w-2xl rounded-3xl border border-white/10 bg-white/[.06] p-5 sm:p-8"><p className="text-[10px] font-black tracking-[.2em] text-emerald-200">{t("MY DEEDS · DAY " + selectedDay, "أعمالي · اليوم " + selectedDay)}</p><h2 className="mt-3 text-2xl font-black">{t("Today's good deeds", "أعمال الخير اليوم")}</h2><p className="mt-2 text-sm text-slate-300">{t("A simple checklist for your daily Ramadan goals.", "قائمة بسيطة لأهدافك الرمضانية اليومية.")}</p><div className="mt-5 space-y-3">{sampleDeeds.map((deed, i) => <div key={deed} className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/10 p-3"><span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-200/10 text-xs font-black text-emerald-100">{i + 1}</span><p className="text-sm text-slate-100">{t(deed, ["حافظ على الصلوات الخمس في أوقاتها","اقرأ وتدبر جزءًا من القرآن","ادعُ لشخص بظهر الغيب"][i])}</p></div>)}</div></section>}
-
-          {activeTab === "duas" && <section className="mx-auto max-w-2xl rounded-3xl border border-white/10 bg-white/[.06] p-5 sm:p-8"><p className="text-[10px] font-black tracking-[.2em] text-amber-200">{t("DUAS & DHIKR", "الأدعية والأذكار")}</p><h2 className="mt-3 text-2xl font-black">{t("Words to keep close", "كلمات لا تفارق قلبك")}</h2><div className="mt-5 rounded-2xl border border-amber-200/15 bg-amber-200/[.07] p-5 text-center"><p dir="rtl" className="font-serif text-2xl leading-loose text-amber-100">رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنْتَ السَّمِيعُ الْعَلِيمُ</p><p className="mt-3 text-xs text-slate-300">{t("Our Lord, accept from us. Indeed, You are the All-Hearing, All-Knowing.", "ربنا تقبل منا إنك أنت السميع العليم.")}</p></div></section>}
-
-          {activeTab === "leaderboard" && <section className="mx-auto max-w-2xl rounded-3xl border border-white/10 bg-white/[.06] p-5 sm:p-8"><p className="text-[10px] font-black tracking-[.2em] text-amber-200">{t("LEADERBOARD", "لوحة المتصدرين")}</p><h2 className="mt-3 text-2xl font-black">{t("Good deeds shine together", "تتألق الأعمال الصالحة معًا")}</h2><div className="mt-5 flex items-center gap-3 rounded-xl border border-amber-200/20 bg-amber-200/[.08] p-4"><Trophy className="text-amber-200" /><div><p className="text-sm font-bold">{t("Leaderboard preview", "معاينة لوحة المتصدرين")}</p><p className="text-xs text-slate-300">{t("Student rankings will appear here when the programme is connected.", "ستظهر مراتب الطلاب هنا عند ربط البرنامج.")}</p></div></div></section>}
+        <div className="flex shrink-0 items-center justify-between gap-1 rounded-lg border border-amber-300/15 bg-slate-950/75 px-2 py-1 text-[10px]">
+          <span className="text-amber-200/70">Day</span><div className="flex items-center gap-1 overflow-hidden">{[1, 2, 3, 4, 5, 6, 10, 20, 30].map((day) => <button key={day} type="button" onClick={() => goToDay(day)} className={"h-5 min-w-5 rounded px-1 font-semibold " + (selectedDay === day ? "bg-amber-400 text-slate-950" : day > unlockedUpToDay ? "text-slate-500" : "text-amber-100/80 hover:bg-slate-800")}>{day}</button>)}</div><span className="font-semibold text-amber-300">{selectedDay}/30</span>
         </div>
+      </main>
 
-        {notice && <div role="status" className="mx-4 mb-3 rounded-xl border border-amber-200/20 bg-amber-200/10 px-4 py-3 text-xs font-semibold text-amber-100">{notice}</div>}
-        <nav aria-label={t("Ramadan navigation", "التنقل في رمضان")} className="sticky bottom-0 z-10 grid grid-cols-5 border-t border-white/10 bg-[#0c2433]/95 px-1 py-2 backdrop-blur sm:px-4">
-          {tabs.map(({ id, label, ar, icon: Icon }) => (
-            <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? "page" : undefined}
-              className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition ${activeTab === id ? "bg-amber-200/10 text-amber-100" : "text-slate-400 hover:text-white"}`}>
-              <Icon size={18} />
-              <span className="truncate text-[9px] font-bold sm:text-[11px]">{t(label, ar)}</span>
-            </button>
-          ))}
-        </nav>
-      </div>
-      <p className="mx-auto mt-3 max-w-5xl text-center text-[10px] text-slate-500">{t("Admin preview · Student access is not enabled yet", "معاينة الإدارة · لم يتم تفعيل وصول الطلاب بعد")}</p>
-    </main>
+      <nav aria-label="Ramadan Quest navigation" className="grid shrink-0 grid-cols-5 border-t border-amber-400/20 bg-[#0a1320] py-1.5 text-[10px]">
+        {tabs.map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? "page" : undefined} className={"flex min-w-0 flex-col items-center justify-center gap-0.5 " + (activeTab === id ? "font-semibold text-amber-300" : "text-slate-400")}><Icon className="h-4 w-4" /><span className="truncate">{label}</span></button>)}
+      </nav>
+      <div className="bg-[#0a1320] pb-1 text-center text-[9px] text-slate-500">Admin preview only · Student access is not enabled</div>
+    </div>
   );
 }
