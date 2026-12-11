@@ -1,7 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import RamadanJourney from "@/components/ramadan/AdminRamadanQuestExperience";
+import AdminRamadanQuestExperience from "@/components/ramadan/AdminRamadanQuestExperience";
 
 /**
  * Independent admin-only entry for the fresh Ramadan Quest experience.
