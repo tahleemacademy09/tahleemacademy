@@ -117,6 +117,7 @@ export default function QcfMushafReveal({
   }, [plan, view.status, mode]);
 
   const hidden = (ei: number) => {
+    if (concealPage && !started) return true;
     if (!started || showAll || peeked.has(ei)) return false;
     if (view.status[ei] === "pending") return true;
     return mode === "ayah" && !doneAyah.get(plan.words[ei].ayah);
@@ -169,7 +170,7 @@ export default function QcfMushafReveal({
                       const st = view.status[ei];
                       const isCur = started && ei === view.cursor;
                       const bad = isCur && view.blocked;
-                      if (hidden(ei)) { if (concealPage) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; } else if (!(showContext && started && isCur)) { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
+                      if (hidden(ei)) { if (concealPage && !isCur) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; } else if (!(showContext && started && isCur)) { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
                       else if (started && !showAll && st !== "pending" && st !== "ok") { style.color = TINT[st as keyof typeof TINT].fg; style.background = TINT[st as keyof typeof TINT].bg; }
                       if (concealPage && st === "pending" && !isCur) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; }
                       if (peeked.has(ei) && st === "pending") style.outline = "2px dashed #d97706";
