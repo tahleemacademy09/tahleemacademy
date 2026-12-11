@@ -27,6 +27,7 @@ import { startListening } from "@/lib/browserSpeech";
 import { useHifdhSettings, DEFAULT_HIFDH_SETTINGS } from "@/hooks/useHifdhSettings";
 import HifdhLiveClass from "@/components/hifdh/HifdhLiveClass";
 import { prefetchGlyphPage } from "@/components/quran/mushafGlyphs";
+import { getAyahPage } from "@/lib/quranTextApi";
 import DailyReadReveal, { readRevealSupported, type RevealHandle, type RevealFinish } from "@/components/hifdh/DailyReadReveal";
 import {
   ArrowLeft, Mic, MicOff, BookOpen, CalendarDays, Clock, Trophy,
@@ -1866,7 +1867,12 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     if (phase !== "proctor_intro" && phase !== "testing") return;
     const pool = questions.length ? questions : previewQs;
     const start = phase === "testing" ? qIdx : 0;
-    pool.slice(start, start + 3).forEach(q => (q.revealPageNumbers ?? []).forEach(page => prefetchGlyphPage(page)));
+    pool.slice(start, start + 3).forEach(q => {
+      (q.revealPageNumbers ?? []).forEach(page => prefetchGlyphPage(page));
+      if (q.type === "listen_record" && q.listenSurahNum && q.listenAyahNum) {
+        getAyahPage(q.listenSurahNum, q.listenAyahNum).then(prefetchGlyphPage).catch(() => {});
+      }
+    });
   }, [phase, questions, previewQs, qIdx]);
   const [recitationScore, setRecitationScore] = useState<number|null>(
     recitationAlreadyDone ? (todayLog?.session_data?.recitation_score ?? null) : null
@@ -4485,7 +4491,6 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                               key={`${q.listenSurahNum}:${q.listenAyahNum}`}
                               surah={q.listenSurahNum!}
                               ayah={q.listenAyahNum!}
-                              pageNumber={q.revealPageNumbers?.[0]}
                               onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
                               onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
                               onFail={()=>{setIsSpeaking(false);setListenError(true);}}
