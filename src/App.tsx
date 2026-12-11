@@ -109,6 +109,7 @@ const AdhkaarPage          = lazyRoute("student", () => import("./pages/student/
 // Page: standalone full-screen route → the actual Qur'an recitation competition
 const MusabaqahHub   = lazyRoute("student", () => import("./pages/student/MusabaqahHub"));
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
+const AdminRamadanQuest = lazyRoute("admin", () => import("./pages/admin/AdminRamadanQuest"));
 const MustabaqahPage = lazyRoute("student", () => import("./pages/student/MustabaqahPage"));
 const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
 const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahEventDetail"));
@@ -453,6 +454,7 @@ const AppMain = () => (
                     {/* Hub: choose between Quiz Arena or Recitation Competition */}
                     <Route path="/admin/musabaqah"                   element={<MusabaqahHub />} />
                     <Route path="/admin/ramadan"                     element={<RamadanPrograms />} />
+                    <Route path="/admin/ramadan-quest"               element={<AdminRamadanQuest />} />
                   </Route>
 
                   <Route path="*" element={<NotFound />} />
