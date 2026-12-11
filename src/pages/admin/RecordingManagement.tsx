@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { storageSupabase, getSignedUrl, removeStorageFile } from "@/integrations/supabase/storageClient";
 import {
   Search, Trash2, Play, Edit, Download, Upload,
-  Video, Clock, HardDrive, Calendar, Film,
+  Video, Clock, HardDrive, Calendar, Film, Pause, SkipBack, SkipForward, Volume2,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrentTermId } from "@/hooks/useCurrentTermId";
@@ -73,6 +73,159 @@ const VisibilityPicker = ({ value, onChange, labels }: { value: string; onChange
   );
 };
 
+
+/* ── Full-featured admin playback — same seek / speed / skip workflow as the student player ── */
+function RecordingPlayback({ url, title, isVideo, onDownload }: {
+  url: string; title: string; isVideo: boolean; onDownload: () => void;
+}) {
+  const mediaRef = useRef<HTMLMediaElement>(null);
+  const seekRef = useRef<HTMLDivElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const [speed, setSpeed] = useState(1);
+  const [volume, setVolume] = useState(1);
+  const [dragging, setDragging] = useState(false);
+  const [error, setError] = useState(false);
+  const speeds = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  const fmt = (n: number) => `${Math.floor((n || 0) / 60)}:${String(Math.floor((n || 0) % 60)).padStart(2, "0")}`;
+
+  useEffect(() => {
+    const el = mediaRef.current;
+    if (!el) return;
+    const onMeta = () => setDuration(Number.isFinite(el.duration) ? el.duration : 0);
+    const onTime = () => { if (!dragging) setCurrent(el.currentTime || 0); };
+    const onEnd = () => { setPlaying(false); setCurrent(0); };
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onError = () => setError(true);
+    el.addEventListener("loadedmetadata", onMeta);
+    el.addEventListener("durationchange", onMeta);
+    el.addEventListener("timeupdate", onTime);
+    el.addEventListener("ended", onEnd);
+    el.addEventListener("play", onPlay);
+    el.addEventListener("pause", onPause);
+    el.addEventListener("error", onError);
+    return () => {
+      el.removeEventListener("loadedmetadata", onMeta);
+      el.removeEventListener("durationchange", onMeta);
+      el.removeEventListener("timeupdate", onTime);
+      el.removeEventListener("ended", onEnd);
+      el.removeEventListener("play", onPlay);
+      el.removeEventListener("pause", onPause);
+      el.removeEventListener("error", onError);
+    };
+  }, [url, dragging]);
+
+  const seekAt = (clientX: number) => {
+    const el = mediaRef.current, track = seekRef.current;
+    if (!el || !track || !Number.isFinite(el.duration) || el.duration <= 0) return;
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    el.currentTime = ratio * el.duration;
+    setCurrent(el.currentTime);
+  };
+  const skip = (seconds: number) => {
+    const el = mediaRef.current;
+    if (!el) return;
+    el.currentTime = Math.max(0, Math.min(el.duration || duration, el.currentTime + seconds));
+    setCurrent(el.currentTime);
+  };
+  const toggle = async () => {
+    const el = mediaRef.current;
+    if (!el) return;
+    if (el.paused) { try { await el.play(); } catch { setError(true); } }
+    else el.pause();
+  };
+  const cycleSpeed = () => {
+    const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    setSpeed(next);
+    if (mediaRef.current) mediaRef.current.playbackRate = next;
+  };
+
+  return (
+    <div style={{ background: "linear-gradient(145deg,#0f2d1f,#1a4731)", borderRadius: 16,
+      padding: 14, color: "#fff", display: "flex", flexDirection: "column", gap: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+        <div style={{ width: 36, height: 36, borderRadius: 11, background: `${GOLD}22`,
+          display: "flex", alignItems: "center", justifyContent: "center", color: GOLD }}>
+          {isVideo ? <Video size={18}/> : <Volume2 size={18}/>}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 12, fontWeight: 800 }}>{title}</div>
+          <div style={{ fontSize: 10, color: "rgba(255,255,255,.55)" }}>
+            {isVideo ? "Video recording" : "Audio recording"} · {fmt(current)} / {fmt(duration)}
+          </div>
+        </div>
+        <button onClick={cycleSpeed} title="Playback speed"
+          style={{ border: `1px solid ${GOLD}66`, background: `${GOLD}18`, color: GOLD,
+            borderRadius: 8, padding: "7px 9px", fontSize: 11, fontWeight: 900, cursor: "pointer" }}>
+          {speed}×
+        </button>
+      </div>
+
+      {isVideo ? (
+        <video ref={mediaRef} src={url} autoPlay playsInline preload="metadata"
+          style={{ width: "100%", maxHeight: "48vh", borderRadius: 10, background: "#000" }}/>
+      ) : (
+        <audio ref={mediaRef as any} src={url} autoPlay preload="metadata"/>
+      )}
+
+      {error && <div style={{ color: "#fecaca", fontSize: 11 }}>This recording could not be played. Please check the file and try again.</div>}
+
+      <div ref={seekRef} role="slider" aria-label="Recording position" aria-valuemin={0}
+        aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(current)} tabIndex={0}
+        onPointerDown={e => { setDragging(true); e.currentTarget.setPointerCapture(e.pointerId); seekAt(e.clientX); }}
+        onPointerMove={e => { if (dragging) seekAt(e.clientX); }}
+        onPointerUp={e => { if (dragging) { seekAt(e.clientX); setDragging(false); } }}
+        onPointerCancel={() => setDragging(false)}
+        onKeyDown={e => { if (e.key === "ArrowRight") skip(5); if (e.key === "ArrowLeft") skip(-5); }}
+        style={{ height: 14, display: "flex", alignItems: "center", cursor: "ew-resize", touchAction: "none" }}>
+        <div style={{ height: 6, width: "100%", borderRadius: 9, background: "rgba(255,255,255,.2)", position: "relative" }}>
+          <div style={{ height: "100%", width: `${duration ? current / duration * 100 : 0}%`,
+            borderRadius: 9, background: `linear-gradient(90deg,${GOLD},#f2d88d)` }}/>
+          <div style={{ position: "absolute", top: "50%", left: `${duration ? current / duration * 100 : 0}%`,
+            transform: "translate(-50%,-50%)", width: 13, height: 13, borderRadius: "50%",
+            background: "#fff", border: `3px solid ${GOLD}`, boxShadow: "0 1px 5px #0006" }}/>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span style={{ fontSize: 10, color: "rgba(255,255,255,.65)", fontVariantNumeric: "tabular-nums" }}>{fmt(current)}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <button onClick={() => skip(-15)} aria-label="Back 15 seconds"
+            style={{ border: 0, background: "transparent", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+            <SkipBack size={17}/><span style={{fontSize:9,fontWeight:800}}>15</span>
+          </button>
+          <button onClick={toggle} aria-label={playing ? "Pause" : "Play"}
+            style={{ width: 46, height: 46, borderRadius: "50%", border: 0, background: `linear-gradient(135deg,${GOLD},#f2d88d)`,
+              color: G, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            {playing ? <Pause size={20}/> : <Play size={20} fill="currentColor"/>}
+          </button>
+          <button onClick={() => skip(15)} aria-label="Forward 15 seconds"
+            style={{ border: 0, background: "transparent", color: "#fff", cursor: "pointer", display: "flex", alignItems: "center", gap: 2 }}>
+            <SkipForward size={17}/><span style={{fontSize:9,fontWeight:800}}>15</span>
+          </button>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <Volume2 size={14} color="rgba(255,255,255,.7)"/>
+          <input aria-label="Volume" type="range" min={0} max={1} step={0.05} value={volume}
+            onChange={e => { const v=Number(e.target.value); setVolume(v); if(mediaRef.current) mediaRef.current.volume=v; }}
+            style={{ width: 62, accentColor: GOLD }}/>
+        </div>
+        <span style={{ fontSize: 10, color: "rgba(255,255,255,.65)", fontVariantNumeric: "tabular-nums" }}>{fmt(duration)}</span>
+      </div>
+      <button onClick={onDownload} style={{ width: "100%", padding: "9px 12px", borderRadius: 9,
+        border: `1px solid ${GOLD}66`, background: "rgba(255,255,255,.08)", color: "#fff",
+        fontSize: 11, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center",
+        justifyContent: "center", gap: 6 }}>
+        <Download size={13}/> Download recording
+      </button>
+    </div>
+  );
+}
+
+
 const RecordingManagement = () => {
   const { t } = useLanguage();
   const { toast } = useToast();
@@ -93,6 +246,7 @@ const RecordingManagement = () => {
 
   // ── Play state — generate a short-lived signed URL on demand ──────
   const [playingUrl, setPlayingUrl]   = useState<string | null>(null);
+  const [playingRec, setPlayingRec]   = useState<any>(null);
   const [playingBusy, setPlayingBusy] = useState<string | null>(null); // recording id
 
   // Manage the currently-live academic term's recordings -- past terms'
@@ -163,6 +317,7 @@ const RecordingManagement = () => {
     try {
       const url = await getSignedUrl(rec.file_url, 7200);
       if (!url) throw new Error("Could not generate playback URL — check storage configuration.");
+      setPlayingRec(rec);
       setPlayingUrl(url);
     } catch (err: any) {
       toast({ title: "Playback failed", description: err.message, variant: "destructive" });
@@ -407,24 +562,21 @@ const RecordingManagement = () => {
         )}
       </div>
 
-      {/* ── Inline player dialog ── */}
-      <Dialog open={!!playingUrl} onOpenChange={v => !v && setPlayingUrl(null)}>
-        <DialogContent className="max-w-3xl p-2" style={{ fontFamily: "'DM Sans',sans-serif", borderRadius: 16 }}>
+      {/* ── Inline full-featured player dialog ── */}
+      <Dialog open={!!playingUrl} onOpenChange={v => { if (!v) { setPlayingUrl(null); setPlayingRec(null); } }}>
+        <DialogContent className="max-w-3xl p-3" style={{ fontFamily: "'DM Sans',sans-serif", borderRadius: 16 }}>
           <DialogHeader>
-            <DialogTitle style={{ fontFamily: "'Playfair Display',serif", color: G }}>{t("Recording Playback", "تشغيل التسجيل")}</DialogTitle>
+            <DialogTitle style={{ fontFamily: "'Playfair Display',serif", color: G }}>
+              {t("Recording Playback", "تشغيل التسجيل")}
+            </DialogTitle>
           </DialogHeader>
-          {playingUrl && (
-            <video
-              src={playingUrl}
-              controls
-              autoPlay
-              playsInline
-              style={{ width: "100%", borderRadius: 12, background: "#000", maxHeight: "70vh" }}
-              onError={() => toast({ title: "Video failed to load — trying audio fallback" })}
-            >
-              {/* Audio fallback */}
-              <audio src={playingUrl} controls style={{ width: "100%" }} />
-            </video>
+          {playingUrl && playingRec && (
+            <RecordingPlayback
+              url={playingUrl}
+              title={playingRec.teacher_name || t("Recording", "تسجيل")}
+              isVideo={/^video\//i.test(String(playingRec.mime_type || playingRec.file_type || playingRec.content_type || "")) || /\.(mp4|mov|m4v|avi|mkv)(\?|$)/i.test(String(playingRec.file_url || ""))}
+              onDownload={() => handleDownload(playingRec)}
+            />
           )}
         </DialogContent>
       </Dialog>
