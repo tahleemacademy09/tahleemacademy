@@ -1860,6 +1860,14 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     () => (phase === "proctor_intro" && questions.length === 0 ? buildQuestions(pageResults, juzAyahs, tafsirMap, wordsList, aiFacts) : []),
     [phase, questions.length, pageResults, juzAyahs, tafsirMap, wordsList, aiFacts],
   );
+  // Warm Mushaf glyph data and fonts before each question is opened.
+  // Preload the first three during proctor setup, then maintain a three-question look-ahead.
+  useEffect(() => {
+    if (phase !== "proctor_intro" && phase !== "testing") return;
+    const pool = questions.length ? questions : previewQs;
+    const start = phase === "testing" ? qIdx : 0;
+    pool.slice(start, start + 3).forEach(q => (q.revealPageNumbers ?? []).forEach(page => prefetchGlyphPage(page)));
+  }, [phase, questions, previewQs, qIdx]);
   const [recitationScore, setRecitationScore] = useState<number|null>(
     recitationAlreadyDone ? (todayLog?.session_data?.recitation_score ?? null) : null
   );
@@ -4477,6 +4485,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                               key={`${q.listenSurahNum}:${q.listenAyahNum}`}
                               surah={q.listenSurahNum!}
                               ayah={q.listenAyahNum!}
+                              pageNumber={q.revealPageNumbers?.[0]}
                               onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
                               onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
                               onFail={()=>{setIsSpeaking(false);setListenError(true);}}
