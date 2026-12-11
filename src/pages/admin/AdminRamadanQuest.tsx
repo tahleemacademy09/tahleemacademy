@@ -1,7 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import RamadanJourney from "@/components/ramadan/RamadanJourney";
+import RamadanJourney from "@/components/ramadan/AdminRamadanQuestExperience";
 
 /**
  * Independent admin-only entry for the fresh Ramadan Quest experience.
@@ -22,7 +22,7 @@ export default function AdminRamadanQuest() {
 
   return (
     <main className="min-h-full bg-[#071a33]">
-      <RamadanJourney />
+      <AdminRamadanQuestExperience />
     </main>
   );
 }
