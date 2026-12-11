@@ -5,10 +5,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Label } from "@/components/ui/label";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
-import { storageSupabase, getSignedUrl, removeStorageFile } from "@/integrations/supabase/storageClient";
+import { storageSupabase, getDownloadUrl, removeStorageFile } from "@/integrations/supabase/storageClient";
+import { useRecordingPlayer } from "@/contexts/RecordingPlayerContext";
 import {
   Search, Trash2, Play, Edit, Download, Upload,
-  Video, Clock, HardDrive, Calendar, Film,
+  Video, Clock, HardDrive, Calendar, Film, Pause, User,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrentTermId } from "@/hooks/useCurrentTermId";
@@ -91,9 +92,10 @@ const RecordingManagement = () => {
   });
   const [editVisibility, setEditVisibility] = useState<"all"|"general"|"private">("all");
 
-  // ── Play state — generate a short-lived signed URL on demand ──────
-  const [playingUrl, setPlayingUrl]   = useState<string | null>(null);
-  const [playingBusy, setPlayingBusy] = useState<string | null>(null); // recording id
+  // ── Playback — uses the same global floating player students get ──
+  // (draggable mini-player with ±10s skip, speed, A-B repeat, resume position)
+  const player = useRecordingPlayer();
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   // Manage the currently-live academic term's recordings -- past terms'
   // recordings stay in the database (students on an older TermSwitcher view
@@ -148,27 +150,24 @@ const RecordingManagement = () => {
       );
     }
 
+    if (player.isActiveId(id)) player.stop();
     await supabase.from("session_recordings").delete().eq("id", id);
     setRecordings(prev => prev.filter(r => r.id !== id));
     toast({ title: t("Recording deleted", "تم حذف التسجيل") });
   };
 
-  // ── Play — generate a 2-hour signed URL then open in new tab ──────
-  const handlePlay = async (rec: any) => {
+  // ── Play — hand the recording to the global floating player ───────
+  // The player signs the storage path itself, so we pass file_url as-is.
+  const rowTitle = (rec: any) =>
+    new Date(rec.created_at).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
+
+  const handlePlay = (rec: any) => {
     if (!rec.file_url) {
       toast({ title: "No file attached to this recording", variant: "destructive" });
       return;
     }
-    setPlayingBusy(rec.id);
-    try {
-      const url = await getSignedUrl(rec.file_url, 7200);
-      if (!url) throw new Error("Could not generate playback URL — check storage configuration.");
-      setPlayingUrl(url);
-    } catch (err: any) {
-      toast({ title: "Playback failed", description: err.message, variant: "destructive" });
-    } finally {
-      setPlayingBusy(null);
-    }
+    if (player.isActiveId(rec.id)) { player.togglePlay(); return; }
+    player.playRecording({ id: rec.id, fileUrl: rec.file_url, title: rowTitle(rec), duration: rec.duration_seconds || 0 });
   };
 
   // ── Edit ──────────────────────────────────────────────────────────
@@ -245,13 +244,23 @@ const RecordingManagement = () => {
 
   // ── Download — generates a signed URL then triggers download ──────
   const handleDownload = async (rec: any) => {
-    if (!rec.file_url) return;
-    const url = await getSignedUrl(rec.file_url, 3600);
-    if (!url) { toast({ title: "Could not generate download link", variant: "destructive" }); return; }
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `recording-${rec.id}`;
-    a.click();
+    if (!rec.file_url || downloadingId) return;
+    setDownloadingId(rec.id);
+    try {
+      const filename = `${(rec.teacher_name || "Recording").replace(/\s+/g, "_")}_${rowTitle(rec).replace(/[\s,]+/g, "_")}.mp4`;
+      const url = await getDownloadUrl(rec.file_url, filename);
+      if (!url) { toast({ title: "Could not generate download link", variant: "destructive" }); return; }
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast({ title: t("Download started", "بدأ التحميل") });
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   // ── CSV export ────────────────────────────────────────────────────
@@ -360,74 +369,94 @@ const RecordingManagement = () => {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {filtered.map(r => (
-              <div key={r.id} className="rm-card" style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
-                <div style={{ width: 42, height: 42, borderRadius: 12, background: `${G}14`, color: G, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <Video style={{ width: 19, height: 19 }} />
-                </div>
+            {filtered.map(r => {
+              const isActive    = player.isActiveId(r.id);
+              const isPlaying   = isActive && player.state.playing;
+              const isLoadingRec = isActive && player.state.loading;
+              const dateStr     = rowTitle(r);
+              const ready       = !r.status || r.status === "completed";
+              return (
+              <div key={r.id} className="rm-card" style={{ overflow: "hidden", border: `1.5px solid ${isActive ? GOLD : "transparent"}`, boxShadow: isActive ? "0 4px 16px rgba(201,168,76,.2)" : undefined }}>
+                {isActive && <div style={{ height: 3, background: `linear-gradient(90deg,${GOLD},#f59e0b)` }} />}
+                <div style={{ padding: "14px 16px", display: "flex", alignItems: "flex-start", gap: 14, flexWrap: "wrap" }}>
 
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 3 }}>
-                    <p style={{ fontSize: 14, fontWeight: 800, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 260 }}>
-                      {r.teacher_name || t("Recording", "تسجيل")}
+                  {/* Thumbnail / play tile */}
+                  <div
+                    onClick={() => r.file_url && handlePlay(r)}
+                    style={{ width: 72, height: 56, borderRadius: 10, background: isActive ? `linear-gradient(135deg,#b8850a,${GOLD})` : `linear-gradient(135deg,${G},${GM})`, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, cursor: r.file_url ? "pointer" : "default", overflow: "hidden" }}>
+                    {r.thumbnail_url
+                      ? <img src={r.thumbnail_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                      : isLoadingRec
+                        ? <div style={{ width: 22, height: 22, borderRadius: "50%", border: "2.5px solid rgba(255,255,255,.8)", borderTopColor: "transparent", animation: "rm-spin .7s linear infinite" }} />
+                        : isPlaying
+                          ? <Pause style={{ width: 22, height: 22, color: "#fff" }} />
+                          : <Play style={{ width: 22, height: 22, color: "rgba(255,255,255,.9)", marginLeft: 2 }} />}
+                  </div>
+
+                  {/* Info */}
+                  <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+                    <p style={{ fontSize: 14, fontWeight: 800, color: "#111827", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginBottom: 4 }}>
+                      {dateStr}
                     </p>
-                    <VisibilityPill v={r.visibility || "all"} />
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, color: "#6b7280", fontWeight: 600 }}>
+                        <User style={{ width: 12, height: 12 }} />{r.teacher_name || t("Recording", "تسجيل")}
+                      </span>
+                      <VisibilityPill v={r.visibility || "all"} />
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 11, color: "#6b7280", fontWeight: 600 }}>
+                      <span style={{ color: G, fontWeight: 700 }}>{(r as any).subjects?.title || t("No subject", "بدون مادة")}</span>
+                      {r.duration_seconds ? <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Clock style={{ width: 11, height: 11 }} />{Math.round(r.duration_seconds / 60)} min</span> : null}
+                      {r.file_size ? <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><HardDrive style={{ width: 11, height: 11 }} />{(r.file_size / 1048576).toFixed(1)}MB</span> : null}
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Calendar style={{ width: 11, height: 11 }} />{new Date(r.created_at).toLocaleDateString()}</span>
+                    </div>
+                    {isActive && (
+                      <span style={{ marginTop: 6, fontSize: 11, fontWeight: 700, color: GOLD, display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <span style={{ width: 6, height: 6, borderRadius: "50%", background: isPlaying ? "#22c55e" : GOLD, display: "inline-block" }} />
+                        {isPlaying ? "Playing" : "Paused"}
+                      </span>
+                    )}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 11, color: "#6b7280", fontWeight: 600 }}>
-                    <span style={{ color: G, fontWeight: 700 }}>{(r as any).subjects?.title || t("No subject", "بدون مادة")}</span>
-                    {r.duration_seconds ? <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Clock style={{ width: 11, height: 11 }} />{Math.round(r.duration_seconds / 60)}m</span> : null}
-                    {r.file_size ? <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><HardDrive style={{ width: 11, height: 11 }} />{(r.file_size / 1048576).toFixed(1)}MB</span> : null}
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}><Calendar style={{ width: 11, height: 11 }} />{new Date(r.created_at).toLocaleDateString()}</span>
-                  </div>
-                </div>
 
-                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                  {r.file_url && (
-                    <button className="rm-icon-btn" onClick={() => handlePlay(r)} disabled={playingBusy === r.id} title={t("Play", "تشغيل")}>
-                      {playingBusy === r.id
-                        ? <div style={{ width: 14, height: 14, borderRadius: "50%", border: "2px solid currentColor", borderTopColor: "transparent", animation: "rm-spin .7s linear infinite" }} />
-                        : <Play style={{ width: 14, height: 14 }} />}
-                    </button>
-                  )}
-                  <button className="rm-icon-btn" onClick={() => handleEdit(r)} title={t("Edit", "تعديل")}>
-                    <Edit style={{ width: 14, height: 14 }} />
-                  </button>
-                  {r.file_url && (
-                    <button className="rm-icon-btn" onClick={() => handleDownload(r)} title={t("Download", "تحميل")}>
-                      <Download style={{ width: 14, height: 14 }} />
-                    </button>
-                  )}
-                  <button className="rm-icon-btn" onClick={() => handleDelete(r.id)} title={t("Delete", "حذف")} style={{ color: "#ef4444" }}>
-                    <Trash2 style={{ width: 14, height: 14 }} />
-                  </button>
+                  {/* Actions */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, flexShrink: 0 }}>
+                    {r.file_url && (
+                      <button
+                        onClick={() => handlePlay(r)}
+                        style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 10, background: isActive ? GOLD : G, border: "none", color: isActive ? G : "#fff", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "'DM Sans',sans-serif", minWidth: 96, justifyContent: "center" }}>
+                        {isLoadingRec
+                          ? <div style={{ width: 13, height: 13, borderRadius: "50%", border: "2px solid currentColor", borderTopColor: "transparent", animation: "rm-spin .7s linear infinite" }} />
+                          : isPlaying ? <Pause style={{ width: 13, height: 13 }} /> : <Play style={{ width: 13, height: 13 }} />}
+                        {isLoadingRec ? t("Loading…", "جارٍ التحميل…") : isPlaying ? t("Pause", "إيقاف مؤقت") : t("Play", "تشغيل")}
+                      </button>
+                    )}
+                    {r.file_url && ready && (
+                      <button
+                        onClick={() => handleDownload(r)}
+                        disabled={downloadingId === r.id}
+                        style={{ display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 10, background: "#fff", border: `1.5px solid ${GOLD}`, color: GOLD, fontSize: 12, fontWeight: 700, cursor: downloadingId === r.id ? "default" : "pointer", fontFamily: "'DM Sans',sans-serif", minWidth: 96, justifyContent: "center", opacity: downloadingId === r.id ? 0.7 : 1 }}>
+                        {downloadingId === r.id
+                          ? <div style={{ width: 13, height: 13, borderRadius: "50%", border: "2px solid currentColor", borderTopColor: "transparent", animation: "rm-spin .7s linear infinite" }} />
+                          : <Download style={{ width: 13, height: 13 }} />}
+                        {downloadingId === r.id ? t("Preparing…", "جارٍ التجهيز…") : t("Download", "تحميل")}
+                      </button>
+                    )}
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button className="rm-icon-btn" style={{ flex: 1, width: "auto" }} onClick={() => handleEdit(r)} title={t("Edit", "تعديل")}>
+                        <Edit style={{ width: 14, height: 14 }} />
+                      </button>
+                      <button className="rm-icon-btn" style={{ flex: 1, width: "auto", color: "#ef4444" }} onClick={() => handleDelete(r.id)} title={t("Delete", "حذف")}>
+                        <Trash2 style={{ width: 14, height: 14 }} />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
-
-      {/* ── Inline player dialog ── */}
-      <Dialog open={!!playingUrl} onOpenChange={v => !v && setPlayingUrl(null)}>
-        <DialogContent className="max-w-3xl p-2" style={{ fontFamily: "'DM Sans',sans-serif", borderRadius: 16 }}>
-          <DialogHeader>
-            <DialogTitle style={{ fontFamily: "'Playfair Display',serif", color: G }}>{t("Recording Playback", "تشغيل التسجيل")}</DialogTitle>
-          </DialogHeader>
-          {playingUrl && (
-            <video
-              src={playingUrl}
-              controls
-              autoPlay
-              playsInline
-              style={{ width: "100%", borderRadius: 12, background: "#000", maxHeight: "70vh" }}
-              onError={() => toast({ title: "Video failed to load — trying audio fallback" })}
-            >
-              {/* Audio fallback */}
-              <audio src={playingUrl} controls style={{ width: "100%" }} />
-            </video>
-          )}
-        </DialogContent>
-      </Dialog>
 
       {/* ── Edit Dialog ── */}
       <Dialog open={!!editRec} onOpenChange={() => setEditRec(null)}>
