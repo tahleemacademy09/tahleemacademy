@@ -201,7 +201,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #stage{width:min(100%,900px);background:transparent;border:0;border-radius:0;padding:12px 18px 16px;box-shadow:none;overflow-y:auto;cursor:pointer;scrollbar-width:none;display:flex;flex-direction:column}
 #stage::-webkit-scrollbar{display:none}
 .kick{font:700 14px 'Noto Sans Arabic',serif;color:var(--ph);letter-spacing:.02em}
-h2{font:700 clamp(22px,5vw,30px)/1.5 'Noto Sans Arabic',serif;margin:2px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+h2{font:700 clamp(24px,5.4vw,32px)/1.55 'Noto Sans Arabic',serif;margin:2px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 h1{font:700 clamp(32px,9vw,56px)/1.5 'Noto Sans Arabic',serif;color:var(--gold);margin:0;text-align:center}
 .sub{direction:ltr;text-align:center;color:var(--dim);margin-top:6px}
 .cover{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center}
@@ -211,17 +211,17 @@ h1{font:700 clamp(32px,9vw,56px)/1.5 'Noto Sans Arabic',serif;color:var(--gold);
 .item{opacity:0;transform:translateY(14px) scale(.97);transition:opacity .45s,transform .45s;pointer-events:none;visibility:hidden}
 .item.shown{opacity:1;transform:none;visibility:visible;pointer-events:auto}
 .vc{background:var(--wash);border:1px solid var(--line);border-top:3px solid var(--ph);border-radius:12px;padding:12px 8px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:2px}
-.vc b{font:700 clamp(24px,5.6vw,32px)/1.5 'Noto Sans Arabic',serif;color:var(--ph)}
+.vc b{font:700 clamp(26px,5.9vw,34px)/1.6 'Noto Sans Arabic',serif;color:var(--ph)}
 .content.lg .vc{padding:10px 16px;text-align:right;align-items:stretch;border-top:1px solid var(--line);border-right:4px solid var(--ph);border-radius:8px;gap:0}
-.content.lg .vc b{font-size:clamp(21px,5vw,27px);line-height:2}
-.content.lg .vc i{text-align:left;font-size:clamp(14px,3.6vw,16px);line-height:1.7;font-weight:400;color:var(--dim)}
+.content.lg .vc b{font-size:clamp(24px,5.4vw,30px);line-height:2.1}
+.content.lg .vc i{text-align:left;font-size:clamp(16px,3.9vw,18px);line-height:1.8;font-weight:400;color:var(--dim)}
 .vc i{font-style:normal;direction:ltr;font-weight:600;font-size:15px;color:var(--ink)}
 .rd,.qq,.nt,.dd{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
-.rd p,.bb p{font:700 clamp(21px,5vw,27px)/2 'Noto Sans Arabic',serif;margin:0}
+.rd p,.bb p{font:700 clamp(24px,5.4vw,30px)/2.1 'Noto Sans Arabic',serif;margin:0}
 .na{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
-.na p{font:700 clamp(21px,5vw,27px)/2 'Noto Sans Arabic',serif;margin:0}.na p b{color:var(--ph)}
+.na p{font:700 clamp(24px,5.4vw,30px)/2.1 'Noto Sans Arabic',serif;margin:0}.na p b{color:var(--ph)}
 mark{background:rgba(169,121,30,.18);color:var(--ph);border-radius:5px;padding:0 5px;font-weight:700}
-.en{direction:ltr;text-align:left;color:var(--dim);font-size:clamp(14px,3.6vw,16px);line-height:1.7}
+.en{direction:ltr;text-align:left;color:var(--dim);font-size:clamp(16px,3.9vw,18px);line-height:1.8}
 /* The meaning stays hidden until its own click: first click = Arabic, next click = English */
 .hasen .en,.vc.hasen i{display:none}
 .hasen.rv .en{display:block}
@@ -236,10 +236,10 @@ body.hen .en,body.hen .vc.hasen i{display:none!important}body.hen .item.hasen::a
 .bb{max-width:88%;border-radius:16px;padding:8px 16px;background:var(--wash);border:1px solid var(--line);align-self:flex-start;border-top-right-radius:4px}
 .bb.me{align-self:flex-end;background:rgba(169,121,30,.12);border-top-right-radius:16px;border-top-left-radius:4px}
 .bb small{font:700 13px 'Noto Sans Arabic',serif;color:var(--ph)}
-.qq{border-right-color:#a8533a;font:700 clamp(19px,4.6vw,23px)/2 'Noto Sans Arabic',serif}
-.aa{font:700 clamp(21px,5vw,26px)/2 'Noto Sans Arabic',serif;color:var(--ph);background:rgba(15,107,79,.09);border-radius:8px;padding:10px 16px;text-align:center}
+.qq{border-right-color:#a8533a;font:700 clamp(22px,5vw,26px)/2.1 'Noto Sans Arabic',serif}
+.aa{font:700 clamp(24px,5.4vw,29px)/2.1 'Noto Sans Arabic',serif;color:var(--ph);background:rgba(15,107,79,.09);border-radius:8px;padding:10px 16px;text-align:center}
 .nt{direction:ltr;text-align:left;line-height:1.7;font-size:clamp(14.5px,3.8vw,17px)}.nt .ar{font:700 1.25em 'Noto Sans Arabic',serif;color:var(--ph);direction:rtl}
-.dd{font:700 clamp(22px,5.4vw,28px)/2 'Noto Sans Arabic',serif;text-align:center}
+.dd{font:700 clamp(24px,5.8vw,30px)/2.1 'Noto Sans Arabic',serif;text-align:center}
 .brand{font:700 clamp(34px,9vw,54px)/1.6 'Noto Sans Arabic',serif;color:var(--gold)}
 .logo{width:min(78%,340px);height:auto;display:block;margin:0 auto}
 #bar{position:fixed;bottom:0;left:0;right:0;z-index:6;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:var(--bar);backdrop-filter:blur(8px);border-top:1px solid var(--line);display:flex;gap:6px;align-items:center}
