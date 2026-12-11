@@ -352,6 +352,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     { type:"group", key:"programmes", icon:Trophy, label:t("Programmes","البرامج والمسابقات"), children:[
       { to:"/admin/musabaqah", icon:Trophy, label:t("Al-Musābaqah","المسابقة") },
       { to:"/admin/ramadan", icon:MoonIcon, label:t("Ramadan Programmes","برامج رمضان") },
+      { to:"/admin/ramadan-quest", icon:Sparkles, label:t("Ramadan Quest (New)","رحلة رمضان الجديدة") },
     ]},
 
     { type:"link", to:"/admin/settings", icon:Settings, label:t("System Settings","إعدادات النظام") },
