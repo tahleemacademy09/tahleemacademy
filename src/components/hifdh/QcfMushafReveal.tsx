@@ -166,7 +166,7 @@ export default function QcfMushafReveal({
                       const st = view.status[ei];
                       const isCur = started && ei === view.cursor;
                       const bad = isCur && view.blocked;
-                      if (hidden(ei)) { style.filter = "blur(7px)"; style.opacity = 0.55; peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
+                      if (hidden(ei)) { if (!(showContext && started && isCur)) { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
                       else if (started && !showAll && st !== "pending" && st !== "ok") { style.color = TINT[st as keyof typeof TINT].fg; style.background = TINT[st as keyof typeof TINT].bg; }
                       if (peeked.has(ei) && st === "pending") style.outline = "2px dashed #d97706";
                       if (isCur) style.background = "#fff2bf";
