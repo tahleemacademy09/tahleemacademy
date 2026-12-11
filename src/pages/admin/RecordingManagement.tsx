@@ -168,7 +168,7 @@ function RecordingPlayback({ url, title, isVideo, onDownload }: {
         <video ref={mediaRef} src={url} autoPlay playsInline preload="metadata"
           style={{ width: "100%", maxHeight: "48vh", borderRadius: 10, background: "#000" }}/>
       ) : (
-        <audio ref={mediaRef as React.RefObject<HTMLAudioElement>} src={url} autoPlay preload="metadata"/>
+        <audio ref={mediaRef as any} src={url} autoPlay preload="metadata"/>
       )}
 
       {error && <div style={{ color: "#fecaca", fontSize: 11 }}>This recording could not be played. Please check the file and try again.</div>}
@@ -573,7 +573,7 @@ function RecordingPlayback({ url, title, isVideo, onDownload }: {
             <RecordingPlayback
               url={playingUrl}
               title={playingRec.teacher_name || t("Recording", "تسجيل")}
-              isVideo={!/\.(mp3|m4a|aac|ogg|oga|wav|flac|webm)(\?|$)/i.test(String(playingRec.file_url || ""))}
+              isVideo={/^video\//i.test(String(playingRec.mime_type || playingRec.file_type || playingRec.content_type || "")) || /\.(mp4|mov|m4v|avi|mkv)(\?|$)/i.test(String(playingRec.file_url || ""))}
               onDownload={() => handleDownload(playingRec)}
             />
           )}
