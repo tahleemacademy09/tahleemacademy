@@ -9,7 +9,7 @@ import QcfMushafReveal from "@/components/hifdh/QcfMushafReveal";
 type Timing = { wordIndex:number; startMs:number; endMs:number };
 type TimingData = { audioUrl:string; verseStartMs:number; verseEndMs:number; segments:Timing[] };
 
-export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:number;ayah:number;onStart?:()=>void;onDone:()=>void}) {
+export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:number;ayah:number;onStart?:()=>void;onDone:()=>void;onFail?:()=>void}) {
   const audioRef = useRef<HTMLAudioElement|null>(null);
   const doneRef = useRef(false);
   const [pageNo,setPageNo] = useState(0);
@@ -42,7 +42,7 @@ export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:nu
           setPageNo(page); setLines(glyphs); setPlan(qplan); setView(initialState(qplan.words.length)); setTiming(t);
         }
       } catch(e:any) {
-        if(!cancelled) setError(e?.message || "Unable to load the reciter passage.");
+        if(!cancelled) { setError(e?.message || "Unable to load the reciter passage."); onFail?.(); }
       } finally { if(!cancelled) setLoading(false); }
     })();
     return ()=>{cancelled=true; audioRef.current?.pause();};
@@ -96,7 +96,7 @@ export default function HifdhReciterMushaf({surah,ayah,onStart,onDone}:{surah:nu
       onStart?.();
       await audio.play();
       setPlaying(true);
-    } catch(e:any) {setError(e?.message||"Tap play to start the reciter.");setPlaying(false);}
+    } catch(e:any) {setError(e?.message||"Tap play to start the reciter.");setPlaying(false);onFail?.();}
   };
 
   useEffect(()=>()=>{audioRef.current?.pause();},[]);
