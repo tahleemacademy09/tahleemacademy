@@ -3880,9 +3880,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             </div>
 
             {/* How it works */}
-            <div style={{background:W,borderRadius:16,border:`1px solid ${BRD}`,padding:"14px 16px"}}>
-              <p style={{margin:"0 0 12px",fontSize:10,fontWeight:800,color:G3,textTransform:"uppercase",letterSpacing:.6}}>
-                Session Flow
+            <div style={{background:"#fffdf5",borderRadius:16,border:`2px solid ${GOLD}88`,padding:"16px",boxShadow:"0 4px 16px rgba(6,20,9,.08)"}}>
+              <p style={{margin:"0 0 14px",fontSize:14,fontWeight:900,color:G1,textTransform:"uppercase",letterSpacing:.7}}>
+                📌 Session Instructions
               </p>
               {[
                 {emoji:"📖",title:"Read the page",sub:"Study the Qur'an text shown on screen"},
@@ -3890,15 +3890,15 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                 {emoji:"🎯",title:"Answer questions",sub:"MCQ from today's pages — ≥75% to pass"},
                 {emoji:"✅",title:"Submit & done",sub:"Your teacher is notified automatically"},
               ].map((s,i)=>(
-                <div key={i} style={{display:"flex",gap:12,padding:"9px 0",
-                  borderBottom:i<3?"1px solid #F3F4F6":"none"}}>
+                <div key={i} style={{display:"flex",gap:12,padding:"11px 0",
+                  borderBottom:i<3?"1px solid #E8E1D4":"none"}}>
                   <div style={{width:36,height:36,borderRadius:10,background:`${G1}0d`,
                     display:"flex",alignItems:"center",justifyContent:"center",fontSize:17,flexShrink:0}}>
                     {s.emoji}
                   </div>
-                  <div style={{paddingTop:2}}>
-                    <p style={{margin:0,fontWeight:700,fontSize:13,color:G1}}>{s.title}</p>
-                    <p style={{margin:0,fontSize:11,color:"#9CA3AF"}}>{s.sub}</p>
+                  <div style={{paddingTop:2,flex:1,minWidth:0}}>
+                    <p style={{margin:0,fontWeight:900,fontSize:15,color:G1,lineHeight:1.4}}>{s.title}</p>
+                    <p style={{margin:"3px 0 0",fontSize:13,fontWeight:700,color:"#374151",lineHeight:1.55}}>{s.sub}</p>
                   </div>
                 </div>
               ))}
@@ -3959,7 +3959,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             {!isRecording && (
               <div style={{flex:1,minWidth:0,display:"flex",alignItems:"center",gap:8}}>
                 <Target size={15} color={GOLD} style={{flexShrink:0}}/>
-                <span style={{fontSize:12,fontWeight:700,color:W,lineHeight:1.4}}>
+                <span style={{fontSize:14,fontWeight:900,color:W,lineHeight:1.5,textShadow:"0 1px 2px rgba(0,0,0,.35)",background:"rgba(255,255,255,.12)",border:"1px solid rgba(255,255,255,.28)",borderRadius:10,padding:"8px 10px",display:"block"}}>
                   {isGroup
                     ? `Recite all ${todayPages.length} pages in one recording — need ≥${PASS_THRESHOLD}% to proceed`
                     : `Recite Page ${todayPages[pageIdx]} clearly — more than ${MAX_PAGE_MISTAKES} mistakes means reciting it again`}
