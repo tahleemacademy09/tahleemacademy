@@ -1117,6 +1117,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   const selected: Question[] = [];
   const spokenAyahs = new Set<string>();
   const addUnique = (q: Question) => {
+    if (selected.includes(q)) return false;
     const keys = (q.revealAyahs ?? []).map(a => `${a.surah.number}:${a.numberInSurah}`);
     if (keys.some(k => spokenAyahs.has(k))) return false;
     keys.forEach(k => spokenAyahs.add(k));
