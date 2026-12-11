@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  BookOpen, BookText, Check, ChevronRight, Flame, Heart, Lock, Moon,
-  Sparkles, Star, Trophy, Volume2, Home, ScrollText, Gift,
+  BookOpen, Check, ChevronRight, Flame, Heart, Lock, Moon,
+  Sparkles, Star, Trophy, Volume2, Home, ScrollText,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -38,7 +38,6 @@ export default function AdminRamadanQuestExperience() {
   const completedDays = 1;
   const streak = 1;
   const progress = Math.round((completedDays / 30) * 100);
-  const title = dayTitles[selectedDay - 1];
 
   const openDay = (day: number) => {
     if (day > 2) {
