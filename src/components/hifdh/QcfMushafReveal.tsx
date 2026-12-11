@@ -27,7 +27,7 @@ const LINE_H_FIT = 1.55;     // starting line height when the whole page has to 
 const LH_MIN = 1.4, LH_MAX = 2.9;   // how far the line spacing may stretch / tighten to fill the screen
 
 export default function QcfMushafReveal({
-  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap",
+  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false,
 }: {
   pageNumbers: number[];            // mushaf page number of each entry in `pages`
   pages: GlyphLine[][];
@@ -43,6 +43,8 @@ export default function QcfMushafReveal({
   fit?: boolean;
   /** "tap" (default): a tap on a hidden word toggles it open. "longpress": press and hold a hidden word to peek at it. */
   peekMode?: "tap" | "longpress";
+  /** Keep the complete printed page readable while the assigned passage reveals word by word. */
+  showContext?: boolean;
 }) {
   const lpTimer = useRef<number | undefined>(undefined);
   const cancelLp = () => { if (lpTimer.current !== undefined) { window.clearTimeout(lpTimer.current); lpTimer.current = undefined; } };
@@ -158,7 +160,7 @@ export default function QcfMushafReveal({
                     let peekable = false;
                     let dataW: number | undefined;
                     if (!selected) {
-                      style.filter = "blur(2.5px)"; style.opacity = 0.35;                   // other verses on the page
+                      if (!showContext) { style.filter = "blur(2.5px)"; style.opacity = 0.35; } // other verses on the page
                     } else if (ei !== undefined) {
                       dataW = ei;
                       const st = view.status[ei];
