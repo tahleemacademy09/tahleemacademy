@@ -27,7 +27,7 @@ const LINE_H_FIT = 1.55;     // starting line height when the whole page has to 
 const LH_MIN = 1.4, LH_MAX = 2.9;   // how far the line spacing may stretch / tighten to fill the screen
 
 export default function QcfMushafReveal({
-  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false,
+  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false, concealPage = false,
 }: {
   pageNumbers: number[];            // mushaf page number of each entry in `pages`
   pages: GlyphLine[][];
@@ -45,6 +45,8 @@ export default function QcfMushafReveal({
   peekMode?: "tap" | "longpress";
   /** Keep the complete printed page readable while the assigned passage reveals word by word. */
   showContext?: boolean;
+  /** Completely conceal all non-revealed page text (no blur) for reciter-led test questions. */
+  concealPage?: boolean;
 }) {
   const lpTimer = useRef<number | undefined>(undefined);
   const cancelLp = () => { if (lpTimer.current !== undefined) { window.clearTimeout(lpTimer.current); lpTimer.current = undefined; } };
@@ -160,21 +162,23 @@ export default function QcfMushafReveal({
                     let peekable = false;
                     let dataW: number | undefined;
                     if (!selected) {
-                      if (!showContext) { style.filter = "blur(2.5px)"; style.opacity = 0.35; } // other verses on the page
+                      if (concealPage) style.color = "transparent";
+                      else if (!showContext) { style.filter = "blur(2.5px)"; style.opacity = 0.35; } // other verses on the page
                     } else if (ei !== undefined) {
                       dataW = ei;
                       const st = view.status[ei];
                       const isCur = started && ei === view.cursor;
                       const bad = isCur && view.blocked;
-                      if (hidden(ei)) { if (!(showContext && started && isCur)) { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
+                      if (hidden(ei)) { if (concealPage) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; } else if (!(showContext && started && isCur)) { style.filter = "blur(7px)"; style.opacity = 0.55; } peekable = bad || peekMode !== "longpress"; if (peekMode === "longpress" && bad) { style.userSelect = "none"; (style as any).WebkitTouchCallout = "none"; (style as any).WebkitUserSelect = "none"; } }
                       else if (started && !showAll && st !== "pending" && st !== "ok") { style.color = TINT[st as keyof typeof TINT].fg; style.background = TINT[st as keyof typeof TINT].bg; }
+                      if (concealPage && st === "pending" && !isCur) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; }
                       if (peeked.has(ei) && st === "pending") style.outline = "2px dashed #d97706";
                       if (isCur) style.background = "#fff2bf";
                       if (bad) { style.background = "#fecaca"; style.outline = "2px solid #dc2626"; }
                     } else if (endIdx !== undefined) {
                       // verse-end sign: appears together with the last word of its verse
                       const shown = !started || showAll || endIdx < 0 || (view.status[endIdx] !== "pending" && !hidden(endIdx));
-                      if (!shown) { style.filter = "blur(7px)"; style.opacity = 0.55; }
+                      if (!shown) { if (concealPage) { style.color = "transparent"; style.filter = "none"; style.opacity = 1; } else { style.filter = "blur(7px)"; style.opacity = 0.55; } }
                     }
                     const isHintWord = ei !== undefined && started && ei === view.cursor && hintOn && hidden(ei);
                     return (
