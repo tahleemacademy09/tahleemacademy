@@ -44,7 +44,7 @@ import { audioUrl as quranAyahAudioUrl, SURAHS } from "@/components/hifdh/surahD
 // Face-capture proctoring — same engine used by HifdhTest.tsx / ExamTaking.tsx.
 import { useProctoring } from "@/hooks/useProctoring";
 import ProctoringOverlay from "@/components/exam/ProctoringOverlay";
-import MushafPageView from "@/components/hifdh/MushafPageView";
+import QcfMushafStaticPage from "@/components/hifdh/QcfMushafStaticPage";
 import HifdhReciterMushaf, { type ReciterHandle } from "@/components/hifdh/HifdhReciterMushaf";
 import RecitationResultGrid from "@/components/hifdh/RecitationResultGrid";
 // Read & Reveal hands its word-by-word grading to the page through this small registry (no model involved).
@@ -1662,29 +1662,24 @@ function PreTestReview({audioUrl,pageResults,onContinue}:{audioUrl:string|null;p
 /* ── Swipeable pager: one Mushaf page per slide. Fills whatever space it is given; swipe only (no buttons/dots) ── */
 // Each slide is memoised, and only the pages next to the current one are mounted, so a swipe never has to
 // re-render the whole session screen or paint 20 pages at once — that was what made the swipe stutter.
-const SwipeSlide = React.memo(function SwipeSlide({ page, height, show, first, onBg, coverUnrevealed, revealProgress, onUnavailable }: {
-  page: number; height: number; show: boolean; first: boolean; onBg?: (css: string) => void;
-  coverUnrevealed?: boolean; revealProgress?: Record<string, { m: number; n: number; f: number }>; onUnavailable?: () => void;
+const SwipeSlide = React.memo(function SwipeSlide({ page, show }: {
+  page: number; show: boolean;
 }) {
   return (
     <div style={{ flex: "0 0 100%", height: "100%", direction: "ltr", scrollSnapAlign: "center", scrollSnapStop: "always",
       display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", contain: "layout paint" }}>
       {show && (
         <div style={{ width: "100%" }}>
-          <MushafPageView page={page} seamless pureWhite availableHeight={height} maxStretch={1.4}
-            coverUnrevealed={coverUnrevealed} revealProgress={revealProgress} onUnavailable={onUnavailable}
-            onBackground={first ? onBg : undefined} />
+          <QcfMushafStaticPage page={page} />
         </div>
       )}
     </div>
   );
 });
 
-function SwipePages({ pages, viewIdx, onView, onBg, coverUnrevealed, revealProgress, onUnavailable }: {
+function SwipePages({ pages, viewIdx, onView }: {
   pages: number[]; viewIdx: number;
-  onView: (i: number) => void; onBg?: (css: string) => void;
-  /** live recitation: hide the printed page and uncover it word by word following `revealProgress` ("surah:ayah" keys) */
-  coverUnrevealed?: boolean; revealProgress?: Record<string, { m: number; n: number; f: number }>; onUnavailable?: () => void;
+  onView: (i: number) => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);   // fills the space the screen gives us (measured)
   const ref = useRef<HTMLDivElement>(null);      // the horizontal scroller
@@ -1748,8 +1743,7 @@ function SwipePages({ pages, viewIdx, onView, onBg, coverUnrevealed, revealProgr
           scrollSnapType: "x mandatory", overscrollBehaviorX: "contain",
           WebkitOverflowScrolling: "touch", scrollbarWidth: "none" as any, msOverflowStyle: "none" as any }}>
         {pages.map((pn, i) => (
-          <SwipeSlide key={pn} page={pn} height={h} show={h > 0 && Math.abs(i - cur) <= 2} first={i === 0}
-            onBg={onBg} coverUnrevealed={coverUnrevealed} revealProgress={revealProgress} onUnavailable={onUnavailable} />
+          <SwipeSlide key={pn} page={pn} show={h > 0 && Math.abs(i - cur) <= 2} />
         ))}
       </div>
     </div>
@@ -1815,7 +1809,6 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const curViewPage = todayPages[isGroup ? viewIdx : pageIdx];
   const [pageAyahs,    setPageAyahs]   = useState<Ayah[]>([]);
   const [fetchingPage, setFetchingPage] = useState(false);
-  const [printedBg, setPrintedBg] = useState("#fffdf6");
   const [resultMiniHost, setResultMiniHost] = useState<HTMLElement | null>(null);   // where the result page pins its mini audio bar
   const [winH, setWinH] = useState(typeof window !== "undefined" ? window.innerHeight : 800);
   useEffect(() => {
@@ -4015,8 +4008,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
                 <div style={{flex:1,minHeight:0,position:"relative"}}>
                   <SwipePages key={`preview-${pagesKey}`}
                     pages={todayPages}
-                    viewIdx={viewIdx} onView={setViewIdx}
-                    onBg={setPrintedBg}/>
+                    viewIdx={viewIdx} onView={setViewIdx}/>
                 </div>
               );
             })()}
