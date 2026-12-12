@@ -18,7 +18,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { SURAHS, RECITERS, DEFAULT_RECITER } from "@/components/hifdh/surahData";
 import { getPageText, getAyahPage, getFullQuranText, searchQuranText, QuranVerse, prefetchPage, getPageGlyphLines, prefetchPageGlyphLines, QcfLine } from "@/lib/quranTextApi";
 import { loadQcfPageFont, qcfPageFontFamily, isQcfPageFontLoaded, ensureUthmanicHafsFontLoaded } from "@/lib/qcfFontLoader";
-import MushafPageView, { mvWarmPages, mvSurahStartPages } from "@/components/hifdh/MushafPageView";
+import { mvWarmPages, mvSurahStartPages } from "@/components/hifdh/MushafPageView";
+import QcfMushafReaderPage from "@/components/quran/QcfMushafReaderPage";
 import { listRecitationsForSurah, CustomRecitation } from "@/lib/quranRecitations";
 import { buildAyahSegments, CUSTOM_RECITER_PREFIX } from "@/lib/quranPlaybackSource";
 import { useQuranAudioEngine, AyahSegment } from "@/hooks/useQuranAudioEngine";
@@ -842,240 +843,17 @@ export default function QuranPage() {
               // it only ever appears at its final, static size. No fade, no
               // animated resize; just there, already right, the moment it
               // shows up.
-              visibility: (!printedFail || pageReady) ? "visible" : "hidden",
+              visibility: "visible",
             }}
           >
           <div className="quran-page-frame">
-            {!printedFail && (
-              <MushafPageView
-                page={currentPage}
-                seamless
-                pureWhite
-                availableHeight={pageBoxH || undefined}
-                highlight={engine.currentSurah != null && engine.currentAyah != null ? { surah: engine.currentSurah, ayah: engine.currentAyah } : null}
-                selected={selected}
-                onAyahClick={handleVerseTap}
-                onUnavailable={() => setPrintedFail(true)}
-              />
-            )}
-            {printedFail && (() => {
-              const wordSpan = (surah: number, ayah: number, text: string, isAyahEnd: boolean, key: string, isFirstOfAyah: boolean, waqfMark?: string) => (
-                <span
-                  key={key}
-                  ref={isFirstOfAyah ? (el => { verseRefs.current[`${surah}-${ayah}`] = el; }) : undefined}
-                  onClick={() => handleVerseTap(surah, ayah)}
-                  style={{
-                    position: "relative", // anchors the absolutely-positioned waqf-mark overlay below
-                    display: "inline-block",
-                    cursor: "pointer", borderRadius: 6, padding: "2px 1px",
-                    background: (engine.currentSurah === surah && engine.currentAyah === ayah) ? Q_GOLD
-                      : (selected?.surah === surah && selected?.ayah === ayah) ? Q_PARCH_ALT : "transparent",
-                    color: isDivineReferenceWord(text, surah, ayah) ? Q_ALLAH_RED : undefined,
-                    transition: "background .2s",
-                  }}
-                >
-                  {text}
-                  {/* Waqf marks (ۖۗۘۙۚۛۜ) are meant to hover just above the
-                      letter they follow, but the mushaf font here doesn't
-                      apply that positioning itself — printed inline it just
-                      reads as another baseline character. `position:absolute`
-                      (rather than `relative`) takes it out of the flex flow
-                      entirely, so it can never affect this word's width, the
-                      line's space-between distribution, or flex baseline
-                      alignment with neighboring words — it's purely a visual
-                      overlay, centered above the word it belongs to. */}
-                  {waqfMark && (
-                    <span aria-hidden="true" style={{
-                      position: "absolute", top: "-0.78em", left: "50%", transform: "translateX(-50%)",
-                      fontSize: "0.5em", lineHeight: 1, whiteSpace: "nowrap",
-                      color: "inherit", pointerEvents: "none",
-                    }}>
-                      {waqfMark}
-                    </span>
-                  )}
-                  {isAyahEnd && <AyahMedallion ayah={ayah} />}
-                  {" "}
-                </span>
-              );
-
-              // Ornate surah-name banner — a gold-bordered frame around a
-              // cream inner panel, echoing the printed Mushaf's decorative
-              // header band, with the Bismillah centered underneath it.
-              const surahDivider = (surah: number, ayah: number, isFirst: boolean) => {
-                const meta = SURAHS.find(s => s.num === surah)!;
-                return (
-                  <div key={`div-${surah}`} style={{ margin: isFirst ? "0 0 16px" : "26px 0 16px" }}>
-                    <div style={{
-                      display: "flex", alignItems: "stretch", gap: 6,
-                      borderRadius: 10, padding: 3,
-                      background: `linear-gradient(135deg, ${Q_GOLD_DARK} 0%, ${Q_GOLD} 45%, #e9d18f 70%, ${Q_GOLD_DARK} 100%)`,
-                      boxShadow: "0 1px 4px rgba(0,0,0,0.18)",
-                    }}>
-                      {/* Woven end-piece, echoing the arabesque strapwork
-                          that frames a printed Mushaf's surah header. */}
-                      <div style={arabesqueBlockStyle} />
-
-                      {/* Surah's sequence number + its verse count — the
-                          small roundel and pill sitting beside the header
-                          on a printed page. */}
-                      <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-                        <span style={{
-                          width: 28, height: 28, borderRadius: "50%", border: `1.5px solid ${Q_GOLD_DARK}`,
-                          background: Q_PARCH_ALT, display: "flex", alignItems: "center", justifyContent: "center",
-                          fontFamily: Q_ARABIC_FONT, fontSize: 13, color: Q_GREEN, fontWeight: 700, flexShrink: 0,
-                        }}>{toArabicNum(meta.num)}</span>
-                        <span style={{
-                          padding: "3px 8px", borderRadius: 20, border: `1px solid ${Q_GOLD_DARK}`,
-                          background: Q_PARCH_ALT, fontFamily: Q_ARABIC_FONT, fontSize: 11, color: Q_GREEN, whiteSpace: "nowrap",
-                        }}>
-                          آياتها {toArabicNum(meta.verses)}
-                        </span>
-                      </div>
-
-                      <div style={{
-                        flex: 1, borderRadius: 7, border: `1px solid ${Q_GOLD}`, background: Q_PARCH_ALT,
-                        backgroundImage: `repeating-linear-gradient(135deg, rgba(201,168,76,0.08) 0 5px, transparent 5px 11px)`,
-                        padding: "9px 16px", textAlign: "center",
-                        display: "flex", alignItems: "center", justifyContent: "center",
-                      }}>
-                        <span style={{ fontFamily: Q_ARABIC_FONT, fontSize: 22, color: Q_GREEN, fontWeight: 700 }}>
-                          سُورَةُ {meta.nameAr}
-                        </span>
-                      </div>
-
-                      {/* Mirrored woven end-piece on the far side. */}
-                      <div style={arabesqueBlockStyle} />
-                    </div>
-                    {/* Surah 9 (At-Tawbah) has no Bismillah; Surah 1's ayah 1 IS
-                        the Bismillah itself, so drawing it again here would
-                        duplicate it. */}
-                    {ayah === 1 && surah !== 9 && surah !== 1 && (
-                      <div style={{ fontFamily: Q_ARABIC_FONT, fontWeight: 700, fontSize: BASE_LINE_FONT_SIZE, color: Q_INK, marginTop: 18, textAlign: "center", opacity: 0.92 }}>
-                        {BISMILLAH}
-                      </div>
-                    )}
-                  </div>
-                );
-              };
-
-              // ── Preferred: true mushaf layout via QCF V2 glyph fonts — one
-              // <div> per printed line, rendered with that exact page's
-              // official King Fahd Complex glyph font. The font itself
-              // already composes each word (waqf marks, spacing, ayah-end
-              // ornaments — everything) exactly as printed; there's no
-              // layout math to get right or wrong here, unlike the previous
-              // Unicode-text-plus-hand-rolled-justification approach. Falls
-              // back to the free-flowing paragraph below if the glyph-line
-              // fetch didn't succeed for this page. ──
-              if (qcfLines && qcfLines.length) {
-                // Only the printed opening page of a surah carries its name
-                // banner — a surah that merely continues onto this page (its
-                // first ayah here is not ayah 1) must never show it again.
-                const surahBannerShown = new Set<number>();
-                const seenAyah = new Set<string>();
-                const pageFontFamily = qcfPageFontFamily(currentPage);
-                const glyphFontReady = isQcfPageFontLoaded(currentPage);
-                return (
-                  <div ref={linesContainerRef} dir="rtl" lang="ar" style={{ color: Q_INK }}>
-                    {qcfLines.map(line => {
-                      const firstWord = line.words[0];
-                      const showDivider = !!firstWord && firstWord.ayah === 1 && !surahBannerShown.has(firstWord.surah);
-                      if (showDivider) surahBannerShown.add(firstWord.surah);
-                      // A handful of "lines" are a short tail-end of a
-                      // passage rather than a genuine full printed line —
-                      // real Mushaf typesetting only stretches a line
-                      // edge-to-edge when it's actually full; a short
-                      // leftover line sits at its natural width instead.
-                      const isFullLine = line.words.length >= 4;
-                      // A physical Mushaf page has a fixed line pitch — every
-                      // printed line occupies the same vertical space whether
-                      // it's a full justified line or a short tail-end one.
-                      // Varying this by word count (as before) made short
-                      // lines sit much closer to their neighbors than full
-                      // lines, which reads as a paragraph break appearing
-                      // between ordinary lines. One constant value for every
-                      // line keeps the vertical rhythm even down the page.
-                      const rowLineHeight = 1.9;
-                      return (
-                        <div key={line.lineNumber}>
-                          {showDivider && surahDivider(firstWord.surah, firstWord.ayah, line.lineNumber === qcfLines[0].lineNumber)}
-                          <div
-                            style={{
-                              direction: "rtl",
-                              textAlign: isFullLine ? "justify" : "right",
-                              textAlignLast: isFullLine ? ("justify" as any) : undefined,
-                              lineHeight: rowLineHeight, fontSize: pageFontSize, overflow: "visible",
-                            }}
-                          >
-                            {line.words.map((w, i) => {
-                              const key = `${w.surah}-${w.ayah}-${line.lineNumber}-${i}`;
-                              const ayahKey = `${w.surah}-${w.ayah}`;
-                              const isFirstOfAyah = !seenAyah.has(ayahKey);
-                              seenAyah.add(ayahKey);
-                              // Verse-end markers now render as the same
-                              // flower-medallion ornament used in the
-                              // fallback layout (AyahMedallion) instead of
-                              // trusting a font glyph for it — a hand-built
-                              // rosette looks the same everywhere regardless
-                              // of which page font has or hasn't loaded.
-                              // Every other word uses this page's real glyph
-                              // code once its font has finished loading;
-                              // until then it shows the API's own Unicode
-                              // fallback text so nothing is ever blank while
-                              // the font downloads.
-                              const isEndMarker = w.charType === "end";
-                              const useGlyph = !isEndMarker && glyphFontReady && !!w.codeV2;
-                              if (isEndMarker) {
-                                return <AyahMedallion key={key} ayah={w.ayah} />;
-                              }
-                              return (
-                                <span
-                                  key={key}
-                                  ref={isFirstOfAyah ? (el => { verseRefs.current[ayahKey] = el; }) : undefined}
-                                  onClick={() => handleVerseTap(w.surah, w.ayah)}
-                                  style={{
-                                    cursor: "pointer", borderRadius: 6, padding: "2px 1px",
-                                    fontFamily: useGlyph ? pageFontFamily : Q_MUSHAF_FONT,
-                                    background: (engine.currentSurah === w.surah && engine.currentAyah === w.ayah) ? Q_GOLD
-                                      : (selected?.surah === w.surah && selected?.ayah === w.ayah) ? Q_PARCH_ALT : "transparent",
-                                    // CSS `color` still recolors a QCF glyph normally (it's a plain
-                                    // outline font, not a fixed-color one), so this now applies to
-                                    // both the glyph and fallback-text render paths, not just fallback.
-                                    color: isDivineReferenceWord(w.textQpcHafs, w.surah, w.ayah) ? Q_ALLAH_RED : undefined,
-                                    transition: "background .2s",
-                                  }}
-                                >
-                                  {/* code_v2 is a raw glyph-code string, not user content — Quran Foundation's
-                                      own reference implementation renders it via innerHTML for this reason. */}
-                                  <span dangerouslySetInnerHTML={{ __html: useGlyph ? w.codeV2 : (w.textQpcHafs || w.codeV2 || "") }} />
-                                  {" "}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                );
-              }
-
-              const surahBannerShownFallback = new Set<number>();
-              return (
-                <div dir="rtl" lang="ar" style={{ fontFamily: Q_MUSHAF_FONT, fontWeight: 400, fontSize: BASE_LINE_FONT_SIZE, lineHeight: 2.1, color: Q_INK, textAlign: "justify", textAlignLast: "justify" as any }}>
-                  {verses.map((v, i) => {
-                    const showDivider = v.ayah === 1 && !surahBannerShownFallback.has(v.surah);
-                    if (showDivider) surahBannerShownFallback.add(v.surah);
-                    return (
-                      <span key={`${v.surah}-${v.ayah}`}>
-                        {showDivider && surahDivider(v.surah, v.ayah, i === 0)}
-                        {wordSpan(v.surah, v.ayah, v.text, true, `${v.surah}-${v.ayah}`, true)}
-                      </span>
-                    );
-                  })}
-                </div>
-              );
-            })()}
+            <QcfMushafReaderPage
+              page={currentPage}
+              height={pageBoxH || undefined}
+              selected={selected}
+              highlight={engine.currentSurah != null && engine.currentAyah != null ? { surah: engine.currentSurah, ayah: engine.currentAyah } : null}
+              onAyahClick={handleVerseTap}
+            />
 
             {showTranslation && (
               <div style={{ marginTop: 24, borderTop: `1px dashed ${Q_BORDER}`, paddingTop: 16 }}>
