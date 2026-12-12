@@ -44,7 +44,7 @@ import { audioUrl as quranAyahAudioUrl, SURAHS } from "@/components/hifdh/surahD
 // Face-capture proctoring — same engine used by HifdhTest.tsx / ExamTaking.tsx.
 import { useProctoring } from "@/hooks/useProctoring";
 import ProctoringOverlay from "@/components/exam/ProctoringOverlay";
-import MushafPageView from "@/components/hifdh/MushafPageView";
+import QcfMushafStaticPage from "@/components/hifdh/QcfMushafStaticPage";
 import HifdhReciterMushaf, { type ReciterHandle } from "@/components/hifdh/HifdhReciterMushaf";
 import RecitationResultGrid from "@/components/hifdh/RecitationResultGrid";
 // Read & Reveal hands its word-by-word grading to the page through this small registry (no model involved).
@@ -1671,9 +1671,7 @@ const SwipeSlide = React.memo(function SwipeSlide({ page, height, show, first, o
       display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", contain: "layout paint" }}>
       {show && (
         <div style={{ width: "100%" }}>
-          <MushafPageView page={page} seamless pureWhite availableHeight={height} maxStretch={1.4}
-            coverUnrevealed={coverUnrevealed} revealProgress={revealProgress} onUnavailable={onUnavailable}
-            onBackground={first ? onBg : undefined} />
+          <QcfMushafStaticPage page={page} />
         </div>
       )}
     </div>
