@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getGlyphPage, glyphFontFamily, glyphText, loadGlyphFont, type GlyphLine } from "@/components/quran/mushafGlyphs";
 import SurahBanner from "@/components/hifdh/SurahBanner";
+import { SURAHS } from "@/components/hifdh/surahData";
 
 const BISMILLAH = "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
 const AMIRI = "'Amiri Quran','Amiri','Noto Naskh Arabic',serif";
@@ -73,9 +74,9 @@ export default function QcfMushafReaderPage({
     <div ref={boxRef} dir="rtl" lang="ar" style={{ width: "100%", height: height ? height : "100%", minHeight: 0, overflow: "hidden", boxSizing: "border-box", background: "#fffdf8", padding: "4px 8px 2px", display: "flex", flexDirection: "column", justifyContent: "space-evenly", color: "#111" }}>
       {lines.map((line, li) => {
         if (line.type === "surah-header") {
-          const name = line.surah ? (line.surah === 1 ? "الفاتحة" : "") : "";
+          const name = SURAHS.find(s => s.num === line.surah)?.nameAr ?? "";
           return <div key={li} style={{ height: "2.35em", flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "center", width: "100%" }}>
-            <SurahBanner name={name || (line.surah ? (["","الفاتحة","البقرة","آل عمران","النساء","المائدة","الأنعام","الأعراف","الأنفال","التوبة","يونس","هود","يوسف","الرعد","إبراهيم","الحجر","النحل","الإسراء","الكهف","مريم","طه","الأنبياء","الحج","المؤمنون","النور","الفرقان","الشعراء","النمل","القصص","العنكبوت","الروم","لقمان","السجدة","الأحزاب","سبأ","فاطر","يس","الصافات","ص","الزمر","غافر","فصلت","الشورى","الزخرف","الدخان","الجاثية","الأحقاف","محمد","الفتح","الحجرات","ق","الذاريات","الطور","النجم","القمر","الرحمن","الواقعة","الحديد","المجادلة","الحشر","الممتحنة","الصف","الجمعة","المنافقون","التغابن","الطلاق","التحريم","الملك","القلم","الحاقة","المعارج","نوح","الجن","المزمل","المدثر","القيامة","الإنسان","المرسلات","النبأ","النازعات","عبس","التكوير","الانفطار","المطففين","الانشقاق","البروج","الطارق","الأعلى","الغاشية","الفجر"][line.surah] || "") : "")} />
+            <SurahBanner name={name.replace(/^سورة\s*/, "")} />
           </div>;
         }
         if (line.type === "basmalah") {
