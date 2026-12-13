@@ -97,7 +97,10 @@ export const newSlide = (kind: SlideKind, phase = 0): LessonSlide => ({
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rich = (s: string, marks = false) => {
-  let o = esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\{\{(.+?)\}\}/g, '<span class="ar">$1</span>');
+  // Apply the same Noto Naskh Arabic face used by slide headings to Arabic runs
+  // inside note boxes, while leaving the surrounding English text unchanged.
+  let o = esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\{\{(.+?)\}\}/g, "$1");
+  o = o.replace(/([\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)/g, '<span class="ar">$1</span>');
   if (marks) o = o.replace(/\[(.+?)\]/g, "<mark>$1</mark>");
   return o;
 };
