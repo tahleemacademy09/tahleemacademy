@@ -241,7 +241,7 @@ body.hen .en,body.hen .vc.hasen i{display:none!important}body.hen .item.hasen::a
 .bb small{font:700 13px 'Noto Sans Arabic',serif;color:var(--ph)}
 .qq{border-right-color:#a8533a;font:700 clamp(22px,5vw,26px)/2.1 'Noto Sans Arabic',serif}
 .aa{font:700 clamp(24px,5.4vw,29px)/2.1 'Noto Sans Arabic',serif;color:var(--ph);background:rgba(15,107,79,.09);border-radius:8px;padding:10px 16px;text-align:center}
-.nt{direction:ltr;text-align:left;line-height:1.7;font-size:clamp(14.5px,3.8vw,17px)}.nt .ar{font:700 1.25em 'Noto Sans Arabic',serif;color:var(--ph);direction:rtl}
+.nt{direction:ltr;text-align:left;line-height:1.7;font-size:clamp(14.5px,3.8vw,17px)}.nt .ar{font:700 1.25em 'Noto Naskh Arabic',serif;color:var(--ph);direction:rtl}
 .dd{font:700 clamp(24px,5.8vw,30px)/2.1 'Noto Sans Arabic',serif;text-align:center}
 .brand{font:700 clamp(34px,9vw,54px)/1.6 'Noto Sans Arabic',serif;color:var(--gold)}
 .logo{width:min(78%,340px);height:auto;display:block;margin:0 auto}
