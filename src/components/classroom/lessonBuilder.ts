@@ -368,8 +368,14 @@ export function parseInlineLesson(content?: string | null): LessonDoc | null {
 /* True for a database-stored lesson row — or for the copy broadcast to students in a live class (content is
    left out of the broadcast and fetched by id, so the message stays small). */
 export const isInlineLessonRow = (m: any): boolean =>
-  !!m && (m.inline_lesson === true || !!parseInlineLesson(m.content));
+  !!m && (
+    m.inline_lesson === true ||
+    !!parseInlineLesson(m.content) ||
+    (String(m.material_type || "").toLowerCase().includes("html") &&
+      /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(String(m.content || "")))
+  );
 export function inlineLessonHtml(content?: string | null): string | null {
+  if (typeof content === "string" && /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(content)) return content;
   const d = parseInlineLesson(content);
   if (!d) return null;
   const logo = typeof window !== "undefined" ? `${window.location.origin}/brand-logo.png` : null;
