@@ -201,7 +201,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #stage{width:min(100%,900px);background:transparent;border:0;border-radius:0;padding:12px 18px 16px;box-shadow:none;overflow-y:auto;cursor:pointer;scrollbar-width:none;display:flex;flex-direction:column}
 #stage::-webkit-scrollbar{display:none}
 .kick{font:700 14px 'Noto Sans Arabic',serif;color:var(--ph);letter-spacing:.02em}
-h2{font:700 clamp(24px,5.4vw,32px)/1.55 'Noto Sans Arabic',serif;margin:2px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+h2{font:700 clamp(28px,6vw,34px)/1.7 'Noto Naskh Arabic',serif;margin:2px 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 h1{font:700 clamp(32px,9vw,56px)/1.5 'Noto Sans Arabic',serif;color:var(--gold);margin:0;text-align:center}
 .sub{direction:ltr;text-align:center;color:var(--dim);margin-top:6px}
 .cover{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center}
@@ -219,7 +219,7 @@ h1{font:700 clamp(32px,9vw,56px)/1.5 'Noto Sans Arabic',serif;color:var(--gold);
 .rd,.qq,.nt,.dd{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
 .rd p,.bb p{font:700 clamp(24px,5.4vw,30px)/2.1 'Noto Sans Arabic',serif;margin:0}
 .na{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
-.na p{font:700 clamp(24px,5.4vw,30px)/2.1 'Noto Sans Arabic',serif;margin:0}.na p b{color:var(--ph)}
+.na p{font:700 clamp(28px,6vw,34px)/2.25 'Noto Naskh Arabic',serif;margin:0;padding-block:2px}.na p b{color:var(--ph)}
 mark{background:rgba(169,121,30,.18);color:var(--ph);border-radius:5px;padding:0 5px;font-weight:700}
 .en{direction:ltr;text-align:left;color:var(--dim);font-size:clamp(16px,3.9vw,18px);line-height:1.8}
 /* The meaning stays hidden until its own click: first click = Arabic, next click = English */
@@ -318,7 +318,7 @@ export function buildLessonHtml(doc: LessonDoc, logoDataUri: string | null = nul
 <html lang="${doc.dir === "rtl" ? "ar" : "en"}" dir="${doc.dir}"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${title} | أكاديمية التعليم</title>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&family=Noto+Naskh+Arabic:wght@400;700&display=swap" rel="stylesheet">
 <style>
 ${CSS}
 </style></head><body>
