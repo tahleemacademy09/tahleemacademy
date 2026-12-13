@@ -371,8 +371,7 @@ export const isInlineLessonRow = (m: any): boolean =>
   !!m && (
     m.inline_lesson === true ||
     !!parseInlineLesson(m.content) ||
-    (String(m.material_type || "").toLowerCase().includes("html") &&
-      /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(String(m.content || "")))
+    /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(String(m.content || ""))
   );
 export function inlineLessonHtml(content?: string | null): string | null {
   if (typeof content === "string" && /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(content)) return content;
