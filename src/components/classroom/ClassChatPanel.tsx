@@ -401,7 +401,7 @@ const ClassChatPanel = ({ sessionId, sessionStartedAt, guestName, onEditName, en
               <div key={pm.id} style={{ display: "flex", justifyContent: pm.mine ? "flex-end" : "flex-start" }}>
                 <div style={{ maxWidth: "80%", padding: "8px 12px", borderRadius: pm.mine ? "14px 14px 4px 14px" : "14px 14px 14px 4px", background: pm.mine ? T.mine : T.theirs }}>
                   <p style={{ fontSize: 13, color: T.text, margin: 0, wordBreak: "break-word", lineHeight: 1.45 }}>{pm.text}</p>
-                  <span style={{ fontSize: 9, color: T.muted, display: "block", marginTop: 4 }}>{new Date(pm.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span style={{ fontSize: 9, color: T.muted, display: "block", marginTop: 4 }}>{new Date(pm.ts).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
                 </div>
               </div>
             ))}
@@ -440,7 +440,7 @@ const ClassChatPanel = ({ sessionId, sessionStartedAt, guestName, onEditName, en
                   style={{ maxWidth: "100%", borderRadius: 10, cursor: "pointer", display: "block", border: `1px solid ${T.border}` }}
                 />
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 3 }}>
-                  <span style={{ fontSize: 9, color: T.muted }}>{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span style={{ fontSize: 9, color: T.muted }}>{new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
                   {isPrivileged && (
                     <button onClick={() => deleteMessage(m.id)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: "#ef4444" }}><Trash2 style={{ width: 10, height: 10 }} /></button>
                   )}
@@ -455,7 +455,7 @@ const ClassChatPanel = ({ sessionId, sessionStartedAt, guestName, onEditName, en
               <div style={{ background: isMe ? T.mine : T.theirs, borderRadius: 14, padding: "10px 14px", maxWidth: "80%" }}>
                 <p style={{ fontSize: 10, color: T.muted, margin: "0 0 6px" }}>{display}</p>
                 <audio src={m.attachment_url} controls style={{ height: 32, width: "100%", minWidth: 180 }} />
-                <span style={{ fontSize: 9, color: T.muted, display: "block", marginTop: 4 }}>{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                <span style={{ fontSize: 9, color: T.muted, display: "block", marginTop: 4 }}>{new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
               </div>
             </div>
           );
@@ -471,7 +471,7 @@ const ClassChatPanel = ({ sessionId, sessionStartedAt, guestName, onEditName, en
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 160 }}>{m.attachment_name || m.message}</span>
                   <span style={{ fontSize: 10, color: T.muted }}>↗</span>
                 </a>
-                <span style={{ fontSize: 9, color: T.muted, display: "block", marginTop: 4 }}>{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                <span style={{ fontSize: 9, color: T.muted, display: "block", marginTop: 4 }}>{new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
               </div>
             </div>
           );
@@ -486,7 +486,7 @@ const ClassChatPanel = ({ sessionId, sessionStartedAt, guestName, onEditName, en
                 </div>
                 <p style={{ fontSize: 13, color: T.text, margin: 0, wordBreak: "break-word", lineHeight: 1.45 }}>{m.message}</p>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4, gap: 8 }}>
-                  <span style={{ fontSize: 9, color: T.muted }}>{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span style={{ fontSize: 9, color: T.muted }}>{new Date(m.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
                   {isPrivileged && (
                     <div style={{ display: "flex", gap: 2 }}>
                       <button onClick={() => pinMessage(m.id, m.is_pinned)} style={{ background: "none", border: "none", cursor: "pointer", padding: 2, color: T.muted }}><Pin style={{ width: 10, height: 10 }} /></button>
