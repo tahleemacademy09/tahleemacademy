@@ -35,7 +35,7 @@ export interface OralSlotBookedInfo {
 }
 
 const fmt = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("en-US", { hour12: true, weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export async function notifyOralSlotBooked(info: OralSlotBookedInfo): Promise<void> {
   try {
