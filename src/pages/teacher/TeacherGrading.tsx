@@ -346,7 +346,7 @@ const TeacherGrading = () => {
             </h2>
             <p style={{ fontSize: 11, color: "#9CA3AF", margin: "2px 0 0" }}>
               {selectedAttempt.exams?.type === "test" ? t("Test", "تمرين") : t("Exam", "امتحان")} •{" "}
-              {selectedAttempt.submitted_at ? new Date(selectedAttempt.submitted_at).toLocaleString() : "—"}
+              {selectedAttempt.submitted_at ? new Date(selectedAttempt.submitted_at).toLocaleString("en-US", { hour12: true }) : "—"}
             </p>
           </div>
           {!isAlreadyGraded && (
