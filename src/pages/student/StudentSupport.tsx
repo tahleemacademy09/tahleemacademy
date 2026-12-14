@@ -119,8 +119,8 @@ const TEACHER_SUGGESTIONS: Suggestion[] = [
 ];
 
 // ── Small helpers ──────────────────────────────────────────────────────
-const fmtDT = (d: string) => new Date(d).toLocaleString("en-NG", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const fmtTime = (d: string) => new Date(d).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
+const fmtDT = (d: string) => new Date(d).toLocaleString("en-US", { hour12: true, day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+const fmtTime = (d: string) => new Date(d).toLocaleTimeString("en-US", { hour12: true, hour: "2-digit", minute: "2-digit" });
 
 const attachmentKind = (file: File): "image" | "video" | "audio" | "file" => {
   if (file.type.startsWith("image/")) return "image";
