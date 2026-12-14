@@ -330,7 +330,7 @@ const TeacherOralExams = () => {
   const [aiCount, setAiCount] = useState<Record<string, string>>({});
   const [aiLoading, setAiLoading] = useState<Record<string, boolean>>({});
   // Same idea as above, but for generating INTO an existing stage (e.g. one
-  // just created via "Add Stage") instead of always spinning up a new one.
+  // just created via "Add section") instead of always spinning up a new one.
   // Keyed by stage_id.
   const [stageAiOpen, setStageAiOpen] = useState<Record<string, boolean>>({});
   const [stageAiMode, setStageAiMode] = useState<Record<string, "prompt" | "paste">>({});
@@ -1492,8 +1492,8 @@ const TeacherOralExams = () => {
           <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16 }}>
             {sets.length === 0 ? (
               <>
-                <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>New question set</h3>
-                <p style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}>This becomes the exam's question bank. Add stages/rounds inside it (e.g. Memorization, then Recitation) — every student walks through all of them in order, scored together.</p>
+                <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Create question bank</h3>
+                <p style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}>This is where the examiner's questions are stored. You can add sections such as Memorisation, Recitation or Tajweed.</p>
                 <div style={{ display: "flex", gap: 8 }}>
                   <input placeholder="Set title (e.g. Tajweed Oral Exam)" value={newSetTitle} onChange={e => setNewSetTitle(e.target.value)} style={{ flex: 1, padding: 10, borderRadius: 8, border: "1px solid #e5e7eb" }} />
                   <button onClick={createSet} style={{ background: G, color: "#fff", border: "none", borderRadius: 10, padding: "0 16px", fontWeight: 700, cursor: "pointer" }}>Create</button>
@@ -1501,9 +1501,9 @@ const TeacherOralExams = () => {
               </>
             ) : (
               <>
-                <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Add a stage / round</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 4 }}>Add an examination section</h3>
                 <p style={{ fontSize: 12, color: "#6b7280", marginBottom: 8 }}>
-                  A new topic (e.g. Recitation after Memorization) belongs here, as a stage — it's linked to the set automatically, nothing to fix afterwards.
+                  Add the parts of the examination in the order students will complete them.
                 </p>
                 <div style={{ display: "flex", gap: 8 }}>
                   {sets.length > 1 && (
@@ -1512,7 +1512,7 @@ const TeacherOralExams = () => {
                     </select>
                   )}
                   <input
-                    placeholder={`Stage name — defaults to "Stage ${((sets.find((s: any) => s.id === (topStageSetId || sets[0].id))?.oral_question_set_stages || []).length) + 1}"`}
+                    placeholder={`Section name — defaults to "Stage ${((sets.find((s: any) => s.id === (topStageSetId || sets[0].id))?.oral_question_set_stages || []).length) + 1}"`}
                     value={newStageTitle[topStageSetId || sets[0].id] || ""}
                     onChange={e => setNewStageTitle({ ...newStageTitle, [topStageSetId || sets[0].id]: e.target.value })}
                     style={{ flex: 1, padding: 10, borderRadius: 8, border: "1px solid #e5e7eb" }}
