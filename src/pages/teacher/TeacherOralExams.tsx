@@ -1146,7 +1146,28 @@ const TeacherOralExams = () => {
   }
 
   return (
-    <div style={{ maxWidth: 880, margin: "0 auto", padding: 16, paddingBottom: 60, position: "relative" }}>
+    <div id="oral-exam-ui" className="oral-exam-ui" style={{ maxWidth: 880, margin: "0 auto", padding: 12, paddingBottom: 40, position: "relative", boxSizing: "border-box", width: "100%" }}>
+      <style>{`
+        #oral-exam-ui, #oral-exam-ui * { box-sizing: border-box; }
+        @media (max-width: 640px) {
+          #oral-exam-ui { padding: 8px 8px 28px !important; }
+          #oral-exam-ui [style*="font-size"] { font-size: clamp(10px, 2.9vw, 13px) !important; }
+          #oral-exam-ui h1, #oral-exam-ui h2, #oral-exam-ui h3 { font-size: 14px !important; line-height: 1.25 !important; }
+          #oral-exam-ui p { line-height: 1.35 !important; }
+          #oral-exam-ui input, #oral-exam-ui select, #oral-exam-ui textarea { max-width: 100%; min-width: 0; font-size: 13px !important; }
+          #oral-exam-ui button { max-width: 100%; }
+          #oral-exam-ui [style*="padding: 16px"] { padding: 10px !important; }
+          #oral-exam-ui [style*="padding: 14px"] { padding: 9px !important; }
+          #oral-exam-ui [style*="gap: 20px"] { gap: 10px !important; }
+          #oral-exam-ui [style*="gap: 16px"] { gap: 10px !important; }
+          #oral-exam-ui [style*="grid-template-columns: repeat(3"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+          #oral-exam-ui .oral-exam-manage-tabs button { padding: 8px 3px !important; gap: 3px !important; font-size: 10px !important; }
+          #oral-exam-ui .oral-exam-step-cards button { padding: 7px 6px !important; }
+          #oral-exam-ui .oral-exam-card-row { flex-direction: column !important; align-items: stretch !important; }
+          #oral-exam-ui .oral-exam-card-actions { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          #oral-exam-ui .oral-exam-card-actions button { justify-content: center !important; padding: 8px 6px !important; }
+        }
+      `}</style>
       <h1 style={{ fontSize: 20, fontWeight: 800, color: G, marginBottom: 4 }}>{isAdminContext ? "Oral Exams — All Teachers" : "Oral Exams"}</h1>
       <p style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>{isAdminContext ? "Every teacher's oral exams — schedule, question sets, and the live viva room, all in one place." : "Schedule, question sets, and the live viva room."}</p>
 
@@ -1176,7 +1197,7 @@ const TeacherOralExams = () => {
           {exams.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {exams.map(e => (
-                <div key={e.id} style={{ background: "#fff", border: `1px solid ${selectedExamId === e.id ? G : "#e5e7eb"}`, borderRadius: 14, padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div key={e.id} className="oral-exam-card-row" style={{ background: "#fff", border: `1px solid ${selectedExamId === e.id ? G : "#e5e7eb"}`, borderRadius: 14, padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <div>
                     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                       <span style={{ fontWeight: 800, fontSize: 15, color: G }}>{e.title}</span>
@@ -1201,7 +1222,7 @@ const TeacherOralExams = () => {
                       {e.oral_assignment_mode === "individual" ? "Individually assigned" : e.oral_assignment_mode === "level" ? `Level: ${academicLevels.find(l => l.slug === e.level)?.name_en || e.level || "—"}` : "Open to all"}
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 8 }}>
+                  <div className="oral-exam-card-actions" style={{ display: "flex", gap: 8 }}>
                     <button onClick={() => { setSelectedExamId(e.id); setTab("manage"); }} style={{ display: "flex", alignItems: "center", gap: 6, background: "#f3f4f6", color: "#374151", border: "1px solid #e5e7eb", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
                       <Settings size={14} /> Manage
                     </button>
@@ -1261,9 +1282,9 @@ const TeacherOralExams = () => {
         const totalStages = sets.reduce((s: number, set: any) => s + (set.oral_question_set_stages?.length || 0), 0);
         const totalQuestions = sets.reduce((s: number, set: any) => s + (set.oral_question_set_items?.length || 0), 0);
         const manageTabs: { id: "settings" | "slots" | "questions"; label: string; icon: any }[] = [
-          { id: "slots", label: "1. Students & time", icon: Users },
-          { id: "questions", label: "2. Questions", icon: ListChecks },
-          { id: "settings", label: "3. Review & publish", icon: CheckCircle2 },
+          { id: "slots", label: "1 Students", icon: Users },
+          { id: "questions", label: "2 Questions", icon: ListChecks },
+          { id: "settings", label: "3 Review", icon: CheckCircle2 },
         ];
         const hasSchedule = slots.some(s => s.status !== "cancelled");
         const setupSteps = [
@@ -1323,7 +1344,7 @@ const TeacherOralExams = () => {
             </div>
 
             {/* Sub-tab bar */}
-            <div style={{ display: "flex", gap: 2 }}>
+            <div className="oral-exam-manage-tabs" style={{ display: "flex", gap: 2 }}>
               {manageTabs.map(mt => (
                 <button key={mt.id} onClick={() => setManageSubTab(mt.id)} style={{
                   flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
@@ -1348,7 +1369,7 @@ const TeacherOralExams = () => {
               </div>
               <span style={{ fontSize: 11, fontWeight: 800, color: selectedExam?.is_published ? "#15803d" : "#9a6b16", background: selectedExam?.is_published ? "#f0fdf4" : "#fffbeb", borderRadius: 20, padding: "5px 8px", whiteSpace: "nowrap" }}>{selectedExam?.is_published ? "Published" : "Draft"}</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 7 }}>
+            <div className="oral-exam-step-cards" style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 7 }}>
               {setupSteps.map((step, index) => (
                 <button key={step.id} onClick={() => setManageSubTab(step.id)} style={{ minWidth: 0, textAlign: "left", border: "1px solid " + (manageSubTab === step.id ? G : step.done ? "#bbf7d0" : "#e5e7eb"), background: manageSubTab === step.id ? "#ecfdf5" : step.done ? "#f0fdf4" : "#fafafa", borderRadius: 10, padding: "9px 8px", cursor: "pointer" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 4, color: step.done ? "#15803d" : "#6b7280", fontSize: 11, fontWeight: 800 }}>
