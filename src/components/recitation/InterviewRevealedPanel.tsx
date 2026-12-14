@@ -22,7 +22,7 @@ interface Row {
   interview_questions: { question_text: string; question_text_ar: string | null; category: string | null } | null;
 }
 
-const fmt = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const fmt = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 
 const InterviewRevealedPanel = ({ studentId }: { studentId: string | null }) => {
   const room = useRoomContext();
