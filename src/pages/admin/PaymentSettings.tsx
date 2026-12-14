@@ -132,7 +132,7 @@ export default function PaymentSettings() {
             </p>
             {settings.payment_disabled_at && !isPaymentEnabled && (
               <p style={{ fontSize: 11, color: "#9CA3AF", margin: "4px 0 0" }}>
-                Disabled: {new Date(settings.payment_disabled_at).toLocaleString()}
+                Disabled: {new Date(settings.payment_disabled_at).toLocaleString("en-US", { hour12: true })}
                 {settings.payment_disabled_reason && ` — ${settings.payment_disabled_reason}`}
               </p>
             )}
