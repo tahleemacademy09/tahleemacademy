@@ -1287,7 +1287,7 @@ const TeacherOralExams = () => {
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                   <Mic size={15} color={GOLD} style={{ flexShrink: 0 }} />
-                  <h1 style={{ fontSize: 16, fontWeight: 900, color: "#fff", margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Edit Oral Exam</h1>
+                  <h1 style={{ fontSize: 16, fontWeight: 900, color: "#fff", margin: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Set up oral examination</h1>
                   {isAdminContext && (
                     <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 9, fontWeight: 800, color: "#064E3B", background: GOLD, borderRadius: 20, padding: "2px 8px", flexShrink: 0, textTransform: "uppercase" }}>
                       <ShieldCheck size={10} /> Admin
@@ -1302,8 +1302,8 @@ const TeacherOralExams = () => {
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", flex: 1, minWidth: 0 }}>
                 {[
-                  { label: "Slots", value: activeSlotsCount, color: GOLD },
-                  { label: "Stages", value: totalStages, color: "#93c5fd" },
+                  { label: "Students", value: activeSlotsCount, color: GOLD },
+                  { label: "Sections", value: totalStages, color: "#93c5fd" },
                   { label: "Q's", value: totalQuestions, color: "#86efac" },
                 ].map((stat, i) => (
                   <div key={i} style={{ background: "rgba(255,255,255,0.1)", borderRadius: 10, padding: "6px 10px", textAlign: "center", minWidth: 44, flexShrink: 0 }}>
