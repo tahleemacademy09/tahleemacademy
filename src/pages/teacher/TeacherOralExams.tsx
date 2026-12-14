@@ -74,7 +74,7 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const fmtTime = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString("en-US", { hour12: true, weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 const TeacherOralExams = () => {
   const { user } = useAuth();
