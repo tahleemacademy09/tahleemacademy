@@ -365,7 +365,7 @@ export default function HifdhModelTest() {
   }, [runs, refWordsArr.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reportText = () => {
-    const lines = [`Model test — ${audioName || "audio"} — ${new Date().toLocaleString()}`, `Reference words: ${refWordsArr.length}`, ""];
+    const lines = [`Model test — ${audioName || "audio"} — ${new Date().toLocaleString("en-US", { hour12: true })}`, `Reference words: ${refWordsArr.length}`, ""];
     selected.forEach((id) => {
       const r = runs[id], m = MODELS.find((x) => x.id === id)!;
       lines.push(`## ${m.label} — ${r.status}${r.score != null ? ` — ${r.score}%` : ""}${r.ms ? ` — ${fmtMs(r.ms)}` : ""}`);
