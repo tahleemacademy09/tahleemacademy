@@ -10,6 +10,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import {
+  MusabaqahShell, MusabaqahHeader, MusabaqahActionBar, MusabaqahButton, MusabaqahListItem, ACCENT,
+} from "@/components/musabaqah/MusabaqahKit";
+import {
   Trophy, Users, Play, ArrowRight, Star,
   Crown, Zap, RotateCcw, X,
   BookOpen, Eye, PlusCircle, Sparkles,
@@ -1230,61 +1233,29 @@ Make questions educational, clearly worded, and accurate.`
 
   /* ══ HUB ══════════════════════════════════════════ */
   if (view === "hub") return (
-    <div style={{...pageStyle, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"40px 20px", position:"relative"}}>
-      <IslamicBg opacity={0.09}/>
-      {/* Back arrow — top left */}
-      <button
-        onClick={() => navigate(-1)}
-        style={{ position:"absolute", top:16, left:16, zIndex:10, display:"flex", alignItems:"center", gap:6, background:"rgba(255,255,255,0.1)", border:"1px solid rgba(255,255,255,0.18)", borderRadius:12, padding:"8px 14px", color:"rgba(255,255,255,0.85)", fontWeight:700, fontSize:13, cursor:"pointer", backdropFilter:"blur(8px)" }}>
-        ← {isHost ? "Dashboard" : "Back"}
-      </button>
-      <div style={{position:"relative",zIndex:1,width:"100%",maxWidth:420,textAlign:"center"}}>
-
-        {/* Logo */}
-        <div style={{width:80,height:80,borderRadius:24,background:`linear-gradient(135deg,${GOLD},${GOLD2})`,display:"inline-flex",alignItems:"center",justifyContent:"center",marginBottom:16,boxShadow:`0 8px 32px rgba(201,146,42,0.5)`}}>
-          <span style={{fontSize:38}}>🏆</span>
-        </div>
-        <h1 style={{fontFamily:"'Playfair Display',serif",fontWeight:900,fontSize:36,color:"#fff",margin:"0 0 4px",letterSpacing:-1}}>
-          Al-Musabaqah
-        </h1>
-        <p style={{fontSize:18,color:GOLD,fontWeight:700,margin:"0 0 4px",fontFamily:"'Amiri',serif",letterSpacing:2}}>
-          المسابقة الحية
-        </p>
-        <p style={{fontSize:13,color:"rgba(255,255,255,0.45)",marginBottom:32,letterSpacing:1}}>
-          LIVE ISLAMIC QUIZ ARENA
-        </p>
-
-        {divider}
-
-        <div style={{display:"flex",flexDirection:"column",gap:12,marginBottom:32}}>
-          <button onClick={()=>setView("joining")} style={outlineBtn}>
-            <Zap size={18} color={GOLD}/> Join a Quiz
-          </button>
-          {isHost && (
-            <>
-              <button onClick={()=>setView("creating")} style={goldBtn}>
-                <Crown size={18}/> Host a Quiz
-              </button>
-              {savedQuizzes.length > 0 && (
-                <button onClick={()=>setView("saved-quizzes")} style={{...outlineBtn, borderColor:`rgba(201,146,42,0.5)`}}>
-                  <BookOpen size={18} color={GOLD}/> Saved Quizzes ({savedQuizzes.length})
-                </button>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Stats row */}
-        <div style={{display:"flex",gap:0,background:"rgba(255,255,255,0.04)",borderRadius:16,border:`1px solid rgba(201,146,42,0.15)`,overflow:"hidden"}}>
-          {[{v:"15+",l:"Questions"},{v:"Live",l:"Real-time"},{v:"∞",l:"Players"}].map((s,i)=>(
-            <div key={s.l} style={{flex:1,textAlign:"center",padding:"14px 8px",borderRight:i<2?`1px solid rgba(201,146,42,0.15)`:"none"}}>
-              <p style={{fontSize:20,fontWeight:900,color:GOLD,margin:0}}>{s.v}</p>
-              <p style={{fontSize:11,color:"rgba(255,255,255,0.4)",margin:0,letterSpacing:0.5}}>{s.l}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+    <MusabaqahShell>
+      <MusabaqahHeader
+        title="Qur’an Quiz" arabic="مسابقة القرآن" accent={ACCENT.quran}
+        icon={<BookOpen size={30}/>}
+        subtitle="Run or join live quizzes on Qur’an, Tajweed and related Qur’anic studies."
+        onBack={() => navigate(-1)} backLabel="Back to Quiz Musābaqah"
+      />
+      <MusabaqahActionBar>
+        {isHost && (
+          <MusabaqahButton variant="primary" accent={ACCENT.quran} onClick={()=>setView("creating")}>
+            <Crown size={18}/> Host a Quiz
+          </MusabaqahButton>
+        )}
+        <MusabaqahButton accent={ACCENT.quran} onClick={()=>setView("joining")}>
+          <Zap size={18}/> Join a Quiz
+        </MusabaqahButton>
+      </MusabaqahActionBar>
+      {isHost && savedQuizzes.length > 0 && (
+        <MusabaqahListItem accent={ACCENT.quran} icon={<BookOpen size={22}/>}
+          title="Saved Quizzes" subtitle={`${savedQuizzes.length} saved`}
+          onClick={()=>setView("saved-quizzes")} />
+      )}
+    </MusabaqahShell>
   );
 
   /* ══ JOINING ══════════════════════════════════════ */
