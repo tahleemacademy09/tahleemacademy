@@ -102,7 +102,7 @@ const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "";
 // ── Helpers ───────────────────────────────────────────────────────
 const fmt = (n: number) => `₦${n.toLocaleString()}`;
 const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString("en-NG", { day: "2-digit", month: "short", year: "numeric" }) : "—";
-const fmtDateTime = (d: string | null) => d ? new Date(d).toLocaleString("en-NG", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+const fmtDateTime = (d: string | null) => d ? new Date(d).toLocaleString("en-US", { hour12: true, day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 const daysLeft = (d: string | null): number => {
   if (!d) return 0;
   const diff = new Date(d).getTime() - Date.now();
