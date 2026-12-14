@@ -14,7 +14,6 @@ import { useEffect, useState, useCallback } from "react";
 import { startBackgroundAudio, stopBackgroundAudio, setWakeLockActive } from "@/hooks/useBackgroundAudio";
 import { startForegroundService, stopForegroundService } from "@/hooks/useForegroundService";
 import { LiveKitRoom, VideoConference, RoomAudioRenderer } from "@livekit/components-react";
-import "@livekit/components-styles";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, AlertTriangle, PhoneOff } from "lucide-react";
 import { getLiveKitRoomOptions } from "@/lib/livekitOptions";
