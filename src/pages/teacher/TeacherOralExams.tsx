@@ -1387,8 +1387,10 @@ const TeacherOralExams = () => {
               </button>
             </div>
 
-            <div>
-              <p style={{ fontSize: 11, fontWeight: 800, color: "#9ca3af", textTransform: "uppercase", marginBottom: 6 }}>Audience — who can see/book open slots</p>
+            <details>
+              <summary style={{ cursor: "pointer", color: "#6b7280", fontSize: 12, fontWeight: 700, padding: "4px 0" }}>Advanced: restrict which students can book</summary>
+              <div style={{ paddingTop: 10 }}>
+              <p style={{ fontSize: 11, fontWeight: 800, color: "#9ca3af", textTransform: "uppercase", marginBottom: 6 }}>Who can see/book open slots</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {([
                   { mode: "all" as const, label: "Everyone", icon: Users },
@@ -1413,21 +1415,23 @@ const TeacherOralExams = () => {
               {selectedExam?.oral_assignment_mode === "individual" && (
                 <p style={{ fontSize: 11, color: "#9ca3af", marginTop: 8 }}>Only slots you allocate directly to a student below will exist — no self-pick open slots for this exam.</p>
               )}
-            </div>
+              </div>
+            </details>
           </div>
           </>)}
 
           {manageSubTab === "slots" && (<>
           <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16 }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Add time slot(s)</h3>
+            <h3 style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>Schedule students</h3>
+            <p style={{ fontSize: 12, color: "#6b7280", margin: "0 0 12px" }}>Choose a time for one student, or create a series of open appointments students can book themselves.</p>
             <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              <button onClick={() => setSlotForm({ ...slotForm, mode: "allocated" })} style={{ flex: 1, padding: 8, borderRadius: 8, border: `2px solid ${slotForm.mode === "allocated" ? G : "#e5e7eb"}`, background: slotForm.mode === "allocated" ? "#ecfdf5" : "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Allocate to a student</button>
+              <button onClick={() => setSlotForm({ ...slotForm, mode: "allocated" })} style={{ flex: 1, padding: 8, borderRadius: 8, border: `2px solid ${slotForm.mode === "allocated" ? G : "#e5e7eb"}`, background: slotForm.mode === "allocated" ? "#ecfdf5" : "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Assign to one student</button>
               {/* "Individual only" audience mode means no self-serve booking exists for
                   this exam at all (enforced server-side in book_oral_slot regardless) —
                   hiding the option here just keeps the teacher from creating open slots
                   that no student could ever actually see or book. */}
               {selectedExam?.oral_assignment_mode !== "individual" && (
-                <button onClick={() => setSlotForm({ ...slotForm, mode: "open" })} style={{ flex: 1, padding: 8, borderRadius: 8, border: `2px solid ${slotForm.mode === "open" ? G : "#e5e7eb"}`, background: slotForm.mode === "open" ? "#ecfdf5" : "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Leave open (self-pick)</button>
+                <button onClick={() => setSlotForm({ ...slotForm, mode: "open" })} style={{ flex: 1, padding: 8, borderRadius: 8, border: `2px solid ${slotForm.mode === "open" ? G : "#e5e7eb"}`, background: slotForm.mode === "open" ? "#ecfdf5" : "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Students book a time</button>
               )}
             </div>
             {/* All the actual slot settings laid out as one wrapping horizontal
