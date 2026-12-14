@@ -46,7 +46,7 @@ const tpPretty = (iso: string) => {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 const tpWhen = (iso?: string | null) =>
-  iso ? new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+  iso ? new Date(iso).toLocaleString("en-US", { hour12: true, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
 const TP_DAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const tpLocalInput = (weekIso?: string, day?: number | null, time?: string | null) => {
   if (weekIso && day) {
