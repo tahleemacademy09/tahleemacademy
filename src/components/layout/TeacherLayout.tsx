@@ -19,7 +19,7 @@ import {
   LayoutDashboard, Users, Video, ClipboardList, MessageCircle,
   LogOut, Globe, Menu, X, Settings, Trophy, MessageSquare,
   CheckSquare, Mic, BookOpen, GraduationCap, BarChart2,
-  Megaphone, Calendar, ChevronDown,
+  Megaphone, Calendar, ChevronDown, BookText, Sparkles,
   ChevronRight, Bell, Clock, Trash2, Smartphone, LifeBuoy,
 } from "lucide-react";
 import { useSupportUnreadCount } from "@/hooks/useSupportUnreadCount";
@@ -98,6 +98,8 @@ const buildNav = (t: (a: string, b: string) => string, badges: Record<string, nu
       icon: Mic,
       label: t("Recitation & Ḥifẓ", "التلاوة والحفظ"),
       children: [
+        { to: "/teacher/quran", icon: BookText, label: t("Al-Qur'an al-Karim", "القرآن الكريم") },
+        { to: "/teacher/adhkaar", icon: Sparkles, label: t("Al-Adhkar", "الأذكار") },
         { to: "/teacher/recitation", icon: Mic,    label: t("My Recitations", "تسجيلات التلاوة") },
         { to: "/teacher/hifdh-program", icon: BookOpen, label: t("Hifdh Program", "برنامج الحفظ") },
         { to: "/teacher/hifdh",      icon: BookOpen,label: t("Ḥifẓ Review",   "مراجعة الحفظ"), badge: badges.hifdh },
@@ -169,7 +171,7 @@ const TeacherLayout = () => {
       academics:   ["/teacher/classes","/teacher/timetable","/teacher/subjects","/teacher/musabaqah"],
       students:    ["/teacher/students","/teacher/attendance","/teacher/announcements"],
       assessments: ["/teacher/exams","/teacher/grading","/teacher/results","/teacher/transcripts"],
-      recitation:  ["/teacher/recitation","/teacher/hifdh","/teacher/hifdh-program"],
+      recitation:  ["/teacher/quran","/teacher/adhkaar","/teacher/recitation","/teacher/hifdh","/teacher/hifdh-program"],
     };
     setExpanded(prev => {
       const next = { ...prev };
