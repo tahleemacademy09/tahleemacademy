@@ -444,7 +444,7 @@ const LiveQuiz = () => {
     // This bypasses RLS on live_quiz_questions entirely.
     const bc = supabase.channel(`lq-broadcast-${room.id}`)
       .on("broadcast", { event: "question" }, ({ payload }: any) => {
-        // Students receive full question object from host
+        // Students receive question content only; the answer key stays server-side.
         if (!isHost && payload?.q) {
           const q = payload.q as Question;
           setCurrentQ(q);
@@ -497,7 +497,13 @@ const LiveQuiz = () => {
         if (!isHost) {
           // Students rely on broadcast for question data (no RLS issues)
           // Only handle reveal and finished from DB events
-          if (r.status === "reveal")   { await loadParticipants(); setView("reveal-player"); }
+          if (r.status === "reveal")   {
+            if (currentQ) {
+              const { data: reveal } = await supabase.rpc("get_live_quiz_reveal" as any, { p_room_id: room.id, p_question_id: currentQ.id } as any);
+              if (reveal) setCurrentQ(q => q ? { ...q, ...(reveal as any) } : q);
+            }
+            await loadParticipants(); setView("reveal-player");
+          }
           if (r.status === "finished") { await loadParticipants(); setView("results-player"); }
         }
       })
@@ -732,13 +738,14 @@ Make questions educational, clearly worded, and accurate.`
 
   const joinRoom = async () => {
     if (!joinCode.trim() || !playerName.trim()) return;
+    if (!user) { toast({ title: "Sign in required", description: "Please sign in before joining a live quiz.", variant: "destructive" }); return; }
     setLoading(true);
     try {
       const { data: rd } = await supabase.from("live_quiz_rooms" as any).select("*").eq("code", joinCode.trim()).eq("status","waiting").single();
       if (!rd) throw new Error("Room not found or already started");
       setRoom(rd as unknown as Room);
       const { data: pd, error: pe } = await supabase.from("live_quiz_participants" as any).insert({
-        room_id: (rd as any).id, player_name: playerName.trim(), score:0, streak:0,
+        room_id: (rd as any).id, user_id: user.id, player_name: playerName.trim(), score:0, streak:0,
       } as any).select().single();
       if (pe) throw pe;
       setParticipant(pd as unknown as Participant);
@@ -750,11 +757,13 @@ Make questions educational, clearly worded, and accurate.`
 
   /* ── Broadcast question to all students via Realtime Broadcast ── */
   const broadcastQuestion = (q: Question) => {
+    // Never broadcast correct_answer or explanation to players before reveal.
+    const { correct_answer: _answerKey, explanation: _explanation, ...publicQuestion } = q;
     try {
       broadcastRef.current?.send({
         type: "broadcast",
         event: "question",
-        payload: { q },
+        payload: { q: publicQuestion },
       });
     } catch (_) {}
   };
@@ -813,35 +822,21 @@ Make questions educational, clearly worded, and accurate.`
   };
 
   const submitAnswer = async (answer: string) => {
-    // Players may change their pick as many times as they like while the
-    // timer is still running — only block once time's up or before a
-    // question has loaded.
-    if (!room || !currentQ || !participant || timeLeft <= 0) return;
+    if (!room || !currentQ || !participant || timeLeft <= 0 || !user) return;
     setSelectedAns(answer);
-    const isCorrect  = answer === currentQ.correct_answer;
-    const speedBonus = Math.max(0, Math.floor((timeLeft / currentQ.time_limit) * 500));
-    const points     = isCorrect ? 500 + speedBonus : 0;
-
-    if (!answerRowIdRef.current) {
-      // First pick for this question — insert the answer row.
-      const { data } = await supabase.from("live_quiz_answers" as any).insert({
-        room_id:room.id, question_id:currentQ.id, participant_id:participant.id,
-        answer, is_correct:isCorrect, time_taken:currentQ.time_limit-timeLeft, points_earned:points,
-      } as any).select("id").single();
-      if (data) answerRowIdRef.current = (data as any).id;
-    } else {
-      // Changed their mind — update the same row instead of inserting a duplicate.
-      await supabase.from("live_quiz_answers" as any).update({
-        answer, is_correct:isCorrect, time_taken:currentQ.time_limit-timeLeft, points_earned:points,
-      } as any).eq("id", answerRowIdRef.current);
+    const { data, error } = await supabase.rpc("submit_live_quiz_answer" as any, {
+      p_room_id: room.id,
+      p_question_id: currentQ.id,
+      p_participant_id: participant.id,
+      p_answer: answer,
+      p_time_taken: currentQ.time_limit - timeLeft,
+    } as any);
+    if (error) {
+      toast({ title: "Answer not submitted", description: error.message, variant: "destructive" });
+      return;
     }
-
-    // Recompute score/streak from the pre-question baseline so switching
-    // answers never double-counts points from an earlier pick.
-    const newScore  = baseScoreRef.current + points;
-    const newStreak = isCorrect ? baseStreakRef.current + 1 : 0;
-    await supabase.from("live_quiz_participants" as any).update({ score:newScore, streak:newStreak, last_answer_correct:isCorrect } as any).eq("id",participant.id);
-    setParticipant(p => p ? {...p, score:newScore, streak:newStreak} : p);
+    const result = data as any;
+    setParticipant(p => p ? { ...p, score: result.score, streak: result.streak, last_answer_correct: result.is_correct } : p);
   };
 
   const resetAll = () => {
