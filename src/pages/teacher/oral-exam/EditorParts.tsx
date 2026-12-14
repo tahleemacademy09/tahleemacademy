@@ -1,3 +1,4 @@
+// Shared oral examination editor components.
 import { ArrowLeft, Check, ClipboardPaste, Clock, Loader2, Plus, Radio, Trash2, Wand2 } from "lucide-react";
 
 export const card = "rounded-2xl border border-stone-200 bg-white p-4";
