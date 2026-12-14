@@ -26,8 +26,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import {
   Plus, BookOpen, Users, Calendar, Clock, Loader2, ChevronRight,
-  Gavel, Settings2, Trash2, ScrollText,
+  Gavel, Settings2, Trash2, ScrollText, GraduationCap, RefreshCw,
 } from "lucide-react";
+import {
+  MusabaqahShell, MusabaqahHeader, MusabaqahActionBar, MusabaqahButton, MusabaqahEmpty,
+  MusabaqahListItem, MusabaqahIconAction, MusabaqahMeta, ACCENT,
+} from "@/components/musabaqah/MusabaqahKit";
 
 const G    = "#0f2d1f";
 const GM   = "#163d28";
@@ -206,95 +210,71 @@ export default function GeneralMusabaqahAdmin() {
   };
 
   return (
-    <div style={{
-      minHeight: "100%",
-      background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`,
-      padding: "24px 16px 56px",
-      fontFamily: "'Cairo', sans-serif",
-    }}>
-      <div style={{ maxWidth: 960, margin: "0 auto" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
-          <div>
-            <h1 style={{ color: "#fff", fontSize: 24, fontWeight: 800, margin: 0 }}>General Subject Musabaqah</h1>
-            <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 13, margin: "4px 0 0" }}>
-              Hadith, Fiqh, Tawheed, Nahw and any other subject — live oral examinations.
-            </p>
-          </div>
-          <Button onClick={openCreate} style={{ background: GOLD, color: G, fontWeight: 700 }}>
-            <Plus size={16} className="mr-1" /> New Musabaqah
-          </Button>
-        </div>
+    <MusabaqahShell maxWidth={720}>
+      <MusabaqahHeader
+        title="Subject Musābaqah" arabic="مسابقة المواد" accent={ACCENT.subject}
+        icon={<GraduationCap size={30} />}
+        subtitle="Hadith, Fiqh, Tawheed, Nahw and any other subject — live oral examinations."
+        onBack={() => navigate("/musabaqah/quiz")} backLabel="Back to Quiz Musābaqah"
+      />
 
-        {loading ? (
-          <div style={{ display: "flex", justifyContent: "center", padding: 60 }}>
-            <Loader2 className="animate-spin" color={GOLD} size={28} />
-          </div>
-        ) : events.length === 0 ? (
-          <Card style={{ background: GM, border: "1px solid rgba(201,168,76,0.2)" }}>
-            <CardContent className="pt-6 pb-6 text-center">
-              <BookOpen size={32} color={GOLD} style={{ margin: "0 auto 12px" }} />
-              <p style={{ color: "rgba(255,255,255,0.7)", marginBottom: 16 }}>
-                No General Subject Musabaqah events yet.
-              </p>
-              <Button onClick={openCreate} style={{ background: GOLD, color: G, fontWeight: 700 }}>
-                Create the first one
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <div style={{ display: "grid", gap: 12 }}>
-            {events.map(ev => {
-              const sc = STATUS_COLORS[ev.status] || STATUS_COLORS.draft;
-              return (
-                <Card
-                  key={ev.id}
-                  onClick={() => navigate(`/musabaqah/general/${ev.id}`)}
-                  style={{ background: GM, border: "1px solid rgba(201,168,76,0.2)", cursor: "pointer" }}
-                  className="hover:border-[rgba(201,168,76,0.5)] transition-colors"
-                >
-                  <CardContent className="pt-5 pb-5">
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-                          <h3 style={{ color: "#fff", fontSize: 17, fontWeight: 700, margin: 0 }}>{ev.title}</h3>
-                          <Badge style={{ background: sc.bg, color: sc.text, border: "none" }}>{sc.label}</Badge>
-                          {!!pendingCounts[ev.id] && (
-                            <Badge style={{ background: "#FBBF24", color: "#1a1400", fontWeight: 800 }}>
-                              <Users size={11} className="mr-1" />
-                              {pendingCounts[ev.id]} awaiting review
-                            </Badge>
-                          )}
-                        </div>
-                        <p style={{ color: GOLD, fontSize: 13, fontWeight: 600, margin: "0 0 4px" }}>
-                          {ev.subject}{ev.topic ? ` — ${ev.topic}` : ""}
-                        </p>
-                        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", color: "rgba(255,255,255,0.55)", fontSize: 12 }}>
-                          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                            <Calendar size={12} /> {ev.competition_date || "No date set"}
-                          </span>
-                          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                            <ScrollText size={12} /> {ev.num_questions_per_student} Q/student
-                          </span>
-                        </div>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <Button
-                          variant="ghost" size="icon"
-                          onClick={(e) => { e.stopPropagation(); deleteEvent(ev.id, ev.title); }}
-                          style={{ color: "rgba(255,255,255,0.4)" }}
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                        <ChevronRight size={20} color="rgba(255,255,255,0.4)" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      <MusabaqahActionBar>
+        <MusabaqahButton variant="primary" accent={ACCENT.subject} onClick={openCreate}>
+          <Plus size={18} /> New Musabaqah
+        </MusabaqahButton>
+        <MusabaqahButton variant="icon" title="Refresh" onClick={() => { load(); loadPendingCounts(); }}>
+          <RefreshCw size={16} />
+        </MusabaqahButton>
+      </MusabaqahActionBar>
+
+      {loading ? (
+        <div style={{ display: "flex", justifyContent: "center", padding: 60 }}>
+          <Loader2 className="animate-spin" color={ACCENT.subject} size={28} />
+        </div>
+      ) : events.length === 0 ? (
+        <MusabaqahEmpty icon={<BookOpen size={38} />} title="No subject competitions yet"
+          hint="Create the first one to get started.">
+          <MusabaqahButton variant="primary" accent={ACCENT.subject} grow={false} onClick={openCreate}>
+            Create the first one
+          </MusabaqahButton>
+        </MusabaqahEmpty>
+      ) : (
+        <div>
+          {events.map(ev => {
+            const sc = STATUS_COLORS[ev.status] || STATUS_COLORS.draft;
+            return (
+              <MusabaqahListItem
+                key={ev.id}
+                accent={ACCENT.subject}
+                icon={<GraduationCap size={22} />}
+                title={ev.title}
+                highlight={ev.status === "in_progress"}
+                onClick={() => navigate(`/musabaqah/general/${ev.id}`)}
+                pills={<>
+                  <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide"
+                    style={{ background: sc.bg, color: sc.text, border: `1px solid ${sc.text}55` }}>{sc.label}</span>
+                  {!!pendingCounts[ev.id] && (
+                    <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold"
+                      style={{ background: "#FBBF24", color: "#1a1400" }}>
+                      <Users size={10} /> {pendingCounts[ev.id]} awaiting review
+                    </span>
+                  )}
+                </>}
+                subtitle={`${ev.subject}${ev.topic ? ` — ${ev.topic}` : ""}`}
+                meta={<>
+                  <MusabaqahMeta icon={<Calendar size={12} />}>{ev.competition_date || "No date set"}</MusabaqahMeta>
+                  <MusabaqahMeta icon={<ScrollText size={12} />}>{ev.num_questions_per_student} Q/student</MusabaqahMeta>
+                </>}
+                actions={
+                  <MusabaqahIconAction title="Delete" onClick={() => deleteEvent(ev.id, ev.title)}>
+                    <Trash2 size={15} />
+                  </MusabaqahIconAction>
+                }
+              />
+            );
+          })}
+        </div>
+      )}
 
       {/* ── Create dialog ─────────────────────────────────────────────── */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -454,7 +434,7 @@ export default function GeneralMusabaqahAdmin() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </MusabaqahShell>
   );
 }
 
