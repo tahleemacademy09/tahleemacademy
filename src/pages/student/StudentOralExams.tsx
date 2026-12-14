@@ -16,7 +16,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { lockReload, unlockReload } from "@/lib/reloadGuard";
 import { LiveKitRoom, VideoConference, RoomAudioRenderer, useRoomContext } from "@livekit/components-react";
-import "@livekit/components-styles";
 import { CameraUnmirrorEngine, RoomSettingsModal, OralSignalListener } from "@/components/classroom/classroomComponents";
 import {
   Mic, Clock, Loader2, CheckCircle2, Shuffle, Hourglass, CalendarClock,
