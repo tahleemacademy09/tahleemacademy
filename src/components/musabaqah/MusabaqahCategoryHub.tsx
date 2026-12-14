@@ -32,7 +32,7 @@ export default function MusabaqahCategoryHub({
   const navigate = useNavigate();
 
   return (
-    <main className="min-h-full px-3 py-5 sm:px-5 sm:py-7" style={{
+    <main className="min-h-screen min-h-[100dvh] w-full self-stretch flex-1 px-3 py-5 sm:px-5 sm:py-7" style={{
       background: "linear-gradient(160deg,#0f2d1f 0%,#0a1f12 65%,#050f09 100%)",
       fontFamily: "'Cairo',sans-serif",
     }}>
