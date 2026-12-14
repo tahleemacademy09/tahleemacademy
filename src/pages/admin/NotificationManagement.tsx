@@ -182,7 +182,7 @@ function RecentSends() {
         <div key={i} style={{ background: "#fff", border: "1px solid #f0f0f0", borderRadius: 12, padding: "12px 14px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
             <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "#1a1a1a" }}>{r.title}</p>
-            <span style={{ fontSize: 10, color: "#999", flexShrink: 0 }}>{new Date(r.created_at).toLocaleString()}</span>
+            <span style={{ fontSize: 10, color: "#999", flexShrink: 0 }}>{new Date(r.created_at).toLocaleString("en-US", { hour12: true })}</span>
           </div>
           <p style={{ margin: "3px 0 0", fontSize: 12, color: "#666" }}>{r.message}</p>
           <div style={{ marginTop: 6, display: "flex", gap: 8 }}>
