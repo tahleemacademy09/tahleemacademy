@@ -11,7 +11,7 @@ export default function QuizMusabaqahHub() {
       title="Quiz Musābaqah"
       arabic="مسابقة الأسئلة"
       description="Choose the type of quiz or subject competition."
-      backPath="/musabaqah"
+      backPath={hasRole("admin") ? "/admin/musabaqah" : hasRole("teacher") ? "/teacher/musabaqah" : "/student/musabaqah"}
       backLabel="Back to Musābaqah"
       options={[
         {
