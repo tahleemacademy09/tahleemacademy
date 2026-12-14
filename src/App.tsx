@@ -112,6 +112,7 @@ const TeacherAdhkaarPage    = lazyRoute("teacher", () => import("./pages/student
 // Hub:  inside DashboardLayout → shows Quiz vs Recitation choice cards
 // Page: standalone full-screen route → the actual Qur'an recitation competition
 const MusabaqahHub   = lazyRoute("student", () => import("./pages/student/MusabaqahHub"));
+const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/QuizMusabaqahHub"));
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
 const MustabaqahPage = lazyRoute("student", () => import("./pages/student/MustabaqahPage"));
 const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
@@ -276,6 +277,7 @@ const AppMain = () => (
                   <Route path="/live-quiz" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
                   {/* New: Qur'an recitation competition — full-screen like /live-quiz */}
                   <Route path="/musabaqah/recitation" element={<ProtectedRoute><MustabaqahPage /></ProtectedRoute>} />
+                  <Route path="/musabaqah/quiz" element={<ProtectedRoute><QuizMusabaqahHub /></ProtectedRoute>} />
                   <Route path="/musabaqah/general"     element={<ProtectedRoute><GeneralMusabaqahAdmin /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/:id" element={<ProtectedRoute><GeneralMusabaqahEventDetail /></ProtectedRoute>} />
                   <Route path="/student/musabaqah/general/:id/waiting" element={<ProtectedRoute><GeneralMusabaqahWaitingRoom /></ProtectedRoute>} />
