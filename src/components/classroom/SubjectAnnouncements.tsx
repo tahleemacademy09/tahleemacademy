@@ -177,7 +177,7 @@ const SubjectAnnouncements = ({ subjectId }: { subjectId: string }) => {
                           <FileText className="h-3 w-3" />{t("Attachment", "مرفق")}
                         </Badge>
                       )}
-                      <p className="text-xs text-muted-foreground mt-2">{new Date(a.created_at).toLocaleString()}</p>
+                      <p className="text-xs text-muted-foreground mt-2">{new Date(a.created_at).toLocaleString("en-US", { hour12: true })}</p>
 
                       {/* Reactions */}
                       <div className="flex items-center gap-1 mt-2 flex-wrap">
