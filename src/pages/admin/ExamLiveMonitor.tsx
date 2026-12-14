@@ -406,7 +406,7 @@ const Thumb = ({ media, onClick }: { media: any; onClick: () => void }) => {
             {err ? <Camera size={16} /> : <div style={{ width: 14, height: 14, borderRadius: "50%", border: `2px solid ${GOLD}`, borderTopColor: "transparent", animation: "spin .8s linear infinite" }} />}
           </div>}
       <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, background: "rgba(0,0,0,.65)", color: "#fff", fontSize: 8, padding: "1px 4px", textAlign: "center" }}>
-        {new Date(media.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+        {new Date(media.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}
       </div>
     </div>
   );
@@ -912,7 +912,7 @@ export default function ExamLiveMonitor() {
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14, fontSize: 12 }}>
                         <div style={{ background: "#f8fafb", borderRadius: 10, padding: "8px 10px" }}>
                           <div style={{ color: TL, fontSize: 10 }}>{t("Started", "بدأ")}</div>
-                          <div style={{ fontWeight: 700, color: G }}>{new Date(a.started_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+                          <div style={{ fontWeight: 700, color: G }}>{new Date(a.started_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</div>
                         </div>
                         <div style={{ background: "#f8fafb", borderRadius: 10, padding: "8px 10px" }}>
                           <div style={{ color: TL, fontSize: 10 }}>{t("Tab switches", "تبديل التبويب")}</div>
