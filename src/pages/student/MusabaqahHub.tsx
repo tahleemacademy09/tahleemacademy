@@ -30,7 +30,7 @@ export default function MusabaqahHub() {
           icon: <Trophy size={25} />,
           title: "Quiz Musābaqah",
           arabic: "مسابقة الأسئلة",
-          description: "One place for Qur’an quizzes and competitions in other subjects.",
+          description: "Open Qur’an quizzes and competitions in other Islamic and academic subjects.",
           action: "Choose a quiz category",
           path: "/musabaqah/quiz",
           accent: GOLD,

@@ -32,8 +32,12 @@ import {
   Plus, Clock, BookOpen, CheckCircle, RefreshCw, ChevronRight,
   Award, Radio, ArrowRight, LogIn, StopCircle, Loader2,
   PhoneCall, List, LayoutGrid, Volume2, Crown, ArrowLeft,
-  TimerReset, AlertTriangle, Settings, Wand2, Wifi, WifiOff, Sparkles, Eye, Shuffle,
+  TimerReset, AlertTriangle, Settings, Wand2, Wifi, WifiOff, Sparkles, Eye, Shuffle, Trash2,
 } from "lucide-react";
+import {
+  MusabaqahShell, MusabaqahHeader, MusabaqahActionBar, MusabaqahButton, MusabaqahEmpty,
+  MusabaqahListItem, MusabaqahIconAction, MusabaqahMeta, MusabaqahPill, MusabaqahNote, ACCENT,
+} from "@/components/musabaqah/MusabaqahKit";
 
 const supabase: any = typedSupabase;
 
@@ -3524,8 +3528,8 @@ export default function MustabaqahPage() {
     const rank=(c:Competition)=>c.status==="completed"?1:0;
     const shown=[...competitions].sort((a,b)=>rank(a)-rank(b));
     return (
-      <div style={{minHeight:"100vh",position:"relative",fontFamily:"Cairo,sans-serif",overflowY:"auto",paddingBottom:80}}>
-        <GlobalStyles/><IslamicBackground/>
+      <MusabaqahShell>
+        <GlobalStyles/>
         {deleteModal&&(
           <div style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(0,0,0,.75)",backdropFilter:"blur(8px)",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
             <div className="anim-slide-up glass-card" style={{borderRadius:22,padding:"32px 28px",maxWidth:380,width:"100%",textAlign:"center",border:"1.5px solid rgba(239,68,68,.4)"}}>
@@ -3540,24 +3544,13 @@ export default function MustabaqahPage() {
           </div>
         )}
 
-        {/* Back button */}
-        <div style={{position:"relative",zIndex:1,padding:"16px 20px 0"}}>
-          <button onClick={goBack} style={{background:"rgba(255,255,255,.07)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,padding:"8px 14px",cursor:"pointer",color:"rgba(255,255,255,.6)",display:"flex",alignItems:"center",gap:6,fontSize:13,fontFamily:"Cairo,sans-serif"}}>
-            <ArrowLeft size={14}/> Back
-          </button>
-        </div>
+        <MusabaqahHeader
+          title="Qur’an Musābaqah" arabic="مسابقة القرآن الكريم" accent={ACCENT.quran}
+          icon={<Mic size={30}/>}
+          subtitle="Qur’an recitation competition with live judging, stages and scores."
+          onBack={goBack} backLabel="Back to Musābaqah"
+        />
 
-        <div className="anim-slide-up" style={{position:"relative",zIndex:1,textAlign:"center",padding:"24px 24px 28px"}}>
-          <div style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:80,height:80,borderRadius:24,background:`linear-gradient(135deg,${GOLD},${GOLDD})`,boxShadow:"0 12px 40px rgba(201,168,76,.5)",marginBottom:20,animation:"floatUp 5s ease-in-out infinite"}}>
-            <Trophy size={40} color={G} strokeWidth={2.5}/>
-          </div>
-          <h1 style={{fontFamily:"Cinzel,serif",color:"#fff",fontSize:30,fontWeight:700,margin:"0 0 4px",letterSpacing:2}}>Al-Musābaqah</h1>
-          <p style={{fontFamily:"Amiri,serif",color:GOLD,fontSize:18,margin:"0 0 8px",direction:"rtl"}}>مسابقة التلاوة الحية</p>
-          <p style={{color:"rgba(255,255,255,.4)",fontSize:13,margin:0}}>Live Qur'an Recitation Competition</p>
-        </div>
-
-        <div style={{position:"relative",zIndex:1,maxWidth:560,margin:"0 auto",padding:"0 16px"}}>
-        {/* Rejoin saved session banner */}
         {savedSession && (
           <div className="stagger-1" style={{background:"rgba(201,168,76,.12)",border:`1.5px solid ${GOLD}`,borderRadius:16,padding:"14px 18px",marginBottom:16,display:"flex",alignItems:"center",gap:12}}>
             <span style={{fontSize:28,flexShrink:0}}>🔄</span>
@@ -3572,62 +3565,43 @@ export default function MustabaqahPage() {
           </div>
         )}
 
-          <div className="stagger-2" style={{display:"flex",gap:8,marginBottom:16}}>
-            {isAdmin&&<button className="gold-btn" onClick={()=>setView("setup")} style={{flex:1,color:G,border:"none",borderRadius:14,padding:"14px 0",fontWeight:800,cursor:"pointer",fontSize:15,fontFamily:"Cairo,sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><Plus size={18}/> New Competition</button>}
-            <button onClick={()=>setView("join")} style={{flex:1,background:"rgba(255,255,255,.07)",color:"#fff",border:"1.5px solid rgba(201,168,76,.3)",borderRadius:14,padding:"14px 0",fontWeight:700,cursor:"pointer",fontSize:15,fontFamily:"Cairo,sans-serif",display:"flex",alignItems:"center",justifyContent:"center",gap:8}}><LogIn size={18}/> Join with Code</button>
-            <button onClick={loadCompetitions} style={{background:"rgba(255,255,255,.06)",color:"rgba(255,255,255,.4)",border:"1.5px solid rgba(255,255,255,.1)",borderRadius:14,padding:"14px 16px",cursor:"pointer"}}><RefreshCw size={16}/></button>
-          </div>
-          {shown.length===0 ? (
-            <div className="stagger-3 glass-card" style={{textAlign:"center",padding:"48px 24px",borderRadius:20,color:"rgba(255,255,255,.3)"}}>
-              <Trophy size={44} color="rgba(201,168,76,.2)" style={{marginBottom:12}}/>
-              <p style={{margin:0,fontWeight:600}}>No active competitions</p>
-              {isAdmin&&<p style={{margin:"6px 0 0",fontSize:13,opacity:.6}}>Create one to get started</p>}
-              {canJudge&&!isAdmin&&<p style={{margin:"6px 0 0",fontSize:13,opacity:.6}}>Ask an admin for a judge code once one is open</p>}
-            </div>
-          ) : shown.map((c,i)=>(
-            <div key={c.id} onClick={()=>openComp(c)} className={`glass-card stagger-${Math.min(i+2,5)}`}
-              style={{borderRadius:18,padding:"16px 18px",cursor:"pointer",border:`1.5px solid rgba(201,168,76,${c.status==="active"?.55:.18})`,display:"flex",alignItems:"center",gap:12,marginBottom:12,boxShadow:c.status==="active"?"0 0 30px rgba(201,168,76,.15)":"none"}}>
-              <div style={{position:"relative",width:48,height:48,borderRadius:14,flexShrink:0,background:c.status==="active"?`linear-gradient(135deg,${GOLD},${GOLDD})`:c.status==="completed"?"rgba(96,165,250,.15)":"rgba(255,255,255,.08)",border:`1.5px solid ${c.status==="active"?GOLD:c.status==="completed"?"rgba(96,165,250,.35)":"rgba(201,168,76,.2)"}`,display:"flex",alignItems:"center",justifyContent:"center"}}>
-                {c.status==="active"?<Radio size={22} color={G}/>:c.status==="completed"?<Award size={22} color="#60a5fa"/>:<Trophy size={22} color={GOLD}/>}
-                {unreadInfoIds.has(c.id) && (
-                  <span style={{position:"absolute",top:-3,right:-3,width:11,height:11,borderRadius:"50%",background:RED,border:"2px solid #0a1f12"}}/>
-                )}
-              </div>
-              <div style={{flex:1,minWidth:0}}>
-                <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:4,flexWrap:"wrap"}}>
-                  <span style={{color:"#fff",fontWeight:700,fontSize:14}}>{c.title}</span>
-                  <span style={{padding:"2px 9px",borderRadius:20,fontSize:10,fontWeight:700,background:c.status==="active"?`${GREEN}22`:c.status==="open"?`${GOLD}22`:"rgba(255,255,255,.08)",color:c.status==="active"?GREEN:c.status==="open"?GOLD:"rgba(255,255,255,.35)",border:`1px solid ${c.status==="active"?GREEN:c.status==="open"?GOLD:"rgba(255,255,255,.1)"}`}}>
-                    {c.status==="active"?"🔴 LIVE":c.status==="open"?"🟢 OPEN":c.status==="completed"?"✅ DONE":c.status.toUpperCase()}
-                  </span>
-                </div>
-                <div style={{display:"flex",alignItems:"center",gap:8}}>
-                  <span style={{color:"rgba(255,255,255,.35)",fontSize:11}}>{c.total_stages} Stages</span>
-                  {c.status==="open"&&!isRegistrationOpen(c)&&(
-                    <><span style={{color:"rgba(255,255,255,.15)"}}>·</span><span style={{color:RED,fontSize:10,fontWeight:700}}>Registration Closed</span></>
-                  )}
-                  {canJudge && (
-                    <>
-                      <span style={{color:"rgba(255,255,255,.15)"}}>·</span>
-                      <button onClick={e=>copyCode(c.room_code,e)} style={{background:"none",border:"none",padding:0,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
-                        <span style={{color:GOLD,fontWeight:800,letterSpacing:2,fontSize:12}}>{c.room_code}</span>
-                        <span style={{fontSize:10,color:"rgba(201,168,76,.5)"}}>📋</span>
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-              <button onClick={async e=>{e.stopPropagation(); setCompetition(c); const {data}=await supabase.from("musabaqah_participants" as any).select("*").eq("competition_id",c.id).order("queue_position"); if(data) setParticipants(data as Participant[]); setView("leaderboard");}} style={{background:"rgba(96,165,250,.1)",border:"1px solid rgba(96,165,250,.3)",borderRadius:9,padding:"7px 9px",cursor:"pointer",color:"#60a5fa",display:"flex",alignItems:"center"}}><Award size={14}/></button>
-              {isAdmin&&<button onClick={e=>{e.stopPropagation();openSettings(c);}} style={{background:"rgba(201,168,76,.1)",border:"1px solid rgba(201,168,76,.25)",borderRadius:9,padding:"7px 9px",cursor:"pointer",color:GOLD,display:"flex",alignItems:"center"}}><Settings size={14}/></button>}
-              {isAdmin&&<button onClick={e=>{e.stopPropagation();setDeleteModal(c);}} style={{background:"rgba(239,68,68,.1)",border:"1px solid rgba(239,68,68,.25)",borderRadius:9,padding:"7px 9px",cursor:"pointer",color:RED}}>🗑️</button>}
-              <ChevronRight size={16} color="rgba(255,255,255,.2)"/>
-            </div>
-          ))}
-          {isJudge&&<div className="stagger-5" style={{marginTop:8,background:"rgba(201,168,76,.06)",border:"1px solid rgba(201,168,76,.15)",borderRadius:14,padding:"12px 16px",display:"flex",gap:10,alignItems:"flex-start"}}>
-            <Crown size={15} color={GOLD} style={{flexShrink:0,marginTop:2}}/>
-            <p style={{color:"rgba(255,255,255,.45)",fontSize:12,margin:0,lineHeight:1.7}}>{isAdmin?<><strong style={{color:GOLD}}>Judge mode:</strong> Create competitions, call participants, reveal questions, ring bell, score recitations in real time.</>:<><strong style={{color:GOLD}}>Judge mode:</strong> Tap a competition and enter the judge code an admin shares with you to join — you'll see the countdown to the session and can call, question, and score participants live.</>}</p>
-          </div>}
-        </div>
-      </div>
+        <MusabaqahActionBar>
+          {isAdmin&&<MusabaqahButton variant="primary" accent={ACCENT.quran} onClick={()=>setView("setup")}><Plus size={18}/> New Competition</MusabaqahButton>}
+          <MusabaqahButton accent={ACCENT.quran} onClick={()=>setView("join")}><LogIn size={18}/> Join with Code</MusabaqahButton>
+          <MusabaqahButton variant="icon" title="Refresh" onClick={loadCompetitions}><RefreshCw size={16}/></MusabaqahButton>
+        </MusabaqahActionBar>
+
+        {shown.length===0 ? (
+          <MusabaqahEmpty icon={<Trophy size={38}/>} title="No active competitions"
+            hint={isAdmin?"Create one to get started":canJudge?"Ask an admin for a judge code once one is open":undefined}/>
+        ) : shown.map(c=>(
+          <MusabaqahListItem key={c.id} accent={ACCENT.quran} onClick={()=>openComp(c)}
+            highlight={c.status==="active"} dot={unreadInfoIds.has(c.id)}
+            icon={c.status==="active"?<Radio size={22}/>:c.status==="completed"?<Award size={22}/>:<Trophy size={22}/>}
+            title={c.title}
+            pills={<MusabaqahPill
+              tone={c.status==="active"?"live":c.status==="open"?"open":c.status==="completed"?"done":"draft"}
+              label={c.status==="active"?"Live":c.status==="open"?"Open":c.status==="completed"?"Done":c.status}/>}
+            meta={<>
+              <MusabaqahMeta>{c.total_stages} Stages</MusabaqahMeta>
+              {c.status==="open"&&!isRegistrationOpen(c)&&<span style={{color:RED,fontWeight:700}}>Registration Closed</span>}
+              {canJudge&&(
+                <button onClick={e=>copyCode(c.room_code,e)} style={{background:"none",border:"none",padding:0,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
+                  <span style={{color:GOLD,fontWeight:800,letterSpacing:2,fontSize:12}}>{c.room_code}</span>
+                  <span style={{fontSize:10,color:"rgba(201,168,76,.5)"}}>📋</span>
+                </button>
+              )}
+            </>}
+            actions={<>
+              <MusabaqahIconAction title="Leaderboard" color="#60a5fa" onClick={async()=>{setCompetition(c); const {data}=await supabase.from("musabaqah_participants" as any).select("*").eq("competition_id",c.id).order("queue_position"); if(data) setParticipants(data as Participant[]); setView("leaderboard");}}><Award size={15}/></MusabaqahIconAction>
+              {isAdmin&&<MusabaqahIconAction title="Settings" color={GOLD} onClick={()=>openSettings(c)}><Settings size={15}/></MusabaqahIconAction>}
+              {isAdmin&&<MusabaqahIconAction title="Delete" color={RED} onClick={()=>setDeleteModal(c)}><Trash2 size={15}/></MusabaqahIconAction>}
+            </>}
+          />
+        ))}
+
+        {isJudge&&<MusabaqahNote icon={<Crown size={15} color={GOLD} style={{flexShrink:0,marginTop:2}}/>}>{isAdmin?<><strong style={{color:GOLD}}>Judge mode:</strong> Create competitions, call participants, reveal questions, ring bell, score recitations in real time.</>:<><strong style={{color:GOLD}}>Judge mode:</strong> Tap a competition and enter the judge code an admin shares with you to join — you'll see the countdown to the session and can call, question, and score participants live.</>}</MusabaqahNote>}
+      </MusabaqahShell>
     );
   }
 

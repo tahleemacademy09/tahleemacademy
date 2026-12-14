@@ -10,7 +10,7 @@ export default function QuizMusabaqahHub() {
     <MusabaqahCategoryHub
       title="Quiz Musābaqah"
       arabic="مسابقة الأسئلة"
-      description="Choose the knowledge area for your competition."
+      description="Choose the type of quiz or subject competition."
       backPath="/musabaqah"
       backLabel="Back to Musābaqah"
       options={[
@@ -19,7 +19,7 @@ export default function QuizMusabaqahHub() {
           icon: <BookOpen size={24} />,
           title: "Qur’an Quiz",
           arabic: "مسابقة القرآن",
-          description: "Questions on Qur’an, Tajweed, meanings and Qur’anic studies.",
+          description: "Run or join live quizzes on Qur’an, Tajweed and related Qur’anic studies.",
           action: isStaff ? "Create or host a Qur’an quiz" : "Join a Qur’an quiz",
           path: "/live-quiz",
           accent: "#4ade80",
@@ -29,7 +29,7 @@ export default function QuizMusabaqahHub() {
           icon: <GraduationCap size={24} />,
           title: "Subject Musābaqah",
           arabic: "مسابقة المواد",
-          description: "Hadith, Fiqh, Tawheed, Aqeedah, Nahw, Seerah and other subjects.",
+          description: "Competitions in Hadith, Fiqh, Tawheed, Nahw, Seerah and other subjects.",
           action: isStaff ? "Manage subject competitions" : "View subject competitions",
           path: isStaff ? "/musabaqah/general" : "/student/musabaqah/general",
           accent: "#60a5fa",
