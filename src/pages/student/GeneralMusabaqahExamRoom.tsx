@@ -31,7 +31,6 @@ import {
   LiveKitRoom, RoomAudioRenderer, useLocalParticipant,
   useRemoteParticipants, VideoTrack,
 } from "@livekit/components-react";
-import "@livekit/components-styles";
 import { Track } from "livekit-client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
