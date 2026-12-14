@@ -98,7 +98,7 @@ const TrackerCard = ({ s }: { s: any }) => {
               <p style={{ margin: "4px 0 0", fontSize: 12, fontWeight: 700, color: s.payment_status === "paid" ? "#15803D" : "#374151" }}>
                 {s.payment_status === "paid" ? "Paid" : s.payment_status === "exempt" ? "Exempt" : s.payment_status || "Pending"}
               </p>
-              {pay?.amount ? <p style={{ margin: "2px 0 0", fontSize: 10, color: "#6B7280" }}>₦{Number(pay.amount).toLocaleString()} · {fmt(pay.paid_at)}</p> : null}
+              {pay?.amount ? <p style={{ margin: "2px 0 0", fontSize: 10, color: "#6B7280" }}>₦{Number(pay.amount).toLocaleString("en-US", { hour12: true })} · {fmt(pay.paid_at)}</p> : null}
             </div>
             <div style={{ background: "#F5F3FF", borderRadius: 12, padding: 10, border: "1px solid #C4B5FD" }}>
               <p style={{ margin: 0, fontSize: 9, fontWeight: 800, color: "#6d28d9", textTransform: "uppercase" }}>📋 Onboarding</p>
