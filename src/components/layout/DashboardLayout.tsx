@@ -291,7 +291,9 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const adminNav: AdminNavItem[] = [
     { type:"link", to:"/admin", icon:LayoutDashboard, label:t("Dashboard","لوحة التحكم") },
 
-    { type:"group", key:"quran-hifdh", icon:BookText, label:t("Qur'an","القرآن والحفظ"), children:[
+    { type:"group", key:"quran-hifdh", icon:BookText, label:t("Qur'an & Adhkar","القرآن والأذكار"), children:[
+      { to:"/admin/quran", icon:BookText, label:t("Al-Qur'an al-Karim","القرآن الكريم") },
+      { to:"/admin/adhkaar", icon:Sparkles, label:t("Al-Adhkar","الأذكار") },
       { to:"/admin/hifdh-program", icon:BookMarked, label:t("Hifdh Programme","برنامج الحفظ") },
       { to:"/admin/recitation-review", icon:Mic, label:t("Recitation Review","مراجعة التلاوة"), badge: recitBadge },
       { to:"/admin/quran-recitations", icon:BookText, label:t("Qur'an Recitations","تسجيلات القرآن") },
