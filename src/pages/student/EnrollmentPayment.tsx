@@ -48,7 +48,7 @@ const PAYSTACK_KEY = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || "";
 
 const fmt     = (n: number, cur = "NGN") => cur === "NGN" ? `₦${n.toLocaleString()}` : `${cur} ${n.toLocaleString()}`;
 const fmtDate = (d: string | null | undefined) => d ? new Date(d).toLocaleDateString("en-NG", { day:"2-digit", month:"short", year:"numeric" }) : "—";
-const fmtDT   = (d: string | null | undefined) => d ? new Date(d).toLocaleString("en-NG", { day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "—";
+const fmtDT   = (d: string | null | undefined) => d ? new Date(d).toLocaleString("en-US", { hour12: true, day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" }) : "—";
 const daysLeft= (d: string | null | undefined) => { if (!d) return 0; return Math.max(0, Math.ceil((new Date(d).getTime() - Date.now()) / 86400000)); };
 
 // ── Access status derived from profile ────────────────────────────
