@@ -357,7 +357,7 @@ export const useProctoring = (
         .eq("attempt_id", config.attemptId)
         .order("created_at", { ascending: false }).limit(15);
       if (data) setRecentViolations((data as any[]).map((v: any) => ({
-        type: v.violation_type, time: new Date(v.created_at).toLocaleTimeString(), details: v.details || "",
+        type: v.violation_type, time: new Date(v.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }), details: v.details || "",
       })));
     } catch (_) {}
   }, [config.attemptId, config.max_warnings, config.auto_submit_on_violation, onAutoSubmit, captureSnapshot]);
