@@ -325,17 +325,8 @@ export default function GeneralMusabaqahAdmin() {
                     placeholder="e.g. Intermediate" />
                 </Field>
               </FieldRow>
-              <Field label="Description">
-                <Textarea rows={2} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
-              </Field>
-              <Field label="Instructions for students">
-                <Textarea rows={2} value={draft.instructions} onChange={e => setDraft({ ...draft, instructions: e.target.value })} />
-              </Field>
-              <Field label="Source / reference material (notes)">
-                <Textarea rows={2} value={draft.source_reference} onChange={e => setDraft({ ...draft, source_reference: e.target.value })}
-                  placeholder="Describe the source text — full upload/AI grounding comes in Phase 2" />
-              </Field>
             </Section>
+
 
             <Section title="Schedule" icon={<Calendar size={14} />}>
               <FieldRow>
@@ -360,6 +351,20 @@ export default function GeneralMusabaqahAdmin() {
               </FieldRow>
             </Section>
 
+            <details className="rounded-xl border border-slate-200 p-3">
+              <summary className="cursor-pointer select-none text-sm font-semibold text-slate-700">More settings (optional)</summary>
+              <div className="mt-4 grid gap-4">
+                <Section title="Instructions and source" icon={<BookOpen size={14} />}>
+                  <Field label="Description">
+                    <Textarea rows={2} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
+                  </Field>
+                  <Field label="Instructions for students">
+                    <Textarea rows={2} value={draft.instructions} onChange={e => setDraft({ ...draft, instructions: e.target.value })} />
+                  </Field>
+                  <Field label="Source / reference material">
+                    <Textarea rows={2} value={draft.source_reference} onChange={e => setDraft({ ...draft, source_reference: e.target.value })} placeholder="Book, lesson, chapter or material used for this competition" />
+                  </Field>
+                </Section>
             <Section title="Competition Configuration" icon={<Settings2 size={14} />}>
               <FieldRow>
                 <Field label="Questions per student">
@@ -435,6 +440,9 @@ export default function GeneralMusabaqahAdmin() {
               <ToggleRow label="Enable leaderboard" checked={draft.leaderboard_enabled}
                 onChange={v => setDraft({ ...draft, leaderboard_enabled: v })} />
             </Section>
+
+              </div>
+            </details>
           </div>
 
           <DialogFooter>
@@ -462,7 +470,7 @@ function Section({ title, icon, children }: { title: string; icon: React.ReactNo
   );
 }
 function FieldRow({ children }: { children: React.ReactNode }) {
-  return <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{children}</div>;
+  return <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 10 }}>{children}</div>;
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
