@@ -956,8 +956,7 @@ const TeacherOralExams = () => {
           #oral-exam-ui .oral-exam-card-actions button { justify-content: center !important; padding: 8px 6px !important; }
         }
       `}</style>
-      <h1 style={{ fontSize: 20, fontWeight: 800, color: G, marginBottom: 4 }}>{isAdminContext ? "Oral Exams — All Teachers" : "Oral Exams"}</h1>
-      <p style={{ fontSize: 13, color: "#6b7280", marginBottom: 16 }}>{isAdminContext ? "Every teacher's oral exams — schedule, question sets, and the live viva room, all in one place." : "Schedule, question sets, and the live viva room."}</p>
+      {tab !== "manage" && <h1 style={{ fontSize: 20, fontWeight: 800, color: G, marginBottom: 16 }}>{isAdminContext ? "Oral Exams — All Teachers" : "Oral Exams"}</h1>}
 
       <div style={{ display: "flex", gap: 6, marginBottom: 16, overflowX: "auto" }}>
         {mainNavTabs.length > 1 && mainNavTabs.map(t => (
@@ -976,7 +975,6 @@ const TeacherOralExams = () => {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: G }}>Your examinations</h2>
-              <p style={{ margin: "3px 0 0", fontSize: 12, color: "#6b7280" }}>Open an examination to continue setting it up.</p>
             </div>
             <button onClick={() => setShowCreateForm(v => !v)} style={{ display: "flex", alignItems: "center", gap: 6, background: G, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
               <Plus size={15} /> New examination
@@ -1032,7 +1030,6 @@ const TeacherOralExams = () => {
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <div>
                 <h3 style={{ fontSize: 15, fontWeight: 800, color: G, margin: 0 }}>New oral examination</h3>
-                <p style={{ fontSize: 11, color: "#6b7280", margin: "3px 0 0" }}>Start with the essentials. You can set the timetable and questions next.</p>
               </div>
               <button onClick={() => setShowCreateForm(false)} aria-label="Close" style={{ border: 0, background: "transparent", color: "#6b7280", cursor: "pointer" }}><X size={18} /></button>
             </div>
@@ -1163,7 +1160,6 @@ const TeacherOralExams = () => {
                   </button>
                   {showSeparateSet && (
                     <div className="space-y-2">
-                      <p className="m-0 text-xs text-stone-500">Each student gets one set at random.</p>
                       <div className="flex gap-2">
                         <input value={newSetTitle} onChange={e => setNewSetTitle(e.target.value)} placeholder="e.g. Set B" className={field} />
                         <button onClick={createSet} className={primaryBtn}>Create</button>
@@ -1260,9 +1256,7 @@ const TeacherOralExams = () => {
               <section className={`${card} space-y-4`}>
                 <div>
                   <h2 className="m-0 font-bold text-[#064E3B]">{published ? "Published" : "Ready to publish?"}</h2>
-                  <p className="m-0 mt-1 text-xs text-stone-500">
-                    {published ? "Students can see this exam." : canPublish ? "Students can't see this exam yet." : "Add a time slot and a question first."}
-                  </p>
+                  {!canPublish && <p className="m-0 mt-1 text-xs text-amber-700">Add a time slot and a question first.</p>}
                 </div>
 
                 <div className="space-y-2">
