@@ -16,8 +16,6 @@
 // ─────────────────────────────────────────────────────────────────────────
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { LiveKitRoom, RoomAudioRenderer, StartAudio, useParticipants, useRoomContext } from "@livekit/components-react";
-// @ts-ignore
-import "@livekit/components-styles";
 import { RoomEvent } from "livekit-client";
 import { Loader2, AlertTriangle, HelpCircle, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
