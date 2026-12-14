@@ -9,7 +9,7 @@ import { useAcademicLevels } from "@/hooks/useAcademicLevels";
 import { LiveKitRoom, VideoConference, RoomAudioRenderer, useRoomContext } from "@livekit/components-react";
 import "@livekit/components-styles";
 import { CameraUnmirrorEngine, RoomSettingsModal, sendOralSignal, playOralSignalTone } from "@/components/classroom/classroomComponents";
-import { Mic, Plus, Trash2, Clock, Radio, CheckCircle2, XCircle, Loader2, ChevronRight, Shuffle, Send, Menu, X, Wand2, Hash, SkipForward, Settings, Eye, EyeOff, Users, GraduationCap, UserCheck, Star, Play, Pause, Square, AlertTriangle, Save } from "lucide-react";
+import { Mic, Plus, Trash2, Clock, Radio, CheckCircle2, XCircle, Loader2, Shuffle, Send, Menu, X, Wand2, Hash, SkipForward, Settings, Eye, EyeOff, Users, GraduationCap, UserCheck, Star, Play, Pause, Square, AlertTriangle, Save } from "lucide-react";
 
 // A mirrored raw camera feed is baked into the published video, so teachers
 // with that driver quirk need the same opt-in fix as students.
@@ -49,6 +49,7 @@ const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { hour12: true, weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 import { AiGenerator, EditorHeader, StageBlock, card, choice, field, primaryBtn, type Step } from "./oral-exam/EditorParts";
+import { CreateExamForm, ExamCard } from "./oral-exam/ExamList";
 
 const TeacherOralExams = () => {
   const { user } = useAuth();
@@ -708,7 +709,6 @@ const TeacherOralExams = () => {
     { id: "manage", label: "Manage", icon: Settings },
     { id: "live", label: "Live Room", icon: Radio },
   ];
-  const mainNavTabs = tabs.filter(t => t.id === "setup");
 
   if (tab === "live" && selectedExamId) {
     return (
@@ -951,114 +951,41 @@ const TeacherOralExams = () => {
           #oral-exam-ui [style*="padding: 14px"] { padding: 9px !important; }
           #oral-exam-ui [style*="gap: 20px"] { gap: 10px !important; }
           #oral-exam-ui [style*="gap: 16px"] { gap: 10px !important; }
-          #oral-exam-ui .oral-exam-card-row { flex-direction: column !important; align-items: stretch !important; }
-          #oral-exam-ui .oral-exam-card-actions { display: grid !important; grid-template-columns: 1fr 1fr !important; }
-          #oral-exam-ui .oral-exam-card-actions button { justify-content: center !important; padding: 8px 6px !important; }
         }
       `}</style>
-      {tab !== "manage" && <h1 style={{ fontSize: 20, fontWeight: 800, color: G, marginBottom: 16 }}>{isAdminContext ? "Oral Exams — All Teachers" : "Oral Exams"}</h1>}
-
-      <div style={{ display: "flex", gap: 6, marginBottom: 16, overflowX: "auto" }}>
-        {mainNavTabs.length > 1 && mainNavTabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} disabled={t.id !== "setup" && !selectedExamId} style={{
-            display: "flex", alignItems: "center", gap: 6, padding: "8px 14px", borderRadius: 20, border: "none",
-            background: tab === t.id ? G : "#f3f4f6", color: tab === t.id ? "#fff" : "#374151", fontWeight: 700, fontSize: 13,
-            cursor: (t.id !== "setup" && !selectedExamId) ? "not-allowed" : "pointer", opacity: (t.id !== "setup" && !selectedExamId) ? 0.5 : 1, whiteSpace: "nowrap",
-          }}>
-            <t.icon size={14} /> {t.label}
-          </button>
-        ))}
-      </div>
-
       {tab === "setup" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-            <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: G }}>Your examinations</h2>
-            </div>
-            <button onClick={() => setShowCreateForm(v => !v)} style={{ display: "flex", alignItems: "center", gap: 6, background: G, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
-              <Plus size={15} /> New examination
-            </button>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="m-0 font-bold text-[#064E3B]">{isAdminContext ? "All oral exams" : "Oral exams"}</h1>
+            {!showCreateForm && (
+              <button onClick={() => setShowCreateForm(true)} className={primaryBtn}><Plus size={15} /> New</button>
+            )}
           </div>
-          {exams.length > 0 && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {exams.map(e => (
-                <div key={e.id} className="oral-exam-card-row" style={{ background: "#fff", border: `1px solid ${selectedExamId === e.id ? G : "#e5e7eb"}`, borderRadius: 14, padding: 14, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <span style={{ fontWeight: 800, fontSize: 15, color: G }}>{e.title}</span>
-                      <span style={{ fontSize: 10, fontWeight: 800, color: GOLD, border: `1px solid ${GOLD}`, borderRadius: 20, padding: "1px 8px", textTransform: "uppercase" }}>
-                        {e.type === "test" ? "Test · /30" : e.type === "exam" ? "Exam · /70" : e.type || "Exam"}
-                      </span>
-                      <span style={{
-                        display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 800, textTransform: "uppercase",
-                        color: e.is_published ? "#16a34a" : "#9ca3af", border: `1px solid ${e.is_published ? "#16a34a" : "#9ca3af"}`, borderRadius: 20, padding: "1px 8px",
-                      }}>
-                        {e.is_published ? <Eye size={10} /> : <EyeOff size={10} />} {e.is_published ? "Published" : "Draft"}
-                      </span>
-                      {isAdminContext && (
-                        <span style={{ display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: 700, color: "#6b46c1", background: "#f5f3ff", borderRadius: 20, padding: "1px 8px" }}>
-                          <UserCheck size={10} /> {creatorNames[e.created_by] || (e.created_by === user?.id ? "You" : "Unknown teacher")}
-                        </span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: 12, color: "#6b7280" }}>
-                      {subjects.find(s => s.id === e.subject_id)?.title || "No subject"}
-                      {" · "}
-                      {e.oral_assignment_mode === "individual" ? "Individually assigned" : e.oral_assignment_mode === "level" ? `Level: ${academicLevels.find(l => l.slug === e.level)?.name_en || e.level || "—"}` : "Open to all"}
-                    </div>
-                  </div>
-                  <div className="oral-exam-card-actions" style={{ display: "flex", gap: 8 }}>
-                    <button onClick={() => { setSelectedExamId(e.id); setTab("manage"); }} style={{ display: "flex", alignItems: "center", gap: 6, background: "#f3f4f6", color: "#374151", border: "1px solid #e5e7eb", borderRadius: 10, padding: "8px 14px", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-                      <Settings size={14} /> Manage
-                    </button>
-                    <button
-                      onClick={() => e.is_published && goLive(e.id)}
-                      disabled={!e.is_published}
-                      title={e.is_published ? undefined : "Publish this exam from Manage (after its slots and questions are set up) before going live"}
-                      style={{ display: "flex", alignItems: "center", gap: 6, background: e.is_published ? "#dc2626" : "#e5e7eb", color: e.is_published ? "#fff" : "#9ca3af", border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 800, fontSize: 13, cursor: e.is_published ? "pointer" : "not-allowed" }}
-                    >
-                      <Radio size={14} /> Go Live
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+
+          {showCreateForm && (
+            <CreateExamForm value={newExam} onChange={setNewExam} subjects={subjects} onCreate={createExam} onClose={() => setShowCreateForm(false)} />
           )}
 
-          {showCreateForm && <div style={{ background: "#fff", border: "1px solid #d1fae5", borderRadius: 14, padding: 16 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <div>
-                <h3 style={{ fontSize: 15, fontWeight: 800, color: G, margin: 0 }}>New oral examination</h3>
-              </div>
-              <button onClick={() => setShowCreateForm(false)} aria-label="Close" style={{ border: 0, background: "transparent", color: "#6b7280", cursor: "pointer" }}><X size={18} /></button>
-            </div>
-            <input placeholder="Exam title (e.g. Tajweed Viva — Term 1)" value={newExam.title} onChange={e => setNewExam({ ...newExam, title: e.target.value })}
-              style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #e5e7eb", marginBottom: 8, fontSize: 14 }} />
-            <select value={newExam.subject_id} onChange={e => setNewExam({ ...newExam, subject_id: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #e5e7eb", marginBottom: 8, fontSize: 14 }}>
-              <option value="">No subject</option>
-              {subjects.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
-            </select>
-            <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-              {(["test", "exam"] as const).map(t => (
-                <button key={t} type="button" onClick={() => setNewExam({ ...newExam, type: t })} style={{
-                  flex: 1, padding: "10px 12px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: 13,
-                  border: `1.5px solid ${newExam.type === t ? G : "#e5e7eb"}`,
-                  background: newExam.type === t ? "#ecfdf5" : "#fff", color: newExam.type === t ? G : "#374151",
-                }}>
-                  {t === "test" ? "Test (out of 30)" : "Exam (out of 70)"}
-                </button>
-              ))}
-            </div>
-            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#6b7280", marginBottom: 5 }}>Passing score (%)</label>
-            <input placeholder="50" type="number" min="0" max="100" value={newExam.passing_score} onChange={e => setNewExam({ ...newExam, passing_score: e.target.value })}
-              style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #e5e7eb", marginBottom: 12, fontSize: 14 }} />
-            <button onClick={createExam} style={{ width: "100%", background: G, color: "#fff", border: "none", borderRadius: 10, padding: "12px 16px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
-              Create and continue <ChevronRight size={15} style={{ verticalAlign: -3 }} />
-            </button>
-          </div>}
+          {exams.map(e => {
+            const subject = subjects.find(s => s.id === e.subject_id)?.title;
+            const audience = e.oral_assignment_mode === "individual" ? "Assigned students"
+              : e.oral_assignment_mode === "level" ? academicLevels.find(l => l.slug === e.level)?.name_en || e.level || "By level"
+              : "Open to all";
+            const kind = e.type === "test" ? "Test /30" : "Exam /70";
+            return (
+              <ExamCard
+                key={e.id}
+                title={e.title}
+                published={!!e.is_published}
+                meta={[kind, audience, ...(subject ? [subject] : [])]}
+                teacher={isAdminContext ? creatorNames[e.created_by] || (e.created_by === user?.id ? "You" : "Unknown teacher") : undefined}
+                onOpen={() => { setSelectedExamId(e.id); setTab("manage"); }}
+                onGoLive={() => goLive(e.id)}
+              />
+            );
+          })}
 
-          {exams.length === 0 && !showCreateForm && <p style={{ color: "#9ca3af", fontSize: 13, textAlign: "center" }}>No oral examinations yet. Tap New examination to get started.</p>}
+          {exams.length === 0 && !showCreateForm && <p className="text-center text-sm text-stone-400">No oral exams yet.</p>}
         </div>
       )}
 
