@@ -1769,8 +1769,7 @@ const StageBlock = ({
           <details>
             <summary style={{ cursor: "pointer", color: "#6b7280", fontSize: 10, fontWeight: 700 }}>Optional section settings</summary>
             <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 6 }}>
-        )}
-        {onSetMaxPoints && (
+              {onSetMaxPoints && (
           <div style={{ display: "flex", alignItems: "center", gap: 4 }} title="How many of the exam's overall /30 or /70 this stage is worth. Leave blank to score it proportionally instead.">
             <span style={{ fontSize: 10, color: "#9ca3af" }}>Marks</span>
             <input
