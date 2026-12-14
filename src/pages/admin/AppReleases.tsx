@@ -260,7 +260,7 @@ export default function AppReleases() {
           };
           return (
             <div style={{ fontSize: 12.5, color: "#374151", lineHeight: 1.7 }}>
-              <div><b>Status:</b> {st}{otaStatus?.at ? ` · ${new Date(String(otaStatus.at)).toLocaleString()}` : ""}</div>
+              <div><b>Status:</b> {st}{otaStatus?.at ? ` · ${new Date(String(otaStatus.at)).toLocaleString("en-US", { hour12: true })}` : ""}</div>
               {why[st] && <div>{why[st]}</div>}
               {otaStatus?.error ? <div style={{ color: "#DC2626" }}>Error: {String(otaStatus.error)}</div> : null}
               <div style={{ wordBreak: "break-all" }}><b>Update server:</b> {otaStatus?.base ? String(otaStatus.base) : "not set in this APK"}</div>
@@ -395,7 +395,7 @@ export default function AppReleases() {
               ) : (downloaders[r.id] ?? []).map((d, i) => (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 12.5, color: "#111", padding: "2px 0" }}>
                   <span style={{ fontWeight: 600 }}>{d.name}</span>
-                  <span style={{ color: "#6B7280", flexShrink: 0 }}>{new Date(d.at).toLocaleDateString()} {new Date(d.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span style={{ color: "#6B7280", flexShrink: 0 }}>{new Date(d.at).toLocaleDateString()} {new Date(d.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
                 </div>
               ))}
             </div>
