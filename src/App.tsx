@@ -103,6 +103,10 @@ const StudentAssignments   = lazyRoute("student", () => import("./pages/student/
 const ProgressHub          = lazyRoute("student", () => import("./pages/student/ProgressHub"));
 const StudentSupport       = lazyRoute("student", () => import("./pages/student/StudentSupport"));
 const AdhkaarPage          = lazyRoute("student", () => import("./pages/student/AdhkaarPage"));
+const AdminQuranPage        = lazyRoute("admin", () => import("./pages/student/QuranPage"));
+const AdminAdhkaarPage      = lazyRoute("admin", () => import("./pages/student/AdhkaarPage"));
+const TeacherQuranPage      = lazyRoute("teacher", () => import("./pages/student/QuranPage"));
+const TeacherAdhkaarPage    = lazyRoute("teacher", () => import("./pages/student/AdhkaarPage"));
 
 // ── Musabaqah ──────────────────────────────────────────────────────────────
 // Hub:  inside DashboardLayout → shows Quiz vs Recitation choice cards
@@ -350,6 +354,8 @@ const AppMain = () => (
                   {/* ── Teacher routes ── */}
                   <Route element={<ProtectedRoute requiredRole="teacher"><TeacherLayout /></ProtectedRoute>}>
                     <Route path="/teacher"                  element={<TeacherDashboard />} />
+                    <Route path="/teacher/quran"           element={<TeacherQuranPage />} />
+                    <Route path="/teacher/adhkaar"         element={<TeacherAdhkaarPage />} />
                     <Route path="/teacher/app"            element={<StudentApp />} />
                     <Route path="/teacher/teaching-hub"    element={<TeacherTeachingHub />} />
                     <Route path="/teacher/students-hub"    element={<TeacherStudentsHub />} />
@@ -388,6 +394,8 @@ const AppMain = () => (
                   {/* ── Admin routes (inside DashboardLayout) ───────────── */}
                   <Route element={<ProtectedRoute requiredRole="admin"><DashboardLayout role="admin" /></ProtectedRoute>}>
                     <Route path="/admin"                             element={<AdminDashboard />} />
+                    <Route path="/admin/quran"                        element={<AdminQuranPage />} />
+                    <Route path="/admin/adhkaar"                      element={<AdminAdhkaarPage />} />
                     <Route path="/admin/subjects"                    element={<CourseManagement />} />
                     <Route path="/admin/subjects/:subjectId"         element={<CourseManagement />} />
                     <Route path="/admin/courses"                     element={<CourseManagement />} />
