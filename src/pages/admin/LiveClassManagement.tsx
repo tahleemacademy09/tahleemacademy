@@ -539,7 +539,7 @@ const LiveClassManagement = () => {
   };
   const exportCSV = (logs:any[],manual:any[]) => {
     const rows=[["Student","Status","Joined","Left","Duration"].join(",")];
-    logs.forEach((l:any)=>rows.push([(l.profiles?.full_name||l.user_id),"auto",l.joined_at?new Date(l.joined_at).toLocaleString():"",l.left_at?new Date(l.left_at).toLocaleString():"",fmtDur(l.duration_seconds)].join(",")));
+    logs.forEach((l:any)=>rows.push([(l.profiles?.full_name||l.user_id),"auto",l.joined_at?new Date(l.joined_at).toLocaleString("en-US", { hour12: true }):"",l.left_at?new Date(l.left_at).toLocaleString("en-US", { hour12: true }):"",fmtDur(l.duration_seconds)].join(",")));
     manual.forEach((m:any)=>rows.push([(m.profiles?.full_name||m.student_id),m.status,"","",""].join(",")));
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));
@@ -603,8 +603,8 @@ const LiveClassManagement = () => {
                   <div style={{flex:1,minWidth:0}}>
                     <p style={{fontSize:13,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{l.profiles?.full_name||"Student"}</p>
                     <p style={{fontSize:11,color:"#9ca3af"}}>
-                      {l.joined_at?new Date(l.joined_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):""}
-                      {l.left_at?` → ${new Date(l.left_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}` :""}
+                      {l.joined_at?new Date(l.joined_at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}):""}
+                      {l.left_at?` → ${new Date(l.left_at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true})}` :""}
                     </p>
                   </div>
                   <span style={{fontSize:11,fontWeight:800,color:"#16a34a"}}>{fmtDur(l.duration_seconds)}</span>
@@ -890,7 +890,7 @@ const LiveClassManagement = () => {
               <p style={{fontSize:10,color:"rgba(255,255,255,.4)",fontWeight:800,letterSpacing:1.5,textTransform:"uppercase",marginBottom:4}}>Admin</p>
               <h1 style={{fontFamily:"'Playfair Display',serif",fontSize:24,fontWeight:900,color:"#fff",lineHeight:1.1}}>Live Classes</h1>
               <p style={{fontSize:12,color:GOLD,marginTop:4,fontWeight:600}}>
-                {now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})} · {now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+                {now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})} · {now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true})}
               </p>
             </div>
             <button onClick={openCreate} className="lc-btn" style={{background:GOLD,color:G,flexShrink:0}}>
