@@ -675,7 +675,7 @@ const PaymentManagement = () => {
                           {p.notes && <div><strong style={{ color:G }}>Notes:</strong> {p.notes}</div>}
                           {p.type && <div><strong style={{ color:G }}>Type:</strong> {p.type}</div>}
                           <div><strong style={{ color:G }}>Reference:</strong> <span style={{fontFamily:"monospace"}}>{p.paystack_reference||"—"}</span></div>
-                          <div><strong style={{ color:G }}>Created:</strong> {format(new Date(p.created_at),"dd MMM yyyy HH:mm")}</div>
+                          <div><strong style={{ color:G }}>Created:</strong> {format(new Date(p.created_at),"dd MMM yyyy h:mm a")}</div>
                         </div>
                       </div>
                     )}
