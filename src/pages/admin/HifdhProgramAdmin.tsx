@@ -461,7 +461,7 @@ export default function HifdhProgramAdmin() {
           <div key={f.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "8px 0", borderTop: `1px solid ${HP_LINE}`, fontSize: 13 }}>
             <div>
               <div style={{ fontWeight: 600 }}>{nameOf(f.student_id)}</div>
-              <div style={{ fontSize: 11, color: HP_MUTED }}>Week of {hpPretty(f.week_start)} · {Number(f.amount).toLocaleString("en-US", { hour12: true })} {f.currency}</div>
+              <div style={{ fontSize: 11, color: HP_MUTED }}>Week of {hpPretty(f.week_start)} · {Number(f.amount).toLocaleString()} {f.currency}</div>
             </div>
             {f.status === "unpaid" ? (
               <div style={{ display: "flex", gap: 6 }}>
