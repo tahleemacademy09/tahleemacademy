@@ -50,7 +50,7 @@ const Avatar: React.FC<{ name: string; url?: string | null; group?: boolean; siz
 };
 
 const isSameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
-const fmtTime = (v: string) => new Date(v).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const fmtTime = (v: string) => new Date(v).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 const listTime = (v: string) => {
   const d = new Date(v), now = new Date();
   if (isSameDay(d, now)) return fmtTime(v);
