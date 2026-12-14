@@ -301,7 +301,7 @@ const TeacherAnnouncements = () => {
                     </div>
                     <p className="whitespace-pre-line text-sm text-slate-500">{a.content}</p>
                     <p className="text-[11px] text-slate-400">
-                      {new Date(a.created_at).toLocaleString()}
+                      {new Date(a.created_at).toLocaleString("en-US", { hour12: true })}
                     </p>
                   </div>
                   <Button
