@@ -105,7 +105,8 @@ const TeacherOralExams = () => {
   // Sub-tab within "Manage" — mirrors the written-exam editor's
   // Settings/Proctoring/Schedule/Questions layout so oral exams feel like
   // the same product instead of one long stacked page.
-  const [manageSubTab, setManageSubTab] = useState<"settings" | "slots" | "questions">("settings");
+  const [manageSubTab, setManageSubTab] = useState<"settings" | "slots" | "questions">("slots");
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const selectedExam = exams.find(e => e.id === selectedExamId);
 
@@ -232,11 +233,21 @@ const TeacherOralExams = () => {
       exam_mode: "oral", type: newExam.type, is_published: false, created_by: user!.id,
     } as any).select().single();
     if (error) return toast({ title: "Could not create exam", description: error.message, variant: "destructive" });
-    await supabase.from("oral_exam_sessions" as any).insert({ exam_id: data.id, created_by: user!.id });
-    toast({ title: "Oral exam created as a draft — publish it from Manage when ready" });
+    const [{ error: sessionError }, { error: setError }] = await Promise.all([
+      supabase.from("oral_exam_sessions" as any).insert({ exam_id: data.id, created_by: user!.id }),
+      supabase.from("oral_question_sets" as any).insert({
+        exam_id: data.id, title: newExam.title.trim() + " Questions", created_by: user!.id,
+      }),
+    ]);
+    if (sessionError) toast({ title: "Exam created; session setup needs attention", description: sessionError.message, variant: "destructive" });
+    if (setError) toast({ title: "Exam created; add its question bank in Questions", description: setError.message, variant: "destructive" });
+    else toast({ title: "Examination created", description: "Next, schedule students and add the questions." });
     setNewExam({ title: "", subject_id: "", passing_score: "50", type: "exam" });
+    setShowCreateForm(false);
+    setManageSubTab("slots");
     await loadExams();
     setSelectedExamId(data.id);
+    setTab("manage");
   };
 
   // Draft ⇄ published toggle. Publishing is what actually makes the exam's
@@ -1152,7 +1163,16 @@ const TeacherOralExams = () => {
       </div>
 
       {tab === "setup" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: G }}>Your examinations</h2>
+              <p style={{ margin: "3px 0 0", fontSize: 12, color: "#6b7280" }}>Open an examination to continue setting it up.</p>
+            </div>
+            <button onClick={() => setShowCreateForm(v => !v)} style={{ display: "flex", alignItems: "center", gap: 6, background: G, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap" }}>
+              <Plus size={15} /> New examination
+            </button>
+          </div>
           {exams.length > 0 && (
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               {exams.map(e => (
@@ -1199,8 +1219,14 @@ const TeacherOralExams = () => {
             </div>
           )}
 
-          <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 16 }}>
-            <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12 }}>Create a new oral exam</h3>
+          {showCreateForm && <div style={{ background: "#fff", border: "1px solid #d1fae5", borderRadius: 14, padding: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <div>
+                <h3 style={{ fontSize: 15, fontWeight: 800, color: G, margin: 0 }}>New oral examination</h3>
+                <p style={{ fontSize: 11, color: "#6b7280", margin: "3px 0 0" }}>Start with the essentials. You can set the timetable and questions next.</p>
+              </div>
+              <button onClick={() => setShowCreateForm(false)} aria-label="Close" style={{ border: 0, background: "transparent", color: "#6b7280", cursor: "pointer" }}><X size={18} /></button>
+            </div>
             <input placeholder="Exam title (e.g. Tajweed Viva — Term 1)" value={newExam.title} onChange={e => setNewExam({ ...newExam, title: e.target.value })}
               style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #e5e7eb", marginBottom: 8, fontSize: 14 }} />
             <select value={newExam.subject_id} onChange={e => setNewExam({ ...newExam, subject_id: e.target.value })} style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #e5e7eb", marginBottom: 8, fontSize: 14 }}>
@@ -1218,14 +1244,15 @@ const TeacherOralExams = () => {
                 </button>
               ))}
             </div>
-            <input placeholder="Passing score %" type="number" value={newExam.passing_score} onChange={e => setNewExam({ ...newExam, passing_score: e.target.value })}
+            <label style={{ display: "block", fontSize: 11, fontWeight: 700, color: "#6b7280", marginBottom: 5 }}>Passing score (%)</label>
+            <input placeholder="50" type="number" min="0" max="100" value={newExam.passing_score} onChange={e => setNewExam({ ...newExam, passing_score: e.target.value })}
               style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid #e5e7eb", marginBottom: 12, fontSize: 14 }} />
-            <button onClick={createExam} style={{ background: G, color: "#fff", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, fontSize: 14, cursor: "pointer" }}>
-              <Plus size={14} style={{ verticalAlign: -2 }} /> Create Exam
+            <button onClick={createExam} style={{ width: "100%", background: G, color: "#fff", border: "none", borderRadius: 10, padding: "12px 16px", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
+              Create and continue <ChevronRight size={15} style={{ verticalAlign: -3 }} />
             </button>
-          </div>
+          </div>}
 
-          {exams.length === 0 && <p style={{ color: "#9ca3af", fontSize: 13, textAlign: "center" }}>No oral exams yet — create one above.</p>}
+          {exams.length === 0 && !showCreateForm && <p style={{ color: "#9ca3af", fontSize: 13, textAlign: "center" }}>No oral examinations yet. Tap New examination to get started.</p>}
         </div>
       )}
 
@@ -1234,9 +1261,15 @@ const TeacherOralExams = () => {
         const totalStages = sets.reduce((s: number, set: any) => s + (set.oral_question_set_stages?.length || 0), 0);
         const totalQuestions = sets.reduce((s: number, set: any) => s + (set.oral_question_set_items?.length || 0), 0);
         const manageTabs: { id: "settings" | "slots" | "questions"; label: string; icon: any }[] = [
-          { id: "settings", label: "Settings", icon: Settings },
-          { id: "slots", label: "Slots", icon: Clock },
-          { id: "questions", label: "Questions", icon: ListChecks },
+          { id: "slots", label: "1. Students & time", icon: Users },
+          { id: "questions", label: "2. Questions", icon: ListChecks },
+          { id: "settings", label: "3. Review & publish", icon: CheckCircle2 },
+        ];
+        const hasSchedule = slots.some(s => s.status !== "cancelled");
+        const setupSteps = [
+          { id: "slots" as const, title: "Students & time", detail: hasSchedule ? activeSlotsCount + " scheduled slot(s)" : "Choose who will sit and when", done: hasSchedule },
+          { id: "questions" as const, title: "Questions", detail: hasAnyQuestion ? totalQuestions + " question(s) added" : "Add at least one question", done: hasAnyQuestion },
+          { id: "settings" as const, title: "Review & publish", detail: selectedExam?.is_published ? "Visible to students" : "Check details and publish", done: !!selectedExam?.is_published },
         ];
         return (
         <div style={{ display: "flex", flexDirection: "column", gap: 20, margin: "-16px -16px 0", paddingTop: 0, maxWidth: "100vw", overflowX: "hidden" }}>
@@ -1306,7 +1339,27 @@ const TeacherOralExams = () => {
             </div>
           </div>
 
-          <div style={{ padding: "0 16px 20px", display: "flex", flexDirection: "column", gap: 20 }}>
+          <div style={{ padding: "0 16px 20px", display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 14, padding: 14 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 14, fontWeight: 800, color: G }}>Complete your examination</h3>
+                <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6b7280" }}>Follow these three steps. You can return to any step at any time.</p>
+              </div>
+              <span style={{ fontSize: 11, fontWeight: 800, color: selectedExam?.is_published ? "#15803d" : "#9a6b16", background: selectedExam?.is_published ? "#f0fdf4" : "#fffbeb", borderRadius: 20, padding: "5px 8px", whiteSpace: "nowrap" }}>{selectedExam?.is_published ? "Published" : "Draft"}</span>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,minmax(0,1fr))", gap: 7 }}>
+              {setupSteps.map((step, index) => (
+                <button key={step.id} onClick={() => setManageSubTab(step.id)} style={{ minWidth: 0, textAlign: "left", border: "1px solid " + (manageSubTab === step.id ? G : step.done ? "#bbf7d0" : "#e5e7eb"), background: manageSubTab === step.id ? "#ecfdf5" : step.done ? "#f0fdf4" : "#fafafa", borderRadius: 10, padding: "9px 8px", cursor: "pointer" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 4, color: step.done ? "#15803d" : "#6b7280", fontSize: 11, fontWeight: 800 }}>
+                    {step.done ? <CheckCircle2 size={13} /> : <span>{index + 1}.</span>} <span>{step.done ? "Done" : "To do"}</span>
+                  </div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#1f2937", marginTop: 5, lineHeight: 1.25 }}>{step.title}</div>
+                  <div style={{ fontSize: 10, color: "#6b7280", marginTop: 4, lineHeight: 1.3 }}>{step.detail}</div>
+                </button>
+              ))}
+            </div>
+          </div>
           {!examReadyForLive && (
             <p style={{ fontSize: 12, color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", borderRadius: 8, padding: "6px 10px", margin: 0 }}>
               Not ready to go live yet — {examNotReadyReason?.toLowerCase()}.
@@ -1325,8 +1378,9 @@ const TeacherOralExams = () => {
                   {selectedExam?.is_published ? "Students can see this exam and book its open slots." : "Hidden from students — set up slots and question sets, then publish."}
                 </p>
               </div>
-              <button onClick={togglePublish} style={{
-                display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 800, fontSize: 13, cursor: "pointer",
+              <button onClick={togglePublish} disabled={!selectedExam?.is_published && !hasSchedule} title={!selectedExam?.is_published && !hasSchedule ? "Schedule at least one student or open slot first" : undefined} style={{
+                display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 800, fontSize: 13, cursor: !selectedExam?.is_published && !hasSchedule ? "not-allowed" : "pointer",
+                opacity: !selectedExam?.is_published && !hasSchedule ? 0.5 : 1,
                 background: selectedExam?.is_published ? "#f3f4f6" : G, color: selectedExam?.is_published ? "#374151" : "#fff",
               }}>
                 {selectedExam?.is_published ? <><EyeOff size={14} /> Move to Draft</> : <><Eye size={14} /> Publish</>}
