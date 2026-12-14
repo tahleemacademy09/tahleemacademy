@@ -198,6 +198,8 @@ const LiveQuiz = () => {
   const [currentQ,     setCurrentQ]     = useState<Question|null>(() => {
     try { const s = sessionStorage.getItem("lq_current_q"); return s ? JSON.parse(s) : null; } catch { return null; }
   });
+  const currentQRef = useRef<Question|null>(null);
+  useEffect(() => { currentQRef.current = currentQ; }, [currentQ]);
   const [selectedAns,  setSelectedAns]  = useState<string|null>(null);
   const [timeLeft,     setTimeLeft]     = useState(20);
   const [answerCounts, setAnswerCounts] = useState<Record<string,number>>({});
@@ -498,8 +500,10 @@ const LiveQuiz = () => {
           // Students rely on broadcast for question data (no RLS issues)
           // Only handle reveal and finished from DB events
           if (r.status === "reveal")   {
-            if (currentQ) {
-              const { data: reveal } = await supabase.rpc("get_live_quiz_reveal" as any, { p_room_id: room.id, p_question_id: currentQ.id } as any);
+            const activeQuestion = currentQRef.current;
+            if (activeQuestion?.id) {
+              const { data: reveal, error: revealError } = await supabase.rpc("get_live_quiz_reveal" as any, { p_room_id: room.id, p_question_id: activeQuestion.id } as any);
+              if (revealError) toast({ title: "Could not load answer reveal", description: revealError.message, variant: "destructive" });
               if (reveal) setCurrentQ(q => q ? { ...q, ...(reveal as any) } : q);
             }
             await loadParticipants(); setView("reveal-player");
