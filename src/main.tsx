@@ -11,6 +11,8 @@ import { createRoot } from "react-dom/client";
 import { HelmetProvider } from "react-helmet-async";
 import App from "./App.tsx";
 import "./index.css";
+// Load LiveKit UI styles in the entry bundle so live rooms never depend on a lazy CSS chunk.
+import "@livekit/components-styles";
 import { initNativeApp } from "./lib/nativeApp";
 import { initOta } from "./lib/otaUpdate";
 import OtaStartupGate from "./components/OtaStartupGate";
