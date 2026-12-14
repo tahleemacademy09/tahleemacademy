@@ -26,7 +26,6 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   LiveKitRoom, RoomAudioRenderer, useRoomContext,
 } from "@livekit/components-react";
-import "@livekit/components-styles";
 import { Track, ConnectionState, RoomEvent, Participant, ConnectionQuality } from "livekit-client";
 import { isScreenBot } from "@/lib/nativeScreenShare";
 import { supabase } from "@/integrations/supabase/client";
