@@ -400,7 +400,7 @@ const ExamsPreview = ({ exams, t, language, navigate }: { exams: any[]; t: any; 
                 <div style={{ fontSize:13, fontWeight:700, color:TEXT_DARK, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{title}</div>
                 <div style={{ fontSize:10, color:TEXT_LIGHT, marginTop:1 }}>
                   {st === "not_started" && e.start_date
-                    ? t("Opens ", "يفتح ") + new Date(e.start_date).toLocaleString(language === "ar" ? "ar-SA" : "en-GB", { day:"numeric", month:"short", hour:"numeric", minute:"2-digit" })
+                    ? t("Opens ", "يفتح ") + new Date(e.start_date).toLocaleString(language === "ar" ? "ar-SA" : "en-US", { hour12: true, day:"numeric", month:"short", hour:"numeric", minute:"2-digit" })
                     : st === "in_progress" ? t("In progress — resume", "قيد التنفيذ — تابع")
                     : t("Open now", "متاح الآن")}
                 </div>
