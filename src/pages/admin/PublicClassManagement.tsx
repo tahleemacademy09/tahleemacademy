@@ -441,7 +441,7 @@ const PublicClassManagement = () => {
   const copyLink    = (cls: PublicClass) => { navigator.clipboard.writeText(`${APP_BASE_URL}/live/${cls.room_code}`); toast.success("Link copied!"); };
   const copyEmails  = (regs: Registration[]) => { const e = regs.filter(r=>r.email).map(r=>r.email).join(", "); if(!e){toast.error("No emails");return;} navigator.clipboard.writeText(e); toast.success(`Copied ${regs.filter(r=>r.email).length} emails`); };
   const exportCSV   = (regs: Registration[], fname: string) => {
-    const rows = [["Name","Email","Phone","Registered At","Class"], ...regs.map(r=>[r.name,r.email||"",r.phone||"",r.registered_at?format(new Date(r.registered_at),"dd/MM/yyyy HH:mm"):"",r.class_title||""])];
+    const rows = [["Name","Email","Phone","Registered At","Class"], ...regs.map(r=>[r.name,r.email||"",r.phone||"",r.registered_at?format(new Date(r.registered_at),"dd/MM/yyyy h:mm a"):"",r.class_title||""])];
     const blob = new Blob([rows.map(r=>r.map(c=>`"${c}"`).join(",")).join("\n")],{type:"text/csv"});
     const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=fname; a.click();
   };
