@@ -22,7 +22,7 @@ import { getDiagLog, clearDiagLog, type DiagEntry } from "@/lib/diagnostics";
 
 function formatTime(ts: number): string {
   const d = new Date(ts);
-  return d.toLocaleTimeString(undefined, { hour12: false }) + "." + String(d.getMilliseconds()).padStart(3, "0");
+  return d.toLocaleTimeString("en-US", { hour12: true }) + "." + String(d.getMilliseconds()).padStart(3, "0");
 }
 
 // Events worth visually flagging — the ones that actually indicate the
