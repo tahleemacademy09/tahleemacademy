@@ -49,7 +49,7 @@ const Thumb = ({ media, onClick }: { media: any; onClick: () => void }) => {
           </div>}
       <div style={{ position:"absolute", top:4, left:4, background:typeColor, color:"#fff", fontSize:9, fontWeight:800, padding:"2px 6px", borderRadius:6 }}>{typeLabel}</div>
       <div style={{ position:"absolute", bottom:0, left:0, right:0, background:"rgba(0,0,0,.65)", color:"#fff", fontSize:9, padding:"3px 6px" }}>
-        {new Date(media.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+        {new Date(media.created_at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true})}
       </div>
       <div style={{ position:"absolute", inset:0, display:"flex", alignItems:"center", justifyContent:"center", background:"rgba(0,0,0,0)", transition:"background .2s" }}>
         <Eye style={{width:16,height:16,color:"#fff",opacity:0}}/>
@@ -364,7 +364,7 @@ const ProctoringDashboard = () => {
                             <span style={{ fontSize:10,fontWeight:700,padding:"2px 7px",borderRadius:8,background:sc.border+"33",color:sc.text }}>Severity {v.severity_score}</span>
                           </div>
                           {v.details && <div style={{ fontSize:11, color:TL }}>{v.details}</div>}
-                          <div style={{ fontSize:10, color:TL, marginTop:2 }}>{new Date(v.timestamp||v.created_at).toLocaleString()}</div>
+                          <div style={{ fontSize:10, color:TL, marginTop:2 }}>{new Date(v.timestamp||v.created_at).toLocaleString("en-US", { hour12: true })}</div>
                         </div>
                       </div>
                     );
@@ -417,7 +417,7 @@ const ProctoringDashboard = () => {
             {/* Top bar */}
             <div style={{ padding:"14px 16px", display:"flex", alignItems:"center", justifyContent:"space-between", flexShrink:0 }}>
               <div style={{ fontSize:12, color:"rgba(255,255,255,.6)" }}>
-                {previewMedia?.file_type?.replace(/_/g," ")} · {previewMedia ? new Date(previewMedia.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}) : ""}
+                {previewMedia?.file_type?.replace(/_/g," ")} · {previewMedia ? new Date(previewMedia.created_at).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",hour12:true}) : ""}
               </div>
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <span style={{ fontSize:12, color:"rgba(255,255,255,.5)", fontWeight:700 }}>{previewIdx+1} / {previewList.length}</span>
