@@ -775,7 +775,7 @@ const TeacherExamsPage = ({ type: fixedType }: TeacherExamsPageProps) => {
                       </div>
                       {s.extended_until && (
                         <p style={{ fontSize: 10, color: "#16A34A", margin: "6px 0 0" }}>
-                          ✓ {t("Extended until", "تم التمديد حتى")} {new Date(s.extended_until).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} — {t("clear the field and press Update to remove.", "امسح الحقل واضغط تحديث للإزالة.")}
+                          ✓ {t("Extended until", "تم التمديد حتى")} {new Date(s.extended_until).toLocaleString("en-US", { hour12: true, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} — {t("clear the field and press Update to remove.", "امسح الحقل واضغط تحديث للإزالة.")}
                         </p>
                       )}
                     </div>
