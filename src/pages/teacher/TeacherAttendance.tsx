@@ -439,7 +439,7 @@ const TeacherAttendance = () => {
                       <p style={{ fontWeight: 800, fontSize: 13, color: "#111", margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.full_name || "—"}</p>
                       <p style={{ fontSize: 10, color: "#9CA3AF", margin: "2px 0 0" }}>
                         {joinInfo[s.user_id]
-                          ? `${t("Joined","انضم")} ${new Date(joinInfo[s.user_id].joinedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · ${Math.round(joinInfo[s.user_id].durationSec / 60)}${t("m","د")}`
+                          ? `${t("Joined","انضم")} ${new Date(joinInfo[s.user_id].joinedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })} · ${Math.round(joinInfo[s.user_id].durationSec / 60)}${t("m","د")}`
                           : selectedSession !== "none"
                             ? t("Did not join the class", "لم ينضم للحصة")
                             : (s.level || "")}
