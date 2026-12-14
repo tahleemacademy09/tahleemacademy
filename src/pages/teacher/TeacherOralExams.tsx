@@ -198,6 +198,49 @@ const TeacherOralExams = () => {
     setTab("manage");
   };
 
+  const deleteExam = async (exam: any) => {
+    const confirmed = window.confirm(`Delete "${exam.title}" and all its oral-exam schedule and question content? This cannot be undone.`);
+    if (!confirmed) return;
+    try {
+      const { data: questionSets, error: setsReadError } = await supabase
+        .from("oral_question_sets" as any).select("id").eq("exam_id", exam.id);
+      if (setsReadError) throw setsReadError;
+      const setIds = ((questionSets as any[]) || []).map(s => s.id);
+      if (setIds.length) {
+        const { data: items, error: itemsReadError } = await supabase
+          .from("oral_question_set_items" as any).select("question_id").in("set_id", setIds);
+        if (itemsReadError) throw itemsReadError;
+        const questionIds = [...new Set(((items as any[]) || []).map(i => i.question_id).filter(Boolean))];
+        const { error: itemError } = await supabase.from("oral_question_set_items" as any).delete().in("set_id", setIds);
+        if (itemError) throw itemError;
+        const { error: stageError } = await supabase.from("oral_question_set_stages" as any).delete().in("set_id", setIds);
+        if (stageError) throw stageError;
+        const { error: setError } = await supabase.from("oral_question_sets" as any).delete().eq("exam_id", exam.id);
+        if (setError) throw setError;
+        if (questionIds.length) {
+          const { error: questionError } = await supabase.from("exam_questions").delete().in("id", questionIds);
+          if (questionError) throw questionError;
+        }
+      }
+      const { error: slotsError } = await supabase.from("oral_exam_slots" as any).delete().eq("exam_id", exam.id);
+      if (slotsError) throw slotsError;
+      const { error: sessionError } = await supabase.from("oral_exam_sessions" as any).delete().eq("exam_id", exam.id);
+      if (sessionError) throw sessionError;
+      const { error: examError } = await supabase.from("exams").delete().eq("id", exam.id);
+      if (examError) throw examError;
+      if (selectedExamId === exam.id) {
+        setSelectedExamId("");
+        setSlots([]);
+        setSets([]);
+        setSession(null);
+      }
+      toast({ title: "Oral examination deleted" });
+      await loadExams();
+    } catch (error: any) {
+      toast({ title: "Could not delete examination", description: error?.message || "Please try again.", variant: "destructive" });
+    }
+  };
+
   const togglePublish = async () => {
     if (!selectedExam) return;
     const next = !selectedExam.is_published;
@@ -977,7 +1020,9 @@ const TeacherOralExams = () => {
                 key={e.id}
                 title={e.title}
                 published={!!e.is_published}
-                meta={[kind, audience, ...(subject ? [subject] : [])]}
+                scoreLabel={e.type === "test" ? "/30" : "/70"}
+                meta={[audience, ...(subject ? [subject] : [])]}
+                onDelete={() => deleteExam(e)}
                 teacher={isAdminContext ? creatorNames[e.created_by] || (e.created_by === user?.id ? "You" : "Unknown teacher") : undefined}
                 onOpen={() => { setSelectedExamId(e.id); setTab("manage"); }}
                 onGoLive={() => goLive(e.id)}
