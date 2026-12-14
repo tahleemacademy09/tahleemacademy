@@ -549,7 +549,7 @@ const LiveQuiz = () => {
           // Push "question" status — this triggers students to show the question
           if (room) {
             supabase.from("live_quiz_rooms" as any)
-              .update({ status: "question" } as any)
+              .update({ status: "question", question_started_at: new Date().toISOString() } as any)
               .eq("id", room.id)
               .then(() => {});
           }
@@ -784,7 +784,7 @@ Make questions educational, clearly worded, and accurate.`
       setCurrentQ(q);
       broadcastQuestion(q);
     }
-    await supabase.from("live_quiz_rooms" as any).update({ status:"countdown", current_question_index:0 } as any).eq("id", room.id);
+    await supabase.from("live_quiz_rooms" as any).update({ status:"countdown", current_question_index:0, question_started_at:null } as any).eq("id", room.id);
     setRoom(r => r ? { ...r, current_question_index: 0, status: "countdown" } : r);
     setCountdown(3); setView("countdown-host"); setSelectedAns(null); setAnswerCounts({}); setNumAnswered(0);
   };
@@ -819,7 +819,7 @@ Make questions educational, clearly worded, and accurate.`
       // Advance ref BEFORE the DB update so subsequent calls read the correct value
       questionIdxRef.current = next;
       setCurrentQIndex(next);
-      await supabase.from("live_quiz_rooms" as any).update({ status:"countdown", current_question_index:next } as any).eq("id", room.id);
+      await supabase.from("live_quiz_rooms" as any).update({ status:"countdown", current_question_index:next, question_started_at:null } as any).eq("id", room.id);
       setRoom(r => r ? { ...r, current_question_index: next, status: "countdown" } : r);
       setCountdown(3); setView("countdown-host"); setAnswerCounts({}); setNumAnswered(0);
     }
