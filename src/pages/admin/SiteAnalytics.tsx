@@ -32,7 +32,7 @@ type PageViewRow = {
   device_type: string | null; user_agent: string | null;
 };
 
-const fmtDT = (d: string) => new Date(d).toLocaleString("en-NG", {
+const fmtDT = (d: string) => new Date(d).toLocaleString("en-US", { hour12: true,
   day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
 });
 
