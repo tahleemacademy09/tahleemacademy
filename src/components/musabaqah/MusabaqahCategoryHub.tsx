@@ -32,10 +32,12 @@ export default function MusabaqahCategoryHub({
   const navigate = useNavigate();
 
   return (
-    <main className="min-h-screen min-h-[100dvh] w-full self-stretch flex-1 px-3 py-5 sm:px-5 sm:py-7" style={{
-      background: "linear-gradient(160deg,#0f2d1f 0%,#0a1f12 65%,#050f09 100%)",
-      fontFamily: "'Cairo',sans-serif",
-    }}>
+    <>
+      {/* Fixed viewport backdrop: remains full-screen even inside standalone route wrappers. */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0"
+        style={{ background: "linear-gradient(160deg,#0f2d1f 0%,#0a1f12 65%,#050f09 100%)" }} />
+      <main className="relative z-10 min-h-screen min-h-[100dvh] w-full px-3 py-5 sm:px-5 sm:py-7"
+        style={{ fontFamily: "'Cairo',sans-serif" }}>
       <div className="mx-auto max-w-2xl">
         {backPath && (
           <button type="button" onClick={() => navigate(backPath)}
@@ -82,6 +84,7 @@ export default function MusabaqahCategoryHub({
           </button>
         )}
       </div>
-    </main>
+      </main>
+    </>
   );
 }
