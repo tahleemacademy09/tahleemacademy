@@ -430,7 +430,7 @@ const RecitationTestAdmin = () => {
                         <div style={{ background: "#FFF8E1", borderRadius: 10, padding: "10px 14px", border: "1px solid #F9D46A", display: "flex", alignItems: "center", gap: 8 }}>
                           <Clock size={15} color="#D97706" />
                           <span style={{ fontSize: 13, color: "#92400E", fontWeight: 600 }}>
-                            Session requested: {new Date(sub.stage3_session_date).toLocaleString("en-NG", { weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            Session requested: {new Date(sub.stage3_session_date).toLocaleString("en-US", { hour12: true, weekday: "short", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
                       )}
