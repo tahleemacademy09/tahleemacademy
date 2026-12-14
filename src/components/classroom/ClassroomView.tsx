@@ -11,8 +11,6 @@ import {
   LiveKitRoom, useRoomContext, RoomAudioRenderer, StartAudio,
   useParticipants, useLocalParticipant, useTracks,
 } from "@livekit/components-react";
-// @ts-ignore
-import "@livekit/components-styles";
 import { Track, RoomEvent, ConnectionState, ConnectionQuality, RemoteTrackPublication, RemoteParticipant } from "livekit-client";
 // BUG FIX — this import was missing entirely. Every hook below (useState,
 // useEffect, useRef, useCallback) was relying on a global that doesn't
