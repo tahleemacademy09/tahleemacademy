@@ -22,7 +22,6 @@ import { LiveKitRoom, RoomAudioRenderer, useRoomContext } from "@livekit/compone
 import { VideoGrid, queueMediaOp } from "@/components/classroom/classroomComponents";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Track } from "livekit-client";
-import "@livekit/components-styles";
 import { supabase } from "@/integrations/supabase/client";
 import { Mic, MicOff, Video, VideoOff, Users, PlayCircle, CheckCircle2, XCircle, Radio, Loader2 } from "lucide-react";
 import { H_GOLD as GOLD, H_GM as GREEN } from "@/components/hifdh/hifdhTokens";
