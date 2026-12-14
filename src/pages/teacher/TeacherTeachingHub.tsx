@@ -240,7 +240,7 @@ function LiveClassesTab({user,t}:any){
             <div key={s.id} style={{...card,padding:"12px 16px",marginBottom:6,borderLeft:`4px solid ${GOLD}`,display:"flex",alignItems:"center",gap:12}}>
               <div style={{flex:1}}>
                 <div style={{fontWeight:700,fontSize:14,color:"#1a2e25"}}>{s.subjects?.title}</div>
-                <div style={{fontSize:12,color:"#6b7280"}}>{s.scheduled_at?new Date(s.scheduled_at).toLocaleString():""}{s.topic?` · ${s.topic}`:""}</div>
+                <div style={{fontSize:12,color:"#6b7280"}}>{s.scheduled_at?new Date(s.scheduled_at).toLocaleString("en-US", { hour12: true }):""}{s.topic?` · ${s.topic}`:""}</div>
               </div>
               <button style={{...bs(true),display:"flex",alignItems:"center",gap:5}}
                 onClick={()=>startClass(s.subject_id,s.subjects?.title)}>
