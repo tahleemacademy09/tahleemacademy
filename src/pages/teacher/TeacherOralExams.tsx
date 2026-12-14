@@ -1378,9 +1378,9 @@ const TeacherOralExams = () => {
                   {selectedExam?.is_published ? "Students can see this exam and book its open slots." : "Hidden from students — set up slots and question sets, then publish."}
                 </p>
               </div>
-              <button onClick={togglePublish} disabled={!selectedExam?.is_published && !hasSchedule} title={!selectedExam?.is_published && !hasSchedule ? "Schedule at least one student or open slot first" : undefined} style={{
-                display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 800, fontSize: 13, cursor: !selectedExam?.is_published && !hasSchedule ? "not-allowed" : "pointer",
-                opacity: !selectedExam?.is_published && !hasSchedule ? 0.5 : 1,
+              <button onClick={togglePublish} disabled={!selectedExam?.is_published && !(hasSchedule && hasAnyQuestion)} title={!selectedExam?.is_published && !hasSchedule ? "Schedule at least one student or open slot first" : !selectedExam?.is_published && !hasAnyQuestion ? "Add at least one question first" : undefined} style={{
+                display: "flex", alignItems: "center", gap: 6, border: "none", borderRadius: 10, padding: "8px 14px", fontWeight: 800, fontSize: 13, cursor: !selectedExam?.is_published && !(hasSchedule && hasAnyQuestion) ? "not-allowed" : "pointer",
+                opacity: !selectedExam?.is_published && !(hasSchedule && hasAnyQuestion) ? 0.5 : 1,
                 background: selectedExam?.is_published ? "#f3f4f6" : G, color: selectedExam?.is_published ? "#374151" : "#fff",
               }}>
                 {selectedExam?.is_published ? <><EyeOff size={14} /> Move to Draft</> : <><Eye size={14} /> Publish</>}
@@ -1549,8 +1549,12 @@ const TeacherOralExams = () => {
                   <button onClick={() => deleteSet(set.id)} style={{ background: "none", border: "none", cursor: "pointer" }}><Trash2 size={15} color="#dc2626" /></button>
                 </div>
 
-                {/* AI generation */}
-                <div style={{ background: "#faf8f2", border: `1px solid ${GOLD}55`, borderRadius: 12, padding: 12, marginBottom: 14 }}>
+                {/* Optional AI tools are hidden until requested to keep the main setup calm. */}
+                <details style={{ marginBottom: 14, border: "1px solid " + GOLD + "66", borderRadius: 10, background: "#fffdf7" }}>
+                  <summary style={{ cursor: "pointer", padding: "10px 12px", color: "#92702c", fontWeight: 800, fontSize: 12 }}>
+                    <Wand2 size={13} style={{ verticalAlign: -2, marginRight: 6 }} /> Optional: create questions with AI
+                  </summary>
+                  <div style={{ background: "#faf8f2", borderTop: "1px solid " + GOLD + "55", padding: 12 }}>
                   <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
                     <button onClick={() => setAiMode({ ...aiMode, [set.id]: "prompt" })} style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "6px 8px", borderRadius: 8, border: `1.5px solid ${mode === "prompt" ? GOLD : "#e5e7eb"}`, background: mode === "prompt" ? "#fff8ea" : "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>
                       <Wand2 size={12} /> Generate from prompt
@@ -1576,7 +1580,8 @@ const TeacherOralExams = () => {
                       {aiLoading[set.id] ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />} {aiLoading[set.id] ? "Generating…" : "Generate"}
                     </button>
                   </div>
-                </div>
+                  </div>
+                </details>
 
                 {/* Marks allocated across this set's stages, against the exam's
                     overall total (test = /30, exam = /70). Purely a running
