@@ -146,7 +146,7 @@ const StudentProfileSheet = ({ open, onOpenChange, member }: StudentProfileSheet
               <div>
                 <p className="text-xs text-gray-500">{t("Last seen", "آخر ظهور")}</p>
                 <p className="text-sm font-semibold" style={{ color: "#1a3a2a" }}>
-                  {new Date(member.last_seen).toLocaleString()}
+                  {new Date(member.last_seen).toLocaleString("en-US", { hour12: true })}
                 </p>
               </div>
             </div>
