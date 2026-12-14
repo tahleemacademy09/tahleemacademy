@@ -1765,6 +1765,11 @@ const StageBlock = ({
         {labelAr && <span dir="rtl" style={{ fontSize: 13, color: "#9ca3af", fontFamily: "'Amiri', serif" }}>· {labelAr}</span>}
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        {(onSetMaxPoints || onSetTimeLimit) && (
+          <details>
+            <summary style={{ cursor: "pointer", color: "#6b7280", fontSize: 10, fontWeight: 700 }}>Optional section settings</summary>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, paddingTop: 6 }}>
+        )}
         {onSetMaxPoints && (
           <div style={{ display: "flex", alignItems: "center", gap: 4 }} title="How many of the exam's overall /30 or /70 this stage is worth. Leave blank to score it proportionally instead.">
             <span style={{ fontSize: 10, color: "#9ca3af" }}>Marks</span>
@@ -1787,6 +1792,9 @@ const StageBlock = ({
             />
             <span style={{ fontSize: 10, color: "#9ca3af" }}>min</span>
           </div>
+        )}
+            </div>
+          </details>
         )}
         {onDeleteStage && <button onClick={onDeleteStage} style={{ background: "none", border: "none", cursor: "pointer" }}><Trash2 size={13} color="#dc2626" /></button>}
       </div>
