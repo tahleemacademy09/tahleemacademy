@@ -17,8 +17,6 @@ import {
   LiveKitRoom, useRoomContext, RoomAudioRenderer, StartAudio,
   useParticipants, useLocalParticipant, useTracks,
 } from "@livekit/components-react";
-// @ts-ignore
-import "@livekit/components-styles";
 import { Track } from "livekit-client";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
