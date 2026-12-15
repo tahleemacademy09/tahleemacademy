@@ -1,0 +1,191 @@
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { BookOpen, CheckCircle2, Clock3, Copy, Loader2, Radio, Users } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+import ClassCountdown, { useNow } from "@/components/readingclass/ClassCountdown";
+import { JOIN_OPENS_MIN_BEFORE, fmtLagos, fmtLocal, sessionStates } from "@/lib/readingClass";
+
+type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null };
+type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
+
+const input = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
+const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50";
+const keyFor = (id: string) => `reading-class-code:${id}`;
+const readCode = (id: string) => { try { return localStorage.getItem(keyFor(id)) || ""; } catch { return ""; } };
+const saveCode = (id: string, code: string) => { try { localStorage.setItem(keyFor(id), code); } catch { /* storage unavailable */ } };
+
+export default function ReadingClass() {
+  const { t, dir, language } = useLanguage();
+  const lang = language === "ar" ? "ar" : "en";
+  const now = useNow(15000);
+  const [cohort, setCohort] = useState<Cohort | null>(null);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [code, setCode] = useState("");
+  const [regStatus, setRegStatus] = useState<{ full_name: string; status: string } | null>(null);
+  const [form, setForm] = useState({ full_name: "", phone: "", email: "", level: "beginner", preferred_slot: "evening", notes: "" });
+  const [busy, setBusy] = useState(false);
+  const [joinMsg, setJoinMsg] = useState("");
+
+  useEffect(() => {
+    (async () => {
+      const { data: c, error: ce } = await (supabase as any).from("reading_class_cohorts")
+        .select("id,title,title_ar,description,description_ar,status,capacity").neq("status", "draft")
+        .order("starts_on", { ascending: false }).limit(1).maybeSingle();
+      if (ce) setError(ce.message);
+      if (c) {
+        setCohort(c as Cohort);
+        const { data: s } = await (supabase as any).rpc("get_reading_class_schedule", { p_cohort_id: c.id });
+        setSessions((s ?? []) as Session[]);
+        const saved = readCode(c.id);
+        if (saved) {
+          setCode(saved);
+          const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: c.id, p_code: saved });
+          if (r?.[0]) setRegStatus(r[0]);
+        }
+      }
+      setLoading(false);
+    })();
+  }, []);
+
+  const states = useMemo(() => sessionStates(sessions, now), [sessions, now]);
+  const focusIdx = states.findIndex((s) => s === "live" || s === "next");
+  const focus = focusIdx >= 0 ? sessions[focusIdx] : null;
+  const live = focus && states[focusIdx] === "live";
+
+  const register = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!cohort) return;
+    setBusy(true); setError("");
+    const { data, error: err } = await (supabase as any).rpc("register_reading_class", {
+      p_cohort_id: cohort.id, p_full_name: form.full_name, p_phone: form.phone, p_email: form.email,
+      p_level: form.level, p_preferred_slot: form.preferred_slot, p_notes: form.notes,
+    });
+    if (err) { setBusy(false); setError(err.message); return; }
+    saveCode(cohort.id, data as string);
+    setCode(data as string);
+    const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: cohort.id, p_code: data });
+    setRegStatus(r?.[0] ?? null);
+    setBusy(false);
+  };
+
+  const join = async (s: Session) => {
+    setJoinMsg("");
+    const { data } = await (supabase as any).rpc("get_reading_class_join_url", { p_session_id: s.id, p_code: code });
+    if (data) window.open(data as string, "_blank", "noopener");
+    else setJoinMsg(t("The class link isn't available yet, or your registration isn't approved.", "رابط الحصة غير متاح بعد أو لم يتم قبول تسجيلك."));
+  };
+
+  const copyCode = () => { void navigator.clipboard?.writeText(code); };
+
+  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="animate-spin" color="#064E3B" /></div>;
+  if (!cohort) return (
+    <div dir={dir} className="mx-auto max-w-xl p-6 text-center">
+      <BookOpen className="mx-auto mb-3" size={36} color="#064E3B" />
+      <h1 className="text-xl font-black text-gray-900">{t("Quran Reading Class", "دورة تعلّم القراءة")}</h1>
+      <p className="mt-2 text-sm text-gray-600">{error || t("Registration will open soon, in shā’ Allāh.", "سيُفتح التسجيل قريبًا بإذن الله.")}</p>
+    </div>
+  );
+
+  const labels: [string, string, string, string] = [t("Days", "أيام"), t("Hours", "ساعات"), t("Min", "دقائق"), t("Sec", "ثوان")];
+  const canJoin = (s: Session, st: string) => s.has_link && (st === "live" || (st === "next" && new Date(s.starts_at).getTime() - now <= JOIN_OPENS_MIN_BEFORE * 60_000));
+
+  return (
+    <div dir={dir} className="mx-auto max-w-2xl space-y-4 p-4 pb-10">
+      <section className="overflow-hidden rounded-3xl p-5 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
+        <span className="inline-block rounded-full bg-amber-200 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-950">
+          {t("Before Ramadan", "قبل رمضان")}
+        </span>
+        <h1 className="mt-3 text-2xl font-black">{t(cohort.title, cohort.title_ar || cohort.title)}</h1>
+        {(cohort.description || cohort.description_ar) && <p className="mt-2 text-sm leading-relaxed text-white/85">{t(cohort.description || "", cohort.description_ar || cohort.description || "")}</p>}
+        <div className="mt-5">
+          {live ? (
+            <p className="flex items-center justify-center gap-2 rounded-2xl bg-rose-500/90 py-4 text-lg font-black"><Radio size={20} /> {t("Class is live now", "الحصة مباشرة الآن")}</p>
+          ) : focus ? (
+            <>
+              <p className="mb-2 text-center text-sm font-semibold text-emerald-100">
+                {focusIdx === 0 ? t("Classes start in", "تبدأ الحصص بعد") : t(`Session ${focus.session_number} starts in`, `الحصة ${focus.session_number} تبدأ بعد`)}
+              </p>
+              <ClassCountdown targetMs={new Date(focus.starts_at).getTime()} labels={labels} />
+            </>
+          ) : sessions.length ? (
+            <p className="py-3 text-center font-bold">{t("This class has finished. Jazākum Allāhu khayran!", "انتهت الدورة. جزاكم الله خيرًا!")}</p>
+          ) : (
+            <p className="py-3 text-center font-bold">{t("The schedule will be announced soon.", "سيُعلن الجدول قريبًا.")}</p>
+          )}
+        </div>
+      </section>
+
+      {code && regStatus ? (
+        <section className="rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+          <div className="flex items-center gap-2 font-black text-emerald-900"><CheckCircle2 size={18} /> {t("You're registered", "تم تسجيلك")}, {regStatus.full_name}</div>
+          <p className="mt-1 text-sm text-gray-600">
+            {regStatus.status === "approved" ? t("Your place is confirmed.", "تم تأكيد مقعدك.")
+              : regStatus.status === "pending" ? t("Awaiting approval. We'll contact you.", "بانتظار الموافقة وسنتواصل معك.")
+              : t("Your registration wasn't accepted. Please contact us.", "لم يتم قبول التسجيل. تواصل معنا.")}
+          </p>
+          <div className="mt-3 flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3">
+            <div><div className="text-[11px] font-bold uppercase text-emerald-800">{t("Your access code", "رمز الدخول")}</div><div className="font-mono text-xl font-black tracking-widest text-emerald-950">{code}</div></div>
+            <button type="button" onClick={copyCode} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-bold text-emerald-900"><Copy size={14} /> {t("Copy", "نسخ")}</button>
+          </div>
+          <p className="mt-2 text-xs text-gray-500">{t("Keep this code. You need it to join each class.", "احتفظ بالرمز فستحتاجه لدخول كل حصة.")}</p>
+        </section>
+      ) : cohort.status === "open" ? (
+        <form onSubmit={register} className="space-y-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+          <h2 className="flex items-center gap-2 font-black text-gray-900"><Users size={18} color="#064E3B" /> {t("Register", "سجّل الآن")}</h2>
+          <input className={input} required minLength={2} placeholder={t("Full name", "الاسم الكامل")} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+          <input className={input} required inputMode="tel" placeholder={t("WhatsApp number (with country code)", "رقم الواتساب (مع رمز الدولة)")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          <input className={input} type="email" placeholder={t("Email (optional)", "البريد الإلكتروني (اختياري)")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <select className={input} value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+            <option value="beginner">{t("I can't read Arabic yet", "لا أقرأ العربية بعد")}</option>
+            <option value="knows_letters">{t("I know the letters", "أعرف الحروف")}</option>
+            <option value="slow_reader">{t("I read slowly and want to improve", "أقرأ ببطء وأريد التحسّن")}</option>
+          </select>
+          <select className={input} value={form.preferred_slot} onChange={(e) => setForm({ ...form, preferred_slot: e.target.value })}>
+            <option value="fajr">{t("Best time: after Fajr", "الوقت الأنسب: بعد الفجر")}</option>
+            <option value="morning">{t("Best time: morning", "الوقت الأنسب: الصباح")}</option>
+            <option value="afternoon">{t("Best time: afternoon", "الوقت الأنسب: بعد الظهر")}</option>
+            <option value="evening">{t("Best time: evening", "الوقت الأنسب: المساء")}</option>
+            <option value="night">{t("Best time: night", "الوقت الأنسب: الليل")}</option>
+          </select>
+          <textarea className="min-h-20 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-emerald-600" maxLength={500} placeholder={t("Anything we should know? (optional)", "هل من ملاحظات؟ (اختياري)")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+          <button className={`${btn} w-full`} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : t("Register for the class", "سجّل في الدورة")}</button>
+        </form>
+      ) : (
+        <p className="rounded-2xl bg-amber-50 p-4 text-center text-sm font-semibold text-amber-900">{t("Registration is closed.", "التسجيل مغلق.")}</p>
+      )}
+
+      {sessions.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="px-1 font-black text-gray-900">{t("Class schedule", "جدول الحصص")}</h2>
+          <p className="px-1 text-xs text-gray-500">{t("Times shown in Lagos time (WAT); your local time is underneath.", "الأوقات بتوقيت لاغوس، ووقتك المحلي تحتها.")}</p>
+          {sessions.map((s, i) => {
+            const st = states[i];
+            return (
+              <article key={s.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${st === "done" ? "opacity-60" : ""} ${st === "next" || st === "live" ? "border-emerald-600" : "border-emerald-900/10"}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-black uppercase tracking-wide text-emerald-700">{t("Session", "الحصة")} {s.session_number}</div>
+                    <h3 className="font-bold text-gray-900">{t(s.title, s.title_ar || s.title)}</h3>
+                    {(s.topic || s.topic_ar) && <p className="mt-0.5 text-sm text-gray-600">{t(s.topic || "", s.topic_ar || s.topic || "")}</p>}
+                  </div>
+                  <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black" style={st === "live" ? { background: "#fee2e2", color: "#b91c1c" } : st === "next" ? { background: "#d1fae5", color: "#065f46" } : st === "done" ? { background: "#f3f4f6", color: "#6b7280" } : { background: "#fef3c7", color: "#92400e" }}>
+                    {st === "live" ? t("Live", "مباشر") : st === "next" ? t("Next", "التالية") : st === "done" ? t("Done", "انتهت") : t("Upcoming", "قادمة")}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800"><Clock3 size={14} /> {fmtLagos(s.starts_at, lang)} · {s.duration_minutes} {t("min", "د")}</div>
+                <div className="text-xs text-gray-500">{fmtLocal(s.starts_at)}</div>
+                {canJoin(s, st) && code && regStatus?.status === "approved" && (
+                  <button className={`${btn} mt-3 w-full`} onClick={() => void join(s)}>{t("Join class", "ادخل الحصة")}</button>
+                )}
+              </article>
+            );
+          })}
+          {joinMsg && <p role="alert" className="px-1 text-sm text-rose-700">{joinMsg}</p>}
+        </section>
+      )}
+    </div>
+  );
+}

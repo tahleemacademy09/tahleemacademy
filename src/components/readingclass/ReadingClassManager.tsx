@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useState } from "react";
+import { Loader2, MessageCircle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { CLASS_TZ, generateSessions } from "@/lib/readingClass";
+
+type Cohort = { id: string; title: string; status: string; capacity: number | null; auto_approve: boolean; starts_on: string | null };
+type Session = { id: string; session_number: number; title: string; starts_at: string; duration_minutes: number; join_url: string | null };
+type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string };
+
+const input = "h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-emerald-600";
+const btn = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50";
+const card = "space-y-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm";
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const SLOTS: Record<string, string> = { fajr: "After Fajr", morning: "Morning", afternoon: "Afternoon", evening: "Evening", night: "Night" };
+const LEVELS: Record<string, string> = { beginner: "Can't read yet", knows_letters: "Knows letters", slow_reader: "Slow reader" };
+
+const lagosParts = (iso: string) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: CLASS_TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+};
+
+export default function ReadingClassManager() {
+  const { t, dir } = useLanguage();
+  const [cohorts, setCohorts] = useState<Cohort[]>([]);
+  const [cohortId, setCohortId] = useState("");
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [regs, setRegs] = useState<Reg[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [newTitle, setNewTitle] = useState("Basic Quran Reading: Pre-Ramadan");
+  const [newTitleAr, setNewTitleAr] = useState("دورة القراءة الأساسية للقرآن قبل رمضان");
+  const [newStart, setNewStart] = useState("2027-01-08");
+  const [gen, setGen] = useState({ firstDate: "2027-01-08", time: "20:00", duration: "45", weekdays: [1, 3, 5] as number[] });
+  const [drafts, setDrafts] = useState<Record<string, { date: string; time: string; url: string }>>({});
+
+  const db = supabase as any;
+  const cohort = cohorts.find((c) => c.id === cohortId);
+
+  const loadCohorts = async () => {
+    const { data, error } = await db.from("reading_class_cohorts").select("id,title,status,capacity,auto_approve,starts_on").order("created_at", { ascending: false });
+    if (error) { setMsg(error.message); return; }
+    setCohorts(data ?? []);
+    if (!cohortId && data?.[0]) setCohortId(data[0].id);
+  };
+  const loadDetail = async (id: string) => {
+    if (!id) return;
+    const [s, r] = await Promise.all([
+      db.from("reading_class_sessions").select("id,session_number,title,starts_at,duration_minutes,join_url").eq("cohort_id", id).order("session_number"),
+      db.from("reading_class_registrations").select("id,full_name,phone,level,preferred_slot,status,created_at").eq("cohort_id", id).order("created_at", { ascending: false }),
+    ]);
+    const rows = (s.data ?? []) as Session[];
+    setSessions(rows);
+    setRegs((r.data ?? []) as Reg[]);
+    setDrafts(Object.fromEntries(rows.map((x) => [x.id, { ...lagosParts(x.starts_at), url: x.join_url ?? "" }])));
+  };
+  useEffect(() => { void loadCohorts(); }, []);
+  useEffect(() => { void loadDetail(cohortId); }, [cohortId]);
+
+  const run = async (fn: () => Promise<{ error: any } | void>, ok: string) => {
+    setBusy(true); setMsg("");
+    const res = await fn();
+    setBusy(false);
+    if (res && (res as any).error) { setMsg((res as any).error.message); return false; }
+    setMsg(ok);
+    return true;
+  };
+
+  const createCohort = () => run(async () => {
+    const { error } = await db.from("reading_class_cohorts").insert({ title: newTitle, title_ar: newTitleAr, starts_on: newStart || null, status: "draft" });
+    await loadCohorts();
+    return { error };
+  }, t("Class created as a draft.", "تم إنشاء الدورة كمسودة."));
+
+  const setStatus = (status: string) => run(async () => {
+    const { error } = await db.from("reading_class_cohorts").update({ status }).eq("id", cohortId);
+    await loadCohorts();
+    return { error };
+  }, t("Status updated.", "تم تحديث الحالة."));
+
+  const generate = () => run(async () => {
+    const list = generateSessions({ firstDate: gen.firstDate, weekdays: gen.weekdays, time: gen.time, durationMinutes: Number(gen.duration) || 45 });
+    if (!list.length) return { error: { message: t("Pick a start date, time and at least one weekday.", "اختر تاريخ البداية والوقت ويومًا واحدًا على الأقل.") } };
+    const { error } = await db.from("reading_class_sessions").upsert(list.map((s) => ({ ...s, cohort_id: cohortId })), { onConflict: "cohort_id,session_number" });
+    await loadDetail(cohortId);
+    return { error };
+  }, t("Schedule generated. Add the join link to each session.", "تم إنشاء الجدول. أضف رابط الدخول لكل حصة."));
+
+  const saveSession = (s: Session) => run(async () => {
+    const d = drafts[s.id];
+    const starts = new Date(`${d.date}T${d.time}:00+01:00`);
+    if (isNaN(starts.getTime())) return { error: { message: "Invalid date or time" } };
+    const { error } = await db.from("reading_class_sessions").update({ starts_at: starts.toISOString(), join_url: d.url.trim() || null }).eq("id", s.id);
+    await loadDetail(cohortId);
+    return { error };
+  }, t(`Session ${s.session_number} saved.`, `تم حفظ الحصة ${s.session_number}.`));
+
+  const setRegStatus = (id: string, status: string) => run(async () => {
+    const { error } = await db.from("reading_class_registrations").update({ status }).eq("id", id);
+    await loadDetail(cohortId);
+    return { error };
+  }, t("Registration updated.", "تم تحديث التسجيل."));
+
+  const slotTally = useMemo(() => {
+    const m: Record<string, number> = {};
+    regs.filter((r) => r.status !== "rejected").forEach((r) => { if (r.preferred_slot) m[r.preferred_slot] = (m[r.preferred_slot] || 0) + 1; });
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+  }, [regs]);
+
+  return (
+    <div dir={dir} className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+      {msg && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">{msg}</p>}
+
+      <section className={card}>
+        <h2 className="font-black text-gray-900">{t("Reading class", "دورة القراءة")}</h2>
+        {cohorts.length > 0 && (
+          <select className={input} value={cohortId} onChange={(e) => setCohortId(e.target.value)}>
+            {cohorts.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
+          </select>
+        )}
+        {cohort && (
+          <div className="flex flex-wrap items-center gap-2">
+            {(["draft", "open", "closed"] as const).map((s) => (
+              <button key={s} disabled={busy} onClick={() => void setStatus(s)} className="min-h-9 rounded-lg px-3 text-xs font-bold"
+                style={cohort.status === s ? { background: "#064E3B", color: "#fff" } : { background: "#f3f4f6", color: "#374151" }}>{s}</button>
+            ))}
+            <span className="text-xs text-gray-500">{t("Public link:", "الرابط العام:")} /reading-class</span>
+          </div>
+        )}
+        <details>
+          <summary className="cursor-pointer text-sm font-bold text-emerald-800">{t("Create a new class", "إنشاء دورة جديدة")}</summary>
+          <div className="mt-2 space-y-2">
+            <input className={input} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+            <input className={input} dir="rtl" value={newTitleAr} onChange={(e) => setNewTitleAr(e.target.value)} />
+            <input className={input} type="date" value={newStart} onChange={(e) => setNewStart(e.target.value)} />
+            <button className={btn} disabled={busy || !newTitle.trim()} onClick={() => void createCohort()}>{t("Create draft", "إنشاء مسودة")}</button>
+          </div>
+        </details>
+      </section>
+
+      {cohort && (
+        <>
+          <section className={card}>
+            <h2 className="font-black text-gray-900">{t("Generate the schedule", "إنشاء الجدول")}</h2>
+            <p className="text-xs text-gray-500">{t("Creates the 12-session curriculum. Time is Lagos time (WAT). Re-running keeps join links.", "ينشئ 12 حصة حسب المنهج. الوقت بتوقيت لاغوس، وإعادة التنفيذ تحفظ الروابط.")}</p>
+            <div className="grid grid-cols-3 gap-2">
+              <input className={input} type="date" value={gen.firstDate} onChange={(e) => setGen({ ...gen, firstDate: e.target.value })} />
+              <input className={input} type="time" value={gen.time} onChange={(e) => setGen({ ...gen, time: e.target.value })} />
+              <input className={input} type="number" min={10} max={240} value={gen.duration} onChange={(e) => setGen({ ...gen, duration: e.target.value })} />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {DAYS.map((d, i) => {
+                const on = gen.weekdays.includes(i);
+                return <button key={d} type="button" onClick={() => setGen({ ...gen, weekdays: on ? gen.weekdays.filter((x) => x !== i) : [...gen.weekdays, i] })}
+                  className="min-h-9 rounded-lg px-3 text-xs font-bold" style={on ? { background: "#064E3B", color: "#fff" } : { background: "#f3f4f6", color: "#374151" }}>{d}</button>;
+              })}
+            </div>
+            <button className={btn} disabled={busy} onClick={() => void generate()}>{busy && <Loader2 size={16} className="animate-spin" />} {t("Generate 12 sessions", "إنشاء 12 حصة")}</button>
+          </section>
+
+          {sessions.length > 0 && (
+            <section className={card}>
+              <h2 className="font-black text-gray-900">{t("Sessions", "الحصص")}</h2>
+              {sessions.map((s) => {
+                const d = drafts[s.id]; if (!d) return null;
+                const set = (patch: Partial<typeof d>) => setDrafts({ ...drafts, [s.id]: { ...d, ...patch } });
+                return (
+                  <div key={s.id} className="space-y-2 rounded-xl bg-gray-50 p-3">
+                    <div className="text-sm font-bold text-gray-900">{s.session_number}. {s.title}</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input className={input} type="date" value={d.date} onChange={(e) => set({ date: e.target.value })} />
+                      <input className={input} type="time" value={d.time} onChange={(e) => set({ time: e.target.value })} />
+                    </div>
+                    <input className={input} placeholder={t("Join link (Zoom / Meet / LiveKit)", "رابط الدخول (زوم / ميت)")} value={d.url} onChange={(e) => set({ url: e.target.value })} />
+                    <button className={btn} disabled={busy} onClick={() => void saveSession(s)}>{t("Save", "حفظ")}</button>
+                  </div>
+                );
+              })}
+            </section>
+          )}
+
+          <section className={card}>
+            <h2 className="font-black text-gray-900">{t("Registrations", "التسجيلات")} ({regs.length}{cohort.capacity ? ` / ${cohort.capacity}` : ""})</h2>
+            {slotTally.length > 0 && <p className="text-xs text-gray-600">{t("Preferred times:", "الأوقات المفضلة:")} {slotTally.map(([k, n]) => `${SLOTS[k] ?? k} ${n}`).join(" · ")}</p>}
+            {regs.map((r) => (
+              <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3">
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-bold text-gray-900">{r.full_name}</div>
+                  <div className="text-xs text-gray-500">{LEVELS[r.level] ?? r.level} · {SLOTS[r.preferred_slot ?? ""] ?? "-"} · {r.status}</div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <a aria-label="WhatsApp" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800"><MessageCircle size={16} /></a>
+                  {r.status !== "approved" && <button className="h-9 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white" onClick={() => void setRegStatus(r.id, "approved")}>{t("Approve", "قبول")}</button>}
+                  {r.status !== "rejected" && <button className="h-9 rounded-lg bg-gray-200 px-3 text-xs font-bold text-gray-800" onClick={() => void setRegStatus(r.id, "rejected")}>{t("Reject", "رفض")}</button>}
+                </div>
+              </div>
+            ))}
+            {!regs.length && <p className="text-sm text-gray-500">{t("No registrations yet.", "لا توجد تسجيلات بعد.")}</p>}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

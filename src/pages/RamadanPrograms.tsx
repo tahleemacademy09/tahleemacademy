@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -10,6 +10,7 @@ const RecitationChecker = lazy(() => import("@/components/ramadan/RecitationChec
 const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"));
 const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanProgrammeManager"));
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
+const ReadingClassManager = lazy(() => import("@/components/readingclass/ReadingClassManager"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
 const JOURNEY_PUBLIC = false;
@@ -51,6 +52,13 @@ function ComingSoon() {
             </li>
           ))}
         </ul>
+        <div className="px-5 pb-7">
+          <Link to="/reading-class"
+            className="flex min-h-12 items-center justify-center gap-2 rounded-xl text-sm font-black"
+            style={{ background: "#fde68a", color: "#422006" }}>
+            <GraduationCap size={18} /> {t("Join the Quran reading class", "سجّل في دورة تعلّم القراءة")}
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -62,14 +70,15 @@ const Spinner = () => (
   </div>
 );
 
-type Tab = "manager" | "journey" | "reveal" | "check";
+type Tab = "manager" | "reading" | "journey" | "reveal" | "check";
 
 /** Admin tools: live Read & Reveal + recording-based word check. */
 function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("manager");
+  const [tab, setTab] = useState<Tab>("reading");
   const tabs = [
+    { id: "reading" as const, icon: GraduationCap, en: "Reading Class", ar: "دورة القراءة" },
     { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
     { id: "journey" as const, icon: MapIcon, en: "Journey",         ar: "الرحلة" },
     { id: "reveal" as const, icon: EyeOff,    en: "Read & Reveal",   ar: "اقرأ وستظهر" },
@@ -84,7 +93,7 @@ function AdminTools() {
         </button>
       </div>
       <div className="mx-auto max-w-2xl px-4 pt-2">
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-gray-100 p-1" role="tablist">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5 bg-gray-100 p-1" role="tablist">
           {tabs.map(({ id, icon: Icon, en, ar }) => (
             <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition"
@@ -95,7 +104,7 @@ function AdminTools() {
         </div>
       </div>
       <Suspense fallback={<Spinner />}>
-        {tab === "manager" ? <RamadanProgrammeManager /> : tab === "journey" ? <RamadanJourney /> : tab === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
+        {tab === "reading" ? <ReadingClassManager /> : tab === "manager" ? <RamadanProgrammeManager /> : tab === "journey" ? <RamadanJourney /> : tab === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
       </Suspense>
     </div>
   );

@@ -114,6 +114,7 @@ const TeacherAdhkaarPage    = lazyRoute("teacher", () => import("./pages/student
 const MusabaqahHub   = lazyRoute("student", () => import("./pages/student/MusabaqahHub"));
 const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/QuizMusabaqahHub"));
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
+const ReadingClass = lazy(() => import("./pages/ReadingClass"));
 const MustabaqahPage = lazyRoute("student", () => import("./pages/student/MustabaqahPage"));
 const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
 const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahEventDetail"));
@@ -256,6 +257,8 @@ const AppMain = () => (
                     <Route path="/"               element={<Index />} />
                     {/* Public Ramadan programme preview; no Tahleem account required */}
                     <Route path="/ramadan"          element={<RamadanPrograms />} />
+                    {/* Pre-Ramadan basic Quran reading class: public registration, countdown and schedule */}
+                    <Route path="/reading-class"    element={<ReadingClass />} />
                     <Route path="/courses"        element={<Courses />} />
                     <Route path="/about"          element={<About />} />
                     <Route path="/contact"        element={<Contact />} />
