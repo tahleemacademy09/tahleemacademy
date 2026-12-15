@@ -538,6 +538,7 @@ export default function QuranPage() {
   const activePointerId = useRef<number | null>(null);
 
   const onPointerDown = (e: ReactPointerEvent) => {
+    if ((e.target as HTMLElement).closest('[data-mushaf-zoomed="true"]')) return;
     if (e.pointerType === "mouse" && e.button !== 0) return; // left-click only
     activePointerId.current = e.pointerId;
     touchStartX.current = e.clientX;
@@ -839,16 +840,14 @@ export default function QuranPage() {
           cursor: "grab",
         }}
       >
-        {loading ? (
-          <div style={{ textAlign: "center", padding: 40, color: Q_MUTED }}>{t("Loading page…", "جاري تحميل الصفحة…")}</div>
-        ) : (
-          <div
+        <div
             key={currentPage}
             ref={scaleWrapperRef}
             style={{
               width: "100%", maxWidth: "none",
               transform: `translateX(${dragTranslate}px)`,
               transformOrigin: "top center",
+              transition: swipeAxisRef.current === "horizontal" ? "none" : "transform 180ms cubic-bezier(.2,.75,.25,1)",
               // Stays hidden — not unmounted, so it can still be measured —
               // until it's already sized correctly for this exact page, so
               // it only ever appears at its final, static size. No fade, no
@@ -881,8 +880,7 @@ export default function QuranPage() {
               </div>
             )}
           </div>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* ── Selected-verse action bar ── */}
