@@ -58,7 +58,11 @@ export default function PrintedMushafPage({
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !markup) return;
+    if (!host) return;
+    if (!markup) {
+      host.innerHTML = "";
+      return;
+    }
 
     host.innerHTML = markup;
     const root = host.querySelector("svg");
@@ -137,7 +141,7 @@ export default function PrintedMushafPage({
         minHeight: "100%",
         margin: 0,
         padding: 0,
-        background: "#fdf8ee",
+        background: "#fefdf7",
       }}
     >
       {loading && (
@@ -150,7 +154,7 @@ export default function PrintedMushafPage({
           {error}
         </div>
       )}
-      <div ref={hostRef} style={{ width: "100%", maxWidth: "none", lineHeight: 0, background: "#fdf8ee" }} />
+      <div ref={hostRef} style={{ width: "100%", maxWidth: "none", lineHeight: 0, background: "#fefdf7" }} />
     </div>
   );
 }
