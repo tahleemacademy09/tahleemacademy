@@ -800,7 +800,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
                   <Wallet className="h-4 w-4 text-yellow-500"/>
                 </Button>
               </Link>            </div>
-        </header>
+        </header>}
 
         <ImpersonationBanner/>
         <HolidayBanner/>
