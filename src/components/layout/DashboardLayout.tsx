@@ -120,7 +120,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const { isImpersonating, impersonatedName, impersonatedEmail } = useImpersonation();
   const location = useLocation();
   const navigate = useNavigate();
-  const isQuranReader = role === "student" && location.pathname === "/student/quran";
+  const isQuranReader = location.pathname.endsWith("/quran");
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -761,7 +761,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
       </aside>
 
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-        <header className="flex h-12 items-center gap-3 border-b bg-background px-4 md:hidden flex-shrink-0">
+        {!isQuranReader && <header className="flex h-12 items-center gap-3 border-b bg-background px-4 md:hidden flex-shrink-0">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" className="h-8 w-8 relative">
