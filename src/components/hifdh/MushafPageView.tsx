@@ -32,6 +32,7 @@ async function mvFetchPage(page: number): Promise<MvAyah[]> {
   try {
     const r = await fetch(
       `https://api.qurancdn.com/api/qdc/verses/by_page/${page}?words=true&per_page=50&fields=text_uthmani`,
+      { signal: AbortSignal.timeout(8000) },
     );
     if (r.ok) {
       const j = await r.json();
@@ -58,13 +59,23 @@ async function mvFetchPage(page: number): Promise<MvAyah[]> {
       }
     }
   } catch { /* fall through to fallback */ }
-  const r = await fetch(`https://api.alquran.cloud/v1/page/${page}/quran-uthmani`);
-  if (!r.ok) return [];
-  const j = await r.json();
-  const fallback = (j?.data?.ayahs ?? []).map((a: any) => ({
-    numberInSurah: a.numberInSurah, text: a.text, surahNum: a.surah?.number ?? 0,
-    words: String(a.text).split(/\s+/).filter(Boolean).map((t: string) => ({ t, line: 0 })),
-  }));
+  try {
+    const r = await fetch(`https://api.alquran.cloud/v1/page/${page}/quran-uthmani`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return [];
+    const j = await r.json();
+    const fallback: MvAyah[] = (j?.data?.ayahs ?? []).map((a: any) => ({
+      numberInSurah: a.numberInSurah, text: a.text, surahNum: a.surah?.number ?? 0,
+      words: String(a.text).split(/\s+/).filter(Boolean).map((t: string) => ({ t, line: 0 })),
+    }));
+    if (fallback.length) {
+      try { localStorage.setItem(`${MV_STORAGE_PREFIX}${page}`, JSON.stringify(fallback)); } catch { /* ignore */ }
+    }
+    return fallback;
+  } catch {
+    return [];
+  }
 }
 const mvLoad = (page: number) => {
   if (!MV_CACHE.has(page)) {
