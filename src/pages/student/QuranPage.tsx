@@ -893,7 +893,7 @@ export default function QuranPage() {
           <span style={{ fontSize: 13, fontWeight: 600 }}>{SURAHS.find(s => s.num === selected.surah)?.name} {selected.ayah}</span>
           <button onClick={() => {
             if (engine.isPlaying && engine.currentSurah === selected.surah && engine.currentAyah === selected.ayah) engine.pause();
-            else engine.playAyah(selected.surah, segmentsForSurahOnPage(selected.surah), selected.ayah);
+            else engine.playFrom(selected.surah, segmentsForSurahOnPage(selected.surah), selected.ayah);
           }} style={iconBtnStyle("#fff")}>
             {engine.isPlaying && engine.currentSurah === selected.surah && engine.currentAyah === selected.ayah ? <Pause size={16} /> : <Play size={16} />}
           </button>
