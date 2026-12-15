@@ -694,7 +694,7 @@ export default function QuranPage() {
   const dragTranslate = Math.max(-80, Math.min(80, dragX * 0.4));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", background: Q_PARCHMENT, position: "relative" }}>
+    <div className="quran-reader-screen" style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, width: "100%", background: "#fdf8ee", position: "relative", overflow: "hidden" }}>
       {/* ── Header + toolbar — collapsible, so the page can take the full
           screen when the reader wants nothing but the mushaf itself. No
           fixed pixel height is assumed: the block is simply present or
@@ -832,8 +832,9 @@ export default function QuranPage() {
           // is still fully reachable by scrolling, instead of losing lines.
           overflowY: "auto", overflowX: "hidden",
           padding: selected != null ? "0 0 64px" : "0",
+          background: "#fdf8ee",
           position: "relative",
-          width: "100vw", maxWidth: "100vw", marginLeft: "calc(50% - 50vw)",
+          width: "100%", maxWidth: "none", marginLeft: 0,
           touchAction: "pan-y", display: "flex", justifyContent: "center", alignItems: "flex-start",
           cursor: "grab",
         }}
@@ -1027,8 +1028,12 @@ export default function QuranPage() {
            clipping bugs above, past) the edge of the screen. ── */
         .quran-page-frame {
           position: relative;
-          margin: 0 auto;
+          width: 100%;
+          max-width: none;
+          min-height: 100%;
+          margin: 0;
           padding: 0;
+          background: #fdf8ee;
         }
       `}</style>
     </div>
