@@ -273,6 +273,10 @@ export default function QuranPage() {
     const token = ++loadTokenRef.current;
     setLoading(true);
     setSelected(null);
+    // Change the printed sheet immediately; do not wait for verse metadata.
+    // A slow metadata request must never block the actual Mushaf page turn.
+    setCurrentPage(clamped);
+    localStorage.setItem(LAST_PAGE_KEY, String(clamped));
     if (!preserveAudio) engine.stop();
     if (pageLinesFallbackTimerRef.current != null) { clearTimeout(pageLinesFallbackTimerRef.current); pageLinesFallbackTimerRef.current = null; }
     setQcfLines(null);
@@ -281,8 +285,6 @@ export default function QuranPage() {
     getPageText(clamped, true).then(async (v) => {
       if (loadTokenRef.current !== token) return;
       setVerses(v);
-      setCurrentPage(clamped);
-      localStorage.setItem(LAST_PAGE_KEY, String(clamped));
       setLoading(false);
       // Best-effort: true mushaf line layout for this page. If it fails
       // (offline, etc.) we fall back to the free-flowing layout built from
