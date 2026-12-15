@@ -344,7 +344,7 @@ export default function PrintedMushafPage({
       }}
     >
       {layout && (
-        <div style={{ position: "absolute", left: layout.left, top: 0, width: layout.pageW, height: layout.pageH, background: PAPER }}>
+        <div style={{ position: "absolute", left: layout.left, top: 0, width: layout.pageW, height: layout.pageH, background: PAPER, zoom }}>
           {layout.drawFrame && (
             <PageFrame
               w={layout.pageW} h={layout.pageH} t={layout.t} top={layout.top} bottom={layout.bottom}
