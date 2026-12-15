@@ -360,11 +360,6 @@ export default function PrintedMushafPage({
           />
         </div>
       )}
-      <div style={{ position: "absolute", right: 8, top: 8, zIndex: 8, display: "flex", gap: 4, padding: 4, borderRadius: 18, background: "rgba(255,253,246,.94)", boxShadow: "0 1px 5px rgba(0,0,0,.18)" }}>
-        <button type="button" aria-label="Zoom out" onClick={() => setZoom(v => Math.max(1, +(v - .25).toFixed(2)))} style={{ width: 30, height: 30, border: 0, borderRadius: 16, background: "#f1e6cf", color: INK, fontSize: 20 }}>−</button>
-        <button type="button" aria-label="Zoom in" onClick={() => setZoom(v => Math.min(3, +(v + .25).toFixed(2)))} style={{ width: 30, height: 30, border: 0, borderRadius: 16, background: "#f1e6cf", color: INK, fontSize: 20 }}>+</button>
-        {zoom > 1.01 && <button type="button" onClick={() => setZoom(1)} style={{ padding: "0 8px", border: 0, borderRadius: 16, background: "#f1e6cf", color: INK, fontSize: 11 }}>Fit</button>}
-      </div>
       {loading && !markup && (
         <div role="status" style={{ position: "absolute", left: 8, bottom: 8, zIndex: 6, padding: "5px 9px", borderRadius: 12, background: "rgba(255,253,246,.92)", color: "#66736a", fontSize: 11 }}>
           Loading page…
