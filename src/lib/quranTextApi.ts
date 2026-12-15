@@ -37,7 +37,10 @@ interface RawAyah { number: number; text: string; numberInSurah: number; }
 interface RawSurahResponse { data: { ayahs: RawAyah[] } }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+  // External Quran endpoints can stall on some mobile networks/WebViews.
+  // Bound each request so the reader can leave its loading state and show
+  // its independent Mushaf-page fallback instead of spinning indefinitely.
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
   if (!res.ok) throw new Error(`Quran API request failed (${res.status}): ${url}`);
   return res.json();
 }
