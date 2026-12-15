@@ -268,12 +268,12 @@ export default function QuranPage() {
   const primarySurah = SURAHS.find(s => s.num === primarySurahNumber) ?? SURAHS[0];
 
   // ── Load a page's verses + any custom recitations for surahs on it ──────
-  const goToPage = useCallback((target: number) => {
+  const goToPage = useCallback((target: number, preserveAudio = false) => {
     const clamped = Math.min(Math.max(target, 1), TOTAL_PAGES);
     const token = ++loadTokenRef.current;
     setLoading(true);
     setSelected(null);
-    engine.stop();
+    if (!preserveAudio) engine.stop();
     if (pageLinesFallbackTimerRef.current != null) { clearTimeout(pageLinesFallbackTimerRef.current); pageLinesFallbackTimerRef.current = null; }
     setQcfLines(null);
     setLinesReady(false);
@@ -599,11 +599,23 @@ export default function QuranPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [currentPage, sidebarOpen, searchOpen, goToPage]);
 
+  // While continuous playback crosses a printed-page boundary, turn the
+  // Mushaf page without stopping the audio. The audio engine keeps the full
+  // surah queue; this effect only follows the currently recited ayah visually.
+  const audioPageRequestRef = useRef<string>("");
   useEffect(() => {
-    if (autoScroll && engine.currentAyah != null && engine.currentSurah != null) {
+    if (engine.currentAyah == null || engine.currentSurah == null) return;
+    if (autoScroll) {
       verseRefs.current[`${engine.currentSurah}-${engine.currentAyah}`]?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-  }, [engine.currentAyah, engine.currentSurah, autoScroll]);
+    if (!engine.isPlaying && !engine.isBuffering) return;
+    const key = `${engine.currentSurah}:${engine.currentAyah}`;
+    if (audioPageRequestRef.current === key) return;
+    audioPageRequestRef.current = key;
+    getAyahPage(engine.currentSurah, engine.currentAyah).then(page => {
+      if (page && page !== currentPage) goToPage(page, true);
+    }).catch(() => {});
+  }, [engine.currentAyah, engine.currentSurah, engine.isPlaying, engine.isBuffering, autoScroll, currentPage, goToPage]);
 
   const availableReciters = useMemo(() => {
     const customForPage = distinctSurahsOnPage.flatMap(s => recitationsBySurah[s] ?? []);
@@ -618,9 +630,9 @@ export default function QuranPage() {
   const segmentsForSurahOnPage = useCallback((surahNum: number): AyahSegment[] => {
     const meta = SURAHS.find(s => s.num === surahNum);
     if (!meta) return [];
-    const all = buildAyahSegments(surahNum, meta.verses, reciterId, recitationsBySurah[surahNum] ?? []);
-    const ayatOnPage = new Set(verses.filter(v => v.surah === surahNum).map(v => v.ayah));
-    return all.filter(s => ayatOnPage.has(s.ayah));
+    // Keep the complete surah in the playback queue so audio does not stop
+    // merely because the current printed page has ended.
+    return buildAyahSegments(surahNum, meta.verses, reciterId, recitationsBySurah[surahNum] ?? []);
   }, [reciterId, recitationsBySurah, verses]);
 
   const handleVerseTap = (surah: number, ayah: number) => {
