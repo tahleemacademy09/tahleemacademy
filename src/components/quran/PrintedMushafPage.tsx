@@ -74,24 +74,12 @@ export default function PrintedMushafPage({
     root.setAttribute("role", "img");
     root.setAttribute("aria-label", `Madinah Mushaf page ${page}`);
     root.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    root.style.cssText = "display:block;width:100%;height:auto;max-width:none;margin:0 auto;";
+    root.style.cssText = "display:block;width:100%;height:auto;max-width:none;margin:0 auto;background:#f7f0df;";
 
-    // The publisher's first two pages use a shared opening-spread viewBox.
-    // Fit the actual ink so those pages do not appear tiny on a phone.
-    const fitFrame = window.requestAnimationFrame(() => {
-      try {
-        const bounds = root.getBBox();
-        if (bounds.width > 0 && bounds.height > 0) {
-          const pad = Math.max(bounds.width, bounds.height) * 0.018;
-          root.setAttribute(
-            "viewBox",
-            `${bounds.x - pad} ${bounds.y - pad} ${bounds.width + pad * 2} ${bounds.height + pad * 2}`,
-          );
-        }
-      } catch {
-        // Keep the publisher-supplied viewBox if measurement is unavailable.
-      }
-    });
+    // Preserve the source page's original viewBox and dimensions. Cropping to
+    // getBBox() removes the printed page margins and ornamental layout, making
+    // the result look like loose Arabic text instead of a complete Mushaf page.
+    const fitFrame = 0;
 
     // Keep the transparent verse hit regions interactive above the printed ink.
     root.querySelector("#content")?.setAttribute("pointer-events", "none");
@@ -113,7 +101,7 @@ export default function PrintedMushafPage({
     });
 
     return () => {
-      window.cancelAnimationFrame(fitFrame);
+      if (fitFrame) window.cancelAnimationFrame(fitFrame);
       paths.forEach((path) => path.removeEventListener("click", handleClick));
       host.innerHTML = "";
     };
@@ -141,7 +129,7 @@ export default function PrintedMushafPage({
         minHeight: "100%",
         margin: 0,
         padding: 0,
-        background: "#fefdf7",
+        background: "#f7f0df",
       }}
     >
       {loading && (
@@ -154,7 +142,7 @@ export default function PrintedMushafPage({
           {error}
         </div>
       )}
-      <div ref={hostRef} style={{ width: "100%", maxWidth: "none", lineHeight: 0, background: "#fefdf7" }} />
+      <div ref={hostRef} style={{ width: "100%", maxWidth: "none", lineHeight: 0, background: "#f7f0df" }} />
     </div>
   );
 }
