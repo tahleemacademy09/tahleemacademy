@@ -50,22 +50,28 @@ function PageFrame({
   const fs = top * 0.36;
   const pillH = top * 0.62;
   const pillY = (top - pillH) / 2 + t * 0.05;
-  const rightW = w * 0.3;
-  const leftW = w * 0.42;
+  const rightW = w * 0.28;
+  const leftW = w * 0.5;
   const edge = t * 1.2;
   const badgeW = bottom * 1.5;
   const badgeH = bottom * 0.78;
-  const pill = (x: number, width: number, text: string) => (
+  const pill = (x: number, width: number, text: string) => {
+    // shrink the label so it always sits inside its box
+    const avail = width - pillH * 0.9;
+    const est = Math.max(1, text.length) * fs * 0.5;
+    const size = est > avail ? fs * (avail / est) : fs;
+    return (
     <g>
       <rect x={x} y={pillY} width={width} height={pillH} rx={pillH / 2} fill="#fbf3de" stroke={INK} strokeWidth={1.1} />
       <rect x={x + 2.5} y={pillY + 2.5} width={width - 5} height={pillH - 5} rx={(pillH - 5) / 2} fill="none" stroke={GOLD} strokeWidth={0.8} />
       <text
-        x={x + width / 2} y={pillY + pillH / 2} textAnchor="middle" dominantBaseline="central"
-        fontFamily={Q_ARABIC_FONT} fontSize={fs} fill={INK} direction="rtl"
+        x={x + width / 2} y={pillY + pillH / 2 - size * 0.1} textAnchor="middle" dominantBaseline="central"
+        fontFamily={Q_ARABIC_FONT} fontSize={size} fill={INK} direction="rtl"
         style={{ unicodeBidi: "isolate" }}
       >{text}</text>
     </g>
-  );
+    );
+  };
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} style={{ position: "absolute", inset: 0, display: "block" }} aria-hidden="true">
       <defs>
@@ -202,8 +208,8 @@ export default function PrintedMushafPage({
         const ex0 = Math.min(...pts.map((q) => q.x)), ex1 = Math.max(...pts.map((q) => q.x));
         const ey0 = Math.min(...pts.map((q) => q.y)), ey1 = Math.max(...pts.map((q) => q.y));
         if ((ex1 - ex0) / vb.w > 0.9 && (ey1 - ey0) / vb.h > 0.9) {
-          if (!el.classList.contains("ayahPolygon")) el.style.display = "none";
-          return;
+          // only a plain <rect> is a background; big paths/groups can be the text itself
+          if (el.tagName.toLowerCase() === "rect") { el.style.display = "none"; return; }
         }
         x0 = Math.min(x0, ex0); y0 = Math.min(y0, ey0); x1 = Math.max(x1, ex1); y1 = Math.max(y1, ey1);
       });
