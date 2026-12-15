@@ -831,7 +831,7 @@ export default function QuranPage() {
           // scrollbar/movement) but means the rare page that doesn't fit
           // is still fully reachable by scrolling, instead of losing lines.
           overflowY: "auto", overflowX: "hidden",
-          padding: selected != null ? "0 0 64px" : "0",
+          padding: selected != null && showTranslation ? "0 0 64px" : "0",
           background: "#fdf8ee",
           position: "relative",
           width: "100%", maxWidth: "none", marginLeft: 0,
@@ -860,6 +860,12 @@ export default function QuranPage() {
           <div className="quran-page-frame">
             <PrintedMushafPage
               page={currentPage}
+              height={pageBoxH || undefined}
+              surahNames={(() => {
+                const nums = Array.from(new Set(verses.map(v => v.surah)));
+                const names = nums.map(n => SURAHS.find(s => s.num === n)?.nameAr).filter(Boolean) as string[];
+                return names.length ? names : [primarySurah.nameAr];
+              })()}
               selected={selected}
               highlight={engine.currentSurah != null && engine.currentAyah != null ? { surah: engine.currentSurah, ayah: engine.currentAyah } : null}
               onAyahClick={handleVerseTap}
