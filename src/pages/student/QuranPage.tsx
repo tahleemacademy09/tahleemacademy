@@ -701,32 +701,29 @@ export default function QuranPage() {
           absent, so it always matches its real content height. ── */}
       {!headerCollapsed && (
         <div style={{ flexShrink: 0 }}>
-          <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: Q_GREEN, color: "#fff" }}>
-            <button onClick={() => setSidebarOpen(true)} style={iconBtnStyle("#fff")}>
-              <Menu size={20} />
+          <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 6, padding: "6px 8px", minHeight: 42, background: Q_GREEN, color: "#fff" }}>
+            <button onClick={() => setSidebarOpen(true)} style={{ ...iconBtnStyle("#fff"), width: 30, height: 30, minWidth: 30 }}>
+              <Menu size={17} />
             </button>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{t("Al-Qur'an Al-Kareem", "القرآن الكريم")}</div>
-              <div style={{ fontSize: 12, opacity: 0.85, display: "flex", alignItems: "center", gap: 6 }}>
-                <span>{primarySurah.num}. {primarySurah.name}</span>
-                <span style={{ fontFamily: Q_ARABIC_FONT }}>{primarySurah.nameAr}</span>
-                <span style={{ opacity: 0.6 }}>· {t("Page", "صفحة")} {currentPage}/{TOTAL_PAGES}</span>
-              </div>
+            <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 7, whiteSpace: "nowrap", overflow: "hidden" }}>
+              <span style={{ fontSize: 12, fontWeight: 700, flexShrink: 0 }}>{t("Al-Qur'an", "القرآن")}</span>
+              <span style={{ fontSize: 10, opacity: 0.9, overflow: "hidden", textOverflow: "ellipsis" }}>{primarySurah.num}. {primarySurah.name} · {primarySurah.nameAr}</span>
+              <span style={{ fontSize: 10, opacity: 0.75, flexShrink: 0 }}>{currentPage}/{TOTAL_PAGES}</span>
             </div>
             <button
               onClick={toggleActivePlayPause}
-              aria-label={isPagePlaying ? t("Pause page", "إيقاف الصفحة") : t("Play page", "تشغيل الصفحة")}
+              aria-label={isPagePlaying ? t("Pause", "إيقاف") : t("Play", "تشغيل")}
+              title={isPagePlaying ? t("Pause", "إيقاف") : t("Play", "تشغيل")}
               style={{
-                display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 5,
-                minHeight: 36, padding: "0 10px", borderRadius: 999,
-                border: "1px solid rgba(255,255,255,0.45)",
-                background: isPagePlaying ? "#fff" : "rgba(255,255,255,0.14)",
+                display: "inline-flex", alignItems: "center", justifyContent: "center",
+                width: 30, height: 30, minWidth: 30, padding: 0, borderRadius: 999,
+                border: "1px solid rgba(255,255,255,0.4)",
+                background: isPagePlaying ? "#fff" : "rgba(255,255,255,0.12)",
                 color: isPagePlaying ? Q_GREEN : "#fff",
-                fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", cursor: "pointer",
+                cursor: "pointer",
               }}
             >
-              {isPagePlaying ? <Pause size={14} /> : <Play size={14} />}
-              {isPagePlaying ? t("Pause", "إيقاف") : t("Play", "تشغيل")}
+              {isPagePlaying ? <Pause size={15} /> : <Play size={15} />}
             </button>
             <button onClick={openSearch} style={iconBtnStyle("#fff")} aria-label={t("Search", "بحث")}><Search size={18} /></button>
             <button onClick={() => setMoreMenuOpen(v => !v)} style={iconBtnStyle("#fff")} aria-label={t("More Quran controls", "المزيد من إعدادات القرآن")} aria-expanded={moreMenuOpen}>
@@ -836,6 +833,7 @@ export default function QuranPage() {
           overflowY: "auto", overflowX: "hidden",
           padding: selected != null ? "0 0 64px" : "0",
           position: "relative",
+          width: "100vw", maxWidth: "100vw", marginLeft: "calc(50% - 50vw)",
           touchAction: "pan-y", display: "flex", justifyContent: "center", alignItems: "flex-start",
           cursor: "grab",
         }}
@@ -847,7 +845,7 @@ export default function QuranPage() {
             key={currentPage}
             ref={scaleWrapperRef}
             style={{
-              width: "100%", maxWidth: PAGE_MAX_WIDTH,
+              width: "100%", maxWidth: "none",
               transform: `translateX(${dragTranslate}px)`,
               transformOrigin: "top center",
               // Stays hidden — not unmounted, so it can still be measured —
