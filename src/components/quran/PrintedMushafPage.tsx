@@ -182,17 +182,34 @@ export default function PrintedMushafPage({
     root.removeAttribute("height");
     root.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
 
+    // Measure the real ink (glyphs, banners) in root coordinates. Anything that
+    // covers ~the whole sheet is a background layer: hide it and ignore it, so it
+    // can never hide our frame or fool the measurement.
     let box = { ...vb, selfFramed: false };
     try {
-      const bb = root.getBBox();
-      if (bb.width > 10 && bb.height > 10) {
-        // The source already covers (almost) its whole sheet → it brings its own frame.
-        const selfFramed = bb.width / vb.w > 0.96 && bb.height / vb.h > 0.96;
-        if (selfFramed) box = { ...vb, selfFramed: true };
-        else {
-          const pad = Math.max(bb.width, bb.height) * 0.012;
-          box = { x: bb.x - pad, y: bb.y - pad, w: bb.width + 2 * pad, h: bb.height + 2 * pad, selfFramed: false };
+      const inv = root.getScreenCTM()?.inverse();
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      root.querySelectorAll<SVGGraphicsElement>("path, rect, image, text, use").forEach((el) => {
+        if (el.closest("defs, clipPath, mask, pattern")) return;
+        let bb: DOMRect;
+        try { bb = el.getBBox(); } catch { return; }
+        if (!(bb.width > 0 || bb.height > 0)) return;
+        const m = el.getScreenCTM();
+        if (!inv || !m) return;
+        const r = inv.multiply(m);
+        const pts = [[bb.x, bb.y], [bb.x + bb.width, bb.y], [bb.x, bb.y + bb.height], [bb.x + bb.width, bb.y + bb.height]]
+          .map(([px, py]) => new DOMPoint(px, py).matrixTransform(r));
+        const ex0 = Math.min(...pts.map((q) => q.x)), ex1 = Math.max(...pts.map((q) => q.x));
+        const ey0 = Math.min(...pts.map((q) => q.y)), ey1 = Math.max(...pts.map((q) => q.y));
+        if ((ex1 - ex0) / vb.w > 0.9 && (ey1 - ey0) / vb.h > 0.9) {
+          if (!el.classList.contains("ayahPolygon")) el.style.display = "none";
+          return;
         }
+        x0 = Math.min(x0, ex0); y0 = Math.min(y0, ey0); x1 = Math.max(x1, ex1); y1 = Math.max(y1, ey1);
+      });
+      if (x1 - x0 > 10 && y1 - y0 > 10) {
+        const pad = Math.max(x1 - x0, y1 - y0) * 0.012;
+        box = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad, selfFramed: false };
       }
     } catch { /* keep full viewBox */ }
     root.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
