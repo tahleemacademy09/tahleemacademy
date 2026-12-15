@@ -16,6 +16,37 @@ type PrintedMushafPageProps = {
 
 const PAGE_CDN = "https://cdn.quran.ws/svg/pages/v1.1.1/hafs-kfqc";
 const padPage = (page: number) => String(page).padStart(3, "0");
+const svgMemoryCache = new Map<number, string>();
+const SVG_CACHE_NAME = "tahleem-mushaf-pages-v2";
+async function loadMushafSvg(page: number, signal?: AbortSignal): Promise<string> {
+  const cached = svgMemoryCache.get(page);
+  if (cached) return cached;
+  const url = `${PAGE_CDN}/${padPage(page)}.svg`;
+  if ("caches" in window) {
+    try {
+      const cache = await caches.open(SVG_CACHE_NAME);
+      const response = await cache.match(url);
+      if (response) {
+        const svg = await response.text();
+        svgMemoryCache.set(page, svg);
+        return svg;
+      }
+    } catch { /* Continue with network when Cache API is unavailable. */ }
+  }
+  const response = await fetch(url, { signal, cache: "force-cache" });
+  if (!response.ok) throw new Error(`Page unavailable (${response.status})`);
+  const svg = await response.text();
+  svgMemoryCache.set(page, svg);
+  if ("caches" in window) {
+    caches.open(SVG_CACHE_NAME).then(cache => cache.put(url, new Response(svg, {
+      headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=31536000, immutable" },
+    }))).catch(() => {});
+  }
+  return svg;
+}
+function warmMushafSvg(page: number) {
+  if (page >= 1 && page <= 604 && !svgMemoryCache.has(page)) loadMushafSvg(page).catch(() => {});
+}
 
 // A printed Madinah Mushaf page is ~0.70 wide : 1 tall (frame included).
 const PAGE_ASPECT = 0.7;
@@ -142,16 +173,11 @@ export default function PrintedMushafPage({
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    setLoading(true);
+    setLoading(!svgMemoryCache.has(page));
     setError("");
-    setMarkup("");
     setInk(null);
 
-    fetch(`${PAGE_CDN}/${padPage(page)}.svg`, { signal: controller.signal, cache: "force-cache" })
-      .then((response) => {
-        if (!response.ok) throw new Error(`Page unavailable (${response.status})`);
-        return response.text();
-      })
+    loadMushafSvg(page, controller.signal)
       .then((svg) => { if (active) setMarkup(svg); })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
@@ -160,6 +186,13 @@ export default function PrintedMushafPage({
       .finally(() => { if (active) setLoading(false); });
 
     return () => { active = false; controller.abort(); };
+  }, [page]);
+
+  // Warm adjacent pages in the background so normal page turns use local cache.
+  useEffect(() => {
+    const warm = () => { warmMushafSvg(page - 1); warmMushafSvg(page + 1); };
+    const timer = window.setTimeout(warm, 120);
+    return () => window.clearTimeout(timer);
   }, [page]);
 
   // inject the SVG, measure its real ink box, wire up verse taps
