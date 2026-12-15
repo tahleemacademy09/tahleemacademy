@@ -155,6 +155,8 @@ export default function PrintedMushafPage({
   const [loading, setLoading] = useState(true);
   const [boxW, setBoxW] = useState(0);
   const [ink, setInk] = useState<Ink | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
 
   useEffect(() => { clickRef.current = onAyahClick; }, [onAyahClick]);
 
@@ -320,13 +322,25 @@ export default function PrintedMushafPage({
   const juzLabel = `الجزء ${JUZ_AR[juzOfPage(page) - 1]}`;
   const names = surahNames.map((n) => (n.startsWith("سورة") ? n : `سورة ${n}`)).join("  ");
 
+  const touchDistance = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
   return (
     <div
       ref={boxRef}
+      data-mushaf-zoomed={zoom > 1.01 ? "true" : "false"}
+      onTouchStart={(event) => { if (event.touches.length === 2) { pinchRef.current = { distance: touchDistance(event.touches), zoom }; event.stopPropagation(); } }}
+      onTouchMove={(event) => {
+        if (event.touches.length === 2 && pinchRef.current) {
+          event.preventDefault(); event.stopPropagation();
+          const next = pinchRef.current.zoom * touchDistance(event.touches) / Math.max(1, pinchRef.current.distance);
+          setZoom(Math.max(1, Math.min(3, next)));
+        }
+      }}
+      onTouchEnd={(event) => { if (event.touches.length < 2) pinchRef.current = null; }}
+      onTouchCancel={() => { pinchRef.current = null; }}
       style={{
-        position: "relative", width: "100%", margin: 0, padding: 0, overflow: "hidden",
+        position: "relative", width: "100%", margin: 0, padding: 0, overflow: zoom > 1.01 ? "auto" : "hidden",
         height: layout ? layout.pageH : height || undefined, minHeight: height ? undefined : 200,
-        background: OUTER_BG,
+        background: OUTER_BG, touchAction: zoom > 1.01 ? "pan-x pan-y" : "pan-y",
       }}
     >
       {layout && (
@@ -346,9 +360,14 @@ export default function PrintedMushafPage({
           />
         </div>
       )}
-      {loading && (
-        <div role="status" style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#66736a", fontSize: 13 }}>
-          Loading printed Mushaf page…
+      <div style={{ position: "absolute", right: 8, top: 8, zIndex: 8, display: "flex", gap: 4, padding: 4, borderRadius: 18, background: "rgba(255,253,246,.94)", boxShadow: "0 1px 5px rgba(0,0,0,.18)" }}>
+        <button type="button" aria-label="Zoom out" onClick={() => setZoom(v => Math.max(1, +(v - .25).toFixed(2)))} style={{ width: 30, height: 30, border: 0, borderRadius: 16, background: "#f1e6cf", color: INK, fontSize: 20 }}>−</button>
+        <button type="button" aria-label="Zoom in" onClick={() => setZoom(v => Math.min(3, +(v + .25).toFixed(2)))} style={{ width: 30, height: 30, border: 0, borderRadius: 16, background: "#f1e6cf", color: INK, fontSize: 20 }}>+</button>
+        {zoom > 1.01 && <button type="button" onClick={() => setZoom(1)} style={{ padding: "0 8px", border: 0, borderRadius: 16, background: "#f1e6cf", color: INK, fontSize: 11 }}>Fit</button>}
+      </div>
+      {loading && !markup && (
+        <div role="status" style={{ position: "absolute", left: 8, bottom: 8, zIndex: 6, padding: "5px 9px", borderRadius: 12, background: "rgba(255,253,246,.92)", color: "#66736a", fontSize: 11 }}>
+          Loading page…
         </div>
       )}
       {error && (
