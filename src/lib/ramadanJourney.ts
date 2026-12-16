@@ -27,12 +27,12 @@ export interface JourneyDay {
 export interface Chapter { name: Bi; blurb: Bi; from: number; to: number }
 
 export const CHAPTERS: Chapter[] = [
-  { from: 1, to: 10, name: { en: "The Gates of Mercy", ar: "أبواب الرحمة" },
-    blurb: { en: "The crescent is sighted and the journey begins. Walk gently — mercy is open to you.", ar: "هلّ الهلال وبدأت الرحلة. سِر بهدوء، فالرحمة مفتوحة لك." } },
-  { from: 11, to: 20, name: { en: "The Valley of Forgiveness", ar: "وادي المغفرة" },
-    blurb: { en: "The road gets steeper. Lay down what weighs on you — and be forgiven.", ar: "يشتدّ الطريق. ضَع ما أثقل كاهلك، وكُن من المغفور لهم." } },
-  { from: 21, to: 30, name: { en: "The Road to Freedom", ar: "طريق العتق من النار" },
-    blurb: { en: "The last ten nights. Lanterns are lit — one of these nights is better than a thousand months.", ar: "العشر الأواخر. أُضيئت الفوانيس، وفي إحداها ليلة خير من ألف شهر." } },
+  { from: 1, to: 6, name: { en: "The Seerah Journey", ar: "The Seerah Journey" },
+    blurb: { en: "Six days through the complete life of the Messenger of Allah ﷺ, from the world before his birth to his final days.", ar: "Six days through the complete life of the Messenger of Allah ﷺ, from the world before his birth to his final days." } },
+  { from: 7, to: 18, name: { en: "The Companions and the Great Events", ar: "The Companions and the Great Events" },
+    blurb: { en: "Discover the people who carried the message and the events that shaped the first Muslim community.", ar: "Discover the people who carried the message and the events that shaped the first Muslim community." } },
+  { from: 19, to: 30, name: { en: "The Scholars and Islamic Civilisation", ar: "The Scholars and Islamic Civilisation" },
+    blurb: { en: "Explore the scholars, institutions, cities and achievements that shaped Islamic intellectual history.", ar: "Explore the scholars, institutions, cities and achievements that shaped Islamic intellectual history." } },
 ];
 
 /* ── daily story lines (title + one line that continues the journey) ── */
@@ -83,7 +83,7 @@ export const QADR_BONUS = 10;
 /** kept for old imports/tests: extra XP on a day that has an authored story */
 export const STORY_XP_BONUS = 0;
 const QADR_NIGHTS = new Set([21, 23, 25, 27, 29]);
-export const chapterOf = (day: number): 0 | 1 | 2 => (day <= 10 ? 0 : day <= 20 ? 1 : 2);
+export const chapterOf = (day: number): 0 | 1 | 2 => (day <= 6 ? 0 : day <= 18 ? 1 : 2);
 
 /** a general revision class is held after every 3 days */
 export const CYCLE_LEN = 3;
