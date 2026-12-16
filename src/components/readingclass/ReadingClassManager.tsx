@@ -92,7 +92,7 @@ export default function ReadingClassManager() {
       status: "draft", subject_id: subject.id,
     }).select("id").single();
     if (error) await db.from("subjects").delete().eq("id", subject.id);
-    if (created?.id) { setCohortId(created.id); setActiveSection("schedule"); }
+    if (created?.id) { setCohortId(created.id); setActiveSection("schedule"); setWorkspaceOpen(true); }
     await loadCohorts();
     return { error };
   }, t("Class created with its subject workspace.", "تم إنشاء الدورة وربط مساحة المادة بها."));
@@ -153,6 +153,10 @@ export default function ReadingClassManager() {
                 style={cohort.status === s ? { background: "#064E3B", color: "#fff" } : { background: "#f3f4f6", color: "#374151" }}>{s}</button>
             ))}
             <span className="text-[11px] text-gray-500">{t("Public link:", "الرابط العام:")} /reading-class</span>
+            <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }}
+              className="min-h-8 rounded-lg bg-emerald-800 px-3 text-[11px] font-bold text-white">
+              {t("Open class", "فتح الدورة")}
+            </button>
           </div>
         )}
         <details>
