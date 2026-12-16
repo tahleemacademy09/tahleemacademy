@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, MessageCircle } from "lucide-react";
+import { Loader2, MessageCircle, CalendarDays, BookOpen, FolderOpen, Mic, ClipboardList } from "lucide-react";
+import SubjectSyllabus from "@/components/classroom/SubjectSyllabus";
+import SubjectMaterials from "@/components/classroom/SubjectMaterials";
+import SubjectRecordings from "@/components/classroom/SubjectRecordings";
+import SubjectAssignments from "@/components/classroom/SubjectAssignments";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CLASS_TZ, generateSessions } from "@/lib/readingClass";
 
-type Cohort = { id: string; title: string; status: string; capacity: number | null; auto_approve: boolean; starts_on: string | null };
+type Cohort = { id: string; title: string; status: string; capacity: number | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
 type Session = { id: string; session_number: number; title: string; starts_at: string; duration_minutes: number; join_url: string | null };
 type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string };
 
@@ -26,6 +30,7 @@ export default function ReadingClassManager() {
   const { t, dir } = useLanguage();
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
+  const [activeSection, setActiveSection] = useState<"schedule" | "syllabus" | "materials" | "recordings" | "assignments">("schedule");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -40,7 +45,7 @@ export default function ReadingClassManager() {
   const cohort = cohorts.find((c) => c.id === cohortId);
 
   const loadCohorts = async () => {
-    const { data, error } = await db.from("reading_class_cohorts").select("id,title,status,capacity,auto_approve,starts_on").order("created_at", { ascending: false });
+    const { data, error } = await db.from("reading_class_cohorts").select("id,title,status,capacity,auto_approve,starts_on,subject_id").order("created_at", { ascending: false });
     if (error) { setMsg(error.message); return; }
     setCohorts(data ?? []);
     if (!cohortId && data?.[0]) setCohortId(data[0].id);
@@ -69,10 +74,26 @@ export default function ReadingClassManager() {
   };
 
   const createCohort = () => run(async () => {
-    const { error } = await db.from("reading_class_cohorts").insert({ title: newTitle, title_ar: newTitleAr, starts_on: newStart || null, status: "draft" });
+    // Every reading-class cohort gets its own Subject workspace so syllabus,
+    // linked lessons, materials, recordings and assignments use the same
+    // data model and student-facing components as ordinary Tahleem subjects.
+    const { data: subject, error: subjectError } = await db.from("subjects").insert({
+      title: newTitle.trim(), title_ar: newTitleAr.trim() || null,
+      description: "Pre-Ramadan basic Quran reading class",
+      is_active: true, icon: "BookOpen", total_sessions: 12,
+      level: "beginner", levels: ["beginner", "intermediate", "advanced"],
+      visibility: "all", materials_locked: false, is_compulsory: true,
+      delivery_mode: "group", term_mode: "all",
+    }).select("id").single();
+    if (subjectError) return { error: subjectError };
+    const { error } = await db.from("reading_class_cohorts").insert({
+      title: newTitle, title_ar: newTitleAr, starts_on: newStart || null,
+      status: "draft", subject_id: subject.id,
+    });
+    if (error) await db.from("subjects").delete().eq("id", subject.id);
     await loadCohorts();
     return { error };
-  }, t("Class created as a draft.", "تم إنشاء الدورة كمسودة."));
+  }, t("Class created with its subject workspace.", "تم إنشاء الدورة وربط مساحة المادة بها."));
 
   const setStatus = (status: string) => run(async () => {
     const { error } = await db.from("reading_class_cohorts").update({ status }).eq("id", cohortId);
@@ -142,7 +163,32 @@ export default function ReadingClassManager() {
 
       {cohort && (
         <>
-          <section className={card}>
+          {cohort.subject_id ? (
+            <>
+              <div className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-emerald-900/10 bg-[#f8faf7] p-2 shadow-sm">
+                {([
+                  ["schedule", CalendarDays, "Schedule"],
+                  ["syllabus", BookOpen, "Syllabus & lessons"],
+                  ["materials", FolderOpen, "Materials"],
+                  ["recordings", Mic, "Recordings"],
+                  ["assignments", ClipboardList, "Assignments"],
+                ] as const).map(([id, Icon, label]) => (
+                  <button key={id} type="button" onClick={() => setActiveSection(id)}
+                    className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-xs font-bold transition-colors"
+                    style={activeSection === id ? { background: "#064E3B", color: "#fff" } : { background: "#fff", color: "#475569" }}>
+                    <Icon size={15} />{t(label, label)}
+                  </button>
+                ))}
+              </div>
+              {activeSection === "syllabus" && <section className={card}><h2 className="font-black text-gray-900">{t("Syllabus & lessons", "المنهج والدروس")}</h2><SubjectSyllabus subjectId={cohort.subject_id} /></section>}
+              {activeSection === "materials" && <section className={card}><h2 className="font-black text-gray-900">{t("Learning materials", "المواد التعليمية")}</h2><SubjectMaterials subjectId={cohort.subject_id} /></section>}
+              {activeSection === "recordings" && <section className={card}><h2 className="font-black text-gray-900">{t("Class recordings", "تسجيلات الحصص")}</h2><SubjectRecordings subjectId={cohort.subject_id} /></section>}
+              {activeSection === "assignments" && <section className={card}><h2 className="font-black text-gray-900">{t("Assignments", "الواجبات")}</h2><SubjectAssignments subjectId={cohort.subject_id} /></section>}
+            </>
+          ) : (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("This class needs a linked subject workspace before learning sections can be managed.", "تحتاج هذه الدورة إلى ربط مادة قبل إدارة أقسام التعلم.")}</p>
+          )}
+          {activeSection === "schedule" && <section className={card}>
             <h2 className="font-black text-gray-900">{t("Generate the schedule", "إنشاء الجدول")}</h2>
             <p className="text-xs text-gray-500">{t("Creates the 12-session curriculum. Time is Lagos time (WAT). Re-running keeps join links.", "ينشئ 12 حصة حسب المنهج. الوقت بتوقيت لاغوس، وإعادة التنفيذ تحفظ الروابط.")}</p>
             <div className="grid grid-cols-3 gap-2">
@@ -158,9 +204,9 @@ export default function ReadingClassManager() {
               })}
             </div>
             <button className={btn} disabled={busy} onClick={() => void generate()}>{busy && <Loader2 size={16} className="animate-spin" />} {t("Generate 12 sessions", "إنشاء 12 حصة")}</button>
-          </section>
+          </section>}
 
-          {sessions.length > 0 && (
+          {activeSection === "schedule" && sessions.length > 0 && (
             <section className={card}>
               <h2 className="font-black text-gray-900">{t("Sessions", "الحصص")}</h2>
               {sessions.map((s) => {
@@ -181,7 +227,7 @@ export default function ReadingClassManager() {
             </section>
           )}
 
-          <section className={card}>
+          {activeSection === "schedule" && <section className={card}>
             <h2 className="font-black text-gray-900">{t("Registrations", "التسجيلات")} ({regs.length}{cohort.capacity ? ` / ${cohort.capacity}` : ""})</h2>
             {slotTally.length > 0 && <p className="text-xs text-gray-600">{t("Preferred times:", "الأوقات المفضلة:")} {slotTally.map(([k, n]) => `${SLOTS[k] ?? k} ${n}`).join(" · ")}</p>}
             {regs.map((r) => (
@@ -198,7 +244,7 @@ export default function ReadingClassManager() {
               </div>
             ))}
             {!regs.length && <p className="text-sm text-gray-500">{t("No registrations yet.", "لا توجد تسجيلات بعد.")}</p>}
-          </section>
+          </section>}
         </>
       )}
     </div>
