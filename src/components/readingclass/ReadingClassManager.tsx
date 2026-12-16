@@ -70,7 +70,7 @@ export default function ReadingClassManager() {
     const res = await fn();
     setBusy(false);
     if (res && (res as any).error) { setMsg((res as any).error.message); return false; }
-    setMsg(ok);
+    // Keep the workspace clean; successful actions do not need a banner.
     return true;
   };
 
@@ -134,7 +134,7 @@ export default function ReadingClassManager() {
 
   return (
     <div dir={dir} className="mx-auto max-w-2xl space-y-2.5 px-2.5 py-2.5">
-      {msg && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">{msg}</p>}
+      {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{msg}</p>}
 
       {!workspaceOpen && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
@@ -172,10 +172,6 @@ export default function ReadingClassManager() {
 
       {cohort && workspaceOpen && (
         <>
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-900/10 bg-white px-3 py-2 shadow-sm">
-            <button type="button" onClick={() => setWorkspaceOpen(false)} className="text-xs font-bold text-emerald-800">← {t("Back to Reading Class", "العودة إلى دورة القراءة")}</button>
-            <span className="min-w-0 truncate text-xs font-extrabold text-gray-800">{cohort.title}</span>
-          </div>
           {cohort.subject_id ? (
             <>
               <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-emerald-900/10 bg-[#f8faf7] p-1.5 shadow-sm">
