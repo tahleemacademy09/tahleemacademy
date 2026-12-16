@@ -12,9 +12,9 @@ type Cohort = { id: string; title: string; status: string; capacity: number | nu
 type Session = { id: string; session_number: number; title: string; starts_at: string; duration_minutes: number; join_url: string | null };
 type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string };
 
-const input = "h-10 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm outline-none focus:border-emerald-600";
-const btn = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50";
-const card = "space-y-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm";
+const input = "h-9 w-full min-w-0 rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-emerald-600";
+const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-50";
+const card = "space-y-2.5 rounded-xl border border-emerald-900/10 bg-white p-3 shadow-sm";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SLOTS: Record<string, string> = { fajr: "After Fajr", morning: "Morning", afternoon: "Afternoon", evening: "Evening", night: "Night" };
 const LEVELS: Record<string, string> = { beginner: "Can't read yet", knows_letters: "Knows letters", slow_reader: "Slow reader" };
@@ -31,6 +31,7 @@ export default function ReadingClassManager() {
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
   const [activeSection, setActiveSection] = useState<"schedule" | "syllabus" | "materials" | "recordings" | "assignments">("schedule");
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -132,30 +133,30 @@ export default function ReadingClassManager() {
   }, [regs]);
 
   return (
-    <div dir={dir} className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+    <div dir={dir} className="mx-auto max-w-2xl space-y-2.5 px-2.5 py-2.5">
       {msg && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">{msg}</p>}
 
-      <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-3 shadow-sm">
+      {!workspaceOpen && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</h2>
+          <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }} className="text-left text-xs font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</button>
 
         </div>
         {cohorts.length > 0 && (
-          <select className={input} value={cohortId} onChange={(e) => setCohortId(e.target.value)}>
+          <select className={input} value={cohortId} onChange={(e) => { setCohortId(e.target.value); setWorkspaceOpen(false); }}>
             {cohorts.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
           </select>
         )}
         {cohort && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(["draft", "open", "closed"] as const).map((s) => (
-              <button key={s} disabled={busy} onClick={() => void setStatus(s)} className="min-h-9 rounded-lg px-3 text-xs font-bold"
+              <button key={s} disabled={busy} onClick={() => void setStatus(s)} className="min-h-8 rounded-lg px-2.5 text-[11px] font-bold"
                 style={cohort.status === s ? { background: "#064E3B", color: "#fff" } : { background: "#f3f4f6", color: "#374151" }}>{s}</button>
             ))}
-            <span className="text-xs text-gray-500">{t("Public link:", "الرابط العام:")} /reading-class</span>
+            <span className="text-[11px] text-gray-500">{t("Public link:", "الرابط العام:")} /reading-class</span>
           </div>
         )}
         <details>
-          <summary className="cursor-pointer text-sm font-bold text-emerald-800">{t("Create a new class", "إنشاء دورة جديدة")}</summary>
+          <summary className="cursor-pointer text-xs font-bold text-emerald-800">{t("Create a new class", "إنشاء دورة جديدة")}</summary>
           <div className="mt-2 space-y-2">
             <input className={input} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
             <input className={input} dir="rtl" value={newTitleAr} onChange={(e) => setNewTitleAr(e.target.value)} />
@@ -163,13 +164,17 @@ export default function ReadingClassManager() {
             <button className={btn} disabled={busy || !newTitle.trim()} onClick={() => void createCohort()}>{t("Create draft", "إنشاء مسودة")}</button>
           </div>
         </details>
-      </section>
+      </section>}
 
-      {cohort && (
+      {cohort && workspaceOpen && (
         <>
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-900/10 bg-white px-3 py-2 shadow-sm">
+            <button type="button" onClick={() => setWorkspaceOpen(false)} className="text-xs font-bold text-emerald-800">← {t("Back to Reading Class", "العودة إلى دورة القراءة")}</button>
+            <span className="min-w-0 truncate text-xs font-extrabold text-gray-800">{cohort.title}</span>
+          </div>
           {cohort.subject_id ? (
             <>
-              <div className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-emerald-900/10 bg-[#f8faf7] p-2 shadow-sm">
+              <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-emerald-900/10 bg-[#f8faf7] p-1.5 shadow-sm">
                 {([
                   ["schedule", CalendarDays, "Schedule"],
                   ["syllabus", BookOpen, "Syllabus & lessons"],
@@ -178,7 +183,7 @@ export default function ReadingClassManager() {
                   ["assignments", ClipboardList, "Assignments"],
                 ] as const).map(([id, Icon, label]) => (
                   <button key={id} type="button" onClick={() => setActiveSection(id)}
-                    className="flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-bold transition-colors"
+                    className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-colors"
                     style={activeSection === id ? { background: "#064E3B", color: "#fff" } : { background: "#fff", color: "#475569" }}>
                     <Icon size={15} />{t(label, label)}
                   </button>
@@ -193,7 +198,7 @@ export default function ReadingClassManager() {
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("This class needs a linked subject workspace before learning sections can be managed.", "تحتاج هذه الدورة إلى ربط مادة قبل إدارة أقسام التعلم.")}</p>
           )}
           {activeSection === "schedule" && <section className={card}>
-            <h2 className="font-black text-gray-900">{t("Generate the schedule", "إنشاء الجدول")}</h2>
+            <h2 className="text-sm font-extrabold text-gray-900">{t("Generate the schedule", "إنشاء الجدول")}</h2>
             <p className="text-xs text-gray-500">{t("Creates the 12-session curriculum. Time is Lagos time (WAT). Re-running keeps join links.", "ينشئ 12 حصة حسب المنهج. الوقت بتوقيت لاغوس، وإعادة التنفيذ تحفظ الروابط.")}</p>
             <div className="grid grid-cols-3 gap-2">
               <input className={input} type="date" value={gen.firstDate} onChange={(e) => setGen({ ...gen, firstDate: e.target.value })} />
@@ -212,13 +217,13 @@ export default function ReadingClassManager() {
 
           {activeSection === "schedule" && sessions.length > 0 && (
             <section className={card}>
-              <h2 className="font-black text-gray-900">{t("Sessions", "الحصص")}</h2>
+              <h2 className="text-sm font-extrabold text-gray-900">{t("Sessions", "الحصص")}</h2>
               {sessions.map((s) => {
                 const d = drafts[s.id]; if (!d) return null;
                 const set = (patch: Partial<typeof d>) => setDrafts({ ...drafts, [s.id]: { ...d, ...patch } });
                 return (
                   <div key={s.id} className="space-y-2 rounded-xl bg-gray-50 p-3">
-                    <div className="text-sm font-bold text-gray-900">{s.session_number}. {s.title}</div>
+                    <div className="text-xs font-bold text-gray-900">{s.session_number}. {s.title}</div>
                     <div className="grid grid-cols-2 gap-2">
                       <input className={input} type="date" value={d.date} onChange={(e) => set({ date: e.target.value })} />
                       <input className={input} type="time" value={d.time} onChange={(e) => set({ time: e.target.value })} />
@@ -232,12 +237,12 @@ export default function ReadingClassManager() {
           )}
 
           {activeSection === "schedule" && <section className={card}>
-            <h2 className="font-black text-gray-900">{t("Registrations", "التسجيلات")} ({regs.length}{cohort.capacity ? ` / ${cohort.capacity}` : ""})</h2>
+            <h2 className="text-sm font-extrabold text-gray-900">{t("Registrations", "التسجيلات")} ({regs.length}{cohort.capacity ? ` / ${cohort.capacity}` : ""})</h2>
             {slotTally.length > 0 && <p className="text-xs text-gray-600">{t("Preferred times:", "الأوقات المفضلة:")} {slotTally.map(([k, n]) => `${SLOTS[k] ?? k} ${n}`).join(" · ")}</p>}
             {regs.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3">
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-gray-900">{r.full_name}</div>
+                  <div className="truncate text-xs font-bold text-gray-900">{r.full_name}</div>
                   <div className="text-xs text-gray-500">{LEVELS[r.level] ?? r.level} · {SLOTS[r.preferred_slot ?? ""] ?? "-"} · {r.status}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
