@@ -2,7 +2,7 @@
 // The selected passage stays in its original QCF page positions. In ayah mode,
 // a complete verse comes into focus only after its words have been recited correctly.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, EyeOff, Loader2, Mic, MicOff, Pause, RotateCcw, X } from "lucide-react";
+import { Eye, EyeOff, Info, Loader2, Mic, MicOff, Pause, RotateCcw, X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getGlyphPage, loadGlyphFont, type GlyphLine } from "@/components/quran/mushafGlyphs";
 import { buildQcfPlanRanges, rangesOf, type QcfPlan } from "@/lib/qcfPlan";
@@ -33,6 +33,7 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
   const [view, setView] = useState<RevealState>(() => initialState(0));
   const [listening, setListening] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
+  const [showInfo, setShowInfo] = useState(false);
   const [error, setError] = useState("");
   const rec = useRef<SpeechInstance | null>(null);
   const active = useRef(false);
@@ -168,9 +169,10 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
         <button onClick={() => { stop(); onClose(); }} aria-label={t("Close", "إغلاق")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}><X size={18}/></button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-extrabold">{title}</p>
-          <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,.72)" }}>{subtitle} · {t("Verse-by-verse reveal", "إظهار آية بعد آية")} · {sum.total - sum.pending}/{sum.total}</p>
+          <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,.72)" }}>{sum.total - sum.pending}/{sum.total} {t("words", "كلمة")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          <button onClick={() => setShowInfo(true)} aria-label={t("Information", "معلومات")} title={t("Information", "معلومات")} className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}><Info size={17}/></button>
           <button onClick={() => setPageVisible(v => !v)} aria-label={pageVisible ? t("Hide student page", "إخفاء صفحة الطالب") : t("Show student page", "إظهار صفحة الطالب")} title={t("Show as student", "عرض كما يراه الطالب")} className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}>{pageVisible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
           <button onClick={listening ? pause : start} disabled={loading || !plan || sum.done} aria-label={listening ? t("Pause", "إيقاف") : t("Start reciting", "ابدأ التلاوة")} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-40" style={{ background: listening ? "rgba(255,255,255,.22)" : G3, color: "#fff" }}>{listening ? <Pause size={17}/> : <Mic size={17}/>}</button>
           <button onClick={finish} disabled={loading || !plan} aria-label={t("Finish", "إنهاء")} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-40" style={{ background: "#b91c1c", color: "#fff" }}><MicOff size={16}/></button>
@@ -182,9 +184,20 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
         {!pageVisible ? <div className="grid h-full place-items-center text-sm" style={{ color: "#64748b" }}>{t("Student Quran page is hidden", "صفحة القرآن مخفية")}</div>
           : loading ? <div className="grid h-full place-items-center"><Loader2 className="animate-spin" color={GOLD}/></div>
           : pageError ? <div className="grid h-full place-items-center p-6 text-center text-sm text-red-700">{pageError}</div>
-          : plan ? <QcfMushafReveal pageNumbers={pages} pages={lines} plan={plan} view={view} started={true} showAll={false} mode="ayah" hintOn={false} peeked={new Set()} onPeek={() => {}} fit={false} peekMode="tap" showContext={false}/>
+          : plan ? <QcfMushafReveal pageNumbers={pages} pages={lines} plan={plan} view={view} started={true} showAll={false} mode="word" hintOn={false} peeked={new Set()} onPeek={() => {}} fit={false} peekMode="tap" showContext={false} concealPage={true}/>
           : null}
       </div>
+      {showInfo && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/45 p-4" onClick={() => setShowInfo(false)}>
+          <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-4 shadow-xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-extrabold">{t("Memorisation guide", "إرشادات الحفظ")}</p>
+              <button onClick={() => setShowInfo(false)} aria-label={t("Close", "إغلاق")} className="grid h-8 w-8 place-items-center rounded-full bg-slate-100"><X size={16}/></button>
+            </div>
+            <p className="text-xs leading-6 text-slate-700">{t("Only the selected verses are shown on the printed Mushaf page. Other verses remain hidden. Start reciting and each correctly recited word is revealed in its original position, following the same word-by-word method as Daily Hifdh Revision. This exercise is limited to the verses selected for memorisation or revision.", "تظهر الآيات المحددة فقط في صفحة المصحف، وتبقى الآيات الأخرى مخفية. ابدأ التلاوة لتظهر كل كلمة بعد قراءتها بشكل صحيح في موضعها الأصلي، بالطريقة نفسها المستخدمة في المراجعة اليومية للحفظ. يقتصر هذا التدريب على الآيات المحددة للحفظ أو المراجعة.")}</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
