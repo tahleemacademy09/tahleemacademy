@@ -124,12 +124,14 @@ function AdminTools() {
         </div>
       ) : (
         <>
-          <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 pt-3">
-            <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1 rounded-xl bg-gray-100 px-3 text-sm font-bold text-gray-800">
-              <ArrowLeft size={16} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
-            </button>
-            <span className="truncate text-sm font-black text-gray-900">{t(labels[view][0], labels[view][1])}</span>
-          </div>
+          {view !== "reading" && (
+            <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 pt-3">
+              <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1 rounded-xl bg-gray-100 px-3 text-sm font-bold text-gray-800">
+                <ArrowLeft size={16} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
+              </button>
+              <span className="truncate text-sm font-black text-gray-900">{t(labels[view][0], labels[view][1])}</span>
+            </div>
+          )}
           <Suspense fallback={<Spinner />}>
             {view === "reading" ? <ReadingClassManager /> : view === "journey" ? <RamadanJourney /> : view === "content" ? <RamadanJourneyAdmin />
               : view === "manager" ? <RamadanProgrammeManager /> : view === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
