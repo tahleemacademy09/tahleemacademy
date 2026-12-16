@@ -121,6 +121,10 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const isQuranReader = location.pathname.endsWith("/quran");
+  // Musabaqah is an immersive competition area; hide the dashboard quick-nav
+  // on every Musabaqah route so it never covers quiz or exam controls.
+  const isMusabaqah = /(^|\/)musabaqah(?:\/|$)/i.test(location.pathname);
+  const hideQuickNav = isQuranReader || isMusabaqah;
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
@@ -1098,7 +1102,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
           );
         })()}
 
-        <main className={cn("flex-1 min-h-0", isQuranReader ? "overflow-hidden pb-0" : "overflow-auto pb-24 md:pb-0")}>
+        <main className={cn("flex-1 min-h-0", hideQuickNav ? "overflow-hidden pb-0" : "overflow-auto pb-24 md:pb-0")}>
           {/* ── Payment lock screen for gated routes ── */}
           {isPaymentLocked && PAYMENT_GATED_ROUTES.has(location.pathname) ? (
             <PaymentLockScreen />
@@ -1106,7 +1110,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
             <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
           )}
         </main>
-        {!isQuranReader && <nav aria-label={role === "student" ? "Student quick navigation" : "Admin quick navigation"} className="student-bottom-nav">
+        {!hideQuickNav && <nav aria-label={role === "student" ? "Student quick navigation" : "Admin quick navigation"} className="student-bottom-nav">
           {(role === "student" ? [
             { to: "/student", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/student" },
             { to: "/student/courses", label: "Learning", icon: BookOpenCheck, match: (p: string) => p.startsWith("/student/courses") || p.startsWith("/student/assignments") },
