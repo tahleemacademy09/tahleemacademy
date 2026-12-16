@@ -4461,6 +4461,7 @@ try{
               key={`${qIdx}:${q.listenSurahNum}:${q.listenAyahNum}`}
               bare autoPlay controlRef={reciterCtlRef}
               surah={q.listenSurahNum!} ayah={q.listenAyahNum!}
+              previewAyah={q.revealAyahs?.[0] ? {surah:q.revealAyahs[0].surah.number,ayah:q.revealAyahs[0].numberInSurah} : undefined}
               onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
               onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
               onFail={()=>{setIsSpeaking(false);setListenError(true);}}
@@ -4628,6 +4629,7 @@ try{
                               key={`${q.listenSurahNum}:${q.listenAyahNum}`}
                               surah={q.listenSurahNum!}
                               ayah={q.listenAyahNum!}
+                              previewAyah={q.revealAyahs?.[0] ? {surah:q.revealAyahs[0].surah.number,ayah:q.revealAyahs[0].numberInSurah} : undefined}
                               onStart={()=>{setIsSpeaking(true);setListenDone(false);}}
                               onDone={()=>{setIsSpeaking(false);setListenDone(true);}}
                               onFail={()=>{setIsSpeaking(false);setListenError(true);}}
