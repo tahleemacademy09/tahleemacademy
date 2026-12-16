@@ -27,7 +27,7 @@ const LINE_H_FIT = 1.55;     // starting line height when the whole page has to 
 const LH_MIN = 1.4, LH_MAX = 2.9;   // how far the line spacing may stretch / tighten to fill the screen
 
 export default function QcfMushafReveal({
-  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false, concealPage = false, contextVerses,
+  pageNumbers, pages, plan, view, started, showAll, mode, hintOn, peeked, onPeek, fit = false, peekMode = "tap", showContext = false, concealPage = false, contextVerses, hideOutside = false, onVerse,
 }: {
   pageNumbers: number[];            // mushaf page number of each entry in `pages`
   pages: GlyphLine[][];
@@ -47,7 +47,11 @@ export default function QcfMushafReveal({
   showContext?: boolean;
   /** Completely conceal all non-revealed page text (no blur) for reciter-led test questions. */
   concealPage?: boolean;
-  /** With showContext: the ONLY verses outside the assigned passage that stay readable (the verse the reciter just recited).
+  /** Show only the assigned verses; everything else on the page is invisible. */
+  hideOutside?: boolean;
+  /** Tap on an assigned verse (used to play its audio). */
+  onVerse?: (surah: number, ayah: number) => void;
+/** With showContext: the ONLY verses outside the assigned passage that stay readable (the verse the reciter just recited).
    *  Every other verse on the page is concealed. When omitted, showContext keeps the whole page readable (old behaviour). */
   contextVerses?: { surah: number; ayah: number }[];
 }) {
@@ -166,7 +170,7 @@ export default function QcfMushafReveal({
                     let peekable = false;
                     let dataW: number | undefined;
                     if (!selected) {
-                      if (concealPage) style.color = "transparent";
+                      if (concealPage || hideOutside) style.color = "transparent";
                       else if (showContext && contextVerses) {
                         // only the verse the reciter recited stays visible; later / earlier verses on the page are hidden
                         if (!contextVerses.some((c) => c.surah === w.surah && c.ayah === w.ayah)) style.color = "transparent";
@@ -190,7 +194,7 @@ export default function QcfMushafReveal({
                     }
                     const isHintWord = ei !== undefined && started && ei === view.cursor && hintOn && hidden(ei);
                     return (
-                      <span key={wi} data-w={dataW} {...(peekable && ei !== undefined ? (peekMode === "longpress" ? { onPointerDown: () => startLp(ei), onPointerUp: cancelLp, onPointerLeave: cancelLp, onPointerCancel: cancelLp, onContextMenu: (e: { preventDefault(): void }) => e.preventDefault() } : { onClick: () => onPeek(ei) }) : {})} style={style}>
+                      <span key={wi} data-w={dataW} onClick={onVerse && selected ? () => onVerse(w.surah, w.ayah) : undefined} {...(peekable && ei !== undefined ? (peekMode === "longpress" ? { onPointerDown: () => startLp(ei), onPointerUp: cancelLp, onPointerLeave: cancelLp, onPointerCancel: cancelLp, onContextMenu: (e: { preventDefault(): void }) => e.preventDefault() } : { onClick: () => onPeek(ei) }) : {})} style={style}>
                         {isHintWord ? <span style={{ fontFamily: AMIRI, color: "#000", filter: "none" }}>{plan.words[ei!].text.slice(0, 2)}…</span> : glyphText(w.code)}
                       </span>
                     );

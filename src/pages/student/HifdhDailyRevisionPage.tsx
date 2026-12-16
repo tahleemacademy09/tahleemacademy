@@ -28,6 +28,7 @@ import { useHifdhSettings, DEFAULT_HIFDH_SETTINGS } from "@/hooks/useHifdhSettin
 import HifdhLiveClass from "@/components/hifdh/HifdhLiveClass";
 import { prefetchGlyphPage } from "@/components/quran/mushafGlyphs";
 import { getAyahPage } from "@/lib/quranTextApi";
+import PortionStudy from "@/components/hifdh/PortionStudy";
 import DailyReadReveal, { readRevealSupported, type RevealHandle, type RevealFinish } from "@/components/hifdh/DailyReadReveal";
 import {
   ArrowLeft, Mic, MicOff, BookOpen, CalendarDays, Clock, Trophy,
@@ -1756,7 +1757,39 @@ function SwipePages({ pages, viewIdx, onView, onBg, coverUnrevealed, revealProgr
   );
 }
 
+export type AyahRange = { surah: number; from: number; to: number };
+/** A set passage (e.g. a Ramadan day) run through the Daily Hifdh session. Nothing is written to the daily logs. */
+export interface SessionProgram {
+  key: string; label: string; passMark: number; ranges: AyahRange[]; previous: AyahRange[];
+  onComplete: (score: number, mistakes: number) => void;
+}
+const inRanges = (rs: AyahRange[], a: Ayah) => rs.some(r => a.surah?.number === r.surah && a.numberInSurah >= r.from && a.numberInSurah <= r.to);
+async function rangePages(rs: AyahRange[]): Promise<number[]> {
+  const set = new Set<number>();
+  for (const r of rs) {
+    const [a, b] = [await getAyahPage(r.surah, r.from), await getAyahPage(r.surah, r.to)];
+    for (let p = a; p <= b; p++) set.add(p);
+  }
+  return [...set].sort((x, y) => x - y);
+}
+
+/** The Daily Hifdh session, limited to the program's verses. */
+export function ProgramHifdhSession({ userId, program, onClose }: { userId: string; program: SessionProgram; onClose: () => void }) {
+  const [pages, setPages] = useState<number[] | null>(null);
+  useEffect(() => { rangePages(program.ranges).then(setPages).catch(() => setPages([])); }, [program.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const assignment = useMemo<Assignment>(() => ({
+    id: program.key, student_id: userId, mode: "surah",
+    selected_items: program.ranges.map(r => r.surah), daily_pages: pages?.length || 1,
+  }), [program.key, userId, pages]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!pages?.length) return createPortal(
+    <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:9999,background:"#fff",display:"grid",placeItems:"center"}}>
+      {pages ? "Could not load the Mushaf page. Tap to go back." : "Loading your portion…"}
+    </div>, document.body);
+  return createPortal(<SessionOverlay assignment={assignment} userId={userId} todayPages={pages} onClose={onClose} program={program} />, document.body);
+}
+
 interface SessionProps {
+  program?: SessionProgram;
   assignment: Assignment;
   userId: string;
   todayPages: number[];
@@ -1764,11 +1797,13 @@ interface SessionProps {
   todayLog?: DailyLog | null;
 }
 
-function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: SessionProps) {
+function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog, program }: SessionProps) {
+  // program sessions keep their own saved progress, apart from the daily revision
+  const sid = program ? `${program.key}_${userId}` : userId;
   // Admin-configured Hifdh settings (pass mark + "Hifdh Proctoring" on/off).
   // Falls back to the module defaults (55%) until loaded.
   const { settings: hifdhSettings } = useHifdhSettings();
-  const PASS_THRESHOLD      = hifdhSettings.pass_mark ?? DEFAULT_HIFDH_SETTINGS.pass_mark;   // admin setting: overall recitation mark
+  const PASS_THRESHOLD      = program?.passMark ?? hifdhSettings.pass_mark ?? DEFAULT_HIFDH_SETTINGS.pass_mark;   // admin setting: overall recitation mark
   const TEST_PASS_THRESHOLD = PASS_THRESHOLD;
   const hifdhProctoringEnabled = hifdhSettings.proctoring_enabled;
 
@@ -1978,7 +2013,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   const clipFor = (pn: number): number[] | null => assignment ? pageClipForAssignment(assignment as any, pn) : null;
   const fetchClipped = (pn: number): Promise<Ayah[]> =>
     fetchPageAyahs(pn).then(a => {
-      const c = clipFor(pn);
+    if (program) return a.filter(x => inRanges(program.ranges, x)).map(x => ({ ...x, pageNumber: pn }));
+    const c = clipFor(pn);
       const kept = c ? a.filter(x => c.includes(x.surah?.number)) : a;
       return (kept.length ? kept : a).map(x => ({ ...x, pageNumber: pn }));
     });
@@ -1991,7 +2027,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     if (phase !== "pre_test_review" && phase !== "proctor_intro") return;
     let cancelled = false;
     (async () => {
-      const earlierPages = assignment ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
+      const earlierPages = assignment && !program ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
       const [todayMap, earlierParts] = await Promise.all([
         fetchTafsirForPages(todayPages),
         fetchTafsirForPages(earlierPages),
@@ -2031,7 +2067,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     if (phase !== "pre_test_review" && phase !== "proctor_intro") return;
     let cancelled = false;
     (async () => {
-      const earlierPages = assignment ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
+      const earlierPages = assignment && !program ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
       const [todayWords, earlierWords] = await Promise.all([
         fetchWordsForPages(todayPages),
         fetchWordsForPages(earlierPages),
@@ -2136,7 +2172,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   useEffect(() => {
     // Saved as soon as the recording lands (score still null → "analysing"), not only when a score exists, so
     // staff see the attempt and hear the recording even if the student leaves or the analysis never finishes.
-    if (phase !== "page_result") return;
+    if (phase !== "page_result" || program) return;
     const analysing = score === null;
     const today = todayISO();
     const last  = lastResultRef.current;
@@ -2276,7 +2312,15 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
      while still allowing review of any page within that window, not just the last 3. */
   const fetchJuzAyahs = useCallback(async () => {
     if (juzAyahs.length > 0) return juzAyahs;
-    const MAX_LOOKBACK = 20;
+    if (program) {
+      // "previous revision" = the verses of the earlier days
+      if (!program.previous.length) return [];
+      const got = await Promise.all((await rangePages(program.previous)).map(fetchPageAyahs));
+      const prev = got.flat().filter(a => inRanges(program.previous, a));
+      setJuzAyahs(prev);
+      return prev;
+    }
+const MAX_LOOKBACK = 20;
     const pageList = assignmentPageList(assignment);
     const todayFirst = todayPages[0] ?? 1;
     const pagesToFetch: number[] = [];
@@ -2354,13 +2398,13 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       revealOnRef.current = true; setRevealOn(true); setRevealAudioOn(RECORD_AUDIO);
       revealNoAudioRef.current = !RECORD_AUDIO; revealSilentRef.current = false; revealGradeRef.current = null; revealHeardRef.current = null;
       // storage clean-up runs while the microphone is being opened (it used to be awaited twice, one after the other, before anything showed)
-      const clearP = clearSavedRecording(userId, todayISO()).catch(() => undefined); resume = false;   // a reveal grading cannot be continued from a half recording
+      const clearP = clearSavedRecording(sid, todayISO()).catch(() => undefined); resume = false;   // a reveal grading cannot be continued from a half recording
       const info = resume ? resumeInfoRef.current : null;
       const carry = info ? info.secs : 0;
       if (info) {
         prevSegsRef.current = info.segs.slice();
-        for (let i = info.persisted; i < info.segs.length; i++) await idbSaveBlob(recSegKey(userId, todayISO(), i), info.segs[i]);
-        await idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+        for (let i = info.persisted; i < info.segs.length; i++) await idbSaveBlob(recSegKey(sid, todayISO(), i), info.segs[i]);
+        await idbDeleteBlob(`${sid}_${todayISO()}_partial`);
         resumeInfoRef.current = null; setSavedRec(null);
       } else {
         prevSegsRef.current = []; resumeInfoRef.current = null; setSavedRec(null);
@@ -2385,12 +2429,12 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         mimeType: mime,
         audioBitsPerSecond: 128000,   // 128 kbps — transparent for speech, and a 5-page recitation stays small
       } : { audioBitsPerSecond: 128000 });
-      const blobKey = `${userId}_${todayISO()}_partial`;
+      const blobKey = `${sid}_${todayISO()}_partial`;
       let lastPartialSave = 0;
       const writeMeta = () => {
         try {
           const secs = isPausedRef.current ? Math.floor(pausedElapsedRef.current / 1000) : Math.floor((Date.now() - t0Ref.current) / 1000);
-          localStorage.setItem(recMetaKey(userId, todayISO()), JSON.stringify({
+          localStorage.setItem(recMetaKey(sid, todayISO()), JSON.stringify({
             secs, segs: prevSegsRef.current.length, paused: isPausedRef.current, page: recPageRef.current, savedAt: Date.now(),
           }));
         } catch { /* storage full — the recording is still on screen */ }
@@ -2427,7 +2471,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
         prevSegsRef.current = []; resumeInfoRef.current = null;
         audioBlobRef.current = blob;
         // survives a refresh (result page rebuilds from it); only then is the saved-for-later copy dropped
-        idbSaveBlob(`${userId}_${todayISO()}_final`, blob).then(() => clearSavedRecording(userId, todayISO()));
+        idbSaveBlob(`${sid}_${todayISO()}_final`, blob).then(() => clearSavedRecording(sid, todayISO()));
         const localUrl = URL.createObjectURL(blob);
         setAudioUrl(localUrl);
         setSavedAudioUrl(localUrl);
@@ -2476,7 +2520,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             setAyahCorrectness([]);
             setNoApiWarning(true); // show "Transcription unavailable" banner
             console.warn("[HifdhDaily] Transcription failed — reason:", lastTranscribeErrorRef.current);
-            idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+            idbDeleteBlob(`${sid}_${todayISO()}_partial`);
             setCarryOverSecs(0);
             return;
           }
@@ -2491,7 +2535,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
           lastResultRef.current = { tx, ayahCorrectness: corr };
           setScore(sc); setErrorWords(errs); setAyahCorrectness(corr);
           // Partial blob no longer needed — clean up IDB and reset carry-over
-          idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+          idbDeleteBlob(`${sid}_${todayISO()}_partial`);
           setCarryOverSecs(0);
         });
         };   // end proceed
@@ -2547,8 +2591,9 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
   // → IndexedDB. A result that was still being analysed when the page reloaded is re-analysed from the
   // saved recording, and an upload that had not finished is retried.
   recPageRef.current = todayPages[isGroup ? 0 : pageIdx] ?? null;
-  const SESSION_KEY = `hifdh_session_v2_${userId}_${todayISO()}`;
-  const FINAL_BLOB_KEY = `${userId}_${todayISO()}_final`;
+  const SESSION_PREFIX = program ? `hifdh_program_${program.key}_` : "hifdh_session_v2_";
+  const SESSION_KEY = `${SESSION_PREFIX}${userId}_${todayISO()}`;
+  const FINAL_BLOB_KEY = `${sid}_${todayISO()}_final`;
   const [hydrated, setHydrated] = useState(false);
 
   const softFailTranscript = () => {
@@ -2617,7 +2662,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
       // leftovers from other days
       for (let i = localStorage.length - 1; i >= 0; i--) {
         const k = localStorage.key(i);
-        if (k && k.startsWith("hifdh_session_v2_") && k !== SESSION_KEY) localStorage.removeItem(k);
+        if (k && k.startsWith(SESSION_PREFIX) && k !== SESSION_KEY) localStorage.removeItem(k);
       }
       const raw = localStorage.getItem(SESSION_KEY);
       const d = raw ? JSON.parse(raw) : null;
@@ -2650,7 +2695,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
 
           if (d.phase === "reading") {
             if (d.recSecs) setCarryOverSecs(d.recSecs);   // resume timer
-            idbLoadBlob(`${userId}_${todayISO()}_partial`).then(blob => { if (blob) audioChunks.current = [blob]; });
+            idbLoadBlob(`${sid}_${todayISO()}_partial`).then(blob => { if (blob) audioChunks.current = [blob]; });
             setPhase("reading");
           } else if (d.phase === "testing") {
             // Proctored test: the camera/permission screen must be passed again, but nothing answered is lost.
@@ -2682,13 +2727,13 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     if (!userId) return;
     try {
       const day = todayISO();
-      const m = JSON.parse(localStorage.getItem(recMetaKey(userId, day)) || "null");
+      const m = JSON.parse(localStorage.getItem(recMetaKey(sid, day)) || "null");
       if (!m || !(Number(m.secs) >= 0)) return;
       const segs: Blob[] = [];
-      for (let i = 0; i < (Number(m.segs) || 0); i++) { const b = await idbLoadBlob(recSegKey(userId, day, i)); if (b) segs.push(b); }
+      for (let i = 0; i < (Number(m.segs) || 0); i++) { const b = await idbLoadBlob(recSegKey(sid, day, i)); if (b) segs.push(b); }
       const part = await idbLoadBlob(`${userId}_${day}_partial`);
       if (part) segs.push(part);
-      if (!segs.length) { clearSavedRecording(userId, day); return; }
+      if (!segs.length) { clearSavedRecording(sid, day); return; }
       resumeInfoRef.current = { secs: Number(m.secs) || 0, segs, persisted: Number(m.segs) || 0 };
       setSavedRec({ secs: Number(m.secs) || 0, page: m.page ?? null });
     } catch { /* nothing to continue */ }
@@ -2724,7 +2769,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
 
   const discardSavedRec = () => {
     if (!window.confirm("Delete your saved recording and start again from the beginning?")) return;
-    clearSavedRecording(userId, todayISO());
+    clearSavedRecording(sid, todayISO());
     resumeInfoRef.current = null; prevSegsRef.current = []; setSavedRec(null);
   };
 
@@ -2771,7 +2816,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     setLastTranscript(tx); setCheckSecs(null);
     lastResultRef.current = { tx, ayahCorrectness: corr };
     setScore(sc); setErrorWords(errs); setAyahCorrectness(corr);
-    idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+    idbDeleteBlob(`${sid}_${todayISO()}_partial`);
     setCarryOverSecs(0);
   };
   const finishReveal = () => {
@@ -2811,7 +2856,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     try { micRef.current?.getTracks().forEach(t => t.stop()); } catch { /* noop */ }
     micRef.current = null; stopMeter();
     audioChunks.current = [];
-    idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+    idbDeleteBlob(`${sid}_${todayISO()}_partial`);
   };
   const revealAudioSilent = () => { revealSilentRef.current = true; };
   // Back during a Read & Reveal recitation: its progress cannot be saved for later, so ask and then drop everything.
@@ -2826,8 +2871,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     clearInterval(timerRef.current);
     revealGradeRef.current = null; audioChunks.current = [];
     isPausedRef.current = false; setIsPaused(false); setIsRecording(false);
-    clearSavedRecording(userId, todayISO());
-    idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+    clearSavedRecording(sid, todayISO());
+    idbDeleteBlob(`${sid}_${todayISO()}_partial`);
     setPhase("intro");
   };
 
@@ -2844,7 +2889,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     clearInterval(timerRef.current);
     revealGradeRef.current = null; revealHeardRef.current = null; audioChunks.current = [];
     isPausedRef.current = false; setIsPaused(false); setIsRecording(false);
-    idbDeleteBlob(`${userId}_${todayISO()}_partial`);
+    idbDeleteBlob(`${sid}_${todayISO()}_partial`);
     setRecSecs(0); recSecsRef.current = 0; setCarryOverSecs(0);
     setRevealKey(k => k + 1);
     void startRecording();                                   // clears the saved recording and begins a fresh one
@@ -3333,7 +3378,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
 
   /** A test the student did not pass is not a completed session, but staff still see the questions and answers. */
   const saveFailedTestAttempt=async(pct:number, sA:number|null, sB:number|null)=>{
-    try{
+    if(program) return;
+try{
       const today=todayISO();
       let q=(supabase as any).from("hifdh_daily_logs").select("id,completed,session_data")
         .eq("student_id",userId).eq("log_date",today);
@@ -3360,6 +3406,11 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
     const recAvg = recitationScore ?? (pageResults.length?Math.round(pageResults.reduce((s,r)=>s+r.score,0)/pageResults.length):tScore);
     const overall=Math.round((recAvg+tScore)/2);
     setFinalScore(overall);
+    if(program){
+      const words=pageResults.flatMap(r=>r.errorWords??[]).length;
+      program.onComplete(overall, words);
+      setSubmitting(false); setPhase("complete"); return;
+    }
     const today=todayISO();
     const dur=Math.round((Date.now()-sessionStart.current)/1000);
     setFinalDur(dur);
@@ -3820,8 +3871,8 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
             <div style={{flex:1}}>
               <p style={{margin:0,fontWeight:900,fontSize:15,color:W}}>Daily Hifdh Session</p>
               <p style={{margin:0,fontSize:10,color:`${GOLD}cc`}}>
-                {assignment.mode==="juz"?"Juz":assignment.mode==="hizb"?"Hizb":"Surah"}{" "}
-                {assignment.selected_items.slice(0,3).join(", ")} · {assignment.daily_pages} page{assignment.daily_pages>1?"s":""}/day
+                {program ? program.label : <>{assignment.mode==="juz"?"Juz":assignment.mode==="hizb"?"Hizb":"Surah"}{" "}
+                {assignment.selected_items.slice(0,3).join(", ")} · {assignment.daily_pages} page{assignment.daily_pages>1?"s":""}/day</>}
               </p>
             </div>
             <div style={{fontFamily:"'Amiri',serif",color:GOLD,fontSize:"1.4em"}}>﷽</div>
@@ -3923,6 +3974,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
           onPause={revealPause}
           onResume={revealResume}
           onFinish={finishReveal}
+          hideOutside={!!program}
           onRetry={retryReveal}
           handleRef={revealHandleRef}
           getMicLevel={()=>micLevelRef.current}
@@ -4013,10 +4065,10 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog }: S
               }
               return (
                 <div style={{flex:1,minHeight:0,position:"relative"}}>
-                  <SwipePages key={`preview-${pagesKey}`}
+                  {program ? <PortionStudy pages={todayPages} ranges={program.ranges}/> : <SwipePages key={`preview-${pagesKey}`}
                     pages={todayPages}
                     viewIdx={viewIdx} onView={setViewIdx}
-                    onBg={setPrintedBg}/>
+                    onBg={setPrintedBg}/>}
                 </div>
               );
             })()}

@@ -1,19 +1,17 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { BookOpen, Check, Flag, GraduationCap, Loader2, Mic, RotateCcw, ScrollText, Sparkles, X } from "lucide-react";
+import { BookOpen, Check, Flag, GraduationCap, Mic, RotateCcw, ScrollText, Sparkles, X } from "lucide-react";
 import { CHAPTERS, STAGES, type JourneyDay } from "@/lib/ramadanJourney";
 import { PASS_SCORE, TRACK_LABEL, itemsFor, type MemoItem, type Track } from "@/lib/ramadanMemo";
-import { fetchAyahs, fetchSurahs, type SurahInfo } from "@/lib/quranCheck";
-import { getAyahPage } from "@/lib/quranTextApi";
-import type { RevealAyah } from "@/lib/revealGrading";
+import { fetchSurahs, type SurahInfo } from "@/lib/quranCheck";
 import type { RevealResult } from "./RevealText";
-import { startListening } from "@/lib/browserSpeech";
-import { wordsMatch } from "@/lib/recitationCompare";
-import { audioUrl } from "@/components/hifdh/surahData";
+import type { AyahRange } from "@/pages/student/HifdhDailyRevisionPage";
 import StoryReader from "./StoryReader";
 
 const RevealText = lazy(() => import("./RevealText"));
-const MushafReveal = lazy(() => import("./MushafReveal"));
+const ProgramHifdhSession = lazy(() => import("@/pages/student/HifdhDailyRevisionPage").then((m) => ({ default: m.ProgramHifdhSession })));
+const QURAN_PASS = 80;
+const toRanges = (items: MemoItem[]): AyahRange[] => items.filter((i) => i.surah).map((i) => ({ surah: i.surah as number, from: i.from ?? 1, to: i.to ?? i.from ?? 1 }));
 type T = (en: string, ar: string) => string;
 
 /* cream paper, deep green ink, a thread of gold — same as the main road */
@@ -32,88 +30,30 @@ type Part = { n: number; text: string };
 
 /** the text a student memorises today: verses (fetched, with their printed pages) or the written hadith / matn */
 function useParts(items: MemoItem[], track: Track) {
-  const [parts, setParts] = useState<Part[] | null>(null);
-  const [ayahs, setAyahs] = useState<RevealAyah[]>([]);
-  const [pages, setPages] = useState<number[]>([]);
   const [label, setLabel] = useState("");
   const key = items.map((i) => i.id).join("|");
+  const parts: Part[] = useMemo(() => items.map((i, k) => ({ n: k + 1, text: i.arabic })), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (track !== "quran") { setLabel(""); return; }
     let off = false;
-    setParts(null);
     (async () => {
-      if (track !== "quran") { if (!off) { setParts(items.map((i, k) => ({ n: k + 1, text: i.arabic }))); setAyahs([]); setPages([]); setLabel(""); } return; }
-      const out: Part[] = [], ra: RevealAyah[] = [], labels: string[] = [];
-      let surahs: SurahInfo[] = [], lo = 999, hi = 0;
+      let surahs: SurahInfo[] = [];
       try { surahs = await fetchSurahs(); } catch { /* names are optional */ }
-      for (const it of items) {
-        if (!it.surah) continue;
-        try {
-          const all = await fetchAyahs(it.surah);
-          const a = all.filter((x) => x.n >= (it.from ?? 1) && x.n <= (it.to ?? 999));
-          a.forEach((x) => { out.push({ n: out.length + 1, text: x.text }); ra.push({ text: x.text, numberInSurah: x.n, surah: { number: it.surah as number } }); });
-          labels.push(`${surahs.find((s) => s.number === it.surah)?.name ?? `Surah ${it.surah}`} ${it.from}–${it.to}`);
-          if (a.length) {
-            const p1 = await getAyahPage(it.surah, a[0].n), p2 = await getAyahPage(it.surah, a[a.length - 1].n);
-            lo = Math.min(lo, p1, p2); hi = Math.max(hi, p1, p2);
-          }
-        } catch { /* shown as empty below */ }
-      }
-      if (off) return;
-      setParts(out); setAyahs(ra); setLabel(labels.join(" · "));
-      setPages(hi >= lo && hi - lo < 12 ? Array.from({ length: hi - lo + 1 }, (_, i) => lo + i) : []);
+      if (!off) setLabel(toRanges(items).map((r) => `${surahs.find((s) => s.number === r.surah)?.name ?? `Surah ${r.surah}`} ${r.from}–${r.to}`).join(" · "));
     })();
     return () => { off = true; };
-  }, [key, track]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return { parts, ayahs, pages, label };
+  }, [key, track]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { parts, label };
 }
 
 const card = { background: "#fff", border: `1.5px solid ${LINE}`, borderRadius: 20 } as const;
 
-function RamadanAfterTest({ ayahs, t, onComplete }: { ayahs: RevealAyah[]; t:T; onComplete:(score:number,mistakes:number)=>void }) {
- const [qs,setQs]=useState<{kind:"continuation"|"tafseer"|"listen"|"recite";prompt:string;options?:string[];correct?:number;audioAyah?:RevealAyah;target?:string}[]>([]);
- const [idx,setIdx]=useState(0),[choice,setChoice]=useState<number|null>(null),[answers,setAnswers]=useState<boolean[]>([]);
- const [loading,setLoading]=useState(true),[listening,setListening]=useState(false),[heard,setHeard]=useState(""),[speechError,setSpeechError]=useState("");
- const listener=useRef<ReturnType<typeof startListening>|null>(null);
- useEffect(()=>{let live=true;(async()=>{
-   const out:any[]=[];
-   const sameSurah=ayahs.filter((a)=>a.surah.number===ayahs[0]?.surah.number);
-   // Continuation questions are drawn only from the assigned passage.
-   for(let i=0;i<ayahs.length-1;i++){const a=ayahs[i],n=ayahs[i+1];if(a.surah.number!==n.surah.number)continue;
-     const distract=ayahs.filter(x=>x.surah.number===a.surah.number&&x.numberInSurah!==a.numberInSurah&&x.numberInSurah!==n.numberInSurah).slice(0,3);
-     if(distract.length>=2){const opts=[n.text,...distract.map(x=>x.text)];for(let k=opts.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[opts[k],opts[j]]=[opts[j],opts[k]];}out.push({kind:"continuation",prompt:a.text,options:opts,correct:opts.indexOf(n.text)});}
-   }
-   // Listening: play one selected ayah, then identify it from the same selected portion.
-   if(ayahs.length>=2){const chosen=ayahs.filter((_,i)=>i%2===0).slice(0,4);for(const a of chosen){const opts=[a.text,...ayahs.filter(x=>x!==a).slice(0,3).map(x=>x.text)];for(let k=opts.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[opts[k],opts[j]]=[opts[j],opts[k]];}out.push({kind:"listen",prompt:t("Listen to the recitation and choose the verse.","استمع إلى التلاوة واختر الآية."),audioAyah:a,options:opts,correct:opts.indexOf(a.text)});}}
-   // Spoken recitation: browser speech recognition grades the student's spoken selected ayah.
-   if(ayahs.length){for(const a of ayahs.filter((_,i)=>i%Math.max(1,Math.ceil(ayahs.length/3))===0).slice(0,3))out.push({kind:"recite",prompt:t("Recite this selected passage from memory.","سمّع هذا المقطع من حفظك."),target:a.text});}
-   // Tafseer: fetch explanations for the selected ayahs only.
-   for(const a of ayahs){try{const r=await fetch("https://api.quran.com/api/v4/tafsirs/169/by_ayah/"+a.surah.number+":"+a.numberInSurah);if(!r.ok)continue;const j=await r.json(),meaning=String(j?.tafsir?.text??"").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/\\s+/g," ").trim();if(meaning.length>40){const pool=[a,...ayahs.filter(x=>x!==a&&x.surah.number===a.surah.number)].slice(0,4);const opts=pool.map(x=>x.text);for(let k=opts.length-1;k>0;k--){const z=Math.floor(Math.random()*(k+1));[opts[k],opts[z]]=[opts[z],opts[k]];}out.push({kind:"tafseer",prompt:meaning.slice(0,360),options:opts,correct:opts.indexOf(a.text)});}}catch{}}
-   // Keep all four skills represented while limiting the test length.
-   const order=["continuation","listen","recite","tafseer"];const picked:any[]=[];
-   for(const kind of order){const first=out.find(x=>x.kind===kind);if(first)picked.push(first);}
-   for(const q of out){if(picked.length>=12)break;if(!picked.includes(q))picked.push(q);}
-   if(live){setQs(picked);setLoading(false);}
- })();return()=>{live=false;listener.current?.cancel();}},[ayahs,t]);
- const q=qs[idx];
- const finishAnswer=(ok:boolean)=>{const a=[...answers,ok];setAnswers(a);setChoice(null);setHeard("");setSpeechError("");setListening(false);if(idx+1>=qs.length){const good=a.filter(Boolean).length;onComplete(Math.round(good/a.length*100),a.length-good);}else setIdx(idx+1);};
- const startRecitation=()=>{const l=startListening();if(!l){setSpeechError(t("Speech recognition is not supported on this device/browser.","التعرف على الكلام غير مدعوم على هذا الجهاز."));return;}listener.current=l;setListening(true);setHeard("");setSpeechError("");};
- const stopRecitation=async()=>{const l=listener.current;if(!l)return;const r=await l.stop();listener.current=null;setListening(false);setHeard(r.text);const ref=String(q?.target??"");const expected=ref.split(/\\s+/).filter(Boolean);const actual=r.text.split(/\\s+/).filter(Boolean);const matched=expected.filter(w=>actual.some(v=>wordsMatch(w,v))).length;const pct=expected.length?matched/expected.length:0;setSpeechError(r.error?t("Speech recognition ended with an error.","انتهى التعرف على الكلام بخطأ."):pct>=0.65?t("Good recitation match.","تطابق جيد في التلاوة."):t("Some words were not recognised. You can try again.","لم يتم التعرف على بعض الكلمات. يمكنك المحاولة مرة أخرى."));};
- const next=()=>{if(choice===null)return;finishAnswer(choice===q.correct);};
- if(loading)return <p className="p-5 text-center text-xs">{t("Preparing your selected-passage test…","جارٍ إعداد اختبار المقطع المحدد…")}</p>;
- if(!qs.length)return <div className="rounded-2xl bg-white p-4 text-center text-sm" style={{border:"1px solid "+LINE}}><p>{t("The test could not be prepared. Please return and try again.","تعذر إعداد الاختبار. يرجى الرجوع والمحاولة مرة أخرى.")}</p><button onClick={()=>onComplete(0,1)} className="mt-3 rounded-xl px-4 py-2" style={{background:GREENX,color:"#fff"}}>{t("Finish","إنهاء")}</button></div>;
- return <div className="mt-3 rounded-2xl bg-white p-4" style={{border:"1px solid "+LINE}}>
- <div className="mb-3 flex justify-between text-xs font-bold"><span>{t("After-Revision Test","اختبار ما بعد المراجعة")} · {t(q.kind==="tafseer"?"Tafseer":q.kind==="listen"?"Listening":q.kind==="recite"?"Recitation":"Continuation",q.kind==="tafseer"?"التفسير":q.kind==="listen"?"الاستماع":q.kind==="recite"?"التسميع":"الإكمال")}</span><span>{idx+1}/{qs.length}</span></div>
- <p dir={q.kind==="tafseer"?"ltr":"rtl"} className="mb-3 text-sm leading-8" style={{fontFamily:q.kind==="tafseer"?"inherit":ARABIC}}>{q.prompt}</p>
- 
- {q.kind==="recite"?<div><p dir="rtl" className="mb-3 text-right text-xl leading-loose" style={{fontFamily:ARABIC}}>{t("Listen to the cue, then recite it from memory.","استمع إلى الآية ثم سمّعها من حفظك.")}</p><button onClick={()=>{const a=ayahs.find(x=>x.text===q.target);if(a)new Audio(audioUrl(a.surah.number,a.numberInSurah)).play().catch(()=>setSpeechError(t("Audio could not be played.","تعذر تشغيل الصوت.")));}} className="mb-3 w-full rounded-xl py-3 text-sm font-bold" style={{background:"#edf3ed",color:GREENX}}>▶ {t("Play recitation cue","تشغيل الآية")}</button><div className="flex gap-2"><button onClick={startRecitation} disabled={listening} className="flex-1 rounded-xl py-3 text-sm font-bold disabled:opacity-40" style={{background:GREENX,color:"#fff"}}>{t("Start microphone","ابدأ الميكروفون")}</button><button onClick={stopRecitation} disabled={!listening} className="flex-1 rounded-xl py-3 text-sm font-bold disabled:opacity-40" style={{background:"#eee",color:INK}}>{t("Stop & check","إيقاف وتقييم")}</button></div>{heard&&<p dir="rtl" className="mt-3 rounded-lg bg-stone-50 p-3 text-sm" style={{fontFamily:ARABIC}}>{heard}</p>}{speechError&&<p className="mt-2 text-xs">{speechError}</p>}{heard&&<button onClick={()=>finishAnswer(speechError===t("Good recitation match.","تطابق جيد في التلاوة."))} className="mt-3 w-full rounded-xl py-3 text-sm font-bold" style={{background:GREENX,color:"#fff"}}>{t("Continue","متابعة")}</button>}</div>:<>{q.kind==="listen"&&q.audioAyah&&<button onClick={()=>{const a=q.audioAyah!;const audio=new Audio(audioUrl(a.surah.number,a.numberInSurah));audio.play().catch(()=>setSpeechError(t("Audio could not be played. Try again.","تعذر تشغيل الصوت. حاول مرة أخرى.")));}} className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold" style={{background:"#edf3ed",color:GREENX}}>▶ {t("Play recitation","تشغيل التلاوة")}</button>}{(q.options??[]).map((o,i)=><button key={i} onClick={()=>setChoice(i)} dir="rtl" className="mb-2 w-full rounded-xl p-3 text-right text-sm" style={{fontFamily:ARABIC,border:"1px solid "+LINE,background:choice===i?"#e8f0e9":"#fff"}}>{o}</button>)}<button disabled={choice===null} onClick={next} className="w-full rounded-xl py-3 text-sm font-bold disabled:opacity-40" style={{background:GREENX,color:"#fff"}}>{t("Next","التالي")}</button></>}
- </div>;
-}
-function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, saveScore, onBack, t }: {
-  day: number; track: Track; taskId: string; items: MemoItem[]; done: boolean; best?: number; canEdit: boolean;
-  toggle: DaySheetProps["toggle"]; saveScore: DaySheetProps["saveScore"]; onBack: () => void; t: T;
+function MemoStage({ day, track, taskId, items, previous, done, best, canEdit, toggle, saveScore, userId, onBack, t }: {
+  day: number; track: Track; taskId: string; items: MemoItem[]; previous: AyahRange[]; done: boolean; best?: number; canEdit: boolean;
+  toggle: DaySheetProps["toggle"]; saveScore: DaySheetProps["saveScore"]; onBack: () => void; t: T; userId?: string;
 }) {
-  const { parts, ayahs, pages, label } = useParts(items, track);
-  const [phase, setPhase] = useState<"learn" | "reveal" | "post_test" | "result">("learn");
+  const { parts, label } = useParts(items, track);
+  const [phase, setPhase] = useState<"learn" | "reveal" | "result">("learn");
   const [res, setRes] = useState<RevealResult | null>(null);
   const L = TRACK_LABEL[track];
   const empty = items.length === 0;
@@ -122,8 +62,8 @@ function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, sav
   useEffect(() => { if (empty && canEdit && !done) toggle(taskId, true); }, [empty, canEdit, done, taskId, toggle]);
 
   const finish = (r: RevealResult) => {
-    setRes(r); setPhase(track === "quran" ? "post_test" : "result");
-    if (track !== "quran") { saveScore(day, track, r.score, r.mistakes); if (r.score >= PASS_SCORE && canEdit) toggle(taskId, true); }
+    setRes(r); setPhase("result");
+    saveScore(day, track, r.score, r.mistakes); if (r.score >= PASS_SCORE && canEdit) toggle(taskId, true);
   };
   const passed = res ? res.score >= PASS_SCORE : done;
   const title = `${t(L.en, L.ar)} · ${t("Day", "اليوم")} ${day}`;
@@ -142,14 +82,10 @@ function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, sav
           <button onClick={onBack} className="mt-4 w-full rounded-xl py-3 text-sm font-black" style={{ background: GREENX, color: "#fff" }}>{t("Back to the road", "العودة إلى الطريق")}</button>
         </div>
       ) : phase === "learn" ? (
-        parts === null ? <Loader2 className="mx-auto mt-10 animate-spin" color={GOLDW} /> : (
+        (
           <div className="mt-3 space-y-3">
             {label && <p className="text-xs font-bold" style={{ color: MUTED }}>{label}</p>}
-            {track === "quran" ? (
-              <p dir="rtl" className="p-4" style={{ ...card, fontFamily: ARABIC, fontSize: 28, lineHeight: 2.2, color: INK }}>
-                {parts.map((p) => <span key={p.n}>{p.text} </span>)}
-              </p>
-            ) : items.map((it) => (
+            {track === "quran" ? null : items.map((it) => (
               <div key={it.id} className="p-4" style={card}>
                 {(it.title || it.titleAr) && <p className="mb-1 text-sm font-black" style={{ color: "#a9731a" }}>{t(it.title || it.titleAr, it.titleAr || it.title)}</p>}
                 <p dir="rtl" style={{ fontFamily: ARABIC, fontSize: 26, lineHeight: 2.2, color: INK }}>{it.arabic}</p>
@@ -157,10 +93,10 @@ function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, sav
                 {it.source && <p className="mt-1 text-[11px]" style={{ color: MUTED }}>{it.source}</p>}
               </div>
             ))}
-            <p className="text-xs" style={{ color: MUTED }}>{t(`Read it aloud until you know it by heart. Then recite it from memory — you need ${PASS_SCORE}% to pass.`, `اقرأه بصوت عالٍ حتى تحفظه، ثم سمّعه من حفظك — تحتاج ${PASS_SCORE}% للنجاح.`)}</p>
+            <p className="text-xs" style={{ color: MUTED }}>{track === "quran" ? t(`Memorise on the Mushaf page with audio, then recite and take the test. You need ${QURAN_PASS}% to complete.`, `احفظ من صفحة المصحف مع الاستماع، ثم سمّع واختبر. تحتاج ${QURAN_PASS}% للإكمال.`) : t(`Read it aloud until you know it by heart. Then recite it from memory — you need ${PASS_SCORE}% to pass.`, `اقرأه بصوت عالٍ حتى تحفظه، ثم سمّعه من حفظك — تحتاج ${PASS_SCORE}% للنجاح.`)}</p>
             {best !== undefined && <p className="text-xs font-bold" style={{ color: "#a9731a" }}>{t(`Your best: ${best}%`, `أفضل نتيجة لك: ${best}%`)}</p>}
-            <button onClick={() => setPhase("reveal")} disabled={!parts.length} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black disabled:opacity-50" style={{ background: GREENX, color: "#fff" }}>
-              <Mic size={18} color={GOLDW} /> {t("Test me — Read & Reveal", "اختبرني — اقرأ وستظهر")}
+            <button onClick={() => setPhase("reveal")} disabled={!parts.length || (track === "quran" && !userId)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black disabled:opacity-50" style={{ background: GREENX, color: "#fff" }}>
+              <Mic size={18} color={GOLDW} /> {track === "quran" ? t("Start memorisation", "ابدأ الحفظ") : t("Test me — Read & Reveal", "اختبرني — اقرأ وستظهر")}
             </button>
           </div>
         )
@@ -176,12 +112,17 @@ function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, sav
         </div>
       ) : null}
 
-      {phase === "post_test" && track === "quran" && ayahs.length ? <RamadanAfterTest ayahs={ayahs} t={t} onComplete={(score,mistakes)=>{const combined=Math.round(((res?.score??0)+score)/2);const totalMistakes=(res?.mistakes??0)+mistakes;setRes({score:combined,mistakes:totalMistakes,checked:res?.checked??0,total:res?.total??0});saveScore(day,track,combined,totalMistakes);if(combined>=PASS_SCORE&&canEdit)toggle(taskId,true);setPhase("result");}} /> : null}
-      {phase === "reveal" && parts && (
+      {phase === "reveal" && track === "quran" && userId && (
         <Suspense fallback={null}>
-          {track === "quran" && ayahs.length && pages.length
-            ? <MushafReveal ayahs={ayahs} pageNumbers={pages} title={title} subtitle={label} onFinish={finish} onClose={() => setPhase("learn")} />
-            : <RevealText parts={parts} title={title} onFinish={finish} onClose={() => setPhase("learn")} />}
+          <ProgramHifdhSession userId={userId} onClose={() => setPhase("learn")} program={{
+            key: `ramadan-d${day}`, label: `${title} · ${label}`, passMark: QURAN_PASS, ranges: toRanges(items), previous,
+            onComplete: (score, mistakes) => { saveScore(day, track, score, mistakes); if (score >= QURAN_PASS && canEdit) toggle(taskId, true); },
+          }} />
+        </Suspense>
+      )}
+      {phase === "reveal" && track !== "quran" && parts && (
+        <Suspense fallback={null}>
+          <RevealText parts={parts} title={title} onFinish={finish} onClose={() => setPhase("learn")} />
         </Suspense>
       )}
     </div>
@@ -262,8 +203,9 @@ export default function JourneyDaySheet(p: DaySheetProps) {
         ) : (
           <div className="mt-4">
             <MemoStage key={stage} day={day.day} track={STAGE_TRACK[stage] as Track} taskId={day.tasks[stage].id} items={itemsByStage[stage]}
+              previous={Array.from({ length: Math.min(5, day.day - 1) }, (_, i) => toRanges(itemsFor(memo, day.day - 1 - i, "quran"))).flat()}
               done={taskDone(stage)} best={scores[`${day.day}-${STAGE_TRACK[stage]}`]} canEdit={canEdit} toggle={toggle} saveScore={saveScore}
-              onBack={() => setStage(null)} t={t} />
+              userId={userId} onBack={() => setStage(null)} t={t} />
           </div>
         )}
       </div>

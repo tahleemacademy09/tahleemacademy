@@ -140,7 +140,7 @@ const fmt = (s: number) => `${Math.floor(s / 60).toString().padStart(2, "0")}:${
 
 export default function DailyReadReveal({
   ayahs, pageNumbers, title, subtitle, dots, backButton, recSecs, paused, onPause, onResume, onFinish, onRetry, handleRef,
-  getMicLevel, onMicConflict, onAudioSilent, audioOn, getAudioTrack, textOnly = false, showContext = false, contextVerses,
+  getMicLevel, onMicConflict, onAudioSilent, audioOn, getAudioTrack, textOnly = false, showContext = false, contextVerses, hideOutside,
 }: {
   ayahs: RevealAyah[];
   /** the Mushaf page(s) of today's assignment (the admin's setting — the page decides them) */
@@ -149,7 +149,8 @@ export default function DailyReadReveal({
   textOnly?: boolean;
   /** Show the whole printed page as readable context while the requested passage reveals progressively. */
   showContext?: boolean;
-  /** With showContext: the only verse(s) outside the passage that stay visible (the cue the reciter recited). */
+  hideOutside?: boolean;
+/** With showContext: the only verse(s) outside the passage that stay visible (the cue the reciter recited). */
   contextVerses?: { surah: number; ayah: number }[];
   title: string; subtitle: string;
   dots?: { total: number; idx: number } | null;
@@ -615,7 +616,7 @@ export default function DailyReadReveal({
           </div>
         ) : (
           <QcfMushafReveal pageNumbers={pages} pages={qcfLines} plan={plan!} view={view} started showAll={false}
-            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit showContext={showContext} contextVerses={contextVerses} />
+            mode="word" hintOn={false} peeked={peeked} onPeek={peekWord} peekMode="longpress" fit showContext={showContext} contextVerses={contextVerses} hideOutside={hideOutside} />
         )}
         {mushafFail && (
           <button onClick={() => setReloadTick((n) => n + 1)}
