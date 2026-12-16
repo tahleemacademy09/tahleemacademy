@@ -1102,7 +1102,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
           );
         })()}
 
-        <main className={cn("flex-1 min-h-0", hideQuickNav ? "overflow-hidden pb-0" : "overflow-auto pb-24 md:pb-0")}>
+        <main className={cn("flex-1 min-h-0", isQuranReader ? "overflow-hidden pb-0" : hideQuickNav ? "overflow-auto pb-0" : "overflow-auto pb-24 md:pb-0")}>
           {/* ── Payment lock screen for gated routes ── */}
           {isPaymentLocked && PAYMENT_GATED_ROUTES.has(location.pathname) ? (
             <PaymentLockScreen />
