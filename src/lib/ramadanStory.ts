@@ -48,52 +48,6 @@ const b = (en: string, ar: string): Bi => ({ en, ar });
 export const STORIES: Record<number, Scene[]> = {
   /* ───────── Day 1 · The crescent appears ───────── */
   1: [
-    { type: "narrate", text: b(
-      "Dusk on the last dune of Sha'bān. Your lantern is still dark. All around you, travellers whisper the same question: has anyone seen it? Then a child points to the west — a silver thread, thinner than an eyelash. The crescent. The road begins tonight.",
-      "غروبٌ على آخر كثيبٍ من شعبان. فانوسك لم يُضأ بعد، والمسافرون من حولك يتهامسون: هل رآه أحد؟ ثم يشير طفلٌ نحو الغرب: خيطٌ فضيّ أرقّ من الرمش. الهلال. الليلة تبدأ الرحلة.") },
-    { type: "learn", kind: "hadith", title: b("How the month begins", "كيف يبدأ الشهر"),
-      arabic: "صُومُوا لِرُؤْيَتِهِ، وَأَفْطِرُوا لِرُؤْيَتِهِ، فَإِنْ غُبِّيَ عَلَيْكُمْ فَأَكْمِلُوا عِدَّةَ شَعْبَانَ ثَلَاثِينَ",
-      meaning: b("Fast when you see it and break the fast when you see it. If it is hidden from you by clouds, complete Sha'bān as thirty days.", "صوموا إذا رأيتم الهلال، وأفطروا إذا رأيتموه، فإن حال دونه غيم فأتمّوا شعبان ثلاثين يومًا."),
-      source: "Sahih al-Bukhari 1909 · Sahih Muslim 1081" },
-    { type: "quiz", q: b("How does the month of Ramadan begin?", "كيف يبدأ شهر رمضان؟"),
-      options: [
-        { text: b("By sighting the crescent — or by completing Sha'bān as 30 days if it can't be seen", "برؤية الهلال، أو بإتمام شعبان ثلاثين يومًا إن لم يُرَ"), right: true },
-        { text: b("On the same Gregorian date every year", "في التاريخ الميلادي نفسه كل عام") },
-        { text: b("With the first Taraweeh prayer", "بأول صلاة تراويح") },
-      ],
-      why: b("The Prophet ﷺ tied fasting to the sighting of the crescent, and gave the fallback: complete Sha'bān as thirty days.", "ربط النبي ﷺ الصيام برؤية الهلال، وجعل البديل إتمام شعبان ثلاثين يومًا.") },
-    { type: "learn", kind: "dua", title: b("The du'a for the new moon", "دعاء رؤية الهلال"),
-      arabic: "اللَّهُمَّ أَهِلَّهُ عَلَيْنَا بِالْأَمْنِ وَالْإِيمَانِ، وَالسَّلَامَةِ وَالْإِسْلَامِ، رَبِّي وَرَبُّكَ اللَّهُ",
-      meaning: b("O Allah, let it rise over us with security and faith, with safety and Islam. My Lord and your Lord is Allah.", "اللهم أطلِعه علينا بالأمن والإيمان، والسلامة والإسلام. ربي وربك الله."),
-      source: "Jami' at-Tirmidhi 3451", grade: "ḥasan",
-      note: b("Say it now — as you would if the crescent were in front of you.", "قلها الآن كما لو كان الهلال أمامك.") },
-    { type: "narrate", text: b(
-      "Night falls and the old caravan-master raises his hand. 'Listen, travellers. This is no ordinary night. The gates on this road open only once a year.'",
-      "يحلّ الليل، ويرفع شيخ القافلة يده: «اسمعوا يا مسافرون، ليست هذه ليلة كسائر الليالي، فبوابات هذا الطريق لا تُفتح إلا مرة في العام».") , art: "gate" },
-    { type: "learn", kind: "hadith", title: b("The gates open", "تُفتح الأبواب"),
-      arabic: "إِذَا جَاءَ رَمَضَانُ فُتِّحَتْ أَبْوَابُ الْجَنَّةِ، وَغُلِّقَتْ أَبْوَابُ النَّارِ، وَصُفِّدَتِ الشَّيَاطِينُ",
-      meaning: b("When Ramadan comes, the gates of Paradise are opened, the gates of the Fire are closed, and the devils are chained.", "إذا جاء رمضان فُتحت أبواب الجنة، وأُغلقت أبواب النار، وقُيّدت الشياطين."),
-      source: "Sahih Muslim 1079 · similar in Sahih al-Bukhari 1899" },
-    { type: "learn", kind: "ayah", title: b("Why we walk this road", "لماذا نسير في هذا الطريق"),
-      arabic: "يَا أَيُّهَا الَّذِينَ آمَنُوا كُتِبَ عَلَيْكُمُ الصِّيَامُ كَمَا كُتِبَ عَلَى الَّذِينَ مِن قَبْلِكُمْ لَعَلَّكُمْ تَتَّقُونَ",
-      meaning: b("O you who believe! Fasting is prescribed for you as it was prescribed for those before you, so that you may attain taqwā (God-consciousness).", "يا أيها الذين آمنوا فُرض عليكم الصيام كما فُرض على الذين من قبلكم، لعلكم تتقون."),
-      source: "Al-Baqarah 2:183",
-      note: b("Fasting is an old act of worship, shared with earlier nations — and its goal is taqwā, not hunger.", "الصيام عبادة قديمة عرفتها الأمم قبلنا، وغايته التقوى لا الجوع.") },
-    { type: "quiz", q: b("According to the verse, what is the goal of fasting?", "ما غاية الصيام كما في الآية؟"),
-      options: [
-        { text: b("Taqwā — to be mindful of Allah", "التقوى"), right: true },
-        { text: b("To feel hunger as hard as possible", "الشعور بالجوع الشديد") },
-        { text: b("To prove one's strength", "إثبات القوة") },
-      ],
-      why: b("The verse ends with «لعلكم تتقون» — 'so that you may attain taqwā'.", "ختمت الآية بقوله: «لعلكم تتقون».") },
-    { type: "reflect", q: b("Set your niyyah for the road ahead", "اجعل لك نيّة لهذه الرحلة"),
-      lead: b("«Actions are judged by intentions, and each person gets what they intended.» — Bukhari 1, Muslim 1907", "«إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى» — البخاري 1، مسلم 1907"),
-      options: [
-        b("To fast for Allah's sake alone", "أن أصوم لله وحده"),
-        b("To complete a full khatm of the Qur'an", "أن أختم القرآن كاملًا"),
-        b("To leave one habit that harms my heart", "أن أترك عادة تضرّ قلبي"),
-      ] },
-
     { type: "narrate", art: "caravan", text: b(
       "THE SEERAH BEGINS — ARABIA BEFORE THE BIRTH. Before the first revelation and before Islam was publicly preached, western Arabia was shaped by desert life, tribal relationships, trade routes and ancient sanctuaries. To understand the life of Muhammad ﷺ, we must first understand the world into which he was born. We will follow the Qur'an for what it establishes and the earliest Seerah sources for historical detail, distinguishing firm evidence from reports whose details are disputed.",
       "THE SEERAH BEGINS — ARABIA BEFORE THE BIRTH. Before the first revelation and before Islam was publicly preached, western Arabia was shaped by desert life, tribal relationships, trade routes and ancient sanctuaries. To understand the life of Muhammad ﷺ, we must first understand the world into which he was born. We will follow the Qur'an for what it establishes and the earliest Seerah sources for historical detail, distinguishing firm evidence from reports whose details are disputed.") },
@@ -132,7 +86,7 @@ export const STORIES: Record<number, Scene[]> = {
       "THE BIRTH. In the Year of the Elephant according to the well-known Seerah chronology, Muhammad ibn Abdullah was born in Makkah. His birth is commonly placed around 570 CE, but the exact Gregorian conversion and precise day of the month are not certain. The date often given as 12 Rabi' al-Awwal is disputed; historians have recorded different views. What is established in an authentic hadith is that he was born on a Monday.",
       "THE BIRTH. In the Year of the Elephant according to the well-known Seerah chronology, Muhammad ibn Abdullah was born in Makkah. His birth is commonly placed around 570 CE, but the exact Gregorian conversion and precise day of the month are not certain. The date often given as 12 Rabi' al-Awwal is disputed; historians have recorded different views. What is established in an authentic hadith is that he was born on a Monday.") },
     { type: "learn", kind: "hadith", title: b("The day on which he was born", "The day on which he was born"),
-      arabic: "ذَاكَ يَوْمٌ وُلِدْتُ فِيهِ، وَيَوْمٌ بُعِثْتُ أَوْ أُنْزِلَ عَلَيَّ فِيهِ",
+      arabic: "فِيهِ وُلِدْتُ وَفِيهِ أُنْزِلَ عَلَيَّ",
       meaning: b("That is the day on which I was born and the day on which revelation was sent down to me.", "That is the day on which I was born and the day on which revelation was sent down to me."),
       source: "Sahih Muslim 1162 · Book of Fasting · Report about Monday fasting" },
     { type: "narrate", art: "palm", text: b(
@@ -154,7 +108,7 @@ export const STORIES: Record<number, Scene[]> = {
     { type: "learn", kind: "hadith", title: b("The opening of the chest", "The opening of the chest"),
       arabic: "أَتَاهُ جِبْرِيلُ وَهُوَ يَلْعَبُ مَعَ الْغِلْمَانِ ... فَاسْتَخْرَجَ الْقَلْبَ، فَاسْتَخْرَجَ مِنْهُ عَلَقَةً، فَقَالَ: هَذَا حَظُّ الشَّيْطَانِ مِنْكَ",
       meaning: b("Anas's report describes Jibril coming to him while he was with other boys, opening his chest and washing his heart. This is an excerpt; consult the full narration for its complete wording and context.", "Anas's report describes Jibril coming to him while he was with other boys, opening his chest and washing his heart. This is an excerpt; consult the full narration for its complete wording and context."),
-      source: "Sahih Muslim 162 · Anas ibn Malik's report on the opening of the chest" },
+      source: "Sahih Muslim 162c · Anas ibn Malik's report on the opening of the chest" },
     { type: "narrate", art: "well", text: b(
       "When Muhammad ﷺ was about six years old, his mother Aminah died at al-Abwa while returning from Yathrib, according to the Seerah accounts. His grandfather Abd al-Muttalib then cared for him. The child who had already lost his father now lost his mother. The Qur'an later reminded the Prophet ﷺ of this early vulnerability: 'Did He not find you an orphan and give you shelter?'",
       "When Muhammad ﷺ was about six years old, his mother Aminah died at al-Abwa while returning from Yathrib, according to the Seerah accounts. His grandfather Abd al-Muttalib then cared for him. The child who had already lost his father now lost his mother. The Qur'an later reminded the Prophet ﷺ of this early vulnerability: 'Did He not find you an orphan and give you shelter?'") },
@@ -167,7 +121,7 @@ export const STORIES: Record<number, Scene[]> = {
       "After Abd al-Muttalib died, the care of the young Muhammad ﷺ passed to his uncle Abu Talib. The classical Seerah works describe Abu Talib taking responsibility for him and keeping him close. Day 1 ends with the Prophet ﷺ still a young boy. Day 2 will follow him into youth: his work, his reputation for truthfulness and trust, the rebuilding of the Ka'bah, and his marriage to Khadijah رضي الله عنها.") },
     { type: "learn", kind: "hadith", title: b("Sources for Day 1", "Sources for Day 1"),
       arabic: "مُحَمَّدٌ رَسُولُ اللَّهِ",
-      meaning: b("Qur'an: 2:127, 106:1–4, 105:1–5 and 93:6. Hadith: Sahih Muslim 1162 (Monday of birth), 2276 (lineage) and 162 (opening of the chest). Classical Seerah: Ibn Hisham, al-Sirah al-Nabawiyyah, sections on lineage, birth, nursing and childhood; Ibn Sa'd, al-Tabaqat al-Kubra, biography of the Messenger of Allah; al-Tabari, Tarikh al-Rusul wa al-Muluk, reports on the Year of the Elephant and the birth. Page numbers vary by edition. The exact birth date and some nursing reports are disputed or have different levels of reliability.", "Qur'an: 2:127, 106:1–4, 105:1–5 and 93:6. Hadith: Sahih Muslim 1162 (Monday of birth), 2276 (lineage) and 162 (opening of the chest). Classical Seerah: Ibn Hisham, al-Sirah al-Nabawiyyah, sections on lineage, birth, nursing and childhood; Ibn Sa'd, al-Tabaqat al-Kubra, biography of the Messenger of Allah; al-Tabari, Tarikh al-Rusul wa al-Muluk, reports on the Year of the Elephant and the birth. Page numbers vary by edition. The exact birth date and some nursing reports are disputed or have different levels of reliability."),
+      meaning: b("Qur'an: 2:127, 106:1–4, 105:1–5 and 93:6. Hadith: Sahih Muslim 1162e (Monday of birth), 2276 (lineage) and 162 (opening of the chest). Classical Seerah: Ibn Hisham, al-Sirah al-Nabawiyyah, sections on lineage, birth, nursing and childhood; Ibn Sa'd, al-Tabaqat al-Kubra, biography of the Messenger of Allah; al-Tabari, Tarikh al-Rusul wa al-Muluk, reports on the Year of the Elephant and the birth. Page numbers vary by edition. The exact birth date and some nursing reports are disputed or have different levels of reliability.", "Qur'an: 2:127, 106:1–4, 105:1–5 and 93:6. Hadith: Sahih Muslim 1162 (Monday of birth), 2276 (lineage) and 162 (opening of the chest). Classical Seerah: Ibn Hisham, al-Sirah al-Nabawiyyah, sections on lineage, birth, nursing and childhood; Ibn Sa'd, al-Tabaqat al-Kubra, biography of the Messenger of Allah; al-Tabari, Tarikh al-Rusul wa al-Muluk, reports on the Year of the Elephant and the birth. Page numbers vary by edition. The exact birth date and some nursing reports are disputed or have different levels of reliability."),
       source: "References are listed by work and subject. Volume and page numbers must be tied to the edition selected by the academy." },
     { type: "quiz", q: b("Which statement about the Prophet's ﷺ birth is most carefully supported?", "Which statement about the Prophet's ﷺ birth is most carefully supported?"),
       options: [
