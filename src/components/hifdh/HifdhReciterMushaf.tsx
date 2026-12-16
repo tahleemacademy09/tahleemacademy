@@ -18,7 +18,7 @@ export type ReciterStatus = "loading" | "ready" | "playing" | "blocked" | "done"
 export type ReciterHandle = { replay: () => void };
 
 export default function HifdhReciterMushaf({
-  surah, ayah, pageNumber, onStart, onDone, onFail, bare = false, autoPlay = false, controlRef, onStatus, previewAyah,
+  surah, ayah, pageNumber, onStart, onDone, onFail, bare = false, autoPlay = false, controlRef, onStatus,
 }: {
   surah:number; ayah:number; pageNumber?:number;
   onStart?:()=>void; onDone:()=>void; onFail?:()=>void;
@@ -28,8 +28,6 @@ export default function HifdhReciterMushaf({
   autoPlay?:boolean;
   controlRef?:MutableRefObject<ReciterHandle|null>;
   onStatus?:(s:ReciterStatus)=>void;
-  /** Briefly play the opening of the verse the student must continue with, as an audio cue. */
-  previewAyah?:{surah:number;ayah:number};
 }) {
   const audioRef = useRef<HTMLAudioElement|null>(null);
   const doneRef = useRef(false);
@@ -124,16 +122,7 @@ export default function HifdhReciterMushaf({
     audio.preload="auto";
     audio.src=timing.audioUrl;
     audio.ontimeupdate=updateWord;
-    audio.onended=()=>{
-      if(!previewAyah){ finish(true); return; }
-      // Briefly cue the opening of the next verse before handing over to the student.
-      const preview=new Audio(everyAyahUrl(previewAyah.surah,previewAyah.ayah,"Alafasy_128kbps"));
-      audioRef.current=preview;
-      preview.preload="auto";
-      preview.onended=()=>finish(true);
-      preview.onerror=()=>finish(true);
-      preview.play().then(()=>{ window.setTimeout(()=>{ if(audioRef.current===preview) finish(true); },850); }).catch(()=>finish(true));
-    };
+    audio.onended=()=>finish(true);
     audio.onerror=()=>{ if(audioRef.current!==audio) return; setPlaying(false); setError("The reciter audio could not be played."); statusRef.current?.("error"); failRef.current?.(); };
     doneRef.current=false;
     setView(initialState(plan.words.length));
@@ -155,7 +144,7 @@ export default function HifdhReciterMushaf({
       if(e?.name==="NotAllowedError"){ setBlocked(true); statusRef.current?.("blocked"); return; }   // the browser wants a tap first
       setError("The reciter audio could not be played."); statusRef.current?.("error"); failRef.current?.();
     }
-  },[timing,plan,updateWord,finish,onStart,previewAyah]);
+  },[timing,plan,updateWord,finish,onStart]);
 
   if(controlRef) controlRef.current={ replay:()=>{ void play(); } };
 
