@@ -12,6 +12,7 @@ export default function PortionStudy({ pages, ranges }: { pages: number[]; range
   const [lines, setLines] = useState<GlyphLine[][] | null>(null);
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [activeVerse, setActiveVerse] = useState<{ surah:number; ayah:number } | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
@@ -25,13 +26,14 @@ export default function PortionStudy({ pages, ranges }: { pages: number[]; range
   // leaving this screen (e.g. Start Reciting) must silence the audio before the microphone listens
   useEffect(() => () => { audio.current?.pause(); }, []);
 
-  const stop = () => { audio.current?.pause(); setPlaying(false); };
+  const stop = () => { audio.current?.pause(); setPlaying(false); setActiveVerse(null); };
   const play = (i: number, chain: boolean) => {
     const v = verses[i];
     if (!v) return stop();
+    setActiveVerse(v);
     const a = (audio.current ??= new Audio());
     a.src = audioUrl(v.surah, v.ayah);
-    a.onended = () => (chain ? play(i + 1, true) : setPlaying(false));
+    a.onended = () => { if (chain) play(i + 1, true); else { setPlaying(false); setActiveVerse(null); } };
     setPlaying(true);
     a.play().catch(() => setPlaying(false));
   };
@@ -46,7 +48,7 @@ export default function PortionStudy({ pages, ranges }: { pages: number[]; range
       </button>
       <div style={{ flex: 1, position: "relative" }}>
         <QcfMushafReveal pageNumbers={pages} pages={lines} plan={plan} view={initialState(plan.words.length)} started={false} showAll mode="word"
-          hintOn={false} peeked={new Set()} onPeek={() => {}} hideOutside onVerse={(s, a) => play(verses.findIndex(v => v.surah === s && v.ayah === a), false)} />
+          hintOn={false} peeked={new Set()} onPeek={() => {}} hideOutside activeVerse={activeVerse} onVerse={(s, a) => play(verses.findIndex(v => v.surah === s && v.ayah === a), false)} />
       </div>
     </div>
   );
