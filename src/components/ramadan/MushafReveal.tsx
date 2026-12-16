@@ -169,7 +169,7 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
         <button onClick={() => { stop(); onClose(); }} aria-label={t("Close", "إغلاق")} className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}><X size={18}/></button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-extrabold">{title}</p>
-          <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,.72)" }}>{sum.total - sum.pending}/{sum.total} {t("words", "كلمة")}</p>
+          
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <button onClick={() => setShowInfo(true)} aria-label={t("Information", "معلومات")} title={t("Information", "معلومات")} className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}><Info size={17}/></button>
