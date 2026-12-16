@@ -7,7 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { getGlyphPage, loadGlyphFont, type GlyphLine } from "@/components/quran/mushafGlyphs";
 import { buildQcfPlanRanges, rangesOf, type QcfPlan } from "@/lib/qcfPlan";
 import { cloneState, feed, initialState, stateScore, stripCumulative, summarize, tokenize, type RevealState } from "@/lib/revealEngine";
-import { getSpeechCtor, type SpeechEvent, type SpeechInstance, type SpeechResult } from "@/lib/nativeSpeech";
+import { getSpeechCtor, type SpeechEvent, type SpeechInstance } from "@/lib/nativeSpeech";
 import type { RevealAyah } from "@/lib/revealGrading";
 import type { RevealResult } from "./RevealText";
 import QcfMushafReveal from "@/components/hifdh/QcfMushafReveal";
@@ -160,7 +160,6 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
     if (r) { r.onresult = null; r.onerror = null; r.onend = null; try { r.abort(); } catch { /* noop */ } }
   }, []);
 
-  const started = listening || view.cursor > 0 || view.status.some(s => s !== "pending");
   const sum = summarize(view);
   return (
     <div className="fixed inset-0 z-[70] flex flex-col" style={{ background: "#fffdf8", color: G1 }}>
@@ -175,7 +174,7 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {loading ? <div className="grid h-full place-items-center"><Loader2 className="animate-spin" color={GOLD}/></div>
           : pageError ? <div className="grid h-full place-items-center p-6 text-center text-sm text-red-700">{pageError}</div>
-          : plan ? <QcfMushafReveal pageNumbers={pages} pages={lines} plan={plan} view={view} started={started} showAll={false} mode="ayah" hintOn={false} peeked={new Set()} onPeek={() => {}} fit={false} peekMode="tap" showContext={false}/>
+          : plan ? <QcfMushafReveal pageNumbers={pages} pages={lines} plan={plan} view={view} started={true} showAll={false} mode="ayah" hintOn={false} peeked={new Set()} onPeek={() => {}} fit={false} peekMode="tap" showContext={false}/>
           : null}
       </div>
       <footer className="shrink-0 border-t px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3" style={{ borderColor: "#e5ddd3", background: "#fffdf8" }}>
