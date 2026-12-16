@@ -93,6 +93,96 @@ export const STORIES: Record<number, Scene[]> = {
         b("To complete a full khatm of the Qur'an", "أن أختم القرآن كاملًا"),
         b("To leave one habit that harms my heart", "أن أترك عادة تضرّ قلبي"),
       ] },
+
+    { type: "narrate", art: "caravan", text: b(
+      "THE SEERAH BEGINS — ARABIA BEFORE THE BIRTH. Before the first revelation and before Islam was publicly preached, western Arabia was shaped by desert life, tribal relationships, trade routes and ancient sanctuaries. To understand the life of Muhammad ﷺ, we must first understand the world into which he was born. We will follow the Qur'an for what it establishes and the earliest Seerah sources for historical detail, distinguishing firm evidence from reports whose details are disputed.",
+      "THE SEERAH BEGINS — ARABIA BEFORE THE BIRTH. Before the first revelation and before Islam was publicly preached, western Arabia was shaped by desert life, tribal relationships, trade routes and ancient sanctuaries. To understand the life of Muhammad ﷺ, we must first understand the world into which he was born. We will follow the Qur'an for what it establishes and the earliest Seerah sources for historical detail, distinguishing firm evidence from reports whose details are disputed.") },
+    { type: "narrate", art: "market", text: b(
+      "Makkah held a distinctive position in the Hijaz. Quraysh were connected to the sanctuary and to commercial journeys in winter and summer. Surah Quraysh reminds them of these journeys and calls them to worship the Lord of the House, who provided food and security. Makkah was not the capital of a vast empire; its influence rested on the Ka'bah, tribal alliances, custodianship and trade.",
+      "Makkah held a distinctive position in the Hijaz. Quraysh were connected to the sanctuary and to commercial journeys in winter and summer. Surah Quraysh reminds them of these journeys and calls them to worship the Lord of the House, who provided food and security. Makkah was not the capital of a vast empire; its influence rested on the Ka'bah, tribal alliances, custodianship and trade.") },
+    { type: "learn", kind: "ayah", title: b("The journeys of Quraysh", "The journeys of Quraysh"),
+      arabic: "لِإِيلَافِ قُرَيْشٍ ۝ إِيلَافِهِمْ رِحْلَةَ الشِّتَاءِ وَالصَّيْفِ ۝ فَلْيَعْبُدُوا رَبَّ هَٰذَا الْبَيْتِ ۝ الَّذِي أَطْعَمَهُم مِّن جُوعٍ وَآمَنَهُم مِّنْ خَوْفٍ",
+      meaning: b("The Qur'an recalls Quraysh's winter and summer journeys, then directs them to worship the Lord of this House, who fed them and gave them security.", "The Qur'an recalls Quraysh's winter and summer journeys, then directs them to worship the Lord of this House, who fed them and gave them security."),
+      source: "Qur'an · Surah Quraysh 106:1–4" },
+    { type: "narrate", art: "gate", text: b(
+      "At the centre of Makkah stood the Ka'bah. The Qur'an says Ibrahim and Isma'il عليهما السلام raised its foundations and prayed that Allah accept their work. Over generations, however, idol worship became established among many Arabs. The sanctuary remained honoured, but worship there had been corrupted. The Prophet ﷺ would later call people back to worshipping Allah alone, the faith of Ibrahim.",
+      "At the centre of Makkah stood the Ka'bah. The Qur'an says Ibrahim and Isma'il عليهما السلام raised its foundations and prayed that Allah accept their work. Over generations, however, idol worship became established among many Arabs. The sanctuary remained honoured, but worship there had been corrupted. The Prophet ﷺ would later call people back to worshipping Allah alone, the faith of Ibrahim.") },
+    { type: "learn", kind: "ayah", title: b("Ibrahim and Isma'il raise the foundations", "Ibrahim and Isma'il raise the foundations"),
+      arabic: "وَإِذْ يَرْفَعُ إِبْرَاهِيمُ الْقَوَاعِدَ مِنَ الْبَيْتِ وَإِسْمَاعِيلُ رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ",
+      meaning: b("When Ibrahim and Isma'il were raising the foundations of the House, they prayed: Our Lord, accept this from us; You are the All-Hearing, All-Knowing.", "When Ibrahim and Isma'il were raising the foundations of the House, they prayed: Our Lord, accept this from us; You are the All-Hearing, All-Knowing."),
+      source: "Qur'an · Surah al-Baqarah 2:127" },
+    { type: "narrate", art: "hill", text: b(
+      "Arabia was not religiously uniform. Many practised forms of idol worship; Jewish and Christian communities lived in parts of Arabia and nearby regions; and individuals who rejected idols and sought the religion of Ibrahim were also known. Tribal loyalty could protect a person, but it could also leave the weak exposed. The period contained noble customs as well as serious injustices. It is misleading to describe every Arab as identical or every custom as evil.",
+      "Arabia was not religiously uniform. Many practised forms of idol worship; Jewish and Christian communities lived in parts of Arabia and nearby regions; and individuals who rejected idols and sought the religion of Ibrahim were also known. Tribal loyalty could protect a person, but it could also leave the weak exposed. The period contained noble customs as well as serious injustices. It is misleading to describe every Arab as identical or every custom as evil.") },
+    { type: "narrate", art: "caravan", text: b(
+      "THE YEAR OF THE ELEPHANT. The Qur'an speaks of the people of the elephant and of Allah making their plan fail. The surah itself does not name their commander or give a calendar date. The name Abraha and the fuller account of the expedition are preserved in early historical reports. A careful student must keep the Qur'anic account distinct from details supplied by historians.",
+      "THE YEAR OF THE ELEPHANT. The Qur'an speaks of the people of the elephant and of Allah making their plan fail. The surah itself does not name their commander or give a calendar date. The name Abraha and the fuller account of the expedition are preserved in early historical reports. A careful student must keep the Qur'anic account distinct from details supplied by historians.") },
+    { type: "learn", kind: "ayah", title: b("The Chapter of the Elephant", "The Chapter of the Elephant"),
+      arabic: "أَلَمْ تَرَ كَيْفَ فَعَلَ رَبُّكَ بِأَصْحَابِ الْفِيلِ ۝ أَلَمْ يَجْعَلْ كَيْدَهُمْ فِي تَضْلِيلٍ ۝ وَأَرْسَلَ عَلَيْهِمْ طَيْرًا أَبَابِيلَ ۝ تَرْمِيهِم بِحِجَارَةٍ مِّن سِجِّيلٍ ۝ فَجَعَلَهُمْ كَعَصْفٍ مَّأْكُولٍ",
+      meaning: b("Have you not seen how your Lord dealt with the people of the elephant? He made their plan fail, sent birds in flocks against them, and made them like eaten straw.", "Have you not seen how your Lord dealt with the people of the elephant? He made their plan fail, sent birds in flocks against them, and made them like eaten straw."),
+      source: "Qur'an · Surah al-Fil 105:1–5" },
+    { type: "quiz", q: b("Which details are stated directly in Surah al-Fil?", "Which details are stated directly in Surah al-Fil?"),
+      options: [
+        { text: b("The people of the elephant and the failure of their plan", "The people of the elephant and the failure of their plan"), right: true },
+        { text: b("The commander's name and the exact calendar date", "The commander's name and the exact calendar date") },
+        { text: b("The exact date of the Prophet's birth", "The exact date of the Prophet's birth") },
+      ],
+      why: b("The surah gives the essential account but does not name Abraha or state a calendar date. Those details come from historical reports.", "The surah gives the essential account but does not name Abraha or state a calendar date.") },
+    { type: "narrate", art: "cave", text: b(
+      "THE BIRTH. In the Year of the Elephant according to the well-known Seerah chronology, Muhammad ibn Abdullah was born in Makkah. His birth is commonly placed around 570 CE, but the exact Gregorian conversion and precise day of the month are not certain. The date often given as 12 Rabi' al-Awwal is disputed; historians have recorded different views. What is established in an authentic hadith is that he was born on a Monday.",
+      "THE BIRTH. In the Year of the Elephant according to the well-known Seerah chronology, Muhammad ibn Abdullah was born in Makkah. His birth is commonly placed around 570 CE, but the exact Gregorian conversion and precise day of the month are not certain. The date often given as 12 Rabi' al-Awwal is disputed; historians have recorded different views. What is established in an authentic hadith is that he was born on a Monday.") },
+    { type: "learn", kind: "hadith", title: b("The day on which he was born", "The day on which he was born"),
+      arabic: "ذَاكَ يَوْمٌ وُلِدْتُ فِيهِ، وَيَوْمٌ بُعِثْتُ أَوْ أُنْزِلَ عَلَيَّ فِيهِ",
+      meaning: b("That is the day on which I was born and the day on which revelation was sent down to me.", "That is the day on which I was born and the day on which revelation was sent down to me."),
+      source: "Sahih Muslim 1162 · Book of Fasting · Report about Monday fasting" },
+    { type: "narrate", art: "palm", text: b(
+      "His father was Abdullah ibn Abd al-Muttalib and his mother was Aminah bint Wahb. The well-known Seerah reports say Abdullah died before Muhammad ﷺ was born, so the child entered the world without his father. Historical accounts differ about some details of Abdullah's final journey and the precise circumstances of his death. The central fact of the Prophet's early orphanhood is part of the established biographical tradition.",
+      "His father was Abdullah ibn Abd al-Muttalib and his mother was Aminah bint Wahb. The well-known Seerah reports say Abdullah died before Muhammad ﷺ was born, so the child entered the world without his father. Historical accounts differ about some details of Abdullah's final journey and the precise circumstances of his death. The central fact of the Prophet's early orphanhood is part of the established biographical tradition.") },
+    { type: "narrate", art: "caravan", text: b(
+      "His lineage is recorded as Muhammad ibn Abdullah ibn Abd al-Muttalib ibn Hashim. The Prophet ﷺ described the line through which Allah selected him: Kinana from the descendants of Isma'il, Quraysh from Kinana, Banu Hashim from Quraysh, and then the Prophet ﷺ from Banu Hashim.",
+      "His lineage is recorded as Muhammad ibn Abdullah ibn Abd al-Muttalib ibn Hashim. The Prophet ﷺ described the line through which Allah selected him: Kinana from the descendants of Isma'il, Quraysh from Kinana, Banu Hashim from Quraysh, and then the Prophet ﷺ from Banu Hashim.") },
+    { type: "learn", kind: "hadith", title: b("The Prophet's lineage", "The Prophet's lineage"),
+      arabic: "إِنَّ اللَّهَ اصْطَفَى كِنَانَةَ مِنْ وَلَدِ إِسْمَاعِيلَ، وَاصْطَفَى قُرَيْشًا مِنْ كِنَانَةَ، وَاصْطَفَى مِنْ قُرَيْشٍ بَنِي هَاشِمٍ، وَاصْطَفَانِي مِنْ بَنِي هَاشِمٍ",
+      meaning: b("Allah chose Kinana from the descendants of Isma'il, Quraysh from Kinana, Banu Hashim from Quraysh, and chose me from Banu Hashim.", "Allah chose Kinana from the descendants of Isma'il, Quraysh from Kinana, Banu Hashim from Quraysh, and chose me from Banu Hashim."),
+      source: "Sahih Muslim 2276" },
+    { type: "narrate", art: "tent", text: b(
+      "As was customary among some families of Makkah, the infant was entrusted to a wet nurse from the desert. The classical Seerah accounts name Halimah al-Sa'diyyah of Banu Sa'd. They describe her taking the child into her care and later returning him to his mother. Reports about blessings in Halimah's household are part of the early biographical tradition; each detail should not automatically be treated as a rigorously authenticated hadith.",
+      "As was customary among some families of Makkah, the infant was entrusted to a wet nurse from the desert. The classical Seerah accounts name Halimah al-Sa'diyyah of Banu Sa'd. They describe her taking the child into her care and later returning him to his mother. Reports about blessings in Halimah's household are part of the early biographical tradition; each detail should not automatically be treated as a rigorously authenticated hadith.") },
+    { type: "narrate", art: "cave", text: b(
+      "One childhood event is supported by an authentic hadith. Anas ibn Malik رضي الله عنه narrated that Jibril came to the Messenger of Allah ﷺ while he was with other boys, opened his chest, removed a portion and washed it, then returned it. The report is preserved in Sahih Muslim. We relate only what the narration tells us; we do not invent dialogue, thoughts or additional scenes.",
+      "One childhood event is supported by an authentic hadith. Anas ibn Malik رضي الله عنه narrated that Jibril came to the Messenger of Allah ﷺ while he was with other boys, opened his chest, removed a portion and washed it, then returned it. The report is preserved in Sahih Muslim. We relate only what the narration tells us; we do not invent dialogue, thoughts or additional scenes.") },
+    { type: "learn", kind: "hadith", title: b("The opening of the chest", "The opening of the chest"),
+      arabic: "أَتَاهُ جِبْرِيلُ وَهُوَ يَلْعَبُ مَعَ الْغِلْمَانِ ... فَاسْتَخْرَجَ الْقَلْبَ، فَاسْتَخْرَجَ مِنْهُ عَلَقَةً، فَقَالَ: هَذَا حَظُّ الشَّيْطَانِ مِنْكَ",
+      meaning: b("Anas's report describes Jibril coming to him while he was with other boys, opening his chest and washing his heart. This is an excerpt; consult the full narration for its complete wording and context.", "Anas's report describes Jibril coming to him while he was with other boys, opening his chest and washing his heart. This is an excerpt; consult the full narration for its complete wording and context."),
+      source: "Sahih Muslim 162 · Anas ibn Malik's report on the opening of the chest" },
+    { type: "narrate", art: "well", text: b(
+      "When Muhammad ﷺ was about six years old, his mother Aminah died at al-Abwa while returning from Yathrib, according to the Seerah accounts. His grandfather Abd al-Muttalib then cared for him. The child who had already lost his father now lost his mother. The Qur'an later reminded the Prophet ﷺ of this early vulnerability: 'Did He not find you an orphan and give you shelter?'",
+      "When Muhammad ﷺ was about six years old, his mother Aminah died at al-Abwa while returning from Yathrib, according to the Seerah accounts. His grandfather Abd al-Muttalib then cared for him. The child who had already lost his father now lost his mother. The Qur'an later reminded the Prophet ﷺ of this early vulnerability: 'Did He not find you an orphan and give you shelter?'") },
+    { type: "learn", kind: "ayah", title: b("The orphan who was sheltered", "The orphan who was sheltered"),
+      arabic: "أَلَمْ يَجِدْكَ يَتِيمًا فَآوَىٰ",
+      meaning: b("Did He not find you an orphan and give you shelter?", "Did He not find you an orphan and give you shelter?"),
+      source: "Qur'an · Surah ad-Duha 93:6" },
+    { type: "narrate", art: "palm", text: b(
+      "After Abd al-Muttalib died, the care of the young Muhammad ﷺ passed to his uncle Abu Talib. The classical Seerah works describe Abu Talib taking responsibility for him and keeping him close. Day 1 ends with the Prophet ﷺ still a young boy. Day 2 will follow him into youth: his work, his reputation for truthfulness and trust, the rebuilding of the Ka'bah, and his marriage to Khadijah رضي الله عنها.",
+      "After Abd al-Muttalib died, the care of the young Muhammad ﷺ passed to his uncle Abu Talib. The classical Seerah works describe Abu Talib taking responsibility for him and keeping him close. Day 1 ends with the Prophet ﷺ still a young boy. Day 2 will follow him into youth: his work, his reputation for truthfulness and trust, the rebuilding of the Ka'bah, and his marriage to Khadijah رضي الله عنها.") },
+    { type: "learn", kind: "hadith", title: b("Sources for Day 1", "Sources for Day 1"),
+      arabic: "مُحَمَّدٌ رَسُولُ اللَّهِ",
+      meaning: b("Qur'an: 2:127, 106:1–4, 105:1–5 and 93:6. Hadith: Sahih Muslim 1162 (Monday of birth), 2276 (lineage) and 162 (opening of the chest). Classical Seerah: Ibn Hisham, al-Sirah al-Nabawiyyah, sections on lineage, birth, nursing and childhood; Ibn Sa'd, al-Tabaqat al-Kubra, biography of the Messenger of Allah; al-Tabari, Tarikh al-Rusul wa al-Muluk, reports on the Year of the Elephant and the birth. Page numbers vary by edition. The exact birth date and some nursing reports are disputed or have different levels of reliability.", "Qur'an: 2:127, 106:1–4, 105:1–5 and 93:6. Hadith: Sahih Muslim 1162 (Monday of birth), 2276 (lineage) and 162 (opening of the chest). Classical Seerah: Ibn Hisham, al-Sirah al-Nabawiyyah, sections on lineage, birth, nursing and childhood; Ibn Sa'd, al-Tabaqat al-Kubra, biography of the Messenger of Allah; al-Tabari, Tarikh al-Rusul wa al-Muluk, reports on the Year of the Elephant and the birth. Page numbers vary by edition. The exact birth date and some nursing reports are disputed or have different levels of reliability."),
+      source: "References are listed by work and subject. Volume and page numbers must be tied to the edition selected by the academy." },
+    { type: "quiz", q: b("Which statement about the Prophet's ﷺ birth is most carefully supported?", "Which statement about the Prophet's ﷺ birth is most carefully supported?"),
+      options: [
+        { text: b("He was born on a Monday; the exact calendar date is disputed in historical reports", "He was born on a Monday; the exact calendar date is disputed in historical reports"), right: true },
+        { text: b("All historians agree on one exact date", "All historians agree on one exact date") },
+        { text: b("The Qur'an names his exact birth date", "The Qur'an names his exact birth date") },
+      ],
+      why: b("Sahih Muslim records that Monday was the day he was born. The precise date within Rabi' al-Awwal is disputed in the historical literature.", "Sahih Muslim records that Monday was the day he was born. The precise date within Rabi' al-Awwal is disputed in the historical literature.") },
+    { type: "reflect", q: b("What will you carry from this first chapter?", "What will you carry from this first chapter?"),
+      lead: b("The Qur'an gives the firm foundation. Historical sources add context. A careful student learns to distinguish the two.", "The Qur'an gives the firm foundation. Historical sources add context. A careful student learns to distinguish the two."),
+      options: [
+        b("I will check evidence before repeating a historical story.", "I will check evidence before repeating a historical story."),
+        b("I will learn the people and places as well as the events.", "I will learn the people and places as well as the events."),
+        b("I will connect what I read with lessons for my character.", "I will connect what I read with lessons for my character."),
+      ] },
   ],
 
   /* ───────── Day 2 · The first campfire ───────── */
