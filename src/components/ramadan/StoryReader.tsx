@@ -336,7 +336,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
           <motion.div key={idx} initial={{ opacity: 0, x: slide }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -slide }} transition={{ duration: reduce ? 0 : 0.22 }}>
             {scene?.type === "narrate" && (
               <div>
-                <SceneArt chapter={day.chapter} kind={scene.art ?? landmarkOf(day.day)} />
+                <SceneArt chapter={day.chapter} kind={scene.art ?? landmarkOf(day.day)} hideTraveller={day.day <= 6} />
                 <button onClick={() => setInstantText(true)} className="mt-4 block w-full rounded-2xl px-4 py-4 text-start text-[16px] leading-[1.85]"
                   style={{ background: "rgba(255,255,255,.07)", color: "#f1f5f9", borderInlineStart: `3px solid ${GOLD}`, fontFamily: "Georgia,'Times New Roman',serif", minHeight: 150 }}>
                   <Told key={idx} text={t(scene.text.en, scene.text.ar)} instant={instantText || idx < maxReached} />
@@ -396,7 +396,7 @@ function DeedsScene({ day, done, toggle, canEdit, authored, streak, next, chapte
   };
   return (
     <div>
-      <SceneArt chapter={day.chapter} kind={landmarkOf(day.day)} height={120} />
+      <SceneArt chapter={day.chapter} kind={landmarkOf(day.day)} height={120} hideTraveller={day.day <= 6} />
       <h3 className="mt-4 text-xl font-black leading-snug">{t("Now carry the story into your day", "والآن احمل القصة إلى يومك")}</h3>
       <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,.75)" }}>
         {authored && t("Story complete", "اكتملت القصة")}{authored && questions > 0 && ` · ${t(`${score}/${questions} first try`, `${score}/${questions} من أول محاولة`)}`}
