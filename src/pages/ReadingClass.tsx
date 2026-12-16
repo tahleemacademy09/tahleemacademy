@@ -1,11 +1,13 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 import { BookOpen, CheckCircle2, Clock3, Copy, Loader2, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ClassCountdown, { useNow } from "@/components/readingclass/ClassCountdown";
 import { JOIN_OPENS_MIN_BEFORE, fmtLagos, fmtLocal, sessionStates } from "@/lib/readingClass";
 
-type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null };
+type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null };
 type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
 
 const input = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
@@ -16,6 +18,7 @@ const saveCode = (id: string, code: string) => { try { localStorage.setItem(keyF
 
 export default function ReadingClass() {
   const { t, dir, language } = useLanguage();
+  const { user } = useAuth();
   const lang = language === "ar" ? "ar" : "en";
   const now = useNow(15000);
   const [cohort, setCohort] = useState<Cohort | null>(null);
@@ -31,7 +34,7 @@ export default function ReadingClass() {
   useEffect(() => {
     (async () => {
       const { data: c, error: ce } = await (supabase as any).from("reading_class_cohorts")
-        .select("id,title,title_ar,description,description_ar,status,capacity").neq("status", "draft")
+        .select("id,title,title_ar,description,description_ar,status,capacity,subject_id").neq("status", "draft")
         .order("starts_on", { ascending: false }).limit(1).maybeSingle();
       if (ce) setError(ce.message);
       if (c) {
@@ -130,6 +133,12 @@ export default function ReadingClass() {
             <button type="button" onClick={copyCode} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-bold text-emerald-900"><Copy size={14} /> {t("Copy", "نسخ")}</button>
           </div>
           <p className="mt-2 text-xs text-gray-500">{t("Keep this code. You need it to join each class.", "احتفظ بالرمز فستحتاجه لدخول كل حصة.")}</p>
+          {user && regStatus.status === "approved" && cohort.subject_id && (
+            <Link to={`/student/subjects/${cohort.subject_id}`}
+              className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white">
+              {t("Open your class workspace", "افتح مساحة الدورة")}
+            </Link>
+          )}
         </section>
       ) : cohort.status === "open" ? (
         <form onSubmit={register} className="space-y-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
