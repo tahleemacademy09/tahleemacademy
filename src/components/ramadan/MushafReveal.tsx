@@ -2,7 +2,7 @@
 // The selected passage stays in its original QCF page positions. In ayah mode,
 // a complete verse comes into focus only after its words have been recited correctly.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mic, MicOff, Pause, RotateCcw, X } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getGlyphPage, loadGlyphFont, type GlyphLine } from "@/components/quran/mushafGlyphs";
 import { buildQcfPlanRanges, rangesOf, type QcfPlan } from "@/lib/qcfPlan";
@@ -32,6 +32,7 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
   const [pageError, setPageError] = useState("");
   const [view, setView] = useState<RevealState>(() => initialState(0));
   const [listening, setListening] = useState(false);
+  const [pageVisible, setPageVisible] = useState(true);
   const [error, setError] = useState("");
   const rec = useRef<SpeechInstance | null>(null);
   const active = useRef(false);
@@ -169,27 +170,21 @@ export default function MushafReveal({ ayahs, pageNumbers, title, subtitle, onFi
           <p className="truncate text-sm font-extrabold">{title}</p>
           <p className="truncate text-[11px]" style={{ color: "rgba(255,255,255,.72)" }}>{subtitle} · {t("Verse-by-verse reveal", "إظهار آية بعد آية")} · {sum.total - sum.pending}/{sum.total}</p>
         </div>
-        <button onClick={retry} aria-label={t("Start again", "ابدأ من جديد")} className="grid h-10 w-10 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}><RotateCcw size={17}/></button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button onClick={() => setPageVisible(v => !v)} aria-label={pageVisible ? t("Hide student page", "إخفاء صفحة الطالب") : t("Show student page", "إظهار صفحة الطالب")} title={t("Show as student", "عرض كما يراه الطالب")} className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}>{pageVisible ? <EyeOff size={17}/> : <Eye size={17}/>}</button>
+          <button onClick={listening ? pause : start} disabled={loading || !plan || sum.done} aria-label={listening ? t("Pause", "إيقاف") : t("Start reciting", "ابدأ التلاوة")} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-40" style={{ background: listening ? "rgba(255,255,255,.22)" : G3, color: "#fff" }}>{listening ? <Pause size={17}/> : <Mic size={17}/>}</button>
+          <button onClick={finish} disabled={loading || !plan} aria-label={t("Finish", "إنهاء")} className="grid h-9 w-9 place-items-center rounded-full disabled:opacity-40" style={{ background: "#b91c1c", color: "#fff" }}><MicOff size={16}/></button>
+          <button onClick={retry} aria-label={t("Start again", "ابدأ من جديد")} className="grid h-9 w-9 place-items-center rounded-full" style={{ background: "rgba(255,255,255,.12)" }}><RotateCcw size={16}/></button>
+        </div>
       </header>
+      {error && <div className="shrink-0 px-3 py-1.5 text-center text-xs font-semibold text-red-700" style={{ background: "#fff1f0" }}>{error}</div>}
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        {loading ? <div className="grid h-full place-items-center"><Loader2 className="animate-spin" color={GOLD}/></div>
+        {!pageVisible ? <div className="grid h-full place-items-center text-sm" style={{ color: "#64748b" }}>{t("Student Quran page is hidden", "صفحة القرآن مخفية")}</div>
+          : loading ? <div className="grid h-full place-items-center"><Loader2 className="animate-spin" color={GOLD}/></div>
           : pageError ? <div className="grid h-full place-items-center p-6 text-center text-sm text-red-700">{pageError}</div>
           : plan ? <QcfMushafReveal pageNumbers={pages} pages={lines} plan={plan} view={view} started={true} showAll={false} mode="ayah" hintOn={false} peeked={new Set()} onPeek={() => {}} fit={false} peekMode="tap" showContext={false}/>
           : null}
       </div>
-      <footer className="shrink-0 border-t px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-3" style={{ borderColor: "#e5ddd3", background: "#fffdf8" }}>
-        {error && <p className="mb-2 text-center text-xs font-semibold text-red-700">{error}</p>}
-        <div className="mb-2 flex items-center justify-between text-xs" style={{ color: "#64748b" }}>
-          <span>{t("Verses revealed", "الآيات الظاهرة")}: {plan ? new Set(plan.words.filter((_, i) => view.status[i] !== "pending").map(w => `${w.surah}:${w.ayah}`)).size : 0}/{ayahs.length}</span>
-          <span>{t("Mistakes", "الأخطاء")}: {view.errors}</span>
-        </div>
-        <div className="flex gap-2">
-          <button onClick={listening ? pause : start} disabled={loading || !plan || sum.done} className="flex flex-1 items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold disabled:opacity-50" style={{ background: listening ? "#fff" : G3, color: listening ? G1 : "#fff", border: listening ? "1px solid #d8d1c3" : "none" }}>
-            {listening ? <><Pause size={17}/>{t("Pause", "إيقاف")}</> : <><Mic size={17}/>{t("Start reciting", "ابدأ التلاوة")}</>}
-          </button>
-          <button onClick={finish} disabled={loading || !plan} className="flex flex-1 items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-extrabold disabled:opacity-50" style={{ background: "#b91c1c", color: "#fff" }}><MicOff size={17}/>{t("Finish", "إنهاء")}</button>
-        </div>
-      </footer>
     </div>
   );
 }
