@@ -3869,8 +3869,8 @@ try{
             display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
             <BackBtn onClick={()=>onClose(false)}/>
             <div style={{flex:1}}>
-              <p style={{margin:0,fontWeight:900,fontSize:15,color:W}}>Daily Hifdh Session</p>
-              <p style={{margin:0,fontSize:10,color:`${GOLD}cc`}}>
+              <p style={{margin:0,fontWeight:900,fontSize:15,color:W,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>Today’s Revision</p>
+              <p style={{margin:0,fontSize:10,color:`${GOLD}cc`,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>
                 {program ? program.label : <>{assignment.mode==="juz"?"Juz":assignment.mode==="hizb"?"Hizb":"Surah"}{" "}
                 {assignment.selected_items.slice(0,3).join(", ")} · {assignment.daily_pages} page{assignment.daily_pages>1?"s":""}/day</>}
               </p>
@@ -3883,10 +3883,6 @@ try{
             <div style={{borderRadius:20,overflow:"hidden",background:`linear-gradient(135deg,${G1},${G2})`,
               border:`1px solid ${GOLD}33`,boxShadow:"0 8px 32px rgba(0,0,0,.2)"}}>
               <div style={{padding:"18px 18px 14px",textAlign:"center"}}>
-                <div style={{fontFamily:"'Amiri',serif",color:GOLD,fontSize:"1.5em",marginBottom:6}}>
-                  بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                </div>
-                <p style={{margin:0,fontSize:11,color:"rgba(255,255,255,.5)",fontWeight:600}}>TODAY'S REVISION</p>
                 <div style={{margin:"12px 0",padding:"14px",background:"rgba(255,255,255,.06)",borderRadius:14,
                   border:`1px solid ${GOLD}22`}}>
                   <p style={{margin:0,fontWeight:900,fontSize:26,color:W,letterSpacing:-.5}}>
@@ -3906,7 +3902,7 @@ try{
                       border:`1px solid rgba(255,255,255,.08)`}}>
                       <p style={{margin:0,fontSize:9,fontWeight:700,color:"rgba(255,255,255,.4)",
                         textTransform:"uppercase",letterSpacing:.5}}>{s.label}</p>
-                      <p style={{margin:"2px 0 0",fontWeight:800,fontSize:13,color:W}}>{s.value}</p>
+                      <p style={{margin:"2px 0 0",fontWeight:800,fontSize:13,color:W,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{s.value}</p>
                     </div>
                   ))}
                 </div>
