@@ -123,7 +123,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
   const isQuranReader = location.pathname.endsWith("/quran");
   // Musabaqah is an immersive competition area; hide the dashboard quick-nav
   // on every Musabaqah route so it never covers quiz or exam controls.
-  const isMusabaqah = /(^|\/)musabaqah(?:\/|$)/i.test(location.pathname);
+  const isMusabaqah = /(^|\/)(?:musabaqah|ramadan)(?:\/|$)/i.test(location.pathname);
   const hideQuickNav = isQuranReader || isMusabaqah;
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
