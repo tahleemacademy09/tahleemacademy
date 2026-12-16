@@ -86,11 +86,12 @@ export default function ReadingClassManager() {
       delivery_mode: "group", term_mode: "all",
     }).select("id").single();
     if (subjectError) return { error: subjectError };
-    const { error } = await db.from("reading_class_cohorts").insert({
+    const { data: created, error } = await db.from("reading_class_cohorts").insert({
       title: newTitle, title_ar: newTitleAr, starts_on: newStart || null,
       status: "draft", subject_id: subject.id,
-    });
+    }).select("id").single();
     if (error) await db.from("subjects").delete().eq("id", subject.id);
+    if (created?.id) { setCohortId(created.id); setActiveSection("schedule"); }
     await loadCohorts();
     return { error };
   }, t("Class created with its subject workspace.", "تم إنشاء الدورة وربط مساحة المادة بها."));
