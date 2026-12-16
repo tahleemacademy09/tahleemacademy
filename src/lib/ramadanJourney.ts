@@ -37,7 +37,7 @@ export const CHAPTERS: Chapter[] = [
 
 /* ── daily story lines (title + one line that continues the journey) ── */
 const STORY: Bi[][] = [
-  [{ en: "The crescent appears", ar: "ظهر الهلال" }, { en: "You step out under the new moon, your lantern lit.", ar: "تخرج تحت القمر الجديد وفانوسك مُضاء." }],
+  [{ en: "Before the First Revelation", ar: "Before the First Revelation" }, { en: "Arabia, the Kaaba, the Year of the Elephant, the Prophet's birth and childhood.", ar: "Arabia, the Kaaba, the Year of the Elephant, the Prophet's birth and childhood." }],
   [{ en: "The first campfire", ar: "نار الليل الأولى" }, { en: "Travellers gather. You share your dates and your du'a.", ar: "يجتمع المسافرون، فتشاركهم تمرك ودعاءك." }],
   [{ en: "The quiet path", ar: "الطريق الهادئ" }, { en: "The noise falls away; only your steps and your dhikr remain.", ar: "يخبو الضجيج، ولا يبقى إلا خطاك وذكرك." }],
   [{ en: "The well", ar: "البئر" }, { en: "You draw water for someone else before yourself.", ar: "تسقي غيرك قبل نفسك." }],
@@ -101,7 +101,7 @@ export function buildDays(): JourneyDay[] {
       // order matters: story → Qur'an → hadith → mutun. Ids keep the old `-knowledge` / `-quran` names so saved progress still counts.
       tasks: STAGES.map((st, k): JourneyTask => ({
         id: `d${day}-${st.cat}`, cat: st.cat, xp: st.xp + (qadr && k === 0 ? QADR_BONUS : 0),
-        text: { en: st.en, ar: st.ar },
+        text: day === 1 && st.cat === "knowledge" ? { en: "Seerah · Arabia, the Prophet’s birth and childhood", ar: "Seerah · Arabia, the Prophet’s birth and childhood" } : { en: st.en, ar: st.ar },
       })),
     };
   });
