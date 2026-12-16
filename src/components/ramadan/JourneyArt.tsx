@@ -53,6 +53,7 @@ const SPARK = (() => { let s = 11; const r = () => (s = (s * 16807) % 2147483647
 export function SceneArt({ chapter, kind, height = 190, rounded = true, hideTraveller = false }: { chapter: 0 | 1 | 2; kind: Landmark; height?: number; rounded?: boolean; hideTraveller?: boolean }) {
   const reduce = useReducedMotion();
   const [a, b, c] = SKY[chapter];
+  const lit = chapter === 2;
   return (
     <div className="relative w-full overflow-hidden" style={{ height, borderRadius: rounded ? 24 : 0, background: `linear-gradient(180deg,${a} 0%,${b} 62%,${c} 100%)`, border: "1px solid rgba(255,255,255,.12)" }} aria-hidden>
       {SPARK.map((s, i) => (
@@ -70,7 +71,6 @@ export function SceneArt({ chapter, kind, height = 190, rounded = true, hideTrav
         <path d="M0 70C70 46 140 60 210 66s100-6 150-22v46H0z" fill="#000" opacity=".5" />
       </svg>
       {!hideTraveller && (
-        {/* the traveller with a lantern */}
         <svg className="absolute bottom-[10%] left-[12%]" width="44" height="64" viewBox="0 0 44 64">
           <circle cx="22" cy="12" r="8" fill="#0b1226" />
           <path d="M10 62c0-18 4-32 12-32s12 14 12 32z" fill="#0b1226" />
