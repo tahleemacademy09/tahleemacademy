@@ -5,7 +5,6 @@
   touching the screen. The task texts below are a first FRAME — to be replaced once the real daily tasks are agreed.
 */
 
-import { hasStory } from "./ramadanStory";
 
 export const TOTAL_DAYS = 30;
 /** Hijri year of the season — also the key progress is saved under. */
@@ -13,7 +12,7 @@ export const RAMADAN_YEAR = 1448;
 /** First day of fasting (local date). Change here when the moon is sighted / the date is confirmed. */
 export const RAMADAN_START = "2027-02-08";
 
-export type TaskCat = "quran" | "salah" | "charity" | "knowledge";
+export type TaskCat = "quran" | "hadith" | "matn" | "knowledge";
 export interface Bi { en: string; ar: string }
 export interface JourneyTask { id: string; cat: TaskCat; xp: number; text: Bi }
 export interface JourneyDay {
@@ -72,69 +71,38 @@ const STORY: Bi[][] = [
   [{ en: "The gate of Eid", ar: "باب العيد" }, { en: "You made it. The gate glows ahead.", ar: "وصلت. والباب يتوهج أمامك." }],
 ];
 
-/* ── rotating task pools (placeholders — final tasks to be agreed) ── */
-const SALAH: Bi[] = [
-  { en: "Pray all five prayers on time", ar: "صلِّ الصلوات الخمس في وقتها" },
-  { en: "Pray Taraweeh tonight", ar: "صلِّ التراويح الليلة" },
-  { en: "Read the morning & evening adhkar", ar: "اقرأ أذكار الصباح والمساء" },
-  { en: "Say «سبحان الله وبحمده» 100 times", ar: "قل «سبحان الله وبحمده» مئة مرة" },
-  { en: "Make istighfar 100 times", ar: "استغفر الله مئة مرة" },
-  { en: "Pray two rak'ahs of Duha", ar: "صلِّ ركعتي الضحى" },
-  { en: "Send salawat on the Prophet ﷺ 100 times", ar: "صلِّ على النبي ﷺ مئة مرة" },
-  { en: "Make a heartfelt du'a before iftar", ar: "ادعُ بقلب حاضر قبل الإفطار" },
-  { en: "Pray a few rak'ahs of Qiyam", ar: "صلِّ ما تيسّر من قيام الليل" },
-  { en: "Recite Ayat al-Kursi after every prayer", ar: "اقرأ آية الكرسي بعد كل صلاة" },
+/* ── the four stages of every day, in order ── */
+export const STAGES: { cat: TaskCat; en: string; ar: string; xp: number }[] = [
+  { cat: "knowledge", en: "Reminder story",       ar: "قصة التذكير",     xp: 15 },
+  { cat: "quran",     en: "Qur'an memorisation",  ar: "حفظ القرآن",      xp: 25 },
+  { cat: "hadith",    en: "Hadith memorisation",  ar: "حفظ الحديث",      xp: 20 },
+  { cat: "matn",      en: "Mutun memorisation",   ar: "حفظ المتون",      xp: 20 },
 ];
-const QADR_SALAH: Bi = { en: "Qiyam & du'a: «اللهم إنك عفوّ تحب العفو فاعفُ عني»", ar: "قيام ودعاء: «اللهم إنك عفوّ تحب العفو فاعفُ عني»" };
-const CHARITY: Bi[] = [
-  { en: "Give sadaqah, however small", ar: "تصدّق ولو بالقليل" },
-  { en: "Feed a fasting person or share your iftar", ar: "أطعم صائمًا أو شارك إفطارك" },
-  { en: "Call or visit a relative", ar: "صِل رحمك بزيارة أو اتصال" },
-  { en: "Forgive someone and make du'a for them", ar: "اعفُ عن أحد وادعُ له" },
-  { en: "Guard your tongue all day — no backbiting", ar: "احفظ لسانك اليوم من الغيبة" },
-  { en: "Greet people with a smile and salam", ar: "ابدأ الناس بالسلام والابتسامة" },
-  { en: "Help at home without being asked", ar: "ساعد في البيت دون أن يُطلب منك" },
-  { en: "Donate clothes or things you don't need", ar: "تبرّع بما لا تحتاجه" },
-  { en: "Make du'a for five people by name", ar: "ادعُ لخمسة أشخاص بأسمائهم" },
-  { en: "Send a kind message to a teacher or friend", ar: "أرسل رسالة طيبة لمعلّم أو صديق" },
-];
-const KNOWLEDGE: Bi[] = [
-  { en: "Learn the meaning of one verse you recited", ar: "تعلّم معنى آية قرأتها" },
-  { en: "Learn one ruling about fasting", ar: "تعلّم حكمًا من أحكام الصيام" },
-  { en: "Learn a du'a with its meaning", ar: "احفظ دعاءً مع معناه" },
-  { en: "Read a short story from the Seerah", ar: "اقرأ قصة قصيرة من السيرة" },
-  { en: "Learn 5 new Arabic words from the Qur'an", ar: "تعلّم خمس كلمات عربية من القرآن" },
-  { en: "Learn one of Allah's names and its meaning", ar: "تعلّم اسمًا من أسماء الله ومعناه" },
-  { en: "Review one tajweed rule", ar: "راجع حكمًا من أحكام التجويد" },
-  { en: "Read one hadith and its explanation", ar: "اقرأ حديثًا مع شرحه" },
-  { en: "Listen to a short tafsir lesson", ar: "استمع إلى درس تفسير قصير" },
-  { en: "Teach someone what you learned this week", ar: "علّم أحدًا ما تعلمته هذا الأسبوع" },
-];
-
-export const CAT_XP: Record<TaskCat, number> = { quran: 20, salah: 15, charity: 15, knowledge: 10 };
+export const CAT_XP: Record<TaskCat, number> = { knowledge: 15, quran: 25, hadith: 20, matn: 20 };
 export const QADR_BONUS = 10;
-/** extra XP on top of the knowledge task when the day has a full story to walk through */
-export const STORY_XP_BONUS = 15;
+/** kept for old imports/tests: extra XP on a day that has an authored story */
+export const STORY_XP_BONUS = 0;
 const QADR_NIGHTS = new Set([21, 23, 25, 27, 29]);
 export const chapterOf = (day: number): 0 | 1 | 2 => (day <= 10 ? 0 : day <= 20 ? 1 : 2);
+
+/** a general revision class is held after every 3 days */
+export const CYCLE_LEN = 3;
+export const TOTAL_CYCLES = TOTAL_DAYS / CYCLE_LEN;
+export const cycleOf = (day: number): number => Math.ceil(day / CYCLE_LEN);
+export const cycleDays = (cycle: number): number[] => Array.from({ length: CYCLE_LEN }, (_, i) => (cycle - 1) * CYCLE_LEN + i + 1);
 
 export function buildDays(): JourneyDay[] {
   return Array.from({ length: TOTAL_DAYS }, (_, i) => {
     const day = i + 1;
     const qadr = QADR_NIGHTS.has(day);
     const [title, story] = STORY[i];
-    const mk = (cat: TaskCat, text: Bi, bonus = 0): JourneyTask => ({ id: `d${day}-${cat}`, cat, xp: CAT_XP[cat] + bonus, text });
     return {
       day, chapter: chapterOf(day), title, story, qadr,
-      tasks: [
-        mk("quran", { en: `Recite Juz ${day} and do your daily revision`, ar: `اقرأ الجزء ${day} وأنجز مراجعتك اليومية` }),
-        mk("salah", qadr ? QADR_SALAH : SALAH[i % SALAH.length], qadr ? QADR_BONUS : 0),
-        mk("charity", CHARITY[i % CHARITY.length]),
-        // a day with an authored story: the story IS the knowledge task (ticked by finishing it). Otherwise the old study task.
-        hasStory(day)
-          ? mk("knowledge", { en: `Walk through today's story: “${title.en}”`, ar: `أكمل قصة اليوم: «${title.ar}»` }, STORY_XP_BONUS)
-          : mk("knowledge", KNOWLEDGE[i % KNOWLEDGE.length]),
-      ],
+      // order matters: story → Qur'an → hadith → mutun. Ids keep the old `-knowledge` / `-quran` names so saved progress still counts.
+      tasks: STAGES.map((st, k): JourneyTask => ({
+        id: `d${day}-${st.cat}`, cat: st.cat, xp: st.xp + (qadr && k === 0 ? QADR_BONUS : 0),
+        text: { en: st.en, ar: st.ar },
+      })),
     };
   });
 }
@@ -167,6 +135,16 @@ export function currentDay(now: Date, start = RAMADAN_START): number {
   const b = Date.UTC(y, m - 1, d);
   const n = Math.round((a - b) / 86_400_000) + 1;
   return n < 1 ? 0 : n > TOTAL_DAYS ? TOTAL_DAYS + 1 : n;
+}
+
+/**
+ * Which is the highest day a student may open?  Days open ONE AT A TIME: day N opens when day N-1 is finished
+ * (and, once Ramadan has started, never before its own calendar date). `dateCap` = 30 in rehearsal.
+ */
+export function unlockedUpTo(done: ReadonlySet<string>, dateCap: number, days: JourneyDay[] = DAYS): number {
+  let n = 1;
+  while (n < days.length && dayDone(days[n - 1], done)) n++;
+  return Math.max(1, Math.min(n, dateCap, days.length));
 }
 
 export interface Progress {

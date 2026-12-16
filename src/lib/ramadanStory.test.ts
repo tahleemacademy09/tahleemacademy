@@ -20,9 +20,9 @@ describe("ramadan story", () => {
       expect(questionCount(scenes)).toBeGreaterThan(0);
     }
   });
-  it("an authored day's knowledge task is the story; other days keep the study task", () => {
-    expect(DAYS[0].tasks[3].text.en).toContain("story");
-    expect(DAYS[9].tasks[3].text.en).not.toContain("story");
+  it("stage 1 of every day is the reminder story", () => {
+    expect(DAYS[0].tasks[0].cat).toBe("knowledge");
+    expect(DAYS[9].tasks.map((t) => t.cat)).toEqual(["knowledge", "quran", "hadith", "matn"]);
   });
   it("the shuffle is deterministic and never already solved", () => {
     for (let n = 2; n <= 6; n++) {

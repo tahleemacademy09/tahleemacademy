@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DAYS, TOTAL_DAYS, STORY_XP_BONUS, computeProgress, currentDay, rankFor, badgesFor } from "./ramadanJourney";
+import { DAYS, TOTAL_DAYS, STORY_XP_BONUS, computeProgress, currentDay, rankFor, badgesFor, unlockedUpTo, cycleOf, cycleDays } from "./ramadanJourney";
 
 const finish = (days: number[]) => new Set(days.flatMap((d) => DAYS[d - 1].tasks.map((t) => t.id)));
 
@@ -11,7 +11,7 @@ describe("ramadan journey", () => {
   });
   it("the odd nights of the last ten carry a bonus", () => {
     expect(DAYS[22].qadr).toBe(true);
-    expect(DAYS[22].tasks[1].xp).toBeGreaterThan(DAYS[21].tasks[1].xp);
+    expect(DAYS[22].tasks[0].xp).toBeGreaterThan(DAYS[21].tasks[0].xp);
   });
   it("currentDay counts local calendar days", () => {
     expect(currentDay(new Date(2027, 1, 7, 23, 59), "2027-02-08")).toBe(0);
@@ -37,7 +37,7 @@ describe("ramadan journey", () => {
   });
   it("xp, rank and badges", () => {
     const p = computeProgress(finish([1, 2, 3, 4, 5, 6, 7]), 8, 8);
-    expect(p.xp).toBe(7 * 60 + 3 * STORY_XP_BONUS);   // days 1-3 carry a full story
+    expect(p.xp).toBe(7 * 80 + STORY_XP_BONUS);   // 80 XP a day (15 + 25 + 20 + 20)
     expect(rankFor(p.daysDone).name.en).toBe("Steadfast");
     expect(badgesFor(p, finish([1, 2, 3, 4, 5, 6, 7])).find((b) => b.id === "s7")?.earned).toBe(true);
   });
@@ -46,5 +46,15 @@ describe("ramadan journey", () => {
     const p = computeProgress(all, 30, 30);
     expect(p.daysDone).toBe(30); expect(p.travelerDay).toBe(30);
     expect(badgesFor(p, all).every((b) => b.earned)).toBe(true);
+  });
+  it("days open one at a time, never before their date", () => {
+    expect(unlockedUpTo(new Set(), 30)).toBe(1);
+    expect(unlockedUpTo(finish([1]), 30)).toBe(2);
+    expect(unlockedUpTo(finish([1, 2, 3]), 2)).toBe(2);      // day 3 is done-able only on its date
+    expect(unlockedUpTo(finish([2, 3]), 30)).toBe(1);        // a gap keeps later days locked
+  });
+  it("a general class follows every 3 days", () => {
+    expect(cycleOf(3)).toBe(1); expect(cycleOf(4)).toBe(2); expect(cycleOf(30)).toBe(10);
+    expect(cycleDays(2)).toEqual([4, 5, 6]);
   });
 });

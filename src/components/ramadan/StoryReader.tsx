@@ -17,9 +17,9 @@ type T = (en: string, ar: string) => string;
 
 const CAT: Record<TaskCat, { icon: typeof BookOpen; color: string; label: Bi }> = {
   quran:     { icon: BookOpen,       color: "#34d399", label: { en: "Qur'an",        ar: "القرآن" } },
-  salah:     { icon: Moon,           color: "#a78bfa", label: { en: "Salah & dhikr", ar: "الصلاة والذكر" } },
-  charity:   { icon: HeartHandshake, color: "#fb7185", label: { en: "Charity",       ar: "الإحسان" } },
-  knowledge: { icon: GraduationCap,  color: "#60a5fa", label: { en: "Knowledge",     ar: "العلم" } },
+  hadith:    { icon: ScrollText,     color: "#a78bfa", label: { en: "Hadith",        ar: "الحديث" } },
+  matn:      { icon: HeartHandshake, color: "#fb7185", label: { en: "Mutun",         ar: "المتون" } },
+  knowledge: { icon: GraduationCap,  color: "#60a5fa", label: { en: "Story",         ar: "القصة" } },
 };
 const KIND: Record<LearnKind, { icon: typeof BookOpen; label: Bi }> = {
   ayah:   { icon: BookOpen,   label: { en: "From the Qur'an", ar: "من القرآن الكريم" } },
@@ -239,16 +239,19 @@ function Why({ show, text, firstTry, t }: { show: boolean; text: Bi; firstTry: b
 export interface StoryReaderProps {
   day: JourneyDay; done: ReadonlySet<string>; toggle: (id: string, force?: boolean) => void; onClose: () => void;
   canEdit: boolean; streak: number; userId?: string; t: T; dir: string;
+  /** stage mode (Ramadan Journey v2): the story is stage 1 — the last screen hands over to the next stage instead of the old deeds list */
+  onStoryDone?: () => void;
 }
 
-export default function StoryReader({ day, done, toggle, onClose, canEdit, streak, userId, t, dir }: StoryReaderProps) {
+export default function StoryReader({ day, done, toggle, onClose, canEdit, streak, userId, t, dir, onStoryDone }: StoryReaderProps) {
   const reduce = useReducedMotion();
   const scenes = useMemo(() => storyFor(day), [day]);
   const authored = hasStory(day.day);
   const total = scenes.length + 1;                                   // + the deeds
   const posKey = `ramadan_story_pos_${RAMADAN_YEAR}_${userId ?? "anon"}_${day.day}`;
   const niyyahKey = (i: number) => `ramadan_story_pick_${RAMADAN_YEAR}_${userId ?? "anon"}_${day.day}_${i}`;
-  const complete = dayDone(day, done);
+  const storyTaskId = day.tasks.find((x) => x.cat === "knowledge")?.id;
+  const complete = onStoryDone ? Boolean(storyTaskId && done.has(storyTaskId)) : dayDone(day, done);
 
   const [idx, setIdx] = useState(() => {
     if (complete) return 0;
@@ -279,7 +282,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
   }, [onClose]);
 
   /* arriving at the deeds means the story was walked: tick the story task (only days that have a real story) */
-  useEffect(() => { if (isDeeds && canEdit && authored && storyTask && !done.has(storyTask.id)) toggle(storyTask.id, true); }, [isDeeds, canEdit, authored, storyTask, done, toggle]);
+  useEffect(() => { if (isDeeds && canEdit && (authored || onStoryDone) && storyTask && !done.has(storyTask.id)) toggle(storyTask.id, true); }, [isDeeds, canEdit, authored, onStoryDone, storyTask, done, toggle]);
   useEffect(() => {
     if (complete && !wasComplete.current) { setCelebrate(true); buzz(60); }
     if (!complete) setCelebrate(false);
@@ -345,7 +348,15 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
             {scene?.type === "order" && <OrderScene s={scene} t={t} seed={day.day * 7 + idx} preSolved={solved.has(idx)} onSolved={(f) => markSolved(idx, f)} />}
             {scene?.type === "tap" && <TapScene s={scene} t={t} preSolved={solved.has(idx)} onSolved={(f) => markSolved(idx, f)} />}
             {scene?.type === "reflect" && <ReflectScene s={scene} t={t} storeKey={niyyahKey(idx)} preSolved={solved.has(idx)} onSolved={(f) => markSolved(idx, f)} />}
-            {isDeeds && (
+            {isDeeds && onStoryDone && (
+              <div className="py-10 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full" style={{ background: GOLD }}><Check size={32} color={GOLD_D} strokeWidth={3.4} /></div>
+                <h3 className="mt-4 text-2xl font-black" style={{ color: GOLD }}>{t("Story complete", "اكتملت القصة")}</h3>
+                <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,.8)" }}>{score}/{questions} {t("first-try answers", "إجابات من أول محاولة")}</p>
+                <button onClick={onStoryDone} className="mt-6 w-full rounded-2xl py-3.5 text-base font-black" style={{ background: `linear-gradient(90deg,${GOLD},#f59e0b)`, color: "#422006" }}>{t("Next: Qur'an memorisation", "التالي: حفظ القرآن")}</button>
+              </div>
+            )}
+            {isDeeds && !onStoryDone && (
               <DeedsScene day={day} done={done} toggle={toggle} canEdit={canEdit} authored={authored} streak={streak} next={next} chapterEnd={chapterEnd}
                 score={score} questions={questions} onClose={onClose} t={t} />
             )}
@@ -359,7 +370,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
           <motion.button onClick={() => canContinue && go(idx + 1)} disabled={!canContinue} whileTap={canContinue ? { scale: 0.97 } : undefined}
             className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black"
             style={{ background: canContinue ? `linear-gradient(90deg,${GOLD},#f59e0b)` : "rgba(255,255,255,.1)", color: canContinue ? "#422006" : "rgba(255,255,255,.5)", boxShadow: canContinue ? "0 6px 24px rgba(251,191,36,.35)" : undefined }}>
-            {canContinue ? (idx === scenes.length - 1 ? t("On to today's deeds", "إلى أعمال اليوم") : t("Continue", "متابعة")) : hint}
+            {canContinue ? (idx === scenes.length - 1 ? (onStoryDone ? t("Finish the story", "أنهِ القصة") : t("On to today's deeds", "إلى أعمال اليوم")) : t("Continue", "متابعة")) : hint}
             {canContinue && <ChevronRight size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />}
           </motion.button>
         </div>

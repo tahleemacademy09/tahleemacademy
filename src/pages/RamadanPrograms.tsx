@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap } from "lucide-react";
+import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap, ArrowLeft } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -10,6 +10,7 @@ const RecitationChecker = lazy(() => import("@/components/ramadan/RecitationChec
 const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"));
 const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanProgrammeManager"));
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
+const RamadanJourneyAdmin = lazy(() => import("@/components/ramadan/RamadanJourneyAdmin"));
 const ReadingClassManager = lazy(() => import("@/components/readingclass/ReadingClassManager"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
@@ -70,42 +71,71 @@ const Spinner = () => (
   </div>
 );
 
-type Tab = "manager" | "reading" | "journey" | "reveal" | "check";
+type View = "home" | "reading" | "journey" | "manager" | "content" | "reveal" | "check";
 
-/** Admin tools: live Read & Reveal + recording-based word check. */
+/** Two big cards (pre-Ramadan class, Ramadan journey); the older admin tools sit in a small row underneath. */
 function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>("reading");
-  const tabs = [
-    { id: "reading" as const, icon: GraduationCap, en: "Reading Class", ar: "دورة القراءة" },
-    { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
-    { id: "journey" as const, icon: MapIcon, en: "Journey",         ar: "الرحلة" },
-    { id: "reveal" as const, icon: EyeOff,    en: "Read & Reveal",   ar: "اقرأ وستظهر" },
-    { id: "check" as const,  icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل" },
+  const [view, setView] = useState<View>("home");
+  const cards = [
+    { id: "reading" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان",
+      subEn: "Learn to read the Qur'an before the month starts", subAr: "تعلّم قراءة القرآن قبل بدء الشهر", bg: "linear-gradient(160deg,#052e16,#14532d)" },
+    { id: "journey" as const, icon: MapIcon, en: "Ramadan Journey", ar: "رحلة رمضان",
+      subEn: "30 days: story, Qur'an, hadith & mutun — with a class every 3 days", subAr: "٣٠ يومًا: قصة وقرآن وحديث ومتون — وحصة كل ٣ أيام", bg: "linear-gradient(160deg,#0c3a2a,#10513a)" },
   ];
+  const more = [
+    { id: "content" as const, icon: BookOpen, en: "Memorisation Content", ar: "محتوى الحفظ" },
+    { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
+    { id: "reveal" as const, icon: EyeOff, en: "Read & Reveal", ar: "اقرأ وستظهر" },
+    { id: "check" as const, icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل" },
+  ];
+  const labels: Record<View, [string, string]> = {
+    home: ["", ""], reading: ["Pre-Ramadan Basic Class", "دورة القراءة قبل رمضان"], journey: ["Ramadan Journey", "رحلة رمضان"],
+    content: ["Memorisation Content", "محتوى الحفظ"], manager: ["Programme Manager", "إدارة البرنامج"], reveal: ["Read & Reveal", "اقرأ وستظهر"], check: ["Recording Check", "فحص التسجيل"],
+  };
   return (
     <div dir={dir}>
-      <div className="mx-auto flex max-w-2xl justify-end px-4 pt-4">
-        <button type="button" onClick={() => navigate("/musabaqah/general")}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 text-sm font-bold text-emerald-900 shadow-sm">
-          <Trophy size={16} /> {t("Competition Manager", "إدارة المسابقات")}
-        </button>
-      </div>
-      <div className="mx-auto max-w-2xl px-4 pt-2">
-        <div className="grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5 bg-gray-100 p-1" role="tablist">
-          {tabs.map(({ id, icon: Icon, en, ar }) => (
-            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition"
-              style={tab === id ? { background: "#064E3B", color: "#fff" } : { color: "#374151" }}>
-              <Icon size={16} /> {t(en, ar)}
+      {view === "home" ? (
+        <div className="mx-auto max-w-2xl space-y-3 px-4 pb-24 pt-4">
+          <div className="flex justify-end">
+            <button type="button" onClick={() => navigate("/musabaqah/general")}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 text-sm font-bold text-emerald-900 shadow-sm">
+              <Trophy size={16} /> {t("Competition Manager", "إدارة المسابقات")}
+            </button>
+          </div>
+          {cards.map(({ id, icon: Icon, en, ar, subEn, subAr, bg }) => (
+            <button key={id} onClick={() => setView(id)} className="flex w-full items-center gap-4 rounded-3xl p-5 text-start text-white shadow-md active:scale-[0.99]" style={{ background: bg }}>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ background: "rgba(255,255,255,.14)" }}><Icon size={28} color="#fde68a" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-black leading-tight">{t(en, ar)}</span>
+                <span className="mt-1 block text-[12.5px] leading-snug" style={{ color: "rgba(255,255,255,.8)" }}>{t(subEn, subAr)}</span>
+              </span>
             </button>
           ))}
+          <p className="px-1 pt-2 text-[11px] font-extrabold uppercase tracking-wider text-gray-500">{t("Admin tools", "أدوات المشرف")}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {more.map(({ id, icon: Icon, en, ar }) => (
+              <button key={id} onClick={() => setView(id)} className="flex min-h-12 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800">
+                <Icon size={16} color="#064E3B" /> {t(en, ar)}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <Suspense fallback={<Spinner />}>
-        {tab === "reading" ? <ReadingClassManager /> : tab === "manager" ? <RamadanProgrammeManager /> : tab === "journey" ? <RamadanJourney /> : tab === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
-      </Suspense>
+      ) : (
+        <>
+          <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 pt-3">
+            <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1 rounded-xl bg-gray-100 px-3 text-sm font-bold text-gray-800">
+              <ArrowLeft size={16} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
+            </button>
+            <span className="truncate text-sm font-black text-gray-900">{t(labels[view][0], labels[view][1])}</span>
+          </div>
+          <Suspense fallback={<Spinner />}>
+            {view === "reading" ? <ReadingClassManager /> : view === "journey" ? <RamadanJourney /> : view === "content" ? <RamadanJourneyAdmin />
+              : view === "manager" ? <RamadanProgrammeManager /> : view === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
+          </Suspense>
+        </>
+      )}
     </div>
   );
 }

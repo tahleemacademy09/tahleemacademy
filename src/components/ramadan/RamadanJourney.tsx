@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { BookOpen, Check, Flame, Lock, Moon, RotateCcw, Sparkles, Star, Trophy, X, Zap } from "lucide-react";
+import { BookOpen, Check, Crown, Flame, Lock, Moon, RotateCcw, Sparkles, Star, Trophy, Users, X, Zap } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import {
   CHAPTERS, DAYS, RAMADAN_START, RAMADAN_YEAR, TOTAL_DAYS, badgesFor, computeProgress, currentDay, dayCount,
-  nextRank, rankFor, type DayStatus, type JourneyDay,
+  nextRank, rankFor, unlockedUpTo, type DayStatus, type JourneyDay,
 } from "@/lib/ramadanJourney";
-import { hasStory, landmarkOf } from "@/lib/ramadanStory";
-import StoryReader from "./StoryReader";
+import { rowToItem, type MemoItem, type Track } from "@/lib/ramadanMemo";
+import JourneyDaySheet from "./JourneyDaySheet";
+import { ClassesSheet, LeaderboardSheet, anyCycleReady } from "./JourneyExtras";
 import { Burst, GOLD, GOLD_D, GREEN, GREEN_D, Glyph, NIGHT, SceneArt, buzz } from "./JourneyArt";
 
 /* ════════════════════════════════════════════════════════════════════════════════════════════
@@ -17,12 +18,14 @@ import { Burst, GOLD, GOLD_D, GREEN, GREEN_D, Glyph, NIGHT, SceneArt, buzz } fro
    Layout: the path runs BOTTOM → TOP (day 1 at the bottom, the gate of Eid at the top, under the moon).
    ════════════════════════════════════════════════════════════════════════════════════════════ */
 
-/* the road runs TOP → BOTTOM (day 1 first, the star of Eid at the end) in a gentle S: the days alternate left / right */
-const W = 360, STEP = 112, PAD = 118, GAP = 64, AMP = 46, NODE = 46;
+/* the road runs BOTTOM → TOP (day 1 at the bottom, the star of Eid at the top) in a gentle S: the days alternate left / right */
+const W = 360, STEP = 104, PAD = 104, GAP = 56, AMP = 46, NODE = 44;
 const chapterOf = (i: number) => Math.min(2, Math.floor(i / 10));                  // i = 0…29 days, 30 = Eid
 const nodeX = (i: number) => (i >= TOTAL_DAYS ? W / 2 : W / 2 + (i % 2 === 0 ? -AMP : AMP));
-const nodeY = (i: number) => PAD + i * STEP + chapterOf(i) * GAP;
-const H = nodeY(TOTAL_DAYS) + 110;
+/* distance from the BOTTOM of the road: day 1 sits at the bottom, the gate of Eid at the top */
+const fromBottom = (i: number) => PAD + i * STEP + chapterOf(i) * GAP;
+const H = fromBottom(TOTAL_DAYS) + 96;
+const nodeY = (i: number) => H - fromBottom(i);
 const segD = (k: number) => {
   const x1 = nodeX(k), y1 = nodeY(k), x2 = nodeX(k + 1), y2 = nodeY(k + 1), m = (y2 - y1) * 0.55;
   return `M ${x1} ${y1} C ${x1} ${y1 + m}, ${x2} ${y2 - m}, ${x2} ${y2}`;
@@ -88,6 +91,26 @@ function useJourneyStore(userId: string | undefined, live: boolean) {
   return { done, toggle, reset, cloud, loading };
 }
 
+/* ── best Read & Reveal score of each stage ("day-track" → 0-100): the account when live, this device otherwise ── */
+function useScores(userId: string | undefined, live: boolean) {
+  const key = `ramadan_scores_${live ? "live" : "rehearsal"}_${RAMADAN_YEAR}_${userId ?? "anon"}`;
+  const [scores, setScores] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } });
+  useEffect(() => {
+    if (!live || !userId) return;
+    (supabase as any).from("ramadan_daily_scores").select("day,track,score").eq("user_id", userId).eq("season", RAMADAN_YEAR)
+      .then(({ data }: any) => { if (data) setScores((prev) => { const n = { ...prev }; data.forEach((r: any) => { n[`${r.day}-${r.track}`] = Math.max(n[`${r.day}-${r.track}`] ?? 0, r.score); }); return n; }); });
+  }, [live, userId]);
+  const saveScore = useCallback((day: number, track: Track, score: number, mistakes: number) => {
+    setScores((prev) => {
+      const k = `${day}-${track}`, n = { ...prev, [k]: Math.max(prev[k] ?? 0, score) };
+      try { localStorage.setItem(key, JSON.stringify(n)); } catch { /* private mode */ }
+      return n;
+    });
+    if (live && userId) (supabase as any).rpc("submit_ramadan_score", { p_season: RAMADAN_YEAR, p_day: day, p_track: track, p_score: score, p_mistakes: mistakes }).then(() => undefined, () => undefined);
+  }, [key, live, userId]);
+  return { scores, saveScore };
+}
+
 /* the look: warm paper, deep green, a thread of gold — and a serif for titles */
 const PAPER = "#f6f1e3", INK = "#12372a", MUTED = "#8b8470", LINE = "#cfc3a3", GOLDW = "#e9a93b";
 const SERIF = "'Playfair Display','Fraunces',Georgia,'Times New Roman',serif";
@@ -106,9 +129,18 @@ export default function RamadanJourney() {
   const reduce = useReducedMotion();
   const today = useMemo(() => currentDay(new Date()), []);
   const live = today >= 1;
-  const unlocked = live ? Math.min(today, TOTAL_DAYS) : TOTAL_DAYS;     // before Ramadan: a rehearsal, every level open
+  const dateCap = live ? Math.min(today, TOTAL_DAYS) : TOTAL_DAYS;      // before Ramadan: a rehearsal — the date never blocks
   const store = useJourneyStore(user?.id, live);
   const { done } = store;
+  const unlocked = useMemo(() => unlockedUpTo(done, dateCap), [done, dateCap]);   // days open ONE AT A TIME
+  const { scores, saveScore } = useScores(user?.id, live);
+  const [memo, setMemo] = useState<MemoItem[]>([]);
+  useEffect(() => {
+    (supabase as any).from("ramadan_memo_items").select("*").eq("season", RAMADAN_YEAR).order("sort_order")
+      .then(({ data }: any) => setMemo((data ?? []).map(rowToItem)));
+  }, []);
+  const [boardOpen, setBoardOpen] = useState(false);
+  const [classesOpen, setClassesOpen] = useState(false);
   const prog = useMemo(() => computeProgress(done, unlocked, live ? today : TOTAL_DAYS), [done, unlocked, today, live]);
   const badges = useMemo(() => badgesFor(prog, done), [prog, done]);
   const rank = rankFor(prog.daysDone), upNext = nextRank(prog.daysDone);
@@ -164,7 +196,12 @@ export default function RamadanJourney() {
   }, [target, reduce, scrollToTraveler]);
 
   const openNode = (day: number) => {
-    if (day > unlocked) { buzz(30); say(t(`Day ${day} opens on ${fmtDate(day)}`, `يُفتح اليوم ${day} في ${fmtDate(day)}`)); return; }
+    if (day > unlocked) {
+      buzz(30);
+      if (day > dateCap) say(t(`Day ${day} opens on ${fmtDate(day)}`, `يُفتح اليوم ${day} في ${fmtDate(day)}`));
+      else say(t(`Finish Day ${unlocked} first`, `أنهِ اليوم ${unlocked} أولًا`));
+      return;
+    }
     setOpenDay(day);
   };
 
@@ -188,17 +225,17 @@ export default function RamadanJourney() {
 
       <div className="overflow-hidden rounded-[30px]" style={{ background: PAPER, color: INK, boxShadow: "0 12px 40px rgba(18,55,42,.18)" }}>
         {/* ── header ── */}
-        <div className="px-5 pb-14 pt-6" style={{ background: "linear-gradient(165deg,#10513a 0%,#0c3a2a 60%,#0a2f23 100%)" }}>
+        <div className="px-4 pb-9 pt-4" style={{ background: "linear-gradient(165deg,#10513a 0%,#0c3a2a 60%,#0a2f23 100%)" }}>
           <p className="text-[11px] font-bold tracking-[0.24em]" style={{ color: GOLDW }}>{t("RAMADAN JOURNEY", "رحلة رمضان")} · {RAMADAN_YEAR}</p>
-          <h1 className="mt-2 text-[28px] font-bold leading-[1.15] text-white" style={{ fontFamily: SERIF }}>{t("Walk the road of Ramadan", "سِر في طريق رمضان")}</h1>
-          <p className="mt-2 text-[13px]" style={{ color: "rgba(255,255,255,.72)" }}>{t("Tahleem Academy · 30 days · 3 chapters", "أكاديمية تعليم · ٣٠ يومًا · ٣ فصول")}</p>
+          <h1 className="mt-1 text-[21px] font-bold leading-[1.15] text-white" style={{ fontFamily: SERIF }}>{t("Walk the road of Ramadan", "سِر في طريق رمضان")}</h1>
+          <p className="mt-1 text-[12px]" style={{ color: "rgba(255,255,255,.72)" }}>{t("Tahleem Academy · 30 days · 3 chapters", "أكاديمية تعليم · ٣٠ يومًا · ٣ فصول")}</p>
         </div>
 
         {/* ── summary card, floating over the header ── */}
-        <div className="relative z-10 -mt-10 px-4">
-          <div className="rounded-3xl bg-white p-4" style={{ boxShadow: "0 10px 30px rgba(18,55,42,.14)", border: "1px solid rgba(18,55,42,.06)" }}>
+        <div className="relative z-10 -mt-6 px-3">
+          <div className="rounded-3xl bg-white p-3" style={{ boxShadow: "0 10px 30px rgba(18,55,42,.14)", border: "1px solid rgba(18,55,42,.06)" }}>
             <div className="flex items-center gap-3.5">
-              <div className="relative h-[62px] w-[62px] shrink-0" role="img" aria-label={t(`${pctDone}% complete`, `${pctDone}% مكتمل`)}>
+              <div className="relative h-[48px] w-[48px] shrink-0" role="img" aria-label={t(`${pctDone}% complete`, `${pctDone}% مكتمل`)}>
                 <svg viewBox="0 0 62 62" className="h-full w-full -rotate-90" aria-hidden>
                   <circle cx="31" cy="31" r={R} fill="none" stroke="#efe6cc" strokeWidth="7" />
                   <motion.circle cx="31" cy="31" r={R} fill="none" stroke={GOLDW} strokeWidth="7" strokeLinecap="round" strokeDasharray={CIRC}
@@ -207,23 +244,27 @@ export default function RamadanJourney() {
                 <span className="absolute inset-0 flex items-center justify-center text-[14px] font-extrabold" style={{ fontFamily: SERIF }}>{pctDone}%</span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[19px] font-bold leading-tight" style={{ fontFamily: SERIF }}>{t(rank.name.en, rank.name.ar)}</p>
+                <p className="truncate text-[16px] font-bold leading-tight" style={{ fontFamily: SERIF }}>{t(rank.name.en, rank.name.ar)}</p>
                 <p className="mt-0.5 text-[12.5px]" style={{ color: MUTED }}>{t(`${prog.daysDone} of ${TOTAL_DAYS} days`, `${prog.daysDone} من ${TOTAL_DAYS} يومًا`)}</p>
               </div>
               <div className="text-end">
-                <p className="text-[26px] font-bold leading-none" style={{ color: GOLDW, fontFamily: SERIF }}>{prog.xp}</p>
+                <p className="text-[20px] font-bold leading-none" style={{ color: GOLDW, fontFamily: SERIF }}>{prog.xp}</p>
                 <p className="mt-1 text-[11px]" style={{ color: MUTED }}>XP</p>
               </div>
             </div>
-            <div className="mt-3.5 flex items-center gap-2 border-t pt-3" style={{ borderColor: "#efe9d8" }}>
+            <div className="mt-2.5 flex items-center gap-1.5 border-t pt-2.5" style={{ borderColor: "#efe9d8" }}>
               <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-extrabold" style={{ background: "#fdeedb", color: "#b45309" }} aria-label={t("Daily streak", "سلسلة الأيام")}>
                 <Flame size={14} className={prog.streak > 0 ? "rj-anim" : ""} style={prog.streak > 0 ? { animation: "rj-glow 2s ease-in-out infinite" } : { opacity: 0.45 }} /> {prog.streak}
               </span>
               <span className="min-w-0 flex-1 truncate text-[12px]" style={{ color: MUTED }}>
                 {upNext ? t(`${xpToNext} more day${xpToNext === 1 ? "" : "s"} to ${upNext.name.en}`, `${xpToNext} للوصول إلى «${upNext.name.ar}»`) : t("Highest rank reached", "بلغتَ أعلى رتبة")}
               </span>
-              <button onClick={() => setBadgesOpen(true)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-extrabold" style={{ background: INK, color: "#fff" }} aria-label={t("Badges", "الأوسمة")}>
+              <button onClick={() => setBadgesOpen(true)} className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-extrabold" style={{ background: INK, color: "#fff" }} aria-label={t("Badges", "الأوسمة")}>
                 <Trophy size={13} color={GOLDW} /> {t("Badges", "الأوسمة")}
+              </button>
+              <button onClick={() => setBoardOpen(true)} className="inline-flex shrink-0 items-center rounded-full p-2" style={{ background: "#fdeedb", color: "#b45309" }} aria-label={t("Leaderboard", "المتصدرون")}><Crown size={14} /></button>
+              <button onClick={() => setClassesOpen(true)} className="relative inline-flex shrink-0 items-center rounded-full p-2" style={{ background: "#e5f0ea", color: INK }} aria-label={t("Classes", "الحصص")}>
+                <Users size={14} />{anyCycleReady(done) && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full" style={{ background: "#dc2626" }} />}
               </button>
             </div>
           </div>
@@ -231,7 +272,7 @@ export default function RamadanJourney() {
           {!live && (
             <div className="mt-3 flex items-center gap-2 rounded-2xl px-3 py-2 text-xs" style={{ background: "#fbefd0", border: "1px solid #ecd58f", color: "#7c4a12" }}>
               <Sparkles size={14} className="shrink-0" />
-              <span className="flex-1">{t(`Rehearsal — Ramadan starts ${fmtDate(1)}. Every level is open to try; nothing here is saved to your account.`, `تجربة — يبدأ رمضان ${fmtDate(1)}. كل المراحل مفتوحة للتجربة ولا يُحفظ شيء في حسابك.`)}</span>
+              <span className="flex-1">{t(`Rehearsal — Ramadan starts ${fmtDate(1)}. Days open one at a time; nothing here is saved to your account.`, `تجربة — يبدأ رمضان ${fmtDate(1)}. تُفتح الأيام واحدًا تلو الآخر ولا يُحفظ شيء في حسابك.`)}</span>
               <button onClick={() => { store.reset(); clearStoryMemory(); standing.current = 0; setPos({ x: nodeX(0), y: nodeY(0) }); }} className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-bold" style={{ background: "rgba(124,74,18,.12)" }}>
                 <RotateCcw size={12} /> {t("Reset", "إعادة")}
               </button>
@@ -243,8 +284,17 @@ export default function RamadanJourney() {
             </p>
           )}
 
-          {/* ── tonight's story ── */}
-          {!allDone && <StoryCard day={todayInfo} status={prog.statuses[todayDay - 1]} count={dayCount(todayInfo, done)} onOpen={() => openNode(todayDay)} t={t} />}
+          {/* ── today, slim ── */}
+          {!allDone && (
+            <button onClick={() => openNode(todayDay)} className="mt-2.5 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-start" style={{ background: INK, color: "#fff" }}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: GOLDW }}><BookOpen size={17} color="#5a3408" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-extrabold">{t(`Day ${todayDay}`, `اليوم ${todayDay}`)} · {t(todayInfo.title.en, todayInfo.title.ar)}</span>
+                <span className="block text-[11px]" style={{ color: "rgba(255,255,255,.7)" }}>{dayCount(todayInfo, done)}/{todayInfo.tasks.length} {t("stages", "مراحل")}</span>
+              </span>
+              <span className="rounded-full px-3 py-1 text-[12px] font-black" style={{ background: GOLDW, color: "#5a3408" }}>{dayCount(todayInfo, done) ? t("Continue", "تابع") : t("Start", "ابدأ")}</span>
+            </button>
+          )}
         </div>
 
         {/* ── the road ── */}
@@ -259,7 +309,7 @@ export default function RamadanJourney() {
 
           {/* chapter headings */}
           {CHAPTERS.map((c, ci) => {
-            const y = ci === 0 ? nodeY(0) - 66 : nodeY(c.from - 2) + (nodeY(c.from - 1) - nodeY(c.from - 2)) / 2;
+            const y = ci === 0 ? nodeY(0) + 62 : nodeY(c.from - 2) + (nodeY(c.from - 1) - nodeY(c.from - 2)) / 2;
             return (
               <div key={ci} className="absolute left-1/2 z-[1] w-[84%] -translate-x-1/2 -translate-y-1/2 text-center" style={{ top: pct(y, H) }}>
                 <div className="flex items-center gap-2.5">
@@ -302,10 +352,10 @@ export default function RamadanJourney() {
       {/* ── today's story button ── */}
       {!allDone && (
         <div className="sticky bottom-4 z-30 mt-4 flex justify-center">
-          <motion.button whileTap={{ scale: 0.96 }} onClick={() => openNode(todayDay)}
+          <motion.button whileTap={{ scale: 0.96 }} onClick={() => { scrollToTraveler(); setTimeout(() => openNode(todayDay), 450); }}
             className="inline-flex items-center gap-2.5 rounded-full px-5 py-3 text-sm font-extrabold shadow-xl" style={{ background: INK, color: "#fff", border: `1.5px solid ${GOLDW}` }}>
             <BookOpen size={17} color={GOLDW} />
-            {t(`Day ${todayDay} story`, `قصة اليوم ${todayDay}`)} · {dayCount(todayInfo, done)}/{todayInfo.tasks.length}
+            {t(`Day ${todayDay}`, `اليوم ${todayDay}`)} · {dayCount(todayInfo, done)}/{todayInfo.tasks.length}
           </motion.button>
         </div>
       )}
@@ -323,10 +373,12 @@ export default function RamadanJourney() {
       {/* ── sheets ── */}
       <AnimatePresence>
         {openDay !== null && openDay <= TOTAL_DAYS && (
-          <StoryReader key={`day-${openDay}`} day={DAYS[openDay - 1]} done={done} toggle={store.toggle} onClose={() => setOpenDay(null)}
-            streak={prog.streak} userId={user?.id} t={t} dir={dir} canEdit={openDay <= unlocked} />
+          <JourneyDaySheet key={`day-${openDay}`} day={DAYS[openDay - 1]} done={done} toggle={store.toggle} scores={scores} saveScore={saveScore} memo={memo}
+            canEdit={openDay <= unlocked} streak={prog.streak} userId={user?.id} onClose={() => setOpenDay(null)} t={t} dir={dir} />
         )}
         {openDay === TOTAL_DAYS + 1 && <Finale key="eid" onClose={() => setOpenDay(null)} xp={prog.xp} best={prog.bestStreak} t={t} dir={dir} />}
+        {boardOpen && <LeaderboardSheet key="board" userId={user?.id} onClose={() => setBoardOpen(false)} t={t} dir={dir} />}
+        {classesOpen && <ClassesSheet key="classes" done={done} userId={user?.id} live={live} onClose={() => setClassesOpen(false)} t={t} dir={dir} />}
         {badgesOpen && <BadgesSheet key="badges" badges={badges} onClose={() => setBadgesOpen(false)} t={t} dir={dir} />}
       </AnimatePresence>
     </div>
@@ -360,26 +412,6 @@ function Node({ d, i, status, count, current, onOpen, t }: { d: JourneyDay; i: n
         {current && <span className="mt-1 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide" style={{ background: "#fbe7b5", color: "#a8650c" }}>+{d.tasks.reduce((a, x) => a + x.xp, 0)} XP</span>}
       </div>
     </div>
-  );
-}
-
-/* ── the story card at the top: tonight's chapter of the story, with a big way in ── */
-function StoryCard({ day, status, count, onOpen, t }: { day: JourneyDay; status: DayStatus; count: number; onOpen: () => void; t: (en: string, ar: string) => string }) {
-  const authored = hasStory(day.day);
-  const verb = status === "partial" ? t("Continue the story", "تابع القصة") : t("Begin the story", "ابدأ القصة");
-  return (
-    <motion.button onClick={onOpen} whileTap={{ scale: 0.985 }} className="relative mt-3 block w-full overflow-hidden rounded-3xl text-start" style={{ color: "#fff" }}>
-      <SceneArt chapter={day.chapter} kind={landmarkOf(day.day)} height={236} />
-      <div className="absolute inset-0 flex flex-col justify-end rounded-3xl p-4" style={{ background: "linear-gradient(0deg,rgba(2,8,26,.95) 0%,rgba(2,8,26,.7) 42%,transparent 78%)" }}>
-        <span className="text-[11px] font-bold" style={{ color: "#a7f3d0" }}>{t(CHAPTERS[day.chapter].name.en, CHAPTERS[day.chapter].name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</span>
-        <h3 className="mt-0.5 text-2xl font-black leading-tight" style={{ color: GOLD }}>{t(day.title.en, day.title.ar)}</h3>
-        <p className="mt-1 line-clamp-2 text-[13px] leading-snug" style={{ color: "rgba(255,255,255,.85)" }}>{t(day.story.en, day.story.ar)}</p>
-        <span className="rj-anim mt-3 inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-black" style={{ background: `linear-gradient(90deg,${GOLD},#f59e0b)`, color: "#422006", animation: "rj-pulse 2.4s infinite" }}>
-          <BookOpen size={16} /> {verb}
-          <span className="font-bold opacity-70">· {authored ? t("scenes, verses & a quiz", "مشاهد وآيات واختبار") : t("quest", "مهمة")} {count}/{day.tasks.length}</span>
-        </span>
-      </div>
-    </motion.button>
   );
 }
 
