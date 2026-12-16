@@ -66,12 +66,23 @@ function useParts(items: MemoItem[], track: Track) {
 
 const card = { background: "#fff", border: `1.5px solid ${LINE}`, borderRadius: 20 } as const;
 
+function RamadanAfterTest({ ayahs, t, onComplete }: { ayahs: RevealAyah[]; t:T; onComplete:(score:number,mistakes:number)=>void }) {
+ const [qs,setQs]=useState<{kind:string;prompt:string;options:string[];correct:number}[]>([]),[idx,setIdx]=useState(0),[choice,setChoice]=useState<number|null>(null),[answers,setAnswers]=useState<number[]>([]),[loading,setLoading]=useState(true);
+ useEffect(()=>{let live=true;(async()=>{const out:any[]=[];for(let i=0;i<ayahs.length;i++){const a=ayahs[i],n=ayahs[i+1];if(n&&a.surah.number===n.surah.number){const distract=ayahs.filter(x=>x.surah.number===a.surah.number&&x.numberInSurah!==a.numberInSurah&&x.numberInSurah!==n.numberInSurah).slice(0,3);if(distract.length>=2){const opts=[n.text,...distract.map(x=>x.text)].sort(()=>Math.random()-.5);out.push({kind:"continuation",prompt:a.text,options:opts,correct:opts.indexOf(n.text)});}}
+ try{const r=await fetch("https://api.quran.com/api/v4/tafsirs/169/by_ayah/"+a.surah.number+":"+a.numberInSurah);if(r.ok){const j=await r.json(),meaning=String(j?.tafsir?.text??"").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/\\s+/g," ").trim();if(meaning.length>40){const pool=[a,...ayahs.filter(x=>x.surah.number===a.surah.number&&x.numberInSurah!==a.numberInSurah)].slice(0,4),opts=pool.map(x=>x.text).sort(()=>Math.random()-.5);out.push({kind:"tafseer",prompt:meaning.slice(0,360),options:opts,correct:opts.indexOf(a.text)});}}}catch{}}
+ if(live){setQs(out.slice(0,12));setLoading(false);}})();return()=>{live=false}},[ayahs]);
+ const q=qs[idx];const next=()=>{if(choice===null)return;const a=[...answers,choice];setAnswers(a);setChoice(null);if(idx+1===qs.length){const good=a.reduce((n,v,i)=>n+(v===qs[i].correct?1:0),0);onComplete(Math.round(good/qs.length*100),qs.length-good)}else setIdx(idx+1)};
+ if(loading)return <p className="p-5 text-center text-xs">{t("Preparing after-revision test…","جارٍ إعداد اختبار ما بعد المراجعة…")}</p>;
+ if(!qs.length)return <p className="p-5 text-center text-xs">{t("No continuation or tafseer questions are available for this selected portion yet.","لا تتوفر أسئلة إكمال أو تفسير لهذا المقطع المحدد حالياً.")}</p>;
+ return <div className="mt-3 rounded-2xl bg-white p-4" style={{border:"1px solid "+LINE}}><div className="mb-3 flex justify-between text-xs font-bold"><span>{t("After-Revision Test","اختبار ما بعد المراجعة")} · {q.kind==="tafseer"?t("Tafseer","التفسير"):t("Continuation","الإكمال")}</span><span>{idx+1}/{qs.length}</span></div><p dir={q.kind==="tafseer"?"ltr":"rtl"} className="mb-3 text-sm leading-8" style={{fontFamily:q.kind==="tafseer"?"inherit":ARABIC}}>{q.prompt}</p>{q.options.map((o,i)=><button key={i} onClick={()=>setChoice(i)} dir="rtl" className="mb-2 w-full rounded-xl p-3 text-right text-sm" style={{fontFamily:ARABIC,border:"1px solid "+LINE,background:choice===i?"#e8f0e9":"#fff"}}>{o}</button>)}<button disabled={choice===null} onClick={next} className="w-full rounded-xl py-3 text-sm font-bold disabled:opacity-40" style={{background:GREENX,color:"#fff"}}>{t("Next","التالي")}</button></div>;
+}
+
 function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, saveScore, onBack, t }: {
   day: number; track: Track; taskId: string; items: MemoItem[]; done: boolean; best?: number; canEdit: boolean;
   toggle: DaySheetProps["toggle"]; saveScore: DaySheetProps["saveScore"]; onBack: () => void; t: T;
 }) {
   const { parts, ayahs, pages, label } = useParts(items, track);
-  const [phase, setPhase] = useState<"learn" | "reveal" | "result">("learn");
+  const [phase, setPhase] = useState<"learn" | "reveal" | "post_test" | "result">("learn");
   const [res, setRes] = useState<RevealResult | null>(null);
   const L = TRACK_LABEL[track];
   const empty = items.length === 0;
@@ -80,9 +91,8 @@ function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, sav
   useEffect(() => { if (empty && canEdit && !done) toggle(taskId, true); }, [empty, canEdit, done, taskId, toggle]);
 
   const finish = (r: RevealResult) => {
-    setRes(r); setPhase("result");
-    saveScore(day, track, r.score, r.mistakes);
-    if (r.score >= PASS_SCORE && canEdit) toggle(taskId, true);
+    setRes(r); setPhase(track === "quran" ? "post_test" : "result");
+    if (track !== "quran") { saveScore(day, track, r.score, r.mistakes); if (r.score >= PASS_SCORE && canEdit) toggle(taskId, true); }
   };
   const passed = res ? res.score >= PASS_SCORE : done;
   const title = `${t(L.en, L.ar)} · ${t("Day", "اليوم")} ${day}`;
@@ -135,6 +145,7 @@ function MemoStage({ day, track, taskId, items, done, best, canEdit, toggle, sav
         </div>
       ) : null}
 
+      {phase === "post_test" && track === "quran" && ayahs.length ? <RamadanAfterTest ayahs={ayahs} t={t} onComplete={(score,mistakes)=>{const combined=Math.round(((res?.score??0)+score)/2);const totalMistakes=(res?.mistakes??0)+mistakes;setRes({score:combined,mistakes:totalMistakes,checked:res?.checked??0,total:res?.total??0});saveScore(day,track,combined,totalMistakes);if(combined>=PASS_SCORE&&canEdit)toggle(taskId,true);setPhase("result");}} /> : null}
       {phase === "reveal" && parts && (
         <Suspense fallback={null}>
           {track === "quran" && ayahs.length && pages.length
