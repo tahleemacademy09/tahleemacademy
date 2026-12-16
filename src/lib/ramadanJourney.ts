@@ -138,13 +138,16 @@ export function currentDay(now: Date, start = RAMADAN_START): number {
 }
 
 /**
- * Which is the highest day a student may open?  Days open ONE AT A TIME: day N opens when day N-1 is finished
- * (and, once Ramadan has started, never before its own calendar date). `dateCap` = 30 in rehearsal.
+ * Which is the highest day a student may open?
+ *  • live: strictly by the calendar — day N opens on its own date, finished or not (finishing early never opens tomorrow).
+ *  • rehearsal (before Ramadan, `live` false): there is no calendar, so days open one at a time — day N opens when day N-1 is finished.
+ * `dateCap` = the day number of today.
  */
-export function unlockedUpTo(done: ReadonlySet<string>, dateCap: number, days: JourneyDay[] = DAYS): number {
-  let n = 1;
-  while (n < days.length && dayDone(days[n - 1], done)) n++;
-  return Math.max(1, Math.min(n, dateCap, days.length));
+export function unlockedUpTo(done: ReadonlySet<string>, dateCap: number, live = false, days: JourneyDay[] = DAYS): number {
+  if (live) return Math.max(1, Math.min(dateCap, days.length));
+  let seq = 1;
+  while (seq < days.length && dayDone(days[seq - 1], done)) seq++;
+  return Math.max(1, Math.min(seq, days.length));
 }
 
 export interface Progress {

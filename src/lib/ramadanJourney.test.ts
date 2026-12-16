@@ -47,11 +47,15 @@ describe("ramadan journey", () => {
     expect(p.daysDone).toBe(30); expect(p.travelerDay).toBe(30);
     expect(badgesFor(p, all).every((b) => b.earned)).toBe(true);
   });
-  it("days open one at a time, never before their date", () => {
+  it("rehearsal: days open one at a time", () => {
     expect(unlockedUpTo(new Set(), 30)).toBe(1);
     expect(unlockedUpTo(finish([1]), 30)).toBe(2);
-    expect(unlockedUpTo(finish([1, 2, 3]), 2)).toBe(2);      // day 3 is done-able only on its date
     expect(unlockedUpTo(finish([2, 3]), 30)).toBe(1);        // a gap keeps later days locked
+  });
+  it("live: days open strictly on their own date, finished or not", () => {
+    expect(unlockedUpTo(new Set(), 1, true)).toBe(1);
+    expect(unlockedUpTo(new Set(), 2, true)).toBe(2);        // day 1 unfinished, day 2's date has come
+    expect(unlockedUpTo(finish([1]), 1, true)).toBe(1);      // finished early → tomorrow still waits for its date
   });
   it("a general class follows every 3 days", () => {
     expect(cycleOf(3)).toBe(1); expect(cycleOf(4)).toBe(2); expect(cycleOf(30)).toBe(10);
