@@ -308,7 +308,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
 
   return (
     <motion.div dir={dir} role="dialog" aria-modal="true" aria-label={t(day.title.en, day.title.ar)}
-      className="fixed inset-0 z-50 flex flex-col" style={{ background: "#f6edcf", color: "#302817" }}
+      className="fixed inset-0 z-50 flex flex-col" style={{ background: "#f7f1e1", color: "#302817" }}
       initial={{ opacity: 0, y: reduce ? 0 : 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : 40 }} transition={{ type: "spring", stiffness: 260, damping: 30 }}>
       {celebrate && <Burst big={!!chapterEnd} />}
 
@@ -340,11 +340,11 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
               const storyHeading = headingMatch?.[1]?.replace(/\.$/, "");
               const bodyText = headingMatch ? fullText.slice(headingMatch[0].length) : fullText;
               return (
-                <article className="px-1 pb-8" onClick={() => setInstantText(true)}
+                <article className="w-full px-0 pb-8" onClick={() => setInstantText(true)}
                   style={{ color: "#352b1b", fontFamily: "Georgia,'Times New Roman',serif" }}>
                   {storyHeading && <h3 className="mb-5 border-b pb-3 text-[19px] font-bold leading-snug"
                     style={{ color: "#6b4d19", borderColor: "rgba(120,91,42,.28)", fontFamily: "Georgia,'Times New Roman',serif" }}>{storyHeading}</h3>}
-                  <div className="text-[17px] leading-[1.95] tracking-[.005em]">
+                  <div className="w-full text-[18px] leading-[1.85] tracking-[.005em] text-justify [text-align-last:left] [hyphens:auto]">
                     <Told key={idx} text={bodyText} instant={instantText || idx < maxReached} />
                   </div>
                 </article>
@@ -373,7 +373,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
 
       {/* footer */}
       {!isDeeds && (
-        <div className="relative mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" style={{ boxShadow: "0 -12px 18px -8px rgba(100,75,35,.18)", background: "#f6edcf" }}>
+        <div className="relative mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" style={{ boxShadow: "0 -12px 18px -8px rgba(100,75,35,.18)", background: "#f7f1e1" }}>
           <motion.button onClick={() => canContinue && go(idx + 1)} disabled={!canContinue} whileTap={canContinue ? { scale: 0.97 } : undefined}
             className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-black"
             style={{ background: canContinue ? "#eabf45" : "rgba(100,75,35,.12)", color: canContinue ? "#38280d" : "#887b61", boxShadow: canContinue ? "0 4px 12px rgba(120,91,42,.16)" : undefined }}>
