@@ -20,6 +20,7 @@ import { getPageText, getAyahPage, getFullQuranText, searchQuranText, QuranVerse
 import { loadQcfPageFont, qcfPageFontFamily, isQcfPageFontLoaded, ensureUthmanicHafsFontLoaded } from "@/lib/qcfFontLoader";
 import { mvWarmPages, mvSurahStartPages } from "@/components/hifdh/MushafPageView";
 import PrintedMushafPage from "@/components/quran/PrintedMushafPage";
+import OfflineMushafButton from "@/components/quran/OfflineMushafButton";
 import { listRecitationsForSurah, CustomRecitation } from "@/lib/quranRecitations";
 import { buildAyahSegments, CUSTOM_RECITER_PREFIX } from "@/lib/quranPlaybackSource";
 import { useQuranAudioEngine, AyahSegment } from "@/hooks/useQuranAudioEngine";
@@ -750,6 +751,7 @@ export default function QuranPage() {
                   <button onClick={() => { const v = !showTranslation; setShowTranslation(v); localStorage.setItem(TRANSLATION_KEY, v ? "1" : "0"); setMoreMenuOpen(false); }} style={{ ...dropdownItemStyle(showTranslation), display: "flex", alignItems: "center", gap: 8, borderRadius: 7 }}>
                     <Languages size={15} /> {showTranslation ? t("Hide translation", "إخفاء الترجمة") : t("Show translation", "إظهار الترجمة")}
                   </button>
+                  <OfflineMushafButton style={dropdownItemStyle(false)} />
                 </div>
               </>
             )}

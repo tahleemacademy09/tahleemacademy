@@ -8,7 +8,8 @@
 //   3. Cache name bumped to tahleem-v10 — forces old v9 cache (with stale chunks)
 //      to be deleted on activate.
 
-const CACHE_NAME = "tahleem-v13";
+const CACHE_NAME = "tahleem-v14";
+const ASSET_CACHE = "tahleem-assets-v1"; // hashed JS/CSS, for offline use
 const ICON       = "/icons/icon-192x192.png";
 const BADGE      = "/icons/icon-96x96.png";
 const NOTIFICATION_IMAGE = "/icons/icon-512x512.png";
@@ -197,7 +198,23 @@ self.addEventListener("fetch", e => {
 
   // Never intercept JS or CSS — Vite hashes + Vercel CDN handle these correctly.
   // SW caching JS chunks causes stale bundles to persist across deploys.
-  if (/\/assets\/.*\.(js|css)(\?.*)?$/.test(e.request.url)) return;
+  // Vite JS/CSS have content-hashed names, so a saved copy is never out of date.
+  // Only real JS/CSS is saved: a missing chunk is rewritten to index.html.
+  if (/\/assets\/.*\.(js|css)(\?.*)?$/.test(e.request.url)) {
+    e.respondWith(
+      caches.open(ASSET_CACHE).then(async cache => {
+        const cached = await cache.match(e.request, { ignoreVary: true });
+        if (cached) return cached;
+        const response = await fetch(e.request);
+        const type = response.headers.get("content-type") || "";
+        if (response.ok && /javascript|css/.test(type)) {
+          cache.put(e.request, response.clone()).catch(() => {});
+        }
+        return response;
+      })
+    );
+    return;
+  }
 
   // Navigation requests: network-first. index.html is served with
   // Cache-Control: no-store precisely so every navigation gets the current

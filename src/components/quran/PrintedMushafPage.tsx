@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Q_ARABIC_FONT } from "./quranReaderTokens";
+import { SURAHS } from "@/components/hifdh/surahData";
 
 type PrintedMushafPageProps = {
   page: number;
@@ -18,42 +19,65 @@ const PAGE_CDN = "https://cdn.quran.ws/svg/pages/v1.1.1/hafs-kfqc";
 const padPage = (page: number) => String(page).padStart(3, "0");
 const svgMemoryCache = new Map<number, string>();
 const SVG_CACHE_NAME = "tahleem-mushaf-pages-v2";
-async function loadMushafSvg(page: number, signal?: AbortSignal): Promise<string> {
+// Requests in progress, shared so a page is never downloaded twice. They are not
+// aborted on page turns: a page swiped past still finishes and stays cached.
+const inFlight = new Map<number, Promise<string>>();
+
+function loadMushafSvg(page: number): Promise<string> {
   const cached = svgMemoryCache.get(page);
-  if (cached) return cached;
-  const url = `${PAGE_CDN}/${padPage(page)}.svg`;
-  if ("caches" in window) {
-    try {
-      const cache = await caches.open(SVG_CACHE_NAME);
-      const response = await cache.match(url);
-      if (response) {
-        const svg = await response.text();
-        svgMemoryCache.set(page, svg);
-        return svg;
-      }
-    } catch { /* Continue with network when Cache API is unavailable. */ }
+  if (cached) return Promise.resolve(cached);
+  let pending = inFlight.get(page);
+  if (!pending) {
+    pending = fetchMushafSvg(page).finally(() => inFlight.delete(page));
+    inFlight.set(page, pending);
   }
-  const response = await fetch(url, { signal, cache: "force-cache" });
+  return pending;
+}
+
+async function fetchMushafSvg(page: number): Promise<string> {
+  const url = `${PAGE_CDN}/${padPage(page)}.svg`;
+  let cache: Cache | null = null;
+  try {
+    cache = await caches.open(SVG_CACHE_NAME);
+    const hit = await cache.match(url);
+    if (hit) {
+      const svg = await hit.text();
+      svgMemoryCache.set(page, svg);
+      return svg;
+    }
+  } catch { /* Cache API unavailable: use the network. */ }
+  const response = await fetch(url, { cache: "force-cache" });
   if (!response.ok) throw new Error(`Page unavailable (${response.status})`);
   const svg = await response.text();
   svgMemoryCache.set(page, svg);
-  if ("caches" in window) {
-    caches.open(SVG_CACHE_NAME).then(cache => cache.put(url, new Response(svg, {
-      headers: { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=31536000, immutable" },
-    }))).catch(() => {});
-  }
+  cache?.put(url, new Response(svg, { headers: { "Content-Type": "image/svg+xml" } })).catch(() => {});
   return svg;
 }
-function warmMushafSvg(page: number) {
-  if (page >= 1 && page <= 604 && !svgMemoryCache.has(page)) loadMushafSvg(page).catch(() => {});
+
+// Download the pages around the reader, nearest first, a few at a time.
+const WARM_RADIUS = 8;
+let warmQueue: number[] = [];
+let warmActive = 0;
+function pumpWarmQueue() {
+  while (warmActive < 3 && warmQueue.length) {
+    const next = warmQueue.shift()!;
+    if (svgMemoryCache.has(next)) continue;
+    warmActive++;
+    loadMushafSvg(next).catch(() => {}).finally(() => { warmActive--; pumpWarmQueue(); });
+  }
+}
+function warmAround(page: number) {
+  warmQueue = [];
+  for (let d = 1; d <= WARM_RADIUS; d++) {
+    for (const p of [page + d, page - d]) if (p >= 1 && p <= 604) warmQueue.push(p);
+  }
+  pumpWarmQueue();
 }
 
 // A printed Madinah Mushaf page is ~0.70 wide : 1 tall (frame included).
 const PAGE_ASPECT = 0.7;
-// The text block may stretch / squeeze a little so the frame can touch every
-// edge of a tall phone without visibly distorting the letters.
+// Caps how wide the sheet may get relative to a printed page on wide screens.
 const MAX_STRETCH = 1.2;
-const MIN_SQUEEZE = 0.9;
 
 const PAPER = "#fffdf6";
 const OUTER_BG = "#efe3c6";
@@ -149,19 +173,24 @@ export default function PrintedMushafPage({
 }: PrintedMushafPageProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  // State copy of the host node: the host only mounts once the box has a width,
+  // which can be AFTER the SVG arrives, so injection must re-run when it appears.
+  const [hostEl, setHostEl] = useState<HTMLDivElement | null>(null);
+  const setHost = useCallback((el: HTMLDivElement | null) => { hostRef.current = el; setHostEl(el); }, []);
   const clickRef = useRef(onAyahClick);
-  const [markup, setMarkup] = useState("");
+  const [markup, setMarkup] = useState(() => svgMemoryCache.get(page) ?? "");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !svgMemoryCache.has(page));
   const [boxW, setBoxW] = useState(0);
   const [ink, setInk] = useState<Ink | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [pageSurahs, setPageSurahs] = useState<string[]>([]);
   const pinchRef = useRef<{ distance: number; zoom: number } | null>(null);
 
   useEffect(() => { clickRef.current = onAyahClick; }, [onAyahClick]);
 
-  // measure available width
-  useEffect(() => {
+  // measure available width (before first paint, so cached pages show at once)
+  useLayoutEffect(() => {
     const el = boxRef.current;
     if (!el) return;
     const upd = () => setBoxW(el.clientWidth);
@@ -173,33 +202,27 @@ export default function PrintedMushafPage({
 
   // fetch the printed page SVG
   useEffect(() => {
-    const controller = new AbortController();
     let active = true;
     setLoading(!svgMemoryCache.has(page));
     setError("");
-    setInk(null);
 
-    loadMushafSvg(page, controller.signal)
+    loadMushafSvg(page)
       .then((svg) => { if (active) setMarkup(svg); })
       .catch((cause: unknown) => {
-        if (!active || controller.signal.aborted) return;
-        setError(cause instanceof Error ? cause.message : "Unable to load this Mushaf page.");
+        if (active) setError(cause instanceof Error ? cause.message : "Unable to load this Mushaf page.");
       })
-      .finally(() => { if (active) setLoading(false); });
+      .finally(() => {
+        if (!active) return;
+        setLoading(false);
+        warmAround(page); // only after the visible page is in
+      });
 
-    return () => { active = false; controller.abort(); };
-  }, [page]);
-
-  // Warm adjacent pages in the background so normal page turns use local cache.
-  useEffect(() => {
-    const warm = () => { warmMushafSvg(page - 1); warmMushafSvg(page + 1); };
-    const timer = window.setTimeout(warm, 120);
-    return () => window.clearTimeout(timer);
+    return () => { active = false; };
   }, [page]);
 
   // inject the SVG, measure its real ink box, wire up verse taps
-  useEffect(() => {
-    const host = hostRef.current;
+  useLayoutEffect(() => {
+    const host = hostEl;
     if (!host) return;
     if (!markup) { host.innerHTML = ""; return; }
 
@@ -249,7 +272,7 @@ export default function PrintedMushafPage({
         x0 = Math.min(x0, ex0); y0 = Math.min(y0, ey0); x1 = Math.max(x1, ex1); y1 = Math.max(y1, ey1);
       });
       if (x1 - x0 > 10 && y1 - y0 > 10) {
-        const pad = Math.max(x1 - x0, y1 - y0) * 0.012;
+        const pad = Math.max(x1 - x0, y1 - y0) * 0.004;
         box = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad, selfFramed: false };
       }
     } catch { /* keep full viewBox */ }
@@ -259,6 +282,9 @@ export default function PrintedMushafPage({
     setInk(box);
 
     const paths = Array.from(root.querySelectorAll<SVGPathElement>(".ayahPolygon"));
+    const nums = Array.from(new Set(paths.map((p) => Number(p.getAttribute("surah")))));
+    setPageSurahs(nums.map((n) => SURAHS.find((s) => s.num === n)?.nameAr).filter(Boolean) as string[]);
+
     const handleClick = (event: Event) => {
       const target = event.currentTarget as SVGPathElement;
       const surah = Number(target.getAttribute("surah"));
@@ -271,10 +297,10 @@ export default function PrintedMushafPage({
       paths.forEach((path) => path.removeEventListener("click", handleClick));
       host.innerHTML = "";
     };
-  }, [markup, page]);
+  }, [markup, page, hostEl]);
 
   // highlight selected / playing ayah
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = hostRef.current?.querySelector("svg");
     if (!root) return;
     const active = highlight ?? selected;
@@ -304,23 +330,17 @@ export default function PrintedMushafPage({
     const bottom = t * 1.6;
     const panelW = pageW - 2 * t;
     const panelH = pageH - top - bottom;
-    const pad = panelW * 0.03;
-    const availW = panelW - 2 * pad;
-    const availH = panelH - 2 * pad;
-    const aspect = ink ? ink.w / ink.h : PAGE_ASPECT;
-    const naturalH = availW / aspect;
-    const s = availH / naturalH;
-    let w = availW;
-    let h: number;
-    if (s < MIN_SQUEEZE) { h = availH; w = (availH * aspect) / MIN_SQUEEZE; }
-    else h = naturalH * Math.min(s, MAX_STRETCH);
-    const x = t + pad + (availW - w) / 2;
-    const y = top + pad + (availH - h) / 2;
+    // The text block fills the whole panel, just inside the gold inner rule.
+    const pad = 5;
+    const w = panelW - 2 * pad;
+    const h = panelH - 2 * pad;
+    const x = t + pad;
+    const y = top + pad;
     return { pageW, pageH, left, t, top, bottom, host: { x, y, w, h }, drawFrame: true };
   }, [boxW, height, ink, frame]);
 
   const juzLabel = `الجزء ${JUZ_AR[juzOfPage(page) - 1]}`;
-  const names = surahNames.map((n) => (n.startsWith("سورة") ? n : `سورة ${n}`)).join("  ");
+  const names = (pageSurahs.length ? pageSurahs : surahNames).map((n) => (n.startsWith("سورة") ? n : `سورة ${n}`)).join("  ");
 
   const touchDistance = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
   return (
@@ -352,7 +372,7 @@ export default function PrintedMushafPage({
             />
           )}
           <div
-            ref={hostRef}
+            ref={setHost}
             style={{
               position: "absolute", left: layout.host.x, top: layout.host.y,
               width: layout.host.w, height: layout.host.h, lineHeight: 0,
