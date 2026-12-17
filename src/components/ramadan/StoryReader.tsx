@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { CHAPTERS, DAYS, RAMADAN_YEAR, dayCount, dayDone, type Bi, type JourneyDay, type TaskCat } from "@/lib/ramadanJourney";
 import { hasStory, landmarkOf, questionCount, shuffledIndices, storyFor, type LearnKind, type Scene } from "@/lib/ramadanStory";
-import { Burst, GOLD, GOLD_D, GREEN, NIGHT, SceneArt, Told, buzz } from "./JourneyArt";
+import { Burst, GOLD, GOLD_D, GREEN, NIGHT, Told, buzz } from "./JourneyArt";
 
 /* ════════════════════════════════════════════════════════════════════════════════════════════
    StoryReader — a day of the Ramadan Journey, told as a story.
@@ -40,7 +40,7 @@ function LearnScene({ s, t, preSolved, onSolved }: SceneProps & { s: Extract<Sce
   const reveal = () => { if (open) return; setOpen(true); buzz(10); onSolved(true); };
   return (
     <div>
-      <p className="mb-2 flex items-center gap-2 text-xs font-bold" style={{ color: "#a7f3d0" }}>
+      <p className="mb-2 flex items-center gap-2 text-xs font-bold" style={{ color: "#80652e" }}>
         <K.icon size={14} /> {t(K.label.en, K.label.ar)}
       </p>
       <motion.div onClick={reveal} role="button" tabIndex={0} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && reveal()}
@@ -308,25 +308,25 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
 
   return (
     <motion.div dir={dir} role="dialog" aria-modal="true" aria-label={t(day.title.en, day.title.ar)}
-      className="fixed inset-0 z-50 flex flex-col" style={{ background: `linear-gradient(180deg,#0e2a4d,${NIGHT})`, color: "#fff" }}
+      className="fixed inset-0 z-50 flex flex-col" style={{ background: "#f6edcf", color: "#302817" }}
       initial={{ opacity: 0, y: reduce ? 0 : 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : 40 }} transition={{ type: "spring", stiffness: 260, damping: 30 }}>
       {celebrate && <Burst big={!!chapterEnd} />}
 
       {/* header: close, title, one smooth progress bar */}
       <div className="mx-auto w-full max-w-md px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-3">
-          <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.12)" }}><X size={19} /></button>
+          <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(120,91,42,.10)", border: "1px solid rgba(120,91,42,.18)", color: "#49391f" }}><X size={19} /></button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] font-extrabold uppercase tracking-[.1em]" style={{ color: "#a7f3d0" }}>{t(chapter.name.en, chapter.name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</p>
-            <h2 className="truncate text-[21px] font-bold leading-tight" style={{ color: GOLD, fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(day.title.en, day.title.ar)}</h2>
+            <h2 className="truncate text-[21px] font-bold leading-tight" style={{ color: "#624817", fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(day.title.en, day.title.ar)}</h2>
           </div>
           {idx > 0 && <button onClick={() => go(idx - 1)} aria-label={t("Previous scene", "المشهد السابق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.12)" }}><ChevronLeft size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /></button>}
         </div>
         <div className="mt-3 flex items-center gap-3" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={idx + 1} aria-label={t(`Scene ${idx + 1} of ${total}`, `المشهد ${idx + 1} من ${total}`)}>
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,.14)" }}>
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(100,75,35,.18)" }}>
             <motion.div className="h-full rounded-full" initial={false} animate={{ width: `${((idx + 1) / total) * 100}%` }} transition={{ duration: reduce ? 0 : 0.35 }} style={{ background: `linear-gradient(90deg,${GOLD},#f59e0b)` }} />
           </div>
-          <span className="text-[11px] font-bold tabular-nums" style={{ color: "rgba(255,255,255,.7)" }}>{idx + 1} / {total}</span>
+          <span className="text-[11px] font-bold tabular-nums" style={{ color: "#786746" }}>{idx + 1} / {total}</span>
         </div>
       </div>
 
@@ -334,19 +334,22 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
       <div className="mx-auto min-h-0 w-full max-w-md flex-1 overflow-y-auto px-4 pb-6 pt-5">
         <AnimatePresence mode="wait" custom={slide} initial={false}>
           <motion.div key={idx} initial={{ opacity: 0, x: slide }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -slide }} transition={{ duration: reduce ? 0 : 0.22 }}>
-            {scene?.type === "narrate" && (
-              <div>
-                <SceneArt chapter={day.chapter} kind={scene.art ?? landmarkOf(day.day)} hideTraveller={day.day <= 6} />
-                <button onClick={() => setInstantText(true)} className="relative mt-4 block w-full overflow-hidden rounded-3xl px-5 pb-6 pt-5 text-start text-[17px] leading-[1.9]"
-                  style={{ background: "linear-gradient(165deg,rgba(255,255,255,.10),rgba(255,255,255,.04))", color: "#f1f5f9", border: "1px solid rgba(255,255,255,.12)", fontFamily: "Georgia,'Times New Roman',serif", minHeight: 150, boxShadow: "0 10px 26px rgba(0,0,0,.25)" }}>
-                  <span aria-hidden className="absolute inset-y-4 start-0 w-1 rounded-full" style={{ background: `linear-gradient(${GOLD},#f59e0b)` }} />
-                  <span className="mb-2 flex items-center gap-2 text-[10.5px] font-extrabold uppercase tracking-[.16em]" style={{ color: GOLD, fontFamily: "Inter,system-ui,sans-serif" }}>
-                    <ScrollText size={13} /> {t("The story", "القصة")}
-                  </span>
-                  <Told key={idx} text={t(scene.text.en, scene.text.ar)} instant={instantText || idx < maxReached} />
-                </button>
-              </div>
-            )}
+            {scene?.type === "narrate" && (() => {
+              const fullText = t(scene.text.en, scene.text.ar);
+              const headingMatch = fullText.match(/^([A-Z][A-Z0-9’' —–-]{4,}\\.)\\s*/);
+              const storyHeading = headingMatch?.[1]?.replace(/\\.$/, "");
+              const bodyText = headingMatch ? fullText.slice(headingMatch[0].length) : fullText;
+              return (
+                <article className="px-1 pb-8" onClick={() => setInstantText(true)}
+                  style={{ color: "#352b1b", fontFamily: "Georgia,'Times New Roman',serif" }}>
+                  {storyHeading && <h3 className="mb-5 border-b pb-3 text-[19px] font-bold leading-snug"
+                    style={{ color: "#6b4d19", borderColor: "rgba(120,91,42,.28)", fontFamily: "Georgia,'Times New Roman',serif" }}>{storyHeading}</h3>}
+                  <div className="text-[17px] leading-[1.95] tracking-[.005em]">
+                    <Told key={idx} text={bodyText} instant={instantText || idx < maxReached} />
+                  </div>
+                </article>
+              );
+            })()}
             {scene?.type === "learn" && <LearnScene s={scene} t={t} preSolved={solved.has(idx)} onSolved={(f) => markSolved(idx, f)} />}
             {scene?.type === "quiz" && <QuizScene s={scene} t={t} preSolved={solved.has(idx)} onSolved={(f) => markSolved(idx, f)} />}
             {scene?.type === "order" && <OrderScene s={scene} t={t} seed={day.day * 7 + idx} preSolved={solved.has(idx)} onSolved={(f) => markSolved(idx, f)} />}
@@ -370,10 +373,10 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
 
       {/* footer */}
       {!isDeeds && (
-        <div className="relative mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" style={{ boxShadow: "0 -18px 18px -6px #071a33" }}>
+        <div className="relative mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" style={{ boxShadow: "0 -12px 18px -8px rgba(100,75,35,.18)", background: "#f6edcf" }}>
           <motion.button onClick={() => canContinue && go(idx + 1)} disabled={!canContinue} whileTap={canContinue ? { scale: 0.97 } : undefined}
             className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-black"
-            style={{ background: canContinue ? `linear-gradient(90deg,${GOLD},#f59e0b)` : "rgba(255,255,255,.1)", color: canContinue ? "#422006" : "rgba(255,255,255,.5)", boxShadow: canContinue ? "0 6px 24px rgba(251,191,36,.35)" : undefined }}>
+            style={{ background: canContinue ? "#eabf45" : "rgba(100,75,35,.12)", color: canContinue ? "#38280d" : "#887b61", boxShadow: canContinue ? "0 4px 12px rgba(120,91,42,.16)" : undefined }}>
             {canContinue ? (idx === scenes.length - 1 ? (onStoryDone ? t("Finish the story", "أنهِ القصة") : t("On to today's deeds", "إلى أعمال اليوم")) : t("Continue", "متابعة")) : hint}
             {canContinue && <ChevronRight size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />}
           </motion.button>
@@ -400,7 +403,6 @@ function DeedsScene({ day, done, toggle, canEdit, authored, streak, next, chapte
   };
   return (
     <div>
-      <SceneArt chapter={day.chapter} kind={landmarkOf(day.day)} height={120} hideTraveller={day.day <= 6} />
       <h3 className="mt-4 text-xl font-black leading-snug">{t("Now carry the story into your day", "والآن احمل القصة إلى يومك")}</h3>
       <p className="mt-1 text-sm" style={{ color: "rgba(255,255,255,.75)" }}>
         {authored && t("Story complete", "اكتملت القصة")}{authored && questions > 0 && ` · ${t(`${score}/${questions} first try`, `${score}/${questions} من أول محاولة`)}`}
