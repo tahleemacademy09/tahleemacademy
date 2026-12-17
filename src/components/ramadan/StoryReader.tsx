@@ -336,8 +336,8 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
           <motion.div key={idx} initial={{ opacity: 0, x: slide }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -slide }} transition={{ duration: reduce ? 0 : 0.22 }}>
             {scene?.type === "narrate" && (() => {
               const fullText = t(scene.text.en, scene.text.ar);
-              const headingMatch = fullText.match(/^([A-Z][A-Z0-9’' —–-]{4,}\\.)\\s*/);
-              const storyHeading = headingMatch?.[1]?.replace(/\\.$/, "");
+              const headingMatch = fullText.match(/^([A-Z][A-Z0-9’' —–-]{4,}\.)\s*/);
+              const storyHeading = headingMatch?.[1]?.replace(/\.$/, "");
               const bodyText = headingMatch ? fullText.slice(headingMatch[0].length) : fullText;
               return (
                 <article className="px-1 pb-8" onClick={() => setInstantText(true)}
