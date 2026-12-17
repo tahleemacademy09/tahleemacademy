@@ -54,6 +54,19 @@ export function SceneArt({ chapter, kind, height = 190, rounded = true, hideTrav
   const reduce = useReducedMotion();
   const [a, b, c] = SKY[chapter];
   const lit = chapter === 2;
+  const archival = chapter === 0 ? (
+    kind === "caravan" || kind === "tent"
+      ? { src: "https://cache.getarchive.net/Prod/thumb/cdn4/L3Bob3RvLzE4OTAvMDEvMDEvYXJhYmlhLWRlc2VydC1jYXJhdmFuLTY0MC5qcGc=/320/231/jpg", alt: "Arabia desert caravan, Library of Congress collection, circa 1890", caption: "Arabia, c. 1890 · archival reference image" }
+      : { src: "https://i0.wp.com/makkahiscalling.com/wp-content/uploads/2026/10/kaaba-1880-sadiq-bey.jpg?fit=1024%2C786&ssl=1", alt: "The Kaaba and old Makkah photographed by Muhammad Sadiq Bey in 1880", caption: "Makkah, 1880 · Muhammad Sadiq Bey / Khalili Collections" }
+  ) : null;
+  if (archival) return (
+    <figure className="relative w-full overflow-hidden" style={{ height, borderRadius: rounded ? 24 : 0, border: "1px solid rgba(255,255,255,.2)", background: "#172b42" }}>
+      <img src={archival.src} alt={archival.alt} loading="lazy" className="h-full w-full object-cover" />
+      <figcaption className="absolute inset-x-0 bottom-0 px-3 py-2 text-[10px] font-semibold tracking-wide text-white" style={{ background: "linear-gradient(transparent,rgba(0,0,0,.82))" }}>
+        {archival.caption} · Later archival photograph, not an image from the Prophet’s lifetime.
+      </figcaption>
+    </figure>
+  );
   return (
     <div className="relative w-full overflow-hidden" style={{ height, borderRadius: rounded ? 24 : 0, background: `linear-gradient(180deg,${a} 0%,${b} 62%,${c} 100%)`, border: "1px solid rgba(255,255,255,.12)" }} aria-hidden>
       {SPARK.map((s, i) => (
