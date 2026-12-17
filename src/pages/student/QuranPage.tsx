@@ -851,8 +851,8 @@ export default function QuranPage() {
               width: "100%", maxWidth: "none",
               transform: `translateX(${dragTranslate}px)`,
               transformOrigin: "top center",
-              transition: swipeAxisRef.current === "horizontal" ? "none" : "transform 180ms cubic-bezier(.2,.75,.25,1)",
-              animation: "mushafPageEnter 180ms ease-out",
+              transition: swipeAxisRef.current === "horizontal" ? "none" : "transform 550ms cubic-bezier(.22,.72,.18,1)",
+              animation: "mushafPageEnter 550ms cubic-bezier(.22,.72,.18,1)",
               // Stays hidden — not unmounted, so it can still be measured —
               // until it's already sized correctly for this exact page, so
               // it only ever appears at its final, static size. No fade, no
