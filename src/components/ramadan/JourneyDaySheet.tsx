@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { BookOpen, Check, Flag, GraduationCap, Mic, RotateCcw, ScrollText, Sparkles, X } from "lucide-react";
+import { ArrowLeft, BookOpen, Brain, Check, Flag, GraduationCap, Headphones, Mic, RotateCcw, ScrollText, Sparkles, Target, X } from "lucide-react";
 import { CHAPTERS, STAGES, type JourneyDay } from "@/lib/ramadanJourney";
 import { PASS_SCORE, TRACK_LABEL, itemsFor, type MemoItem, type Track } from "@/lib/ramadanMemo";
 import { fetchSurahs, type SurahInfo } from "@/lib/quranCheck";
@@ -28,35 +28,80 @@ export interface DaySheetProps {
 }
 type Part = { n: number; text: string };
 
+type Ref = { name: string; from: number; to: number };
 /** the text a student memorises today: verses (fetched, with their printed pages) or the written hadith / matn */
 function useParts(items: MemoItem[], track: Track) {
-  const [label, setLabel] = useState("");
+  const [names, setNames] = useState<Record<number, string>>({});
   const key = items.map((i) => i.id).join("|");
   const parts: Part[] = useMemo(() => items.map((i, k) => ({ n: k + 1, text: i.arabic })), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (track !== "quran") { setLabel(""); return; }
+    if (track !== "quran") { setNames({}); return; }
     let off = false;
     (async () => {
       let surahs: SurahInfo[] = [];
       try { surahs = await fetchSurahs(); } catch { /* names are optional */ }
-      if (!off) setLabel(toRanges(items).map((r) => `${surahs.find((s) => s.number === r.surah)?.name ?? `Surah ${r.surah}`} ${r.from}–${r.to}`).join(" · "));
+      if (!off) setNames(Object.fromEntries(surahs.map((s) => [s.number, s.name])));
     })();
     return () => { off = true; };
   }, [key, track]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { parts, label };
+  const refs: Ref[] = track === "quran" ? toRanges(items).map((r) => ({ name: names[r.surah] ?? `Surah ${r.surah}`, from: r.from, to: r.to })) : [];
+  const label = refs.map((r) => `${r.name} ${r.from}–${r.to}`).join(" · ");
+  return { parts, label, refs };
 }
 
 const card = { background: "#fff", border: `1.5px solid ${LINE}`, borderRadius: 20 } as const;
 
-function MemoStage({ day, track, taskId, items, previous, done, best, canEdit, toggle, saveScore, userId, onBack, t }: {
-  day: number; track: Track; taskId: string; items: MemoItem[]; previous: AyahRange[]; done: boolean; best?: number; canEdit: boolean;
+/** progress ring — shows the student's best score against the pass mark */
+function Ring({ value, pass, size = 76 }: { value?: number; pass: number; size?: number }) {
+  const r = (size - 10) / 2, c = 2 * Math.PI * r, pct = Math.max(0, Math.min(100, value ?? 0));
+  const ok = value !== undefined && value >= pass;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }} dir="ltr">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.16)" strokeWidth="6" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={ok ? GOLDW : "#86d8ae"} strokeWidth="6" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[17px] font-black leading-none text-white" style={{ fontFamily: SERIF }}>{value === undefined ? "—" : `${value}%`}</span>
+        <span className="mt-1 text-[9px] font-bold uppercase tracking-wider" style={{ color: "rgba(255,255,255,.65)" }}>best</span>
+      </div>
+    </div>
+  );
+}
+
+type StepDef = { icon: typeof BookOpen; en: string; ar: string; subEn: string; subAr: string };
+function HowItWorks({ steps, t }: { steps: StepDef[]; t: T }) {
+  return (
+    <section style={card} className="p-4">
+      <p className="text-[11px] font-extrabold uppercase tracking-[.14em]" style={{ color: MUTED }}>{t("How it works", "كيف تعمل")}</p>
+      <ol className="mt-3 space-y-3.5">
+        {steps.map((st, i) => (
+          <li key={i} className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: "#e8f1ea", color: GREENX }}><st.icon size={18} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14.5px] font-extrabold leading-tight" style={{ color: INK }}>{i + 1}. {t(st.en, st.ar)}</span>
+              <span className="mt-0.5 block text-[12.5px] leading-snug" style={{ color: MUTED }}>{t(st.subEn, st.subAr)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function MemoStage({ dir, day, track, taskId, items, previous, done, best, canEdit, toggle, saveScore, userId, onBack, t }: {
+  dir: string; day: number; track: Track; taskId: string; items: MemoItem[]; previous: AyahRange[]; done: boolean; best?: number; canEdit: boolean;
   toggle: DaySheetProps["toggle"]; saveScore: DaySheetProps["saveScore"]; onBack: () => void; t: T; userId?: string;
 }) {
-  const { parts, label } = useParts(items, track);
+  const { parts, label, refs } = useParts(items, track);
   const [phase, setPhase] = useState<"learn" | "reveal" | "result">("learn");
   const [res, setRes] = useState<RevealResult | null>(null);
   const L = TRACK_LABEL[track];
   const empty = items.length === 0;
+  const isQuran = track === "quran";
+  const pass = isQuran ? QURAN_PASS : PASS_SCORE;
+  const stageNo = STAGE_TRACK.indexOf(track) + 1;
+  const StageIcon = STAGE_ICON[STAGE_TRACK.indexOf(track)] ?? BookOpen;
 
   // nothing assigned for this track today → the stage passes by itself
   useEffect(() => { if (empty && canEdit && !done) toggle(taskId, true); }, [empty, canEdit, done, taskId, toggle]);
@@ -68,46 +113,102 @@ function MemoStage({ day, track, taskId, items, previous, done, best, canEdit, t
   const passed = res ? res.score >= PASS_SCORE : done;
   const title = `${t(L.en, L.ar)} · ${t("Day", "اليوم")} ${day}`;
 
+  const steps: StepDef[] = isQuran ? [
+    { icon: Headphones, en: "Listen & read", ar: "استمع واقرأ", subEn: "Follow the Mushaf page with the reciter's audio.", subAr: "تابع صفحة المصحف مع صوت القارئ." },
+    { icon: Brain, en: "Memorise ayah by ayah", ar: "احفظ آية آية", subEn: "Repeat each ayah until it stays with you.", subAr: "كرّر كل آية حتى تثبت." },
+    { icon: Target, en: "Recite & take the test", ar: "سمّع واختبر", subEn: `Score ${QURAN_PASS}% or more to complete the stage.`, subAr: `احصل على ${QURAN_PASS}% أو أكثر لإكمال المرحلة.` },
+  ] : [
+    { icon: BookOpen, en: "Read it aloud", ar: "اقرأه بصوت عالٍ", subEn: "Say it slowly, again and again, until you know it.", subAr: "كرّره ببطء حتى تحفظه." },
+    { icon: Target, en: "Recite from memory", ar: "سمّعه من حفظك", subEn: `Words appear as you say them — you need ${PASS_SCORE}% to pass.`, subAr: `تظهر الكلمات وأنت تنطقها — تحتاج ${PASS_SCORE}% للنجاح.` },
+  ];
+
   return (
-    <div>
-      <div className="flex items-center gap-2">
-        <button onClick={onBack} className="rounded-full px-3 py-1.5 text-xs font-bold" style={{ background: "#fff", border: `1px solid ${LINE}`, color: INK }}>← {t("Road", "الطريق")}</button>
-        <h3 className="text-lg font-bold" style={{ fontFamily: SERIF, color: INK }}>{t(L.en, L.ar)} {t("memorisation", "حفظ")}</h3>
+    <div className="flex flex-1 flex-col">
+      <div className="flex items-center justify-between gap-2">
+        <button onClick={onBack} className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold" style={{ background: "#fff", border: `1px solid ${LINE}`, color: INK }}>
+          <ArrowLeft size={14} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Road", "الطريق")}
+        </button>
+        <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold" style={{ background: "#efe6cb", color: "#7c4a12" }}>
+          <StageIcon size={13} /> {t(`Stage ${stageNo}`, `المرحلة ${stageNo}`)}
+        </span>
       </div>
+      <h3 className="mt-3 text-[26px] font-bold leading-tight" style={{ fontFamily: SERIF, color: INK }}>{t(L.en, L.ar)} {t("memorisation", "حفظ")}</h3>
 
       {empty ? (
-        <div className="mt-6 p-5 text-center" style={card}>
-          <Check size={30} color={GREENX} className="mx-auto" />
-          <p className="mt-2 text-sm font-bold" style={{ color: INK }}>{t(`No ${L.en.toLowerCase()} assigned for today — this stage is complete.`, `لا يوجد ${L.ar} لهذا اليوم — اكتملت هذه المرحلة.`)}</p>
-          <button onClick={onBack} className="mt-4 w-full rounded-xl py-3 text-sm font-black" style={{ background: GREENX, color: "#fff" }}>{t("Back to the road", "العودة إلى الطريق")}</button>
+        <div className="mt-6 p-6 text-center" style={card}>
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full" style={{ background: "#e8f1ea" }}><Check size={28} color={GREENX} strokeWidth={3} /></span>
+          <p className="mt-3 text-sm font-bold leading-relaxed" style={{ color: INK }}>{t(`No ${L.en.toLowerCase()} assigned for today — this stage is complete.`, `لا يوجد ${L.ar} لهذا اليوم — اكتملت هذه المرحلة.`)}</p>
+          <button onClick={onBack} className="mt-5 w-full rounded-2xl py-3.5 text-sm font-black" style={{ background: GREENX, color: "#fff" }}>{t("Back to the road", "العودة إلى الطريق")}</button>
         </div>
       ) : phase === "learn" ? (
-        (
-          <div className="mt-3 space-y-3">
-            {label && <p className="text-xs font-bold" style={{ color: MUTED }}>{label}</p>}
-            {track === "quran" ? null : items.map((it) => (
-              <div key={it.id} className="p-4" style={card}>
-                {(it.title || it.titleAr) && <p className="mb-1 text-sm font-black" style={{ color: "#a9731a" }}>{t(it.title || it.titleAr, it.titleAr || it.title)}</p>}
-                <p dir="rtl" style={{ fontFamily: ARABIC, fontSize: 26, lineHeight: 2.2, color: INK }}>{it.arabic}</p>
-                {(it.meaning || it.meaningAr) && <p className="mt-2 text-[13px] leading-relaxed" style={{ color: "#4b5563" }}>{t(it.meaning || it.meaningAr, it.meaningAr || it.meaning)}</p>}
-                {it.source && <p className="mt-1 text-[11px]" style={{ color: MUTED }}>{it.source}</p>}
+        <>
+          <div className="mt-4 flex-1 space-y-4">
+            {/* today's portion */}
+            <section className="relative overflow-hidden rounded-3xl p-5 text-white" style={{ background: "linear-gradient(155deg,#0b3524 0%,#14532d 65%,#1b6b46 100%)", boxShadow: "0 12px 30px rgba(18,55,42,.28)" }}>
+              <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full" style={{ border: "26px solid rgba(233,169,59,.10)" }} />
+              <span aria-hidden className="pointer-events-none absolute -bottom-14 -left-8 h-36 w-36 rounded-full" style={{ border: "20px solid rgba(255,255,255,.05)" }} />
+              <div className="relative flex items-start gap-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[.14em]" style={{ color: "#f3d58a" }}>{t("Today's portion", "وِرد اليوم")}</p>
+                  {isQuran ? (
+                    <div className="mt-2 space-y-2.5">
+                      {(refs.length ? refs : [{ name: "…", from: 1, to: 1 }]).map((r, i) => (
+                        <div key={i}>
+                          <p dir="rtl" lang="ar" className="truncate" style={{ fontFamily: ARABIC, fontSize: 30, lineHeight: 1.55 }}>{r.name}</p>
+                          <span className="mt-1 inline-flex items-center rounded-full px-2.5 py-1 text-[11.5px] font-bold" style={{ background: "rgba(255,255,255,.14)" }}>
+                            {t("Ayah", "الآيات")} <bdi className="ms-1">{r.from}–{r.to}</bdi>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-[24px] font-bold leading-tight" style={{ fontFamily: SERIF }}>
+                      {items.length} {items.length === 1 ? t("text to memorise", "نص للحفظ") : t("texts to memorise", "نصوص للحفظ")}
+                    </p>
+                  )}
+                </div>
+                <Ring value={best} pass={pass} />
               </div>
+              <div className="relative mt-4 flex flex-wrap items-center gap-2 text-[11.5px] font-bold">
+                <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1" style={{ background: "rgba(0,0,0,.22)" }}><Target size={12} color={GOLDW} /> {t(`Pass mark ${pass}%`, `نسبة النجاح ${pass}%`)}</span>
+                {(done || passed) && <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1" style={{ background: GOLDW, color: "#4a2c05" }}><Check size={12} strokeWidth={3.4} /> {t("Completed", "مكتمل")}</span>}
+              </div>
+            </section>
+
+            {/* hadith / matn text, shown for reading before the test */}
+            {!isQuran && items.map((it, k) => (
+              <article key={it.id} className="p-4" style={card}>
+                <div className="flex items-center gap-2">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-black" style={{ background: "#efe6cb", color: "#7c4a12" }}>{k + 1}</span>
+                  {(it.title || it.titleAr) && <p className="min-w-0 flex-1 truncate text-sm font-black" style={{ color: "#a9731a" }}>{t(it.title || it.titleAr, it.titleAr || it.title)}</p>}
+                </div>
+                <p dir="rtl" lang="ar" className="mt-2 text-center" style={{ fontFamily: ARABIC, fontSize: 27, lineHeight: 2.2, color: INK }}>{it.arabic}</p>
+                {(it.meaning || it.meaningAr) && <p className="mt-2 border-t pt-3 text-[13px] leading-relaxed" style={{ color: "#4b5563", borderColor: "#efe6cb" }}>{t(it.meaning || it.meaningAr, it.meaningAr || it.meaning)}</p>}
+                {it.source && <p className="mt-2 text-[11px] font-semibold" style={{ color: MUTED }}>{it.source}</p>}
+              </article>
             ))}
-            <p className="text-xs" style={{ color: MUTED }}>{track === "quran" ? t(`Memorise on the Mushaf page with audio, then recite and take the test. You need ${QURAN_PASS}% to complete.`, `احفظ من صفحة المصحف مع الاستماع، ثم سمّع واختبر. تحتاج ${QURAN_PASS}% للإكمال.`) : t(`Read it aloud until you know it by heart. Then recite it from memory — you need ${PASS_SCORE}% to pass.`, `اقرأه بصوت عالٍ حتى تحفظه، ثم سمّعه من حفظك — تحتاج ${PASS_SCORE}% للنجاح.`)}</p>
-            {best !== undefined && <p className="text-xs font-bold" style={{ color: "#a9731a" }}>{t(`Your best: ${best}%`, `أفضل نتيجة لك: ${best}%`)}</p>}
-            <button onClick={() => setPhase("reveal")} disabled={!parts.length || (track === "quran" && !userId)} className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black disabled:opacity-50" style={{ background: GREENX, color: "#fff" }}>
-              <Mic size={18} color={GOLDW} /> {track === "quran" ? t("Start memorisation", "ابدأ الحفظ") : t("Test me — Read & Reveal", "اختبرني — اقرأ وستظهر")}
+
+            <HowItWorks steps={steps} t={t} />
+          </div>
+
+          <div className="sticky bottom-0 -mx-4 mt-5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-6" style={{ background: `linear-gradient(to top,${PAPER} 68%,rgba(246,241,227,0))` }}>
+            <button onClick={() => setPhase("reveal")} disabled={!parts.length || (isQuran && !userId)} className="flex w-full items-center justify-center gap-2.5 rounded-2xl py-4 text-base font-black disabled:opacity-50" style={{ background: GREENX, color: "#fff", boxShadow: "0 8px 22px rgba(20,69,47,.35)" }}>
+              <Mic size={19} color={GOLDW} /> {isQuran ? t("Start memorisation", "ابدأ الحفظ") : t("Test me — Read & Reveal", "اختبرني — اقرأ وستظهر")}
             </button>
           </div>
-        )
+        </>
       ) : phase === "result" && res ? (
-        <div className="mt-6 text-center">
-          <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full text-3xl font-bold" style={{ background: passed ? GREENX : "#fff", color: passed ? GOLDW : INK, border: `3px solid ${passed ? GREENX : LINE}`, fontFamily: SERIF }}>{res.score}%</div>
-          <p className="mt-3 text-lg font-bold" style={{ fontFamily: SERIF, color: INK }}>{passed ? t("Passed — well done!", "نجحت — أحسنت!") : t(`Not yet — you need ${PASS_SCORE}%`, `ليس بعد — تحتاج ${PASS_SCORE}%`)}</p>
-          <p className="mt-1 text-xs" style={{ color: MUTED }}>{t(`${res.checked} of ${res.total} words · ${res.mistakes} mistakes · ${res.score} points`, `${res.checked} من ${res.total} كلمة · ${res.mistakes} أخطاء · ${res.score} نقطة`)}</p>
-          <div className="mt-5 flex gap-2">
-            <button onClick={() => setPhase("learn")} className="flex flex-1 items-center justify-center gap-2 rounded-2xl py-3 text-sm font-black" style={{ background: "#fff", border: `1.5px solid ${LINE}`, color: INK }}><RotateCcw size={16} />{t("Try again", "حاول مرة أخرى")}</button>
-            <button onClick={onBack} className="flex flex-1 items-center justify-center rounded-2xl py-3 text-sm font-black" style={{ background: GREENX, color: "#fff" }}>{t("Back to the road", "العودة إلى الطريق")}</button>
+        <div className="mt-6 pb-10 text-center">
+          <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-full text-4xl font-bold" style={{ background: passed ? GREENX : "#fff", color: passed ? GOLDW : INK, border: `4px solid ${passed ? GREENX : LINE}`, fontFamily: SERIF, boxShadow: passed ? "0 10px 28px rgba(20,69,47,.3)" : undefined }}>{res.score}%</div>
+          <p className="mt-4 text-xl font-bold" style={{ fontFamily: SERIF, color: INK }}>{passed ? t("Passed — well done!", "نجحت — أحسنت!") : t(`Not yet — you need ${PASS_SCORE}%`, `ليس بعد — تحتاج ${PASS_SCORE}%`)}</p>
+          <div className="mx-auto mt-4 grid max-w-xs grid-cols-3 gap-2 text-center">
+            {[[`${res.checked}/${res.total}`, t("words", "كلمة")], [String(res.mistakes), t("mistakes", "أخطاء")], [String(res.score), t("points", "نقطة")]].map(([v, l]) => (
+              <div key={l} className="rounded-2xl py-2.5" style={card}><p className="text-lg font-black" style={{ color: INK }}>{v}</p><p className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: MUTED }}>{l}</p></div>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-2">
+            <button onClick={() => setPhase("learn")} className="flex flex-1 items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-black" style={{ background: "#fff", border: `1.5px solid ${LINE}`, color: INK }}><RotateCcw size={16} />{t("Try again", "حاول مرة أخرى")}</button>
+            <button onClick={onBack} className="flex flex-1 items-center justify-center rounded-2xl py-3.5 text-sm font-black" style={{ background: GREENX, color: "#fff" }}>{t("Back to the road", "العودة إلى الطريق")}</button>
           </div>
         </div>
       ) : null}
@@ -155,7 +256,7 @@ export default function JourneyDaySheet(p: DaySheetProps) {
   return (
     <motion.div dir={dir} role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex flex-col overflow-y-auto"
       style={{ background: PAPER, color: INK }} initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }}>
-      <div className="mx-auto w-full max-w-md px-4 pb-10 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-3">
           <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "#fff", border: `1px solid ${LINE}` }}><X size={19} /></button>
           <div className="min-w-0 flex-1">
@@ -165,7 +266,7 @@ export default function JourneyDaySheet(p: DaySheetProps) {
         </div>
 
         {stage === null ? (
-          <>
+          <div className="pb-10">
             <p className="mt-4 text-xs" style={{ color: MUTED }}>{t(`Do the four stages in any order. When all four are done the day is complete; the next day opens on its own date. ${total} XP in all.`, `أنجز المراحل الأربع بأي ترتيب. عند اكتمالها يكتمل اليوم ويُفتح اليوم التالي في موعده. المجموع ${total} نقطة خبرة.`)}</p>
             <div dir="ltr" className="relative mx-auto mt-2" style={{ width: "100%", maxWidth: MW, aspectRatio: `${MW} / ${MH}` }}>
               <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${MW} ${MH}`} preserveAspectRatio="none" aria-hidden>
@@ -199,10 +300,10 @@ export default function JourneyDaySheet(p: DaySheetProps) {
                 <span className="mt-1 block text-[12px] font-bold" style={{ fontFamily: SERIF }}>{allDone ? t("Day complete!", "اكتمل اليوم!") : t(`Finish all 4 stages`, `أنجز المراحل الأربع`)}</span>
               </div>
             </div>
-          </>
+          </div>
         ) : (
-          <div className="mt-4">
-            <MemoStage key={stage} day={day.day} track={STAGE_TRACK[stage] as Track} taskId={day.tasks[stage].id} items={itemsByStage[stage]}
+          <div className="mt-4 flex flex-1 flex-col">
+            <MemoStage key={stage} dir={dir} day={day.day} track={STAGE_TRACK[stage] as Track} taskId={day.tasks[stage].id} items={itemsByStage[stage]}
               previous={Array.from({ length: Math.min(5, day.day - 1) }, (_, i) => toRanges(itemsFor(memo, day.day - 1 - i, "quran"))).flat()}
               done={taskDone(stage)} best={scores[`${day.day}-${STAGE_TRACK[stage]}`]} canEdit={canEdit} toggle={toggle} saveScore={saveScore}
               userId={userId} onBack={() => setStage(null)} t={t} />

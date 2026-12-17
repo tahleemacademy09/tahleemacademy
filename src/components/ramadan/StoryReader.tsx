@@ -312,33 +312,37 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
       initial={{ opacity: 0, y: reduce ? 0 : 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: reduce ? 0 : 40 }} transition={{ type: "spring", stiffness: 260, damping: 30 }}>
       {celebrate && <Burst big={!!chapterEnd} />}
 
-      {/* header: progress segments + close */}
+      {/* header: close, title, one smooth progress bar */}
       <div className="mx-auto w-full max-w-md px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="flex gap-1" aria-label={t(`Scene ${idx + 1} of ${total}`, `المشهد ${idx + 1} من ${total}`)}>
-          {Array.from({ length: total }, (_, i) => (
-            <button key={i} onClick={() => i <= maxReached && go(i)} disabled={i > maxReached} aria-label={t(`Go to scene ${i + 1}`, `إلى المشهد ${i + 1}`)}
-              className="h-2 flex-1 rounded-full" style={{ background: i < idx ? GOLD : i === idx ? "rgba(251,191,36,.7)" : "rgba(255,255,255,.18)", cursor: i <= maxReached ? "pointer" : "default" }} />
-          ))}
-        </div>
-        <div className="mt-3 flex items-center gap-3">
-          <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)" }}><X size={19} /></button>
+        <div className="flex items-center gap-3">
+          <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.12)" }}><X size={19} /></button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-bold" style={{ color: "#a7f3d0" }}>{t(chapter.name.en, chapter.name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</p>
-            <h2 className="truncate text-lg font-black leading-tight" style={{ color: GOLD }}>{t(day.title.en, day.title.ar)}</h2>
+            <p className="truncate text-[11px] font-extrabold uppercase tracking-[.1em]" style={{ color: "#a7f3d0" }}>{t(chapter.name.en, chapter.name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</p>
+            <h2 className="truncate text-[21px] font-bold leading-tight" style={{ color: GOLD, fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(day.title.en, day.title.ar)}</h2>
           </div>
-          {idx > 0 && <button onClick={() => go(idx - 1)} aria-label={t("Previous scene", "المشهد السابق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)" }}><ChevronLeft size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /></button>}
+          {idx > 0 && <button onClick={() => go(idx - 1)} aria-label={t("Previous scene", "المشهد السابق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.12)" }}><ChevronLeft size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /></button>}
+        </div>
+        <div className="mt-3 flex items-center gap-3" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={idx + 1} aria-label={t(`Scene ${idx + 1} of ${total}`, `المشهد ${idx + 1} من ${total}`)}>
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,.14)" }}>
+            <motion.div className="h-full rounded-full" initial={false} animate={{ width: `${((idx + 1) / total) * 100}%` }} transition={{ duration: reduce ? 0 : 0.35 }} style={{ background: `linear-gradient(90deg,${GOLD},#f59e0b)` }} />
+          </div>
+          <span className="text-[11px] font-bold tabular-nums" style={{ color: "rgba(255,255,255,.7)" }}>{idx + 1} / {total}</span>
         </div>
       </div>
 
       {/* body */}
-      <div className="mx-auto min-h-0 w-full max-w-md flex-1 overflow-y-auto px-4 pb-4 pt-4">
+      <div className="mx-auto min-h-0 w-full max-w-md flex-1 overflow-y-auto px-4 pb-6 pt-5">
         <AnimatePresence mode="wait" custom={slide} initial={false}>
           <motion.div key={idx} initial={{ opacity: 0, x: slide }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -slide }} transition={{ duration: reduce ? 0 : 0.22 }}>
             {scene?.type === "narrate" && (
               <div>
                 <SceneArt chapter={day.chapter} kind={scene.art ?? landmarkOf(day.day)} hideTraveller={day.day <= 6} />
-                <button onClick={() => setInstantText(true)} className="mt-4 block w-full rounded-2xl px-4 py-4 text-start text-[16px] leading-[1.85]"
-                  style={{ background: "rgba(255,255,255,.07)", color: "#f1f5f9", borderInlineStart: `3px solid ${GOLD}`, fontFamily: "Georgia,'Times New Roman',serif", minHeight: 150 }}>
+                <button onClick={() => setInstantText(true)} className="relative mt-4 block w-full overflow-hidden rounded-3xl px-5 pb-6 pt-5 text-start text-[17px] leading-[1.9]"
+                  style={{ background: "linear-gradient(165deg,rgba(255,255,255,.10),rgba(255,255,255,.04))", color: "#f1f5f9", border: "1px solid rgba(255,255,255,.12)", fontFamily: "Georgia,'Times New Roman',serif", minHeight: 150, boxShadow: "0 10px 26px rgba(0,0,0,.25)" }}>
+                  <span aria-hidden className="absolute inset-y-4 start-0 w-1 rounded-full" style={{ background: `linear-gradient(${GOLD},#f59e0b)` }} />
+                  <span className="mb-2 flex items-center gap-2 text-[10.5px] font-extrabold uppercase tracking-[.16em]" style={{ color: GOLD, fontFamily: "Inter,system-ui,sans-serif" }}>
+                    <ScrollText size={13} /> {t("The story", "القصة")}
+                  </span>
                   <Told key={idx} text={t(scene.text.en, scene.text.ar)} instant={instantText || idx < maxReached} />
                 </button>
               </div>
@@ -366,9 +370,9 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
 
       {/* footer */}
       {!isDeeds && (
-        <div className="mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="relative mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" style={{ boxShadow: "0 -18px 18px -6px #071a33" }}>
           <motion.button onClick={() => canContinue && go(idx + 1)} disabled={!canContinue} whileTap={canContinue ? { scale: 0.97 } : undefined}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-black"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-base font-black"
             style={{ background: canContinue ? `linear-gradient(90deg,${GOLD},#f59e0b)` : "rgba(255,255,255,.1)", color: canContinue ? "#422006" : "rgba(255,255,255,.5)", boxShadow: canContinue ? "0 6px 24px rgba(251,191,36,.35)" : undefined }}>
             {canContinue ? (idx === scenes.length - 1 ? (onStoryDone ? t("Finish the story", "أنهِ القصة") : t("On to today's deeds", "إلى أعمال اليوم")) : t("Continue", "متابعة")) : hint}
             {canContinue && <ChevronRight size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />}

@@ -11,6 +11,7 @@ import {
   type Ayah, type CheckResult, type HeardWord, type SurahInfo, type WordResult, type WordStatus,
 } from "@/lib/quranCheck";
 import { blobToWav16k } from "@/lib/toWav16k";
+import { Hero } from "./ui";
 
 const G = "#064E3B";
 const ENDPOINT = (import.meta.env.VITE_RECITATION_CHECK_URL as string | undefined) || "";
@@ -165,30 +166,15 @@ export default function RecitationChecker() {
 
   return (
     <div dir={dir} className="mx-auto max-w-xl space-y-4 p-4">
-      {/* Header */}
-      <div className="rounded-3xl p-5" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: "rgba(255,255,255,.14)" }}>
-            <Moon size={24} color="#fde68a" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg font-black text-white">{t("Recitation Checker", "مدقّق التلاوة")}</h1>
-            <p className="text-xs" style={{ color: "rgba(255,255,255,.8)" }}>
-              {t("Ramadan Programs · word-by-word check", "برامج رمضان · فحص كلمة بكلمة")}
-            </p>
-          </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase"
-            style={{ background: "#fde68a", color: "#422006" }}>
-            <Lock size={11} /> {t("Admin", "مشرف")}
-          </span>
-        </div>
-      </div>
+      <Hero icon={<Moon size={24} color="#fde68a" />} eyebrow={t("Admin", "المشرف")} title={t("Recording Check", "فحص التسجيل")}
+        sub={t("Record a recitation and get a word-by-word check.", "سجّل تلاوة واحصل على فحص كلمة بكلمة.")}
+        right={<span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase" style={{ background: "#fde68a", color: "#422006" }}><Lock size={11} /> {t("Admin", "مشرف")}</span>} />
 
       {/* Passage picker */}
-      <div className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm">
-        <label className="block text-xs font-bold text-gray-600">{t("Surah", "السورة")}</label>
+      <div className="space-y-3 rounded-3xl border border-[#e7dfc8] bg-white p-4 shadow-sm">
+        <label className="mb-1 block text-[11.5px] font-extrabold uppercase tracking-wide text-gray-500">{t("Surah", "السورة")}</label>
         <select value={surah} onChange={(e) => setSurah(Number(e.target.value))} disabled={recording || busy}
-          className="h-12 w-full rounded-xl border px-3 text-sm font-semibold">
+          className="h-12 w-full rounded-xl border border-[#e2d9bd] bg-white px-3 text-sm font-semibold outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20">
           {surahs.length === 0 && <option value={1}>…</option>}
           {surahs.map((s) => (
             <option key={s.number} value={s.number}>{s.number}. {s.englishName} — {s.name}</option>
@@ -197,24 +183,24 @@ export default function RecitationChecker() {
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-gray-600">{t("From ayah", "من الآية")}</label>
+            <label className="mb-1 block text-[11.5px] font-extrabold uppercase tracking-wide text-gray-500">{t("From ayah", "من الآية")}</label>
             <input type="number" inputMode="numeric" min={1} max={total || 1} value={from} disabled={recording || busy}
               onChange={(e) => {
                 const v = Math.min(Math.max(1, Number(e.target.value) || 1), total || 1);
                 setFrom(v); if (to < v) setTo(v); if (to > v + MAX_AYAHS - 1) setTo(v + MAX_AYAHS - 1);
                 resetAttempt();
               }}
-              className="h-12 w-full rounded-xl border px-3 text-sm font-semibold" />
+              className="h-12 w-full rounded-xl border border-[#e2d9bd] bg-white px-3 text-sm font-semibold outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" />
           </div>
           <div>
-            <label className="block text-xs font-bold text-gray-600">{t("To ayah", "إلى الآية")}</label>
+            <label className="mb-1 block text-[11.5px] font-extrabold uppercase tracking-wide text-gray-500">{t("To ayah", "إلى الآية")}</label>
             <input type="number" inputMode="numeric" min={from} max={Math.min(total || 1, from + MAX_AYAHS - 1)} value={to}
               disabled={recording || busy}
               onChange={(e) => {
                 const v = Math.min(Math.max(from, Number(e.target.value) || from), Math.min(total || 1, from + MAX_AYAHS - 1));
                 setTo(v); resetAttempt();
               }}
-              className="h-12 w-full rounded-xl border px-3 text-sm font-semibold" />
+              className="h-12 w-full rounded-xl border border-[#e2d9bd] bg-white px-3 text-sm font-semibold outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20" />
           </div>
         </div>
         <p className="text-[11px] text-gray-500">
@@ -229,17 +215,17 @@ export default function RecitationChecker() {
           </label>
         )}
 
-        <div dir="rtl" className="rounded-xl p-4 text-center leading-[2.4]" style={{ background: "#f0fdf4", fontSize: 22, color: "#111" }}>
+        <div dir="rtl" className="rounded-xl p-4 text-center leading-[2.4]" style={{ background: "#fbf6e6", border: "1px solid #eadfb8", fontSize: 24, color: "#111", fontFamily: "'Amiri Quran','Amiri',serif" }}>
           {loadingText ? <Loader2 className="mx-auto animate-spin" size={22} color={G} /> : expected}
         </div>
       </div>
 
       {/* Recorder */}
-      <div className="space-y-3 rounded-2xl border bg-white p-4 text-center shadow-sm">
+      <div className="space-y-3 rounded-3xl border border-[#e7dfc8] bg-white p-4 text-center shadow-sm">
         {!recording ? (
           <button onClick={start} disabled={busy || loadingText || !expected}
-            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold text-white disabled:opacity-50"
-            style={{ background: G }}>
+            className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl text-base font-extrabold text-white shadow-md disabled:opacity-50"
+            style={{ background: "linear-gradient(135deg,#0b3524,#14532d)" }}>
             {blob ? <RotateCcw size={20} /> : <Mic size={20} />}
             {blob ? t("Record again", "سجّل من جديد") : t("Start reciting", "ابدأ التلاوة")}
           </button>
@@ -276,7 +262,7 @@ export default function RecitationChecker() {
 
       {/* Result */}
       {result && (
-        <div className="space-y-3 rounded-2xl border bg-white p-4 shadow-sm">
+        <div className="space-y-3 rounded-3xl border border-[#e7dfc8] bg-white p-4 shadow-sm">
           <div className="flex items-end justify-between">
             <div>
               <div className="text-xs font-bold text-gray-500">{t("Words matched", "الكلمات الصحيحة")}</div>

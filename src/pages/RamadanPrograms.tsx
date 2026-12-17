@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap, ArrowLeft } from "lucide-react";
+import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap, ArrowLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -79,16 +79,16 @@ function AdminTools() {
   const navigate = useNavigate();
   const [view, setView] = useState<View>("home");
   const cards = [
-    { id: "reading" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان",
-      subEn: "Learn to read the Qur'an before the month starts", subAr: "تعلّم قراءة القرآن قبل بدء الشهر", bg: "linear-gradient(160deg,#052e16,#14532d)" },
-    { id: "journey" as const, icon: MapIcon, en: "Ramadan Journey", ar: "رحلة رمضان",
-      subEn: "30 days: story, Qur'an, hadith & mutun — with a class every 3 days", subAr: "٣٠ يومًا: قصة وقرآن وحديث ومتون — وحصة كل ٣ أيام", bg: "linear-gradient(160deg,#0c3a2a,#10513a)" },
+    { id: "reading" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان", tagEn: "Class", tagAr: "دورة",
+      subEn: "Learn to read the Qur'an before the month starts", subAr: "تعلّم قراءة القرآن قبل بدء الشهر", bg: "linear-gradient(150deg,#052e16 0%,#0f4a2a 60%,#16613a 100%)" },
+    { id: "journey" as const, icon: MapIcon, en: "Ramadan Journey", ar: "رحلة رمضان", tagEn: "30 days", tagAr: "٣٠ يومًا",
+      subEn: "Story, Qur'an, hadith & mutun — with a class every 3 days", subAr: "قصة وقرآن وحديث ومتون — وحصة كل ٣ أيام", bg: "linear-gradient(150deg,#0a2f3a 0%,#0e4a45 60%,#14634f 100%)" },
   ];
   const more = [
-    { id: "content" as const, icon: BookOpen, en: "Memorisation Content", ar: "محتوى الحفظ" },
-    { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج" },
-    { id: "reveal" as const, icon: EyeOff, en: "Read & Reveal", ar: "اقرأ وستظهر" },
-    { id: "check" as const, icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل" },
+    { id: "content" as const, icon: BookOpen, en: "Memorisation Content", ar: "محتوى الحفظ", dEn: "Edit what each day memorises", dAr: "عدّل ما يُحفظ كل يوم" },
+    { id: "manager" as const, icon: CalendarDays, en: "Programme Manager", ar: "إدارة البرنامج", dEn: "Schedule, groups & progress", dAr: "الجدول والمجموعات والتقدم" },
+    { id: "reveal" as const, icon: EyeOff, en: "Read & Reveal", ar: "اقرأ وستظهر", dEn: "Practise reciting from memory", dAr: "تدرّب على التسميع من الحفظ" },
+    { id: "check" as const, icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل", dEn: "Check a recitation recording", dAr: "افحص تسجيل تلاوة" },
   ];
   const labels: Record<View, [string, string]> = {
     home: ["", ""], reading: ["Pre-Ramadan Basic Class", "دورة القراءة قبل رمضان"], journey: ["Ramadan Journey", "رحلة رمضان"],
@@ -97,39 +97,61 @@ function AdminTools() {
   return (
     <div dir={dir}>
       {view === "home" ? (
-        <div className="mx-auto max-w-2xl space-y-3 px-4 pb-24 pt-4">
-          <div className="flex justify-end">
-            <button type="button" onClick={() => navigate("/musabaqah/general")}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-3 text-sm font-bold text-emerald-900 shadow-sm">
-              <Trophy size={16} /> {t("Competition Manager", "إدارة المسابقات")}
-            </button>
-          </div>
-          {cards.map(({ id, icon: Icon, en, ar, subEn, subAr, bg }) => (
-            <button key={id} onClick={() => setView(id)} className="flex w-full items-center gap-4 rounded-3xl p-5 text-start text-white shadow-md active:scale-[0.99]" style={{ background: bg }}>
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ background: "rgba(255,255,255,.14)" }}><Icon size={28} color="#fde68a" /></span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-lg font-black leading-tight">{t(en, ar)}</span>
-                <span className="mt-1 block text-[12.5px] leading-snug" style={{ color: "rgba(255,255,255,.8)" }}>{t(subEn, subAr)}</span>
-              </span>
-            </button>
-          ))}
-          <p className="px-1 pt-2 text-[11px] font-extrabold uppercase tracking-wider text-gray-500">{t("Admin tools", "أدوات المشرف")}</p>
-          <div className="grid grid-cols-2 gap-2">
-            {more.map(({ id, icon: Icon, en, ar }) => (
-              <button key={id} onClick={() => setView(id)} className="flex min-h-12 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-sm font-bold text-gray-800">
-                <Icon size={16} color="#064E3B" /> {t(en, ar)}
+        <div className="mx-auto max-w-2xl px-4 pb-24 pt-5">
+          <header className="mb-5">
+            <p className="text-[11px] font-extrabold uppercase tracking-[.16em]" style={{ color: "#a9731a" }}>{t("Admin", "المشرف")}</p>
+            <h1 className="mt-1 text-[28px] font-bold leading-tight" style={{ color: "#12372a", fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t("Ramadan Programmes", "برامج رمضان")}</h1>
+            <p className="mt-1 text-[13px] text-gray-500">{t("Run the classes, the 30-day journey and your teaching tools.", "أدِر الدورات ورحلة الثلاثين يومًا وأدوات التدريس.")}</p>
+          </header>
+
+          <div className="space-y-3">
+            {cards.map(({ id, icon: Icon, en, ar, tagEn, tagAr, subEn, subAr, bg }) => (
+              <button key={id} onClick={() => setView(id)} className="group relative flex w-full items-center gap-4 overflow-hidden rounded-3xl p-5 text-start text-white transition active:scale-[0.99]" style={{ background: bg, boxShadow: "0 12px 28px rgba(6,60,40,.25)" }}>
+                <span aria-hidden className="pointer-events-none absolute -end-8 -top-10 h-36 w-36 rounded-full" style={{ border: "22px solid rgba(253,230,138,.09)" }} />
+                <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.18)" }}><Icon size={27} color="#fde68a" /></span>
+                <span className="relative min-w-0 flex-1">
+                  <span className="inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider" style={{ background: "rgba(253,230,138,.2)", color: "#fde68a" }}>{t(tagEn, tagAr)}</span>
+                  <span className="mt-1 block text-[19px] font-black leading-tight">{t(en, ar)}</span>
+                  <span className="mt-1 block text-[12.5px] leading-snug" style={{ color: "rgba(255,255,255,.78)" }}>{t(subEn, subAr)}</span>
+                </span>
+                <ChevronRight size={20} className="relative shrink-0 opacity-70" style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />
               </button>
             ))}
           </div>
+
+          <div className="mb-2 mt-7 flex items-center gap-3">
+            <p className="text-[11px] font-extrabold uppercase tracking-[.16em] text-gray-500">{t("Admin tools", "أدوات المشرف")}</p>
+            <span className="h-px flex-1 bg-gray-200" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {more.map(({ id, icon: Icon, en, ar, dEn, dAr }) => (
+              <button key={id} onClick={() => setView(id)} className="flex flex-col items-start gap-2.5 rounded-2xl border bg-white p-4 text-start shadow-sm transition active:scale-[0.98]" style={{ borderColor: "#e7dfc8" }}>
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "#e8f1ea" }}><Icon size={19} color="#14452f" /></span>
+                <span>
+                  <span className="block text-[14.5px] font-extrabold leading-tight text-gray-900">{t(en, ar)}</span>
+                  <span className="mt-0.5 block text-[11.5px] leading-snug text-gray-500">{t(dEn, dAr)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <button type="button" onClick={() => navigate("/musabaqah/general")} className="mt-3 flex w-full items-center gap-3 rounded-2xl border bg-white p-4 text-start shadow-sm transition active:scale-[0.99]" style={{ borderColor: "#e7dfc8" }}>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: "#fdf1d3" }}><Trophy size={19} color="#a9731a" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14.5px] font-extrabold leading-tight text-gray-900">{t("Competition Manager", "إدارة المسابقات")}</span>
+              <span className="mt-0.5 block text-[11.5px] text-gray-500">{t("Musabaqah events, judges & results", "فعاليات المسابقة والحكام والنتائج")}</span>
+            </span>
+            <ChevronRight size={18} className="text-gray-400" style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />
+          </button>
         </div>
       ) : (
         <>
           {view !== "reading" && (
-            <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 pt-3">
-              <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1 rounded-xl bg-gray-100 px-3 text-sm font-bold text-gray-800">
+            <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 pt-4">
+              <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-bold text-gray-800 shadow-sm" style={{ borderColor: "#e7dfc8" }}>
                 <ArrowLeft size={16} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
               </button>
-              <span className="truncate text-sm font-black text-gray-900">{t(labels[view][0], labels[view][1])}</span>
+              <span className="truncate text-[17px] font-bold" style={{ color: "#12372a", fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(labels[view][0], labels[view][1])}</span>
             </div>
           )}
           <Suspense fallback={<Spinner />}>

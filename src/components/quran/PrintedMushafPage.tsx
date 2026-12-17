@@ -13,6 +13,8 @@ type PrintedMushafPageProps = {
   surahNames?: string[];
   /** Draw the printed ornamental frame + header + page number (default true). */
   frame?: boolean;
+  /** Softly tint every ayah of a surah between from…to (e.g. the verses about to be recited). */
+  rangeHighlight?: { surah: number; from: number; to: number } | null;
 };
 
 const PAGE_CDN = "https://cdn.quran.ws/svg/pages/v1.1.1/hafs-kfqc";
@@ -185,6 +187,7 @@ export default function PrintedMushafPage({
   height,
   surahNames = [],
   frame = true,
+  rangeHighlight = null,
 }: PrintedMushafPageProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -314,19 +317,20 @@ export default function PrintedMushafPage({
     };
   }, [markup, page, hostEl]);
 
-  // highlight selected / playing ayah
+  // highlight selected / playing ayah (strong) and the chosen range (soft)
+  const rangeKey = rangeHighlight ? `${rangeHighlight.surah}:${rangeHighlight.from}-${rangeHighlight.to}` : "";
   useLayoutEffect(() => {
     const root = hostRef.current?.querySelector("svg");
     if (!root) return;
     const active = highlight ?? selected;
     root.querySelectorAll<SVGPathElement>(".ayahPolygon").forEach((path) => {
-      const isActive = active != null &&
-        Number(path.getAttribute("surah")) === active.surah &&
-        Number(path.getAttribute("ayah")) === active.ayah;
+      const sN = Number(path.getAttribute("surah")), aN = Number(path.getAttribute("ayah"));
+      const isActive = active != null && sN === active.surah && aN === active.ayah;
+      const inRange = !!rangeHighlight && sN === rangeHighlight.surah && aN >= rangeHighlight.from && aN <= rangeHighlight.to;
       path.setAttribute("fill", "#D6AD64");
-      path.setAttribute("fill-opacity", isActive ? "0.38" : "0");
+      path.setAttribute("fill-opacity", isActive ? "0.38" : inRange ? "0.24" : "0");
     });
-  }, [markup, ink, selected, highlight]);
+  }, [markup, ink, selected, highlight, rangeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── layout ─────────────────────────────────────────────────────────────
   const layout = useMemo(() => {

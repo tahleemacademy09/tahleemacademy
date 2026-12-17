@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Plus, RefreshCw, Save, Send, BookOpen, Video, Headphones, FileText } from "lucide-react";
+import { Plus, RefreshCw, Save, Send, BookOpen, Video, Headphones, CalendarDays, Pencil, Radio, HelpCircle } from "lucide-react";
+import { Hero, Panel, Field, StatusPill, Notice, inputCls, areaCls, btnPrimary, btnGhost, C } from "./ui";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 
@@ -8,8 +9,8 @@ type Day = { id: string; day_number: number; title: string; title_ar: string | n
 type Activity = { id: string; activity_type: string; title: string; title_ar: string | null; description: string | null; content: any; resource_url: string | null; is_published: boolean; sort_order: number };
 type LiveSessionOption = { id: string; subject_id: string; topic: string | null; topic_ar: string | null; status: string | null; scheduled_at: string | null };
 
-const inputClass = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
-const buttonClass = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-bold text-white disabled:opacity-50";
+const inputClass = inputCls;
+const buttonClass = btnPrimary;
 
 export default function RamadanProgrammeManager() {
   const { t, dir } = useLanguage();
@@ -200,98 +201,140 @@ export default function RamadanProgrammeManager() {
   };
 
   const selected = programmes.find((p) => p.id === programmeId);
+  const curDay = days.find((d) => d.id === dayId);
+  const ActIcon = ({ type }: { type: string }) => type === "video" ? <Video size={17} /> : type === "audio" ? <Headphones size={17} /> : type === "live" ? <Radio size={17} /> : type === "quiz" ? <HelpCircle size={17} /> : <BookOpen size={17} />;
+  const pickDay = (d: Day) => { setDayId(d.id); setDayNumber(String(d.day_number)); setDayTitle(d.title); setDayTitleAr(d.title_ar || ""); setDayTheme(d.theme || ""); setDayThemeAr(d.theme_ar || ""); setDayIntro(d.introduction || ""); setDayIntroAr(d.introduction_ar || ""); };
   return (
     <section dir={dir} className="mx-auto max-w-3xl space-y-4 px-4 py-5">
-      <header className="flex items-center justify-between gap-3">
-        <div><h2 className="text-xl font-black text-gray-900">{t("Ramadan Programme Manager", "إدارة برنامج رمضان")}</h2>
-          <p className="mt-1 text-xs text-gray-500">{t("Create and prepare bilingual programme content. New content starts as draft.", "أنشئ محتوى البرنامج باللغتين. يبدأ المحتوى الجديد كمسودة.")}</p></div>
-        <button className="rounded-xl border p-2" onClick={() => void loadProgrammes()} aria-label="Refresh"><RefreshCw size={17}/></button>
-      </header>
+      <Hero icon={<CalendarDays size={24} color="#fde68a" />} eyebrow={t("Admin", "المشرف")} title={t("Programme Manager", "إدارة البرنامج")}
+        sub={t("Prepare bilingual content, day by day. New content always starts as a draft.", "جهّز المحتوى باللغتين يومًا بيوم. يبدأ كل محتوى جديد كمسودة.")}
+        right={<button className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: "rgba(255,255,255,.14)" }} onClick={() => void loadProgrammes()} aria-label="Refresh"><RefreshCw size={17} /></button>} />
 
-      <div className="rounded-2xl border bg-white p-4 shadow-sm space-y-3">
-        <h3 className="font-bold text-gray-900">{t("Create a season", "إنشاء موسم")}</h3>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs font-semibold text-gray-600">{t("Hijri year", "السنة الهجرية")}<input className={inputClass} value={season} onChange={(e) => setSeason(e.target.value)} inputMode="numeric"/></label>
-          <label className="text-xs font-semibold text-gray-600">{t("Start date (estimate)", "تاريخ البداية (تقديري)")}<input className={inputClass} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}/></label>
-          <label className="text-xs font-semibold text-gray-600">{t("Programme title", "عنوان البرنامج")}<input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)}/></label>
-          <label className="text-xs font-semibold text-gray-600">{t("Arabic title", "العنوان العربي")}<input className={inputClass} value={titleAr} onChange={(e) => setTitleAr(e.target.value)}/></label>
-        </div>
-        <button className={buttonClass} onClick={() => void createProgramme()} disabled={busy || !season || !title.trim()}><Plus size={16}/>{t("Create draft season", "إنشاء موسم كمسودة")}</button>
-      </div>
-
-      <div className="rounded-2xl border bg-white p-4 shadow-sm space-y-3">
-        <h3 className="font-bold text-gray-900">{t("Manage content", "إدارة المحتوى")}</h3>
+      {/* 1 — season */}
+      <Panel step={1} title={t("Season", "الموسم")} hint={t("Choose the season you are working on, or start a new one.", "اختر الموسم الذي تعمل عليه أو ابدأ موسمًا جديدًا.")}>
         <select className={inputClass} value={programmeId} onChange={(e) => setProgrammeId(e.target.value)}>
           <option value="">{t("Select a season", "اختر الموسم")}</option>
-          {programmes.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.season} · {p.status}</option>)}
+          {programmes.map((p) => <option key={p.id} value={p.id}>{p.title} · {p.season}</option>)}
         </select>
-        {selected && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
-          <span>{selected.duration_days} {t("days", "يومًا")} · {selected.starts_on || t("Date not set", "لم يحدد التاريخ")}</span>
-          <button className={buttonClass} disabled={busy || selected.status === "published"} onClick={() => void publishProgramme()}><Send size={15}/>{t("Publish season", "نشر الموسم")}</button>
-        </div>}
-      </div>
-
-      {selected && <div className="rounded-2xl border bg-white p-4 shadow-sm space-y-3">
-        <h3 className="font-bold text-gray-900">{t("Daily content", "المحتوى اليومي")}</h3>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="text-xs font-semibold text-gray-600">{t("Day number", "رقم اليوم")}<input className={inputClass} type="number" min="1" max="31" value={dayNumber} onChange={(e) => setDayNumber(e.target.value)}/></label>
-          <label className="text-xs font-semibold text-gray-600">{t("Day title", "عنوان اليوم")}<input className={inputClass} value={dayTitle} onChange={(e) => setDayTitle(e.target.value)}/></label>
-          <label className="col-span-2 text-xs font-semibold text-gray-600">{t("Arabic day title", "عنوان اليوم بالعربية")}<input className={inputClass} value={dayTitleAr} onChange={(e) => setDayTitleAr(e.target.value)}/></label>
-          <input className={inputClass} placeholder={t("Theme (optional)", "المحور (اختياري)")} value={dayTheme} onChange={(e) => setDayTheme(e.target.value)}/>
-          <input className={inputClass} placeholder={t("Arabic theme (optional)", "المحور بالعربية (اختياري)")} value={dayThemeAr} onChange={(e) => setDayThemeAr(e.target.value)}/>
-          <textarea className="col-span-2 min-h-20 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Day introduction (optional)", "مقدمة اليوم (اختياري)")} value={dayIntro} onChange={(e) => setDayIntro(e.target.value)}/>
-          <textarea className="col-span-2 min-h-20 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Arabic introduction (optional)", "مقدمة اليوم بالعربية (اختياري)")} value={dayIntroAr} onChange={(e) => setDayIntroAr(e.target.value)}/>
-        </div>
-        <button className={buttonClass} onClick={() => void createDay()} disabled={busy || !dayTitle.trim()}><Save size={15}/>{t("Save day", "حفظ اليوم")}</button>
-        <button className="min-h-10 w-full rounded-xl border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900 disabled:opacity-50" onClick={() => void createThirtyDayStructure()} disabled={busy}>{t("Create missing 30-day structure", "إنشاء الأيام الثلاثين الناقصة")}</button>
-        <div className="space-y-2">
-          {days.map((d) => <button key={d.id} onClick={() => { setDayId(d.id); setDayNumber(String(d.day_number)); setDayTitle(d.title); setDayTitleAr(d.title_ar || ""); setDayTheme(d.theme || ""); setDayThemeAr(d.theme_ar || ""); setDayIntro(d.introduction || ""); setDayIntroAr(d.introduction_ar || ""); }} className={`flex w-full items-center justify-between rounded-xl border p-3 text-start ${dayId === d.id ? "border-emerald-700 bg-emerald-50" : "border-gray-100"}`}>
-            <span className="text-sm font-semibold">{t("Day", "اليوم")} {d.day_number}: {d.title}</span><span className="text-xs text-gray-500">{d.published ? t("Published", "منشور") : t("Draft", "مسودة")}</span>
-          </button>)}
-        </div>
-        {dayId && <div className="space-y-3 border-t pt-3">
-          <div className="flex items-center justify-between gap-2"><h4 className="font-bold">{t("Activities for selected day", "أنشطة اليوم المحدد")}</h4><span className="text-xs text-gray-500">{activities.length}</span></div>
-          <div className="grid grid-cols-2 gap-2">
-            <select className={inputClass} value={activityType} onChange={(e) => setActivityType(e.target.value)}>
-              <option value="lesson">{t("Lesson", "درس")}</option><option value="quran">{t("Qur'an", "القرآن")}</option><option value="audio">{t("Audio", "صوت")}</option><option value="video">{t("Video", "فيديو")}</option><option value="live">{t("Live session", "لقاء مباشر")}</option><option value="quiz">{t("Quiz", "اختبار")}</option><option value="challenge">{t("Challenge", "تحدٍّ")}</option><option value="reflection">{t("Reflection", "تأمل")}</option><option value="resource">{t("Resource", "مورد")}</option>
-            </select>
-            <input className={inputClass} placeholder={t("Activity title", "عنوان النشاط")} value={activityTitle} onChange={(e) => setActivityTitle(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Arabic title", "العنوان العربي")} value={activityTitleAr} onChange={(e) => setActivityTitleAr(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Short description", "وصف مختصر")} value={activityDescription} onChange={(e) => setActivityDescription(e.target.value)}/>
-            <textarea className="col-span-2 min-h-24 rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Lesson/content text (optional)", "نص الدرس أو المحتوى (اختياري)")} value={activityContent} onChange={(e) => setActivityContent(e.target.value)}/>
-            <input className={inputClass + " col-span-2"} placeholder={t("Resource URL (optional)", "رابط المورد (اختياري)")} value={activityResource} onChange={(e) => setActivityResource(e.target.value)}/>
+        {selected && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3" style={{ background: "#faf6e8" }}>
+            <div className="min-w-0">
+              <p className="text-sm font-extrabold" style={{ color: C.ink }}>{selected.title} · {selected.season}</p>
+              <p className="text-[12px] text-gray-500">{selected.duration_days} {t("days", "يومًا")} · {selected.starts_on || t("Date not set", "لم يحدد التاريخ")}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <StatusPill on={selected.status === "published"} onLabel={t("Published", "منشور")} offLabel={t("Draft", "مسودة")} />
+              <button className={buttonClass} disabled={busy || selected.status === "published"} onClick={() => void publishProgramme()}><Send size={15} />{t("Publish", "نشر")}</button>
+            </div>
           </div>
-          {activityType === "live" && <select className={inputClass} value={selectedLiveSession} onChange={(e) => setSelectedLiveSession(e.target.value)}><option value="">{t("Select an existing LiveClass session", "اختر حصة مباشرة موجودة")}</option>{liveSessions.map((session) => <option key={session.id} value={session.id}>{session.topic || session.topic_ar || session.id.slice(0, 8)} · {session.status || "scheduled"}{session.scheduled_at ? ` · ${new Date(session.scheduled_at).toLocaleString()}` : ""}</option>)}</select>}
-          <button className={buttonClass} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim() || (activityType === "live" && !selectedLiveSession)}><Plus size={15}/>{t("Add activity", "إضافة نشاط")}</button>
-          {activities.filter((a) => a.activity_type === "quiz").map((a) => <div key={a.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
-            <h5 className="text-sm font-bold text-gray-900">{t("Add questions · ", "إضافة أسئلة · ")}{a.title}</h5>
-            <input className={inputClass} placeholder={t("Question", "السؤال")} value={quizQuestion} onChange={(e) => setQuizQuestion(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Arabic question", "السؤال بالعربية")} value={quizQuestionAr} onChange={(e) => setQuizQuestionAr(e.target.value)}/>
-            <textarea className="min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Options — one per line", "الخيارات — كل خيار في سطر")} value={quizOptions} onChange={(e) => setQuizOptions(e.target.value)}/>
-            <input className={inputClass} type="number" min="1" placeholder={t("Correct option number", "رقم الخيار الصحيح")} value={quizAnswer} onChange={(e) => setQuizAnswer(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Explanation (optional)", "التوضيح (اختياري)")} value={quizExplanation} onChange={(e) => setQuizExplanation(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Arabic explanation (optional)", "التوضيح بالعربية (اختياري)")} value={quizExplanationAr} onChange={(e) => setQuizExplanationAr(e.target.value)}/>
-            <button className={buttonClass} disabled={busy || !quizQuestion.trim()} onClick={() => void createQuizQuestion(a.id)}><Plus size={15}/>{t("Save quiz question", "حفظ سؤال الاختبار")}</button>
-          </div>)}
-          {editingActivityId && <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3">
-            <h5 className="font-bold text-sm">{t("Edit activity", "تعديل النشاط")}</h5>
-            <input className={inputClass} placeholder={t("Title", "العنوان")} value={editTitle} onChange={(e) => setEditTitle(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Arabic title", "العنوان بالعربية")} value={editTitleAr} onChange={(e) => setEditTitleAr(e.target.value)}/>
-            <textarea className="min-h-16 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Description", "الوصف")} value={editDescription} onChange={(e) => setEditDescription(e.target.value)}/>
-            <textarea className="min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("English lesson content", "محتوى الدرس بالإنجليزية")} value={editContent} onChange={(e) => setEditContent(e.target.value)}/>
-            <textarea dir="rtl" className="min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm" placeholder={t("Arabic lesson content", "محتوى الدرس بالعربية")} value={editContentAr} onChange={(e) => setEditContentAr(e.target.value)}/>
-            <input className={inputClass} placeholder={t("Resource URL", "رابط المورد")} value={editResource} onChange={(e) => setEditResource(e.target.value)}/>
-            <div className="flex gap-2"><button className={buttonClass} disabled={busy || !editTitle.trim()} onClick={() => void saveActivityEdits()}><Save size={15}/>{t("Save changes", "حفظ التعديلات")}</button><button className="rounded-xl border px-4 text-sm" onClick={() => setEditingActivityId("")}>{t("Cancel", "إلغاء")}</button></div>
-          </div>}
-          {activities.map((a) => <div key={a.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
-            <div className="flex min-w-0 items-center gap-2">{a.activity_type === "video" ? <Video size={16}/> : a.activity_type === "audio" ? <Headphones size={16}/> : <BookOpen size={16}/>}<span className="truncate text-sm font-medium">{a.title}</span></div>
-            <div className="flex shrink-0 gap-1"><button className="rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => beginEditActivity(a)}>{t("Edit", "تعديل")}</button><button className="rounded-lg border px-3 py-1.5 text-xs font-bold" onClick={() => void toggleActivity(a)}>{a.is_published ? t("Unpublish", "إلغاء النشر") : t("Publish", "نشر")}</button></div>
-          </div>)}
-          {days.find((d) => d.id === dayId) && <button className="w-full rounded-xl border border-emerald-700 py-2.5 text-sm font-bold text-emerald-800" onClick={() => void toggleDay(days.find((d) => d.id === dayId)!)}>{days.find((d) => d.id === dayId)?.published ? t("Unpublish this day", "إلغاء نشر هذا اليوم") : t("Publish this day", "نشر هذا اليوم")}</button>}
-        </div>}
-      </div>}
-      {message && <p role="status" className="rounded-xl bg-gray-50 p-3 text-sm text-gray-700">{message}</p>}
-      <p className="text-xs leading-relaxed text-gray-500">{t("Publishing content here does not open the public Ramadan page. The public release switch remains controlled separately after testing.", "نشر المحتوى هنا لا يفتح صفحة رمضان للعامة. يبقى فتح الصفحة خاضعًا لإعداد منفصل بعد الاختبار.")}</p>
+        )}
+        <details className="group rounded-2xl border border-dashed p-3" style={{ borderColor: "#d9ceab" }}>
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-extrabold" style={{ color: C.green }}><Plus size={16} /> {t("Create a new season", "إنشاء موسم جديد")}</summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Field label={t("Hijri year", "السنة الهجرية")}><input className={inputClass} value={season} onChange={(e) => setSeason(e.target.value)} inputMode="numeric" /></Field>
+            <Field label={t("Start date (estimate)", "تاريخ البداية (تقديري)")}><input className={inputClass} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Field>
+            <Field label={t("Programme title", "عنوان البرنامج")}><input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+            <Field label={t("Arabic title", "العنوان العربي")}><input dir="rtl" className={inputClass} value={titleAr} onChange={(e) => setTitleAr(e.target.value)} /></Field>
+          </div>
+          <button className={`${buttonClass} mt-3`} onClick={() => void createProgramme()} disabled={busy || !season || !title.trim()}><Plus size={16} />{t("Create draft season", "إنشاء موسم كمسودة")}</button>
+        </details>
+      </Panel>
+
+      {/* 2 — days */}
+      {selected && (
+        <Panel step={2} title={t("Days", "الأيام")} hint={t("Tap a day to edit it. Green = published, gold = draft, grey = not created yet.", "المس يومًا لتعديله. أخضر = منشور، ذهبي = مسودة، رمادي = غير منشأ.")}
+          right={<button className={btnGhost} onClick={() => void createThirtyDayStructure()} disabled={busy}>{t("Fill 30 days", "املأ ٣٠ يومًا")}</button>}>
+          <div className="grid grid-cols-6 gap-2 sm:grid-cols-10">
+            {Array.from({ length: 30 }, (_, i) => i + 1).map((n) => {
+              const d = days.find((x) => x.day_number === n);
+              const active = d?.id === dayId;
+              const st = !d ? { background: "#f3f4f6", color: "#9ca3af", border: "1.5px dashed #d1d5db" } : d.published ? { background: "#dcefe2", color: "#14532d", border: "1.5px solid #9fd0b0" } : { background: "#fdf1d3", color: "#8a5a0a", border: "1.5px solid #ecd08a" };
+              return <button key={n} onClick={() => (d ? pickDay(d) : setDayNumber(String(n)))} aria-label={`${t("Day", "اليوم")} ${n}`} className="flex h-11 items-center justify-center rounded-xl text-sm font-black transition active:scale-95" style={{ ...st, outline: active ? `3px solid ${C.green}` : "none", outlineOffset: 1 }}>{n}</button>;
+            })}
+          </div>
+          <div className="grid grid-cols-2 gap-3 border-t pt-4" style={{ borderColor: C.line }}>
+            <Field label={t("Day number", "رقم اليوم")}><input className={inputClass} type="number" min="1" max="31" value={dayNumber} onChange={(e) => setDayNumber(e.target.value)} /></Field>
+            <Field label={t("Day title", "عنوان اليوم")}><input className={inputClass} value={dayTitle} onChange={(e) => setDayTitle(e.target.value)} /></Field>
+            <Field className="col-span-2" label={t("Arabic day title", "عنوان اليوم بالعربية")}><input dir="rtl" className={inputClass} value={dayTitleAr} onChange={(e) => setDayTitleAr(e.target.value)} /></Field>
+            <Field label={t("Theme", "المحور")}><input className={inputClass} placeholder={t("optional", "اختياري")} value={dayTheme} onChange={(e) => setDayTheme(e.target.value)} /></Field>
+            <Field label={t("Arabic theme", "المحور بالعربية")}><input dir="rtl" className={inputClass} placeholder={t("optional", "اختياري")} value={dayThemeAr} onChange={(e) => setDayThemeAr(e.target.value)} /></Field>
+            <Field className="col-span-2" label={t("Introduction", "المقدمة")}><textarea className={areaCls} placeholder={t("optional", "اختياري")} value={dayIntro} onChange={(e) => setDayIntro(e.target.value)} /></Field>
+            <Field className="col-span-2" label={t("Arabic introduction", "المقدمة بالعربية")}><textarea dir="rtl" className={areaCls} placeholder={t("optional", "اختياري")} value={dayIntroAr} onChange={(e) => setDayIntroAr(e.target.value)} /></Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button className={buttonClass} onClick={() => void createDay()} disabled={busy || !dayTitle.trim()}><Save size={15} />{t("Save day", "حفظ اليوم")}</button>
+            {curDay && <button className={btnGhost} onClick={() => void toggleDay(curDay)}>{curDay.published ? t("Unpublish this day", "إلغاء نشر هذا اليوم") : t("Publish this day", "نشر هذا اليوم")}</button>}
+          </div>
+        </Panel>
+      )}
+
+      {/* 3 — activities */}
+      {selected && dayId && (
+        <Panel step={3} title={t("Activities", "الأنشطة")} hint={curDay ? `${t("Day", "اليوم")} ${curDay.day_number} · ${curDay.title}` : undefined}
+          right={<span className="rounded-full px-2.5 py-1 text-xs font-black" style={{ background: C.soft, color: C.green }}>{activities.length}</span>}>
+          {activities.length === 0 && <p className="rounded-2xl p-4 text-center text-[13px] text-gray-500" style={{ background: "#faf6e8" }}>{t("No activities yet — add the first one below.", "لا توجد أنشطة بعد — أضف أول نشاط أدناه.")}</p>}
+          <ul className="space-y-2">
+            {activities.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 rounded-2xl border p-3" style={{ borderColor: C.line }}>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: C.soft, color: C.green }}><ActIcon type={a.activity_type} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-extrabold text-gray-900">{a.title}</span>
+                  <span className="mt-0.5 flex items-center gap-2"><span className="text-[11px] font-bold uppercase tracking-wide text-gray-400">{a.activity_type}</span><StatusPill on={a.is_published} onLabel={t("Published", "منشور")} offLabel={t("Draft", "مسودة")} /></span>
+                </span>
+                <button aria-label={t("Edit", "تعديل")} className={`${btnGhost} !min-h-9 !px-3`} onClick={() => beginEditActivity(a)}><Pencil size={14} /></button>
+                <button className={`${btnGhost} !min-h-9 !px-3`} onClick={() => void toggleActivity(a)}>{a.is_published ? t("Unpublish", "إلغاء النشر") : t("Publish", "نشر")}</button>
+              </li>
+            ))}
+          </ul>
+
+          {editingActivityId && (
+            <div className="space-y-3 rounded-2xl border p-3" style={{ borderColor: "#bfe0c9", background: "#f3faf5" }}>
+              <h5 className="text-sm font-extrabold" style={{ color: C.green }}>{t("Edit activity", "تعديل النشاط")}</h5>
+              <Field label={t("Title", "العنوان")}><input className={inputClass} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} /></Field>
+              <Field label={t("Arabic title", "العنوان بالعربية")}><input dir="rtl" className={inputClass} value={editTitleAr} onChange={(e) => setEditTitleAr(e.target.value)} /></Field>
+              <Field label={t("Description", "الوصف")}><textarea className={areaCls} value={editDescription} onChange={(e) => setEditDescription(e.target.value)} /></Field>
+              <Field label={t("English lesson content", "محتوى الدرس بالإنجليزية")}><textarea className={areaCls} value={editContent} onChange={(e) => setEditContent(e.target.value)} /></Field>
+              <Field label={t("Arabic lesson content", "محتوى الدرس بالعربية")}><textarea dir="rtl" className={areaCls} value={editContentAr} onChange={(e) => setEditContentAr(e.target.value)} /></Field>
+              <Field label={t("Resource URL", "رابط المورد")}><input className={inputClass} value={editResource} onChange={(e) => setEditResource(e.target.value)} /></Field>
+              <div className="flex gap-2"><button className={buttonClass} disabled={busy || !editTitle.trim()} onClick={() => void saveActivityEdits()}><Save size={15} />{t("Save changes", "حفظ التعديلات")}</button><button className={btnGhost} onClick={() => setEditingActivityId("")}>{t("Cancel", "إلغاء")}</button></div>
+            </div>
+          )}
+
+          <details className="rounded-2xl border border-dashed p-3" style={{ borderColor: "#d9ceab" }} open={activities.length === 0}>
+            <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-extrabold" style={{ color: C.green }}><Plus size={16} /> {t("Add an activity", "إضافة نشاط")}</summary>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Field label={t("Type", "النوع")}>
+                <select className={inputClass} value={activityType} onChange={(e) => setActivityType(e.target.value)}>
+                  <option value="lesson">{t("Lesson", "درس")}</option><option value="quran">{t("Qur'an", "القرآن")}</option><option value="audio">{t("Audio", "صوت")}</option><option value="video">{t("Video", "فيديو")}</option><option value="live">{t("Live session", "لقاء مباشر")}</option><option value="quiz">{t("Quiz", "اختبار")}</option><option value="challenge">{t("Challenge", "تحدٍّ")}</option><option value="reflection">{t("Reflection", "تأمل")}</option><option value="resource">{t("Resource", "مورد")}</option>
+                </select>
+              </Field>
+              <Field label={t("Title", "العنوان")}><input className={inputClass} value={activityTitle} onChange={(e) => setActivityTitle(e.target.value)} /></Field>
+              <Field label={t("Arabic title", "العنوان العربي")}><input dir="rtl" className={inputClass} value={activityTitleAr} onChange={(e) => setActivityTitleAr(e.target.value)} /></Field>
+              <Field label={t("Short description", "وصف مختصر")}><input className={inputClass} value={activityDescription} onChange={(e) => setActivityDescription(e.target.value)} /></Field>
+              <Field className="col-span-2" label={t("Lesson / content text", "نص الدرس أو المحتوى")}><textarea className={areaCls} placeholder={t("optional", "اختياري")} value={activityContent} onChange={(e) => setActivityContent(e.target.value)} /></Field>
+              <Field className="col-span-2" label={t("Resource URL", "رابط المورد")}><input className={inputClass} placeholder={t("optional", "اختياري")} value={activityResource} onChange={(e) => setActivityResource(e.target.value)} /></Field>
+              {activityType === "live" && <Field className="col-span-2" label={t("Live class session", "الحصة المباشرة")}><select className={inputClass} value={selectedLiveSession} onChange={(e) => setSelectedLiveSession(e.target.value)}><option value="">{t("Select an existing LiveClass session", "اختر حصة مباشرة موجودة")}</option>{liveSessions.map((session) => <option key={session.id} value={session.id}>{session.topic || session.topic_ar || session.id.slice(0, 8)} · {session.status || "scheduled"}{session.scheduled_at ? ` · ${new Date(session.scheduled_at).toLocaleString()}` : ""}</option>)}</select></Field>}
+            </div>
+            <button className={`${buttonClass} mt-3`} onClick={() => void createActivity()} disabled={busy || !activityTitle.trim() || (activityType === "live" && !selectedLiveSession)}><Plus size={15} />{t("Add activity", "إضافة نشاط")}</button>
+          </details>
+
+          {activities.filter((a) => a.activity_type === "quiz").map((a) => (
+            <div key={a.id} className="space-y-3 rounded-2xl border p-3" style={{ borderColor: "#f1e2b4", background: "#fdf9ec" }}>
+              <h5 className="flex items-center gap-2 text-sm font-extrabold" style={{ color: "#8a5a0a" }}><HelpCircle size={16} /> {t("Add questions · ", "إضافة أسئلة · ")}{a.title}</h5>
+              <Field label={t("Question", "السؤال")}><input className={inputClass} value={quizQuestion} onChange={(e) => setQuizQuestion(e.target.value)} /></Field>
+              <Field label={t("Arabic question", "السؤال بالعربية")}><input dir="rtl" className={inputClass} value={quizQuestionAr} onChange={(e) => setQuizQuestionAr(e.target.value)} /></Field>
+              <Field label={t("Options — one per line", "الخيارات — كل خيار في سطر")}><textarea className={areaCls} value={quizOptions} onChange={(e) => setQuizOptions(e.target.value)} /></Field>
+              <Field label={t("Correct option number", "رقم الخيار الصحيح")}><input className={inputClass} type="number" min="1" value={quizAnswer} onChange={(e) => setQuizAnswer(e.target.value)} /></Field>
+              <Field label={t("Explanation", "التوضيح")}><input className={inputClass} placeholder={t("optional", "اختياري")} value={quizExplanation} onChange={(e) => setQuizExplanation(e.target.value)} /></Field>
+              <Field label={t("Arabic explanation", "التوضيح بالعربية")}><input dir="rtl" className={inputClass} placeholder={t("optional", "اختياري")} value={quizExplanationAr} onChange={(e) => setQuizExplanationAr(e.target.value)} /></Field>
+              <button className={buttonClass} disabled={busy || !quizQuestion.trim()} onClick={() => void createQuizQuestion(a.id)}><Plus size={15} />{t("Save quiz question", "حفظ سؤال الاختبار")}</button>
+            </div>
+          ))}
+        </Panel>
+      )}
+
+      {message && <Notice tone="ok">{message}</Notice>}
+      <p className="px-1 text-xs leading-relaxed text-gray-500">{t("Publishing content here does not open the public Ramadan page. The public release switch remains controlled separately after testing.", "نشر المحتوى هنا لا يفتح صفحة رمضان للعامة. يبقى فتح الصفحة خاضعًا لإعداد منفصل بعد الاختبار.")}</p>
     </section>
   );
 }

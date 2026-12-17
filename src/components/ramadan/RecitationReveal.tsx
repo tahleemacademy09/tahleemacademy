@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   AlertCircle, ArrowLeft, Lightbulb, Loader2, Lock, Mic, MicOff, Minus, Moon, Pause, Play, Plus, RotateCcw,
-  Settings as SettingsIcon, SkipForward, Vibrate, X,
+  Settings as SettingsIcon, SkipForward, Vibrate, X, BookOpen,
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { fetchAyahs, fetchSurahs, type Ayah, type SurahInfo } from "@/lib/quranCheck";
@@ -20,6 +20,8 @@ import {
   summarize, tokenize, type RevealState, type RevealStatus, type RevealWord,
 } from "@/lib/revealEngine";
 import QcfMushafReveal from "./QcfMushafReveal";
+import MushafSwipeViewer from "@/components/quran/MushafSwipeViewer";
+import { Hero, Notice } from "./ui";
 
 /* ── palette (same as the Daily Hifdh Revision screen) ───────────────────────────────────────────────────── */
 const G0 = "#061409", G1 = "#0f2d1f", G2 = "#1a3d27", G3 = "#276749";
@@ -114,11 +116,12 @@ const fmtTime = (s: number) => `${Math.floor(s / 60).toString().padStart(2, "0")
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div style={{ background: W, borderRadius: 16, border: `1px solid ${BRD}`, overflow: "hidden" }}>
-      <div style={{ padding: "10px 14px", background: `${G1}0d`, borderBottom: `1px solid ${BRD}` }}>
-        <p style={{ margin: 0, fontWeight: 800, fontSize: 11, color: G1, textTransform: "uppercase", letterSpacing: 0.5 }}>{title}</p>
+    <div style={{ background: W, borderRadius: 22, border: `1px solid ${BRD}`, overflow: "hidden", boxShadow: "0 2px 10px rgba(18,55,42,.05)" }}>
+      <div style={{ padding: "11px 16px", display: "flex", alignItems: "center", gap: 8, borderBottom: `1px solid ${BRD}`, background: "#fbf8ee" }}>
+        <span style={{ width: 4, height: 14, borderRadius: 4, background: GOLD }} />
+        <p style={{ margin: 0, fontWeight: 800, fontSize: 11.5, color: G1, textTransform: "uppercase", letterSpacing: 1 }}>{title}</p>
       </div>
-      <div style={{ padding: "6px 14px 12px", display: "flex", flexDirection: "column" }}>{children}</div>
+      <div style={{ padding: "6px 16px 14px", display: "flex", flexDirection: "column" }}>{children}</div>
     </div>
   );
 }
@@ -323,7 +326,7 @@ function TextReader({ words, view, mode, fontSize, started, showAll, hintOn, pee
 
 /* ═══════════════════════════ main component ═══════════════════════════ */
 
-type Phase = "setup" | "reading" | "result";
+type Phase = "setup" | "preview" | "reading" | "result";
 
 export default function RecitationReveal() {
   const { t, dir } = useLanguage();
@@ -347,6 +350,14 @@ export default function RecitationReveal() {
   const [phase, setPhase] = useState<Phase>("setup");
   const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  // the Mushaf page shown for study before reciting (swipe to turn, same view as the Al-Qur'an reader)
+  const [previewPage, setPreviewPage] = useState(1);
+  useEffect(() => {
+    if (phase !== "preview") return;
+    let alive = true;
+    getAyahPage(S.surah, S.from).then((p) => { if (alive && p) setPreviewPage(p); }).catch(() => {});
+    return () => { alive = false; };
+  }, [phase === "preview", S.surah, S.from]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickSurah = useCallback((n: number) => {
     const info = surahs.find((s) => s.number === n);
@@ -654,42 +665,24 @@ export default function RecitationReveal() {
   if (phase === "setup") {
     return (
       <div dir={dir} className="mx-auto max-w-2xl space-y-4 p-4 pb-8">
-        <div className="rounded-3xl p-5" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ background: "rgba(255,255,255,.14)" }}>
-              <Moon size={24} color="#fde68a" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-black text-white">{t("Read & Reveal", "اقرأ وستظهر")}</h1>
-              <p className="text-xs" style={{ color: "rgba(255,255,255,.8)" }}>
-                {t("Recite from memory — each word appears as you say it", "اقرأ من الحفظ — تظهر كل كلمة عند نطقها")}
-              </p>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase"
-              style={{ background: "#fde68a", color: "#422006" }}>
-              <Lock size={11} /> {t("Admin", "مشرف")}
-            </span>
-          </div>
-        </div>
+        <Hero icon={<Moon size={24} color="#fde68a" />} eyebrow={t("Admin", "المشرف")} title={t("Read & Reveal", "اقرأ وستظهر")}
+          sub={t("Study the page first, then recite from memory — each word appears as you say it.", "ادرس الصفحة أولًا ثم اقرأ من الحفظ — تظهر كل كلمة عند نطقها.")}
+          right={<span className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase" style={{ background: "#fde68a", color: "#422006" }}><Lock size={11} /> {t("Admin", "مشرف")}</span>} />
 
-        {error && (
-          <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
-            <AlertCircle size={18} className="mt-0.5 shrink-0" /> <span>{error}</span>
-          </div>
-        )}
+        {error && <Notice tone="error">{error}</Notice>}
         {!supported && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <Notice>
             {t("Live speech recognition isn't supported here (use Chrome on Android/desktop over HTTPS). You can still open the session and test the reveal with the manual tools; in the Android app use the Recording Check tab.",
                "التعرّف المباشر غير مدعوم هنا (استخدم Chrome عبر HTTPS). يمكنك فتح الجلسة وتجربة الإظهار بالأدوات اليدوية، وفي تطبيق الأندرويد استخدم تبويب فحص التسجيل.")}
-          </div>
+          </Notice>
         )}
 
         <SettingsPanel {...panelProps} />
 
-        <button onClick={startSession} disabled={loadingText || !words.length}
-          style={{ width: "100%", padding: 16, borderRadius: 14, border: "none", cursor: loadingText || !words.length ? "wait" : "pointer", opacity: loadingText || !words.length ? 0.55 : 1,
-            background: `linear-gradient(135deg,${G2},${G3})`, color: W, fontWeight: 900, fontSize: 15, boxShadow: `0 4px 16px ${G1}55`, fontFamily: "inherit" }}>
-          {loadingText ? t("Loading…", "جارٍ التحميل…") : t("Begin session →", "ابدأ الجلسة ←")}
+        <button onClick={() => { resetExercise(); setMushafFail(false); setPhase("preview"); }} disabled={loadingText || !words.length}
+          style={{ width: "100%", padding: 16, borderRadius: 16, border: "none", cursor: loadingText || !words.length ? "wait" : "pointer", opacity: loadingText || !words.length ? 0.55 : 1,
+            background: `linear-gradient(135deg,${G2},${G3})`, color: W, fontWeight: 900, fontSize: 15, boxShadow: `0 8px 22px ${G1}44`, fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+          <BookOpen size={19} color="#fde68a" /> {loadingText ? t("Loading…", "جارٍ التحميل…") : t("Open the Mushaf page", "افتح صفحة المصحف")}
         </button>
       </div>
     );
@@ -717,6 +710,26 @@ export default function RecitationReveal() {
         @keyframes rrSlide { from{transform:translateY(8px);opacity:0} to{transform:none;opacity:1} }
         @keyframes rrShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
       `}</style>
+
+      {/* ════════ PREVIEW — study the Mushaf page (swipe to turn) before reciting ════════ */}
+      {phase === "preview" && (
+        <>
+          {header(title, `${t("Page", "صفحة")} ${previewPage} · ${words.length} ${t("words", "كلمة")}`)}
+          <div style={{ padding: "8px 14px", background: "#fbf3da", borderBottom: `1px solid ${BRD}`, display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: "#D6AD64", flexShrink: 0 }} />
+            <p style={{ margin: 0, fontSize: 12, fontWeight: 700, color: "#78350F", lineHeight: 1.4 }}>
+              {t("The gold verses are today's portion. Read them, then start. Swipe to turn the page.", "الآيات الذهبية هي وِرد اليوم. اقرأها ثم ابدأ. اسحب لتقليب الصفحة.")}
+            </p>
+          </div>
+          <MushafSwipeViewer page={previewPage} onPage={setPreviewPage} range={{ surah: S.surah, from: S.from, to: S.to }} dir={dir} />
+          <div style={{ padding: "12px 14px calc(12px + env(safe-area-inset-bottom))", background: W, borderTop: `1px solid ${BRD}`, display: "flex", gap: 10, flexShrink: 0 }}>
+            <button onClick={leave} style={{ height: 52, padding: "0 18px", borderRadius: 16, border: `1.5px solid ${BRD}`, background: W, color: G1, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>{t("Change", "تغيير")}</button>
+            <button onClick={startSession} style={{ flex: 1, height: 52, borderRadius: 16, border: "none", background: `linear-gradient(135deg,${G2},${G3})`, color: W, fontWeight: 900, fontSize: 15, cursor: "pointer", boxShadow: `0 8px 20px ${G1}40`, display: "flex", alignItems: "center", justifyContent: "center", gap: 9, fontFamily: "inherit" }}>
+              <Mic size={18} color="#fde68a" /> {t("Start reciting", "ابدأ التلاوة")}
+            </button>
+          </div>
+        </>
+      )}
 
       {/* ════════ READING ════════ */}
       {phase === "reading" && (

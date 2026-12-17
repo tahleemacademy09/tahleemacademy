@@ -60,10 +60,14 @@ export function SceneArt({ chapter, kind, height = 190, rounded = true, hideTrav
       : { src: "https://i0.wp.com/makkahiscalling.com/wp-content/uploads/2026/10/kaaba-1880-sadiq-bey.jpg?fit=1024%2C786&ssl=1", alt: "The Kaaba and old Makkah photographed by Muhammad Sadiq Bey in 1880", caption: "Makkah, 1880 · Muhammad Sadiq Bey / Khalili Collections" }
   ) : null;
   if (archival) return (
-    <figure className="relative w-full overflow-hidden" style={{ height, borderRadius: rounded ? 24 : 0, border: "1px solid rgba(255,255,255,.2)", background: "#172b42" }}>
-      <img src={archival.src} alt={archival.alt} loading="lazy" className="h-full w-full object-cover" />
-      <figcaption className="absolute inset-x-0 bottom-0 px-3 py-2 text-[10px] font-semibold tracking-wide text-white" style={{ background: "linear-gradient(transparent,rgba(0,0,0,.82))" }}>
-        {archival.caption} · Later archival photograph, not an image from the Prophet’s lifetime.
+    <figure className="w-full overflow-hidden" style={{ borderRadius: rounded ? 24 : 0, border: "1px solid rgba(255,255,255,.16)", background: "#0f2238", boxShadow: "0 10px 28px rgba(0,0,0,.35)" }}>
+      <div className="relative" style={{ height }}>
+        <img src={archival.src} alt={archival.alt} loading="lazy" className="h-full w-full object-cover" style={{ filter: "sepia(.25) contrast(1.05)" }} />
+        <span className="absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider" style={{ background: "rgba(7,26,51,.72)", color: "#fde68a", backdropFilter: "blur(4px)" }}>Archive</span>
+      </div>
+      <figcaption className="px-4 py-2.5" style={{ background: "rgba(255,255,255,.05)", borderTop: "1px solid rgba(255,255,255,.1)" }}>
+        <p className="text-[11.5px] font-bold" style={{ color: "#e2e8f0" }}>{archival.caption}</p>
+        <p className="mt-0.5 text-[10.5px] leading-snug" style={{ color: "rgba(226,232,240,.65)" }}>Later archival photograph, not an image from the Prophet’s lifetime.</p>
       </figcaption>
     </figure>
   );
