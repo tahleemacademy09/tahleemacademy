@@ -148,9 +148,24 @@ function PageFrame({
       {/* paper panel */}
       <rect x={t} y={top} width={w - 2 * t} height={h - top - bottom} fill={PAPER} stroke={INK} strokeWidth={1.4} />
       <rect x={t + 3} y={top + 3} width={w - 2 * t - 6} height={h - top - bottom - 6} fill="none" stroke={GOLD} strokeWidth={0.8} />
-      {/* header: Juz' (right) and Surah name(s) (left) */}
+      {/* header: Juz' cartouche (right) and ornamental Surah title plaque (left) */}
       {pill(w - t * 1.2 - rightW, rightW, juz)}
-      {pill(t * 1.2, leftW, names)}
+      <g>
+        <path
+          d={`M ${t * 1.2 + 9} ${pillY + pillH / 2} Q ${t * 1.2} ${pillY + pillH / 2} ${t * 1.2 + 5} ${pillY + 5} Q ${t * 1.2 + 8} ${pillY} ${t * 1.2 + 18} ${pillY} L ${t * 1.2 + leftW - 18} ${pillY} Q ${t * 1.2 + leftW - 8} ${pillY} ${t * 1.2 + leftW - 5} ${pillY + 5} Q ${t * 1.2 + leftW} ${pillY + pillH / 2} ${t * 1.2 + leftW - 5} ${pillY + pillH - 5} Q ${t * 1.2 + leftW - 8} ${pillY + pillH} ${t * 1.2 + leftW - 18} ${pillY + pillH} L ${t * 1.2 + 18} ${pillY + pillH} Q ${t * 1.2 + 8} ${pillY + pillH} ${t * 1.2 + 5} ${pillY + pillH - 5} Q ${t * 1.2} ${pillY + pillH / 2} ${t * 1.2 + 9} ${pillY + pillH / 2} Z`}
+          fill="#fbf3de" stroke={INK} strokeWidth={1.2}
+        />
+        <path
+          d={`M ${t * 1.2 + 17} ${pillY + 4} L ${t * 1.2 + leftW - 17} ${pillY + 4} Q ${t * 1.2 + leftW - 10} ${pillY + 4} ${t * 1.2 + leftW - 9} ${pillY + 10} L ${t * 1.2 + leftW - 9} ${pillY + pillH - 10} Q ${t * 1.2 + leftW - 10} ${pillY + pillH - 4} ${t * 1.2 + leftW - 17} ${pillY + pillH - 4} L ${t * 1.2 + 17} ${pillY + pillH - 4} Q ${t * 1.2 + 10} ${pillY + pillH - 4} ${t * 1.2 + 9} ${pillY + pillH - 10} L ${t * 1.2 + 9} ${pillY + 10} Q ${t * 1.2 + 10} ${pillY + 4} ${t * 1.2 + 17} ${pillY + 4} Z`}
+          fill="none" stroke={GOLD} strokeWidth={0.9}
+        />
+        <path d={`M ${t * 1.2 + 7} ${pillY + pillH / 2} l 5 -4 l 5 4 l -5 4 Z M ${t * 1.2 + leftW - 7} ${pillY + pillH / 2} l -5 -4 l -5 4 l 5 4 Z`} fill={GOLD}/>
+        <text
+          x={t * 1.2 + leftW / 2} y={pillY + pillH / 2 - fs * 0.1} textAnchor="middle" dominantBaseline="central"
+          fontFamily={Q_ARABIC_FONT} fontSize={Math.min(fs, (leftW - 46) / Math.max(1, names.length * 0.52))} fill={INK} direction="rtl"
+          style={{ unicodeBidi: "isolate" }}
+        >{names}</text>
+      </g>
       {/* page number badge */}
       <g>
         <rect x={(w - badgeW) / 2} y={h - bottom + (bottom - badgeH) / 2} width={badgeW} height={badgeH} rx={badgeH / 2} fill="#fbf3de" stroke={INK} strokeWidth={1.1} />
