@@ -849,16 +849,11 @@ export default function QuranPage() {
             ref={scaleWrapperRef}
             style={{
               width: "100%", maxWidth: "none",
-              transform: `translateX(${dragTranslate}px)`,
+              transform: "none",
               transformOrigin: "top center",
-              transition: swipeAxisRef.current === "horizontal" ? "none" : "transform 550ms cubic-bezier(.22,.72,.18,1)",
-              animation: "mushafPageEnter 550ms cubic-bezier(.22,.72,.18,1)",
-              // Stays hidden — not unmounted, so it can still be measured —
-              // until it's already sized correctly for this exact page, so
-              // it only ever appears at its final, static size. No fade, no
-              // animated resize; just there, already right, the moment it
-              // shows up.
-              visibility: "visible",
+              transition: "none",
+              animation: "none",
+              visibility: swipeAxisRef.current === "horizontal" && Math.abs(dragX) > 8 ? "hidden" : "visible",
             }}
           >
           <div className="quran-page-frame">
@@ -886,6 +881,46 @@ export default function QuranPage() {
             )}
           </div>
         </div>
+        {swipeAxisRef.current === "horizontal" && Math.abs(dragX) > 8 && (
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute", inset: 0, width: "200%", height: "100%",
+              left: "-50%", display: "flex", alignItems: "flex-start",
+              transform: `translate3d(${dragX * 0.42}px,0,0)`,
+              pointerEvents: "none", zIndex: 4,
+              perspective: 1200, transformStyle: "preserve-3d",
+            }}
+          >
+            {[currentPage, Math.max(1, Math.min(604, currentPage + (dragX >= 0 ? 1 : -1)))].map((page, index) => (
+              <div key={page} style={{
+                width: "50%", height: "100%", minWidth: 0, position: "relative",
+                background: "#fdf8ee", overflow: "hidden",
+                borderRight: index === 0 ? "1px solid rgba(105,75,35,.45)" : "none",
+                boxShadow: index === 0 ? "inset -5px 0 9px rgba(70,48,20,.10)" : "inset 5px 0 9px rgba(70,48,20,.10)",
+                transform: index === 0 ? `rotateY(${Math.max(-10, Math.min(10, -dragX * 0.035))}deg)` : "none",
+                transformOrigin: index === 0 ? "right center" : "left center",
+                backfaceVisibility: "hidden",
+              }}>
+                <div className="quran-page-frame" style={{ height: "100%", overflow: "hidden" }}>
+                  <PrintedMushafPage
+                    page={page}
+                    height={pageBoxH || undefined}
+                    surahNames={(() => {
+                      const nums = Array.from(new Set(verses.map(v => v.surah)));
+                      const names = nums.map(n => SURAHS.find(s => s.num === n)?.nameAr).filter(Boolean) as string[];
+                      return names.length ? names : [primarySurah.nameAr];
+                    })()}
+                    selected={index === 0 ? selected : null}
+                    highlight={index === 0 && engine.currentSurah != null && engine.currentAyah != null ? { surah: engine.currentSurah, ayah: engine.currentAyah } : null}
+                    onAyahClick={() => {}}
+                  />
+                </div>
+              </div>
+            ))}
+            <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 3, transform: "translateX(-50%)", background: "linear-gradient(90deg,rgba(70,45,18,.22),rgba(255,255,255,.75),rgba(70,45,18,.18))", boxShadow: "0 0 8px rgba(50,35,15,.16)" }} />
+          </div>
+        )}
       </div>
 
       {/* ── Selected-verse action bar ── */}
