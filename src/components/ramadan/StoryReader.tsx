@@ -313,12 +313,12 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
       {/* header: close, title, one smooth progress bar */}
       <div className="mx-auto w-full max-w-md px-4 pt-[max(0.65rem,env(safe-area-inset-top))]">
         <section className="rounded-2xl border px-4 py-3.5 shadow-sm" style={{ background: "#fffaf0", borderColor: "rgba(111,83,37,.18)", boxShadow: "0 5px 18px rgba(82,62,28,.08)" }}><div className="flex items-start gap-3">
-          <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(120,91,42,.10)", border: "1px solid rgba(120,91,42,.18)", color: "#49391f" }}><X size={19} /></button>
+          <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "#f1e8d3", border: "1px solid rgba(120,91,42,.2)", color: "#49391f" }}><X size={19} /></button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11px] font-extrabold tracking-[.04em]" style={{ color: "#8b6a2c" }}>{t(chapter.name.en, chapter.name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</p>
             <h2 className="text-[20px] font-bold leading-[1.2] tracking-[-.02em]" style={{ color: "#173f32", fontFamily: "'Inter','Segoe UI',system-ui,sans-serif", overflowWrap: "anywhere" }}>{t(day.title.en, day.title.ar)}</h2>
           </div>
-          {idx > 0 && <button onClick={() => go(idx - 1)} aria-label={t("Previous scene", "المشهد السابق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.12)" }}><ChevronLeft size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /></button>}
+          {idx > 0 && <button onClick={() => go(idx - 1)} aria-label={t("Previous scene", "المشهد السابق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "#f1e8d3", border: "1px solid rgba(120,91,42,.2)", color: "#49391f" }}><ChevronLeft size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /></button>}
         </div>
         <div className="mt-3 flex items-center gap-3" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={idx + 1} aria-label={t(`Scene ${idx + 1} of ${total}`, `المشهد ${idx + 1} من ${total}`)}>
           <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(100,75,35,.18)" }}>
@@ -339,9 +339,9 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
               const bodyText = headingMatch ? fullText.slice(headingMatch[0].length) : fullText;
               return (
                 <article className="w-full px-0 pb-8" onClick={() => setInstantText(true)}
-                  style={{ color: "#352b1b", fontFamily: "Georgia,'Times New Roman',serif" }}>
+                  style={{ color: "#352b1b", fontFamily: "'Inter','Segoe UI',system-ui,sans-serif" }}>
                   {storyHeading && <h3 className="mb-5 border-b pb-3 text-[18px] font-bold leading-snug tracking-[-.01em]"
-                    style={{ color: "#6b4d19", borderColor: "rgba(120,91,42,.28)", fontFamily: "Georgia,'Times New Roman',serif" }}>{storyHeading}</h3>}
+                    style={{ color: "#6b4d19", borderColor: "rgba(120,91,42,.28)", fontFamily: "'Inter','Segoe UI',system-ui,sans-serif" }}>{storyHeading}</h3>}
                   <div className="w-full text-[17px] leading-[1.8] tracking-[0] text-justify [text-align-last:left] [hyphens:none] [overflow-wrap:break-word]">
                     {bodyText}
                   </div>
