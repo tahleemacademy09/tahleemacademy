@@ -56,7 +56,7 @@ function LearnScene({ s, t, preSolved, onSolved }: SceneProps & { s: Extract<Sce
           {open ? (
             <motion.div key="m" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
               <div className="mx-auto my-3 h-px w-24" style={{ background: "linear-gradient(90deg,transparent,#b45309,transparent)" }} />
-              <p className="text-center text-[15px] leading-relaxed" style={{ color: "#4a3515", fontFamily: "Georgia,'Times New Roman',serif" }}>{t(s.meaning.en, s.meaning.ar)}</p>
+              <p className="text-center text-[15px] leading-relaxed" style={{ color: "#4a3515", fontFamily: "'Inter','Segoe UI',system-ui,sans-serif" }}>{t(s.meaning.en, s.meaning.ar)}</p>
               {s.note && <p className="mt-3 rounded-xl px-3 py-2 text-center text-[13px] font-semibold leading-snug" style={{ background: "rgba(180,83,9,.12)", color: "#7c4a12" }}>{t(s.note.en, s.note.ar)}</p>}
               <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-center text-[11px] font-bold" style={{ color: "#7c4a12" }}>
                 <span>{s.source}</span>
@@ -311,12 +311,12 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
       {celebrate && <Burst big={!!chapterEnd} />}
 
       {/* header: close, title, one smooth progress bar */}
-      <div className="mx-auto w-full max-w-md px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <div className="flex items-center gap-3">
+      <div className="mx-auto w-full max-w-md px-4 pt-[max(0.65rem,env(safe-area-inset-top))]">
+        <section className="rounded-2xl border px-4 py-3.5 shadow-sm" style={{ background: "#fffaf0", borderColor: "rgba(111,83,37,.18)", boxShadow: "0 5px 18px rgba(82,62,28,.08)" }}><div className="flex items-start gap-3">
           <button onClick={onClose} aria-label={t("Close", "إغلاق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(120,91,42,.10)", border: "1px solid rgba(120,91,42,.18)", color: "#49391f" }}><X size={19} /></button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-extrabold uppercase tracking-[.1em]" style={{ color: "#a7f3d0" }}>{t(chapter.name.en, chapter.name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</p>
-            <h2 className="truncate text-[21px] font-bold leading-tight" style={{ color: "#624817", fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(day.title.en, day.title.ar)}</h2>
+            <p className="truncate text-[11px] font-extrabold tracking-[.04em]" style={{ color: "#8b6a2c" }}>{t(chapter.name.en, chapter.name.ar)} · {t(`Day ${day.day}`, `اليوم ${day.day}`)}</p>
+            <h2 className="text-[20px] font-bold leading-[1.2] tracking-[-.02em]" style={{ color: "#173f32", fontFamily: "'Inter','Segoe UI',system-ui,sans-serif", overflowWrap: "anywhere" }}>{t(day.title.en, day.title.ar)}</h2>
           </div>
           {idx > 0 && <button onClick={() => go(idx - 1)} aria-label={t("Previous scene", "المشهد السابق")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: "rgba(255,255,255,.1)", border: "1px solid rgba(255,255,255,.12)" }}><ChevronLeft size={20} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /></button>}
         </div>
@@ -325,7 +325,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
             <motion.div className="h-full rounded-full" initial={false} animate={{ width: `${((idx + 1) / total) * 100}%` }} transition={{ duration: reduce ? 0 : 0.35 }} style={{ background: `linear-gradient(90deg,${GOLD},#f59e0b)` }} />
           </div>
           <span className="text-[11px] font-bold tabular-nums" style={{ color: "#786746" }}>{idx + 1} / {total}</span>
-        </div>
+        </div></section>
       </div>
 
       {/* body */}
@@ -340,9 +340,9 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
               return (
                 <article className="w-full px-0 pb-8" onClick={() => setInstantText(true)}
                   style={{ color: "#352b1b", fontFamily: "Georgia,'Times New Roman',serif" }}>
-                  {storyHeading && <h3 className="mb-5 border-b pb-3 text-[19px] font-bold leading-snug"
+                  {storyHeading && <h3 className="mb-5 border-b pb-3 text-[18px] font-bold leading-snug tracking-[-.01em]"
                     style={{ color: "#6b4d19", borderColor: "rgba(120,91,42,.28)", fontFamily: "Georgia,'Times New Roman',serif" }}>{storyHeading}</h3>}
-                  <div className="w-full text-[18px] leading-[1.85] tracking-[.005em] text-justify [text-align-last:left] [hyphens:auto]">
+                  <div className="w-full text-[17px] leading-[1.8] tracking-[0] text-justify [text-align-last:left] [hyphens:none] [overflow-wrap:break-word]">
                     {bodyText}
                   </div>
                 </article>
