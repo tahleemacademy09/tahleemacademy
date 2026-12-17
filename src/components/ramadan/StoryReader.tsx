@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import { CHAPTERS, DAYS, RAMADAN_YEAR, dayCount, dayDone, type Bi, type JourneyDay, type TaskCat } from "@/lib/ramadanJourney";
 import { hasStory, landmarkOf, questionCount, shuffledIndices, storyFor, type LearnKind, type Scene } from "@/lib/ramadanStory";
-import { Burst, GOLD, GOLD_D, GREEN, NIGHT, Told, buzz } from "./JourneyArt";
+import { Burst, GOLD, GOLD_D, GREEN, NIGHT, buzz } from "./JourneyArt";
 
 /* ════════════════════════════════════════════════════════════════════════════════════════════
    StoryReader — a day of the Ramadan Journey, told as a story.
@@ -258,12 +258,10 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
     const v = Number(readLS(posKey));
     return Number.isFinite(v) && v > 0 && v < total ? v : 0;
   });
-  const [maxReached, setMaxReached] = useState(idx);
   const [solved, setSolved] = useState<Set<number>>(() => new Set(Array.from({ length: idx }, (_, i) => i)));
   const [firsts, setFirsts] = useState<Set<number>>(new Set());
   const [way, setWay] = useState(1);
   const [celebrate, setCelebrate] = useState(false);
-  const [instantText, setInstantText] = useState(false);
   const wasComplete = useRef(complete);
   const questions = questionCount(scenes);
   const isDeeds = idx === scenes.length;
@@ -273,7 +271,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
   const next = DAYS[day.day] as JourneyDay | undefined;
   const chapterEnd = CHAPTERS.find((c) => c.to === day.day);
 
-  useEffect(() => { writeLS(posKey, String(idx)); setInstantText(false); }, [idx, posKey]);
+  useEffect(() => { writeLS(posKey, String(idx)); }, [idx, posKey]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -295,7 +293,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
   }, []);
   const go = (n: number) => {
     const to = Math.max(0, Math.min(total - 1, n));
-    setWay(to >= idx ? 1 : -1); setIdx(to); setMaxReached((m) => Math.max(m, to)); buzz(8);
+    setWay(to >= idx ? 1 : -1); setIdx(to); buzz(8);
   };
 
   const type = scene?.type;
@@ -345,7 +343,7 @@ export default function StoryReader({ day, done, toggle, onClose, canEdit, strea
                   {storyHeading && <h3 className="mb-5 border-b pb-3 text-[19px] font-bold leading-snug"
                     style={{ color: "#6b4d19", borderColor: "rgba(120,91,42,.28)", fontFamily: "Georgia,'Times New Roman',serif" }}>{storyHeading}</h3>}
                   <div className="w-full text-[18px] leading-[1.85] tracking-[.005em] text-justify [text-align-last:left] [hyphens:auto]">
-                    <Told key={idx} text={bodyText} instant={instantText || idx < maxReached} />
+                    {bodyText}
                   </div>
                 </article>
               );
