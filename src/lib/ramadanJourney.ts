@@ -38,7 +38,7 @@ export const CHAPTERS: Chapter[] = [
 /* ── daily story lines (title + one line that continues the journey) ── */
 const STORY: Bi[][] = [
   [{ en: "Before the First Revelation", ar: "Before the First Revelation" }, { en: "Arabia, the Kaaba, the Year of the Elephant, the Prophet's birth and childhood.", ar: "Arabia, the Kaaba, the Year of the Elephant, the Prophet's birth and childhood." }],
-  [{ en: "The first campfire", ar: "نار الليل الأولى" }, { en: "Travellers gather. You share your dates and your du'a.", ar: "يجتمع المسافرون، فتشاركهم تمرك ودعاءك." }],
+  [{ en: "The Trustworthy One", ar: "الصادق الأمين" }, { en: "The Prophet’s ﷺ youth, honest work, Khadijah, the pact for justice and the rebuilding of the Ka’bah.", ar: "شباب النبي ﷺ، والعمل الأمين، وخديجة، وحلف الفضول، وإعادة بناء الكعبة." }],
   [{ en: "The quiet path", ar: "الطريق الهادئ" }, { en: "The noise falls away; only your steps and your dhikr remain.", ar: "يخبو الضجيج، ولا يبقى إلا خطاك وذكرك." }],
   [{ en: "The well", ar: "البئر" }, { en: "You draw water for someone else before yourself.", ar: "تسقي غيرك قبل نفسك." }],
   [{ en: "The oasis", ar: "الواحة" }, { en: "Shade, dates, and a heart at rest.", ar: "ظلّ وتمر وقلب مطمئن." }],
@@ -101,7 +101,7 @@ export function buildDays(): JourneyDay[] {
       // order matters: story → Qur'an → hadith → mutun. Ids keep the old `-knowledge` / `-quran` names so saved progress still counts.
       tasks: STAGES.map((st, k): JourneyTask => ({
         id: `d${day}-${st.cat}`, cat: st.cat, xp: st.xp + (qadr && k === 0 ? QADR_BONUS : 0),
-        text: day === 1 && st.cat === "knowledge" ? { en: "Seerah · Arabia, the Prophet’s birth and childhood", ar: "Seerah · Arabia, the Prophet’s birth and childhood" } : { en: st.en, ar: st.ar },
+        text: day === 1 && st.cat === "knowledge" ? { en: "Seerah · Arabia, the Prophet’s birth and childhood", ar: "Seerah · Arabia, the Prophet’s birth and childhood" } : day === 2 && st.cat === "knowledge" ? { en: "Seerah · The Trustworthy One", ar: "Seerah · The Trustworthy One" } : { en: st.en, ar: st.ar },
       })),
     };
   });
