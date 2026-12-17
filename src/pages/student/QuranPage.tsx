@@ -885,8 +885,8 @@ export default function QuranPage() {
           <div
             aria-hidden="true"
             style={{
-              position: "absolute", inset: 0, width: "200%", height: "100%",
-              left: "-50%", display: "flex", alignItems: "flex-start",
+              position: "absolute", inset: 0, width: "100%", height: "100%",
+              left: "0", display: "flex", alignItems: "flex-start",
               transform: `translate3d(${dragX * 0.42}px,0,0)`,
               pointerEvents: "none", zIndex: 4,
               perspective: 1200, transformStyle: "preserve-3d",
