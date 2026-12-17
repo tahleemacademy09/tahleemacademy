@@ -230,6 +230,9 @@ export default function QuranPage() {
   // finger that drifts diagonally doesn't flip back and forth between the two.
   const swipeAxisRef = useRef<"horizontal" | "vertical" | null>(null);
   const [dragX, setDragX] = useState(0);
+  // true while the strip is animating to its resting place after the finger lifts
+  const [settling, setSettling] = useState(false);
+  const settleTimerRef = useRef<number | null>(null);
   const loadTokenRef = useRef(0);
   // Whole-page "fit to screen" scale — a real Mushaf page is a fixed size
   // and never scrolls; everything on it (font, spacing, the surah banner)
@@ -543,6 +546,7 @@ export default function QuranPage() {
   const onPointerDown = (e: ReactPointerEvent) => {
     if ((e.target as HTMLElement).closest('[data-mushaf-zoomed="true"]')) return;
     if (e.pointerType === "mouse" && e.button !== 0) return; // left-click only
+    if (settleTimerRef.current != null) return; // wait for the page to finish sliding
     activePointerId.current = e.pointerId;
     touchStartX.current = e.clientX;
     touchStartY.current = e.clientY;
@@ -569,16 +573,28 @@ export default function QuranPage() {
   };
   const endPointerGesture = () => {
     const dx = touchDeltaX.current;
-    if (swipeAxisRef.current === "horizontal") {
-      if (dx >= SWIPE_THRESHOLD) goToPage(currentPage + 1);
-      else if (dx <= -SWIPE_THRESHOLD) goToPage(currentPage - 1);
-    }
-    setDragX(0);
+    const wasHorizontal = swipeAxisRef.current === "horizontal";
     touchStartX.current = null;
     touchStartY.current = null;
     touchDeltaX.current = 0;
     swipeAxisRef.current = null;
     activePointerId.current = null;
+    if (!wasHorizontal) { setDragX(0); return; }
+    // Slide the pages the rest of the way (or back) like a real strip of pages,
+    // then commit the page number once the slide has finished.
+    const W = pageBoxRef.current?.clientWidth || window.innerWidth;
+    const turn = dx >= SWIPE_THRESHOLD ? 1 : dx <= -SWIPE_THRESHOLD ? -1 : 0;
+    const target = Math.min(Math.max(currentPage + turn, 1), TOTAL_PAGES);
+    const canTurn = turn !== 0 && target !== currentPage;
+    if (settleTimerRef.current != null) clearTimeout(settleTimerRef.current);
+    setSettling(true);
+    setDragX(canTurn ? turn * W : 0);
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      if (canTurn) goToPage(target);
+      setSettling(false);
+      setDragX(0);
+    }, 200);
   };
   const onPointerUp = (e: ReactPointerEvent) => {
     if (activePointerId.current !== e.pointerId) return;
@@ -844,6 +860,15 @@ export default function QuranPage() {
           cursor: "grab",
         }}
       >
+        {/* Strip of pages: the next page waits just off-screen on the left, the previous on the
+            right, and all of them follow the finger together — each at FULL width, edge to edge —
+            so a swipe looks like turning through a real Mushaf. */}
+        <div style={{
+          position: "relative", width: "100%",
+          transform: dragX !== 0 ? `translate3d(${dragX}px,0,0)` : "none",
+          transition: settling ? "transform .2s ease-out" : "none",
+          willChange: dragX !== 0 || settling ? "transform" : "auto",
+        }}>
         <div
             key={currentPage}
             ref={scaleWrapperRef}
@@ -853,7 +878,6 @@ export default function QuranPage() {
               transformOrigin: "top center",
               transition: "none",
               animation: "none",
-              visibility: swipeAxisRef.current === "horizontal" && Math.abs(dragX) > 8 ? "hidden" : "visible",
             }}
           >
           <div className="quran-page-frame">
@@ -881,46 +905,39 @@ export default function QuranPage() {
             )}
           </div>
         </div>
-        {swipeAxisRef.current === "horizontal" && Math.abs(dragX) > 8 && (
-          <div
-            aria-hidden="true"
-            style={{
-              position: "absolute", inset: 0, width: "100%", height: "100%",
-              left: "0", display: "flex", alignItems: "flex-start",
-              transform: `translate3d(${dragX * 0.42}px,0,0)`,
-              pointerEvents: "none", zIndex: 4,
-              perspective: 1200, transformStyle: "preserve-3d",
-            }}
-          >
-            {[currentPage, Math.max(1, Math.min(604, currentPage + (dragX >= 0 ? 1 : -1)))].map((page, index) => (
-              <div key={page} style={{
-                width: "50%", height: "100%", minWidth: 0, position: "relative",
-                background: "#fdf8ee", overflow: "hidden",
-                borderRight: index === 0 ? "1px solid rgba(105,75,35,.45)" : "none",
-                boxShadow: index === 0 ? "inset -5px 0 9px rgba(70,48,20,.10)" : "inset 5px 0 9px rgba(70,48,20,.10)",
-                transform: index === 0 ? `rotateY(${Math.max(-10, Math.min(10, -dragX * 0.035))}deg)` : "none",
-                transformOrigin: index === 0 ? "right center" : "left center",
-                backfaceVisibility: "hidden",
+          {(dragX !== 0 || settling) && (
+            <>
+          {(() => {
+            const np = currentPage + 1;
+            if (np < 1 || np > TOTAL_PAGES) return null;
+            return (
+              <div aria-hidden="true" style={{
+                position: "absolute", top: 0, right: "100%", width: "100%", height: pageBoxH || "100%",
+                overflow: "hidden", background: "#fdf8ee", pointerEvents: "none",
+                boxShadow: "inset -6px 0 10px rgba(70,48,20,.12)",
               }}>
-                <div className="quran-page-frame" style={{ height: "100%", overflow: "hidden" }}>
-                  <PrintedMushafPage
-                    page={page}
-                    height={pageBoxH || undefined}
-                    surahNames={(() => {
-                      const nums = Array.from(new Set(verses.map(v => v.surah)));
-                      const names = nums.map(n => SURAHS.find(s => s.num === n)?.nameAr).filter(Boolean) as string[];
-                      return names.length ? names : [primarySurah.nameAr];
-                    })()}
-                    selected={index === 0 ? selected : null}
-                    highlight={index === 0 && engine.currentSurah != null && engine.currentAyah != null ? { surah: engine.currentSurah, ayah: engine.currentAyah } : null}
-                    onAyahClick={() => {}}
-                  />
-                </div>
+                <PrintedMushafPage page={np} height={pageBoxH || undefined} onAyahClick={() => {}} />
+                <div style={{ position: "absolute", top: 0, bottom: 0, right: 0, width: 1, background: "rgba(105,75,35,.55)" }} />
               </div>
-            ))}
-            <div style={{ position: "absolute", left: "50%", top: 0, bottom: 0, width: 3, transform: "translateX(-50%)", background: "linear-gradient(90deg,rgba(70,45,18,.22),rgba(255,255,255,.75),rgba(70,45,18,.18))", boxShadow: "0 0 8px rgba(50,35,15,.16)" }} />
-          </div>
-        )}
+            );
+          })()}
+          {(() => {
+            const np = currentPage - 1;
+            if (np < 1 || np > TOTAL_PAGES) return null;
+            return (
+              <div aria-hidden="true" style={{
+                position: "absolute", top: 0, left: "100%", width: "100%", height: pageBoxH || "100%",
+                overflow: "hidden", background: "#fdf8ee", pointerEvents: "none",
+                boxShadow: "inset 6px 0 10px rgba(70,48,20,.12)",
+              }}>
+                <PrintedMushafPage page={np} height={pageBoxH || undefined} onAyahClick={() => {}} />
+                <div style={{ position: "absolute", top: 0, bottom: 0, left: 0, width: 1, background: "rgba(105,75,35,.55)" }} />
+              </div>
+            );
+          })()}
+            </>
+          )}
+        </div>
       </div>
 
       {/* ── Selected-verse action bar ── */}
