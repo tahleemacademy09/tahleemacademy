@@ -157,7 +157,6 @@ with check (coalesce(public.has_role((select auth.uid()),'admin'::public.app_rol
 create policy "monthly fixtures visible to participants and staff" on public.monthly_musabaqah_fixtures
 for select to authenticated using (
   status='published'
-  or exists (select 1 from public.monthly_musabaqah_entries en where en.id=entry_id and en.student_id=(select auth.uid()))
   or coalesce(public.has_role((select auth.uid()),'admin'::public.app_role),false)
   or coalesce(public.has_role((select auth.uid()),'teacher'::public.app_role),false)
 );
