@@ -116,6 +116,7 @@ const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/Quiz
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
 const ReadingClass = lazy(() => import("./pages/ReadingClass"));
 const MustabaqahPage = lazyRoute("student", () => import("./pages/student/MustabaqahPage"));
+const MonthlyMusabaqah = lazyRoute("student", () => import("./pages/student/MonthlyMusabaqah"));
 const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
 const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahEventDetail"));
 const GeneralMusabaqahRegister    = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
@@ -280,6 +281,7 @@ const AppMain = () => (
                   <Route path="/live-quiz" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
                   {/* New: Qur'an recitation competition — full-screen like /live-quiz */}
                   <Route path="/musabaqah/recitation" element={<ProtectedRoute><MustabaqahPage /></ProtectedRoute>} />
+                  <Route path="/musabaqah/monthly" element={<ProtectedRoute><MonthlyMusabaqah /></ProtectedRoute>} />
                   <Route path="/musabaqah/quiz" element={<ProtectedRoute><QuizMusabaqahHub /></ProtectedRoute>} />
                   <Route path="/musabaqah/general"     element={<ProtectedRoute><GeneralMusabaqahAdmin /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/:id" element={<ProtectedRoute><GeneralMusabaqahEventDetail /></ProtectedRoute>} />
