@@ -1747,7 +1747,7 @@ Note: The Quran has 114 Surahs.
       <div style={{position:"relative",zIndex:1,maxWidth:500,margin:"0 auto"}}>
 
         {/* Room code hero */}
-        {room.registration_closes_at && (
+        {room.registration_closes_at && clockNow >= new Date(room.registration_closes_at).getTime() && (
           <div style={{...glassCard,textAlign:"center",marginBottom:16}}>
             <p style={{fontSize:11,fontWeight:800,color:GOLD,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 8px"}}>Competition starts in</p>
             {room.competition_starts_at ? <p style={{fontSize:26,fontWeight:900,color:"#fff",fontFamily:"monospace",margin:0}}>{(() => { const s=Math.max(0,Math.floor((new Date(room.competition_starts_at).getTime()-clockNow)/1000)); return `${Math.floor(s/86400)}d ${String(Math.floor(s%86400/3600)).padStart(2,"0")}:${String(Math.floor(s%3600/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; })()}</p> : <p style={{fontSize:12,color:"rgba(255,255,255,.55)",margin:0}}>Registration has closed. Your teacher will announce the start.</p>}
@@ -1842,7 +1842,7 @@ Go to: tahleemacademy.vercel.app/live-quiz`,
         </div>
         <h2 style={{fontFamily:"'Playfair Display',serif",fontWeight:900,fontSize:26,color:"#fff",margin:"0 0 4px"}}>You're in!</h2>
         <p style={{fontSize:16,color:GOLD,fontWeight:700,marginBottom:24}}>{participant?.player_name}</p>
-        {room.registration_closes_at && room.competition_starts_at && clockNow < new Date(room.competition_starts_at).getTime() && (
+        {room.registration_closes_at && room.competition_starts_at && clockNow >= new Date(room.registration_closes_at).getTime() && clockNow < new Date(room.competition_starts_at).getTime() && (
           <div style={{...glassCard,marginBottom:16}}>
             <p style={{fontSize:10,fontWeight:800,color:GOLD,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 6px"}}>Competition starts in</p>
             <p style={{fontSize:24,fontWeight:900,color:"#fff",fontFamily:"monospace",margin:0}}>{(() => { const s=Math.max(0,Math.floor((new Date(room.competition_starts_at!).getTime()-clockNow)/1000)); return `${Math.floor(s/86400)}d ${String(Math.floor(s%86400/3600)).padStart(2,"0")}:${String(Math.floor(s%3600/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; })()}</p>
