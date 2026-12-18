@@ -220,6 +220,14 @@ begin
     raise exception 'Every approved preliminary participant must have a score before final fixtures are generated';
   end if;
   delete from public.monthly_musabaqah_fixtures where category_id=p_category_id and stage='final';
+  with preliminary_ranks as (
+    select id,rank() over (partition by lower(trim(level_name)) order by preliminary_score desc nulls last) as level_rank
+    from public.monthly_musabaqah_entries
+    where category_id=p_category_id and status='approved' and preliminary_score is not null
+  )
+  update public.monthly_musabaqah_entries en set preliminary_rank=pr.level_rank,updated_at=now()
+  from preliminary_ranks pr where en.id=pr.id;
+
   with ranked as (
     select en.id,en.class_name,en.level_name,
       rank() over (partition by lower(trim(en.level_name)) order by en.preliminary_score desc nulls last) as level_rank
@@ -257,7 +265,7 @@ begin
     raise exception 'Only administrators can rank final results';
   end if;
   with ranked as (
-    select id,row_number() over(order by final_score desc nulls last,student_name,id)::integer as place
+    select id,rank() over(order by final_score desc nulls last)::integer as place
     from public.monthly_musabaqah_entries
     where category_id=p_category_id and approved_qualifier=true and status='approved' and final_score is not null
   )
