@@ -191,6 +191,28 @@ begin
 end;
 $;
 
+create or replace function public.monthly_musabaqah_rank_finalists(p_category_id uuid)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $
+declare v_count integer;
+begin
+  if not public.monthly_musabaqah_is_staff() then raise exception 'Only academy staff can rank final results'; end if;
+  if not exists (select 1 from public.monthly_musabaqah_categories where id=p_category_id) then raise exception 'Competition category not found'; end if;
+  with ranked as (
+    select id, row_number() over (order by final_score desc nulls last, student_name, id)::integer as place
+    from public.monthly_musabaqah_entries
+    where category_id=p_category_id and approved_qualifier=true and status='approved' and final_score is not null
+  )
+  update public.monthly_musabaqah_entries e set final_rank=r.place, updated_at=now()
+  from ranked r where e.id=r.id;
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$;
+
 alter table public.monthly_musabaqah_events enable row level security;
 alter table public.monthly_musabaqah_categories enable row level security;
 alter table public.monthly_musabaqah_entries enable row level security;
@@ -226,6 +248,7 @@ for insert to authenticated with check (
       and e.status = 'registration_open'
       and (e.registration_opens_at is null or now() >= e.registration_opens_at)
       and (e.registration_closes_at is null or now() < e.registration_closes_at)
+      and exists (select 1 from public.profiles p where p.user_id=(select auth.uid()) and coalesce(p.level,'')=class_name and coalesce(p.course_level,p.level,'')=level_name)
   )
 );
 create policy "monthly entries staff manage" on public.monthly_musabaqah_entries
@@ -244,3 +267,4 @@ grant select,insert,update,delete on public.monthly_musabaqah_entries to authent
 grant select,insert,update,delete on public.monthly_musabaqah_fixtures to authenticated;
 grant execute on function public.monthly_musabaqah_generate_final_fixtures(uuid) to authenticated;
 grant execute on function public.monthly_musabaqah_generate_preliminary_fixtures(uuid) to authenticated;
+grant execute on function public.monthly_musabaqah_rank_finalists(uuid) to authenticated;
