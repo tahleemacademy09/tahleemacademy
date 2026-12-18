@@ -153,6 +153,44 @@ begin
 end;
 $$;
 
+create or replace function public.monthly_musabaqah_generate_preliminary_fixtures(p_event_id uuid)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $
+declare v_count integer;
+begin
+  if not public.monthly_musabaqah_is_staff() then
+    raise exception 'Only academy staff can generate preliminary fixtures';
+  end if;
+  if not exists (select 1 from public.monthly_musabaqah_events where id = p_event_id) then
+    raise exception 'Monthly competition not found';
+  end if;
+  if exists (
+    select 1 from public.monthly_musabaqah_fixtures
+    where event_id = p_event_id and stage = 'preliminary' and status <> 'draft'
+  ) then
+    raise exception 'Preliminary fixtures are already published; unpublish them before regenerating';
+  end if;
+  delete from public.monthly_musabaqah_fixtures
+  where event_id = p_event_id and stage = 'preliminary';
+  insert into public.monthly_musabaqah_fixtures
+    (event_id,category_id,stage,entry_id,fixture_number,group_label,status,created_by)
+  select e.event_id,e.category_id,'preliminary',e.id,
+    row_number() over (
+      partition by e.category_id,e.class_name,e.level_name
+      order by e.student_name,e.id
+    )::integer,
+    concat(e.class_name,' · ',e.level_name),
+    'draft',(select auth.uid())
+  from public.monthly_musabaqah_entries e
+  where e.event_id = p_event_id and e.status = 'approved';
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$;
+
 alter table public.monthly_musabaqah_events enable row level security;
 alter table public.monthly_musabaqah_categories enable row level security;
 alter table public.monthly_musabaqah_entries enable row level security;
@@ -171,7 +209,13 @@ for all to authenticated using (public.monthly_musabaqah_is_staff())
 with check (public.monthly_musabaqah_is_staff());
 
 create policy "monthly entries own or staff read" on public.monthly_musabaqah_entries
-for select to authenticated using (student_id = (select auth.uid()) or public.monthly_musabaqah_is_staff());
+for select to authenticated using (
+  student_id = (select auth.uid()) or public.monthly_musabaqah_is_staff()
+  or exists (
+    select 1 from public.monthly_musabaqah_fixtures f
+    where f.entry_id = id and f.status = 'published'
+  )
+);
 create policy "monthly entries register in open window" on public.monthly_musabaqah_entries
 for insert to authenticated with check (
   student_id = (select auth.uid()) and status = 'pending'
@@ -199,3 +243,4 @@ grant select,insert,update,delete on public.monthly_musabaqah_categories to auth
 grant select,insert,update,delete on public.monthly_musabaqah_entries to authenticated;
 grant select,insert,update,delete on public.monthly_musabaqah_fixtures to authenticated;
 grant execute on function public.monthly_musabaqah_generate_final_fixtures(uuid) to authenticated;
+grant execute on function public.monthly_musabaqah_generate_preliminary_fixtures(uuid) to authenticated;
