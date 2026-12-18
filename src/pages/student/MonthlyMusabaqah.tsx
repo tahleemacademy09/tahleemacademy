@@ -66,7 +66,7 @@ export default function MonthlyMusabaqah() {
         .select("id,category_id,status").eq("student_id", user.id);
       if (!mine.error) setMyEntries(mine.data || []);
     }
-    if (isAdmin && data?.length) {
+    if (data?.length) {
       const ids = data.map((e: EventRow) => e.id);
       const [entryResult, fixtureResult] = await Promise.all([
         supabase.from("monthly_musabaqah_entries").select("id,category_id,student_name,class_name,level_name,status,preliminary_score,approved_qualifier").in("event_id", ids),
@@ -125,6 +125,12 @@ export default function MonthlyMusabaqah() {
       .update({ preliminary_score: score, updated_at: new Date().toISOString() }).eq("id", entry.id);
     if (error) toast({ title: "Score could not be saved", description: error.message, variant: "destructive" });
     else { toast({ title: "Preliminary score saved" }); await load(); }
+  };
+
+  const generatePreliminaryFixtures = async (event: EventRow) => {
+    const { data, error } = await supabase.rpc("monthly_musabaqah_generate_preliminary_fixtures", { p_event_id: event.id });
+    if (error) toast({ title: "Could not generate preliminary fixtures", description: error.message, variant: "destructive" });
+    else { toast({ title: "Class-based preliminary fixtures generated", description: `${data} participant fixture(s) created across their classes.` }); await load(); }
   };
 
   const generateFinalFixtures = async (category: Category) => {
@@ -197,8 +203,14 @@ export default function MonthlyMusabaqah() {
                 </div>;
               })}
             </div>
+            <div className="space-y-2 rounded-xl border border-emerald-400/20 bg-emerald-950/20 p-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-emerald-100"><Trophy size={16}/> Published fixtures and qualifiers</div>
+              {fixtures.filter(f=>f.category_id===(event.monthly_musabaqah_categories||[]).find(c=>c.category=== "quran")?.id || f.category_id===(event.monthly_musabaqah_categories||[]).find(c=>c.category==="hadith")?.id).filter(f=>f.status==="published").length===0
+                ? <p className="text-xs text-white/45">Published preliminary and final fixtures will appear here.</p>
+                : fixtures.filter(f=>f.status==="published" && (event.monthly_musabaqah_categories||[]).some(c=>c.id===f.category_id)).map(f=>{const en=adminEntries.find(x=>x.id===f.entry_id);const cat=(event.monthly_musabaqah_categories||[]).find(c=>c.id===f.category_id);return <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 py-2 text-xs"><span className="text-white/75">{cat?.category==="quran"?"Qur’an":"Hadith"} · {f.stage==="final"?"Finalist":"Preliminary"} · {f.group_label||"Fixture"} · {en?.student_name||"Qualified participant"}</span><span className="font-semibold text-emerald-300">{f.stage==="final"?"Final":"Scheduled"}</span></div>;})}
+            </div>
             {isAdmin && <div className="space-y-3 border-t border-white/10 pt-3">
-              <div className="flex flex-wrap items-center gap-2"><span className="mr-auto text-xs font-bold text-white/65">Admin stage controls</span>{stages.slice(1,7).map(stage=><button key={stage} onClick={()=>updateStage(event,stage)} disabled={event.status===stage} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] disabled:opacity-30">{stageLabel[stage]}</button>)}</div>
+              <div className="flex flex-wrap items-center gap-2"><span className="mr-auto text-xs font-bold text-white/65">Admin stage controls</span><button onClick={()=>generatePreliminaryFixtures(event)} className="rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-emerald-950">Generate preliminary fixtures</button>{stages.slice(1,7).map(stage=><button key={stage} onClick={()=>updateStage(event,stage)} disabled={event.status===stage} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] disabled:opacity-30">{stageLabel[stage]}</button>)}</div>
               {(event.monthly_musabaqah_categories || []).map(category => {
                 const categoryEntries = adminEntries.filter(en=>en.category_id===category.id);
                 const categoryFixtures = fixtures.filter(f=>f.category_id===category.id);
@@ -210,7 +222,7 @@ export default function MonthlyMusabaqah() {
                     {entry.status === "pending" && <button onClick={async()=>{const result=await supabase.from("monthly_musabaqah_entries").update({status:"approved",reviewed_by:user?.id,reviewed_at:new Date().toISOString()}).eq("id",entry.id);if(result.error)toast({title:"Approval failed",description:result.error.message,variant:"destructive"});else await load();}} className="rounded-lg border border-emerald-400/30 px-2.5 py-2 text-[11px] text-emerald-200">Approve</button>}
                     <button onClick={()=>savePreliminaryScore(entry)} className="rounded-lg border border-white/15 px-2.5 py-2 text-[11px]">Save</button>
                   </div>)}
-                  {categoryFixtures.filter(f=>f.stage==="final").length>0 && <div className="space-y-1 border-t border-white/10 pt-2"><div className="text-xs font-bold text-emerald-200">Generated final fixtures</div>{categoryFixtures.filter(f=>f.stage==="final").map(f=>{const en=categoryEntries.find(x=>x.id===f.entry_id);return <div key={f.id} className="flex items-center justify-between text-xs text-white/65"><span>Fixture {f.fixture_number} · {en?.student_name || "Participant"} ({en?.level_name || "Level"})</span><span className="text-emerald-300">Qualified</span></div>;})}</div>}
+                  {categoryFixtures.filter(f=>f.stage==="preliminary").length>0 && <div className="space-y-1 border-t border-white/10 pt-2"><div className="text-xs font-bold text-sky-200">Class-based preliminary fixtures</div>{categoryFixtures.filter(f=>f.stage==="preliminary").map(f=>{const en=categoryEntries.find(x=>x.id===f.entry_id);return <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/65"><span>{f.group_label} · #{f.fixture_number} · {en?.student_name || "Participant"}</span>{f.status==="published"?<span className="text-emerald-300">Published</span>:<button onClick={async()=>{const x=await supabase.from("monthly_musabaqah_fixtures").update({status:"published"}).eq("id",f.id);if(x.error)toast({title:"Could not publish fixture",description:x.error.message,variant:"destructive"});else await load();}} className="rounded border border-white/15 px-2 py-1 text-[10px]">Publish</button>}</div>;})}</div>}{categoryFixtures.filter(f=>f.stage==="final").length>0 && <div className="space-y-1 border-t border-white/10 pt-2"><div className="text-xs font-bold text-emerald-200">Generated final fixtures</div>{categoryFixtures.filter(f=>f.stage==="final").map(f=>{const en=categoryEntries.find(x=>x.id===f.entry_id);return <div key={f.id} className="flex items-center justify-between text-xs text-white/65"><span>Fixture {f.fixture_number} · {en?.student_name || "Participant"} ({en?.level_name || "Level"})</span><span className="flex items-center gap-2"><span className="text-emerald-300">Qualified</span>{f.status!=="published"&&<button onClick={async()=>{const x=await supabase.from("monthly_musabaqah_fixtures").update({status:"published"}).eq("id",f.id);if(x.error)toast({title:"Could not publish finalist",description:x.error.message,variant:"destructive"});else await load();}} className="rounded border border-white/15 px-2 py-1 text-[10px]">Publish</button>}</span></div>;})}</div>}
                 </div>;
               })}
             </div>}
