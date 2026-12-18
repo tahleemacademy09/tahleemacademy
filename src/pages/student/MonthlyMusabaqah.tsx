@@ -1,0 +1,168 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase as typedSupabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, Plus, RefreshCw, Trophy, Users } from "lucide-react";
+
+const supabase: any = typedSupabase;
+type Category = { id: string; category: "quran" | "hadith"; enabled: boolean; scope: any };
+type EventRow = {
+  id: string; title: string; month_label: string; description: string | null; status: string;
+  registration_opens_at: string | null; registration_closes_at: string | null;
+  preliminary_starts_at: string | null; final_starts_at: string | null;
+  qualifiers_per_level: number; monthly_musabaqah_categories: Category[];
+};
+type EntryRow = { id: string; category_id: string; status: string };
+
+const stages = ["draft", "registration_open", "registration_closed", "preliminary", "qualification_review", "final", "completed", "archived"];
+const stageLabel: Record<string, string> = {
+  draft: "Draft", registration_open: "Registration open", registration_closed: "Registration closed",
+  preliminary: "Preliminary stage", qualification_review: "Reviewing qualifiers",
+  final: "Final stage", completed: "Completed", archived: "Archived",
+};
+const localDate = (value: string | null) => value ? new Date(value).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" }) : "Not scheduled";
+const isOpen = (e: EventRow) => e.status === "registration_open" &&
+  (!e.registration_opens_at || Date.now() >= new Date(e.registration_opens_at).getTime()) &&
+  (!e.registration_closes_at || Date.now() < new Date(e.registration_closes_at).getTime());
+
+export default function MonthlyMusabaqah() {
+  const { user, hasRole } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const isAdmin = hasRole("admin");
+  const [events, setEvents] = useState<EventRow[]>([]);
+  const [myEntries, setMyEntries] = useState<EntryRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState({
+    title: "Monthly Musābaqah", month_label: "", description: "",
+    registration_opens_at: "", registration_closes_at: "",
+    preliminary_starts_at: "", final_starts_at: "", qualifiers_per_level: "1",
+    quran: true, hadith: true,
+  });
+  const [className, setClassName] = useState("");
+  const [levelName, setLevelName] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const { data, error } = await supabase.from("monthly_musabaqah_events")
+      .select("id,title,month_label,description,status,registration_opens_at,registration_closes_at,preliminary_starts_at,final_starts_at,qualifiers_per_level,monthly_musabaqah_categories(id,category,enabled,scope)")
+      .neq("status", "archived").order("created_at", { ascending: false });
+    if (error) toast({ title: "Could not load Monthly Musābaqah", description: error.message, variant: "destructive" });
+    else setEvents((data || []) as EventRow[]);
+    if (user?.id) {
+      const mine = await supabase.from("monthly_musabaqah_entries")
+        .select("id,category_id,status").eq("student_id", user.id);
+      if (!mine.error) setMyEntries(mine.data || []);
+    }
+    setLoading(false);
+  }, [user?.id, toast]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const createEvent = async () => {
+    if (!draft.title.trim() || !draft.month_label.trim() || (!draft.quran && !draft.hadith)) {
+      toast({ title: "Complete the title, month and at least one category.", variant: "destructive" }); return;
+    }
+    if (draft.registration_opens_at && draft.registration_closes_at && draft.registration_opens_at >= draft.registration_closes_at) {
+      toast({ title: "Registration must close after it opens.", variant: "destructive" }); return;
+    }
+    setSaving(true);
+    const { data, error } = await supabase.from("monthly_musabaqah_events").insert({
+      title: draft.title.trim(), month_label: draft.month_label.trim(), description: draft.description.trim() || null,
+      registration_opens_at: draft.registration_opens_at ? new Date(draft.registration_opens_at).toISOString() : null,
+      registration_closes_at: draft.registration_closes_at ? new Date(draft.registration_closes_at).toISOString() : null,
+      preliminary_starts_at: draft.preliminary_starts_at ? new Date(draft.preliminary_starts_at).toISOString() : null,
+      final_starts_at: draft.final_starts_at ? new Date(draft.final_starts_at).toISOString() : null,
+      qualifiers_per_level: Number(draft.qualifiers_per_level) || 1, created_by: user?.id,
+    }).select("id").single();
+    if (!error && data?.id) {
+      const categories = [
+        ...(draft.quran ? [{ event_id: data.id, category: "quran", scope: { surah: "Al-‘Ankabūt", juz: "Tabārak to An-Nās", tajwid: true, tafsir: true }, scoring_criteria: { recitation: 60, tajwid: 20, tafsir: 20 } }] : []),
+        ...(draft.hadith ? [{ event_id: data.id, category: "hadith", scope: { collection: "Imām An-Nawawī’s Forty Hadith", hadith_start: 1, hadith_end: 10, narrators: true }, scoring_criteria: { hadith_knowledge: 70, narrators: 30 } }] : []),
+      ];
+      const catResult = await supabase.from("monthly_musabaqah_categories").insert(categories);
+      if (catResult.error) toast({ title: "Event created, but categories need attention", description: catResult.error.message, variant: "destructive" });
+      else toast({ title: "Monthly Musābaqah created" });
+      setShowCreate(false); await load();
+    } else toast({ title: "Could not create event", description: error?.message, variant: "destructive" });
+    setSaving(false);
+  };
+
+  const updateStage = async (event: EventRow, status: string) => {
+    const { error } = await supabase.from("monthly_musabaqah_events").update({ status, updated_at: new Date().toISOString() }).eq("id", event.id);
+    if (error) toast({ title: "Stage update failed", description: error.message, variant: "destructive" });
+    else { toast({ title: `Stage updated: ${stageLabel[status]}` }); await load(); }
+  };
+
+  const register = async (event: EventRow, category: Category) => {
+    if (!user?.id || !className.trim() || !levelName.trim()) {
+      toast({ title: "Enter your class and level before registering.", variant: "destructive" }); return;
+    }
+    const studentName = user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split("@")[0] || "Student";
+    const { error } = await supabase.from("monthly_musabaqah_entries").insert({
+      event_id: event.id, category_id: category.id, student_id: user.id,
+      student_name: studentName, class_name: className.trim(), level_name: levelName.trim(),
+    });
+    if (error) toast({ title: "Registration failed", description: error.message, variant: "destructive" });
+    else { toast({ title: `Registered for ${category.category === "quran" ? "Qur’an" : "Hadith"} Musābaqah` }); await load(); }
+  };
+
+  const currentName = useMemo(() => user?.user_metadata?.full_name || user?.user_metadata?.name || "", [user]);
+  return (
+    <main className="min-h-screen bg-[#071d14] text-white px-4 py-5 sm:px-6">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <button onClick={() => navigate(-1)} className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm text-white/80"><ArrowLeft size={16}/> Back</button>
+        <header className="rounded-3xl border border-emerald-400/25 bg-gradient-to-br from-emerald-950 to-[#102d20] p-5 sm:p-7">
+          <div className="flex items-center gap-3 text-emerald-300"><Trophy size={22}/><span className="text-xs font-bold uppercase tracking-[.2em]">Tahleem Academy</span></div>
+          <h1 className="mt-3 text-2xl font-black sm:text-3xl">Monthly Musābaqah</h1>
+          <p className="mt-1 text-sm text-emerald-100/65">المسابقة الشهرية · Qur’an and Hadith · Preliminary and Final</p>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-white/65">Register for your category, follow your class-based preliminary fixture, and track qualification to the final.</p>
+          {isAdmin && <button onClick={() => setShowCreate(v => !v)} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-4 py-3 text-sm font-bold text-emerald-950"><Plus size={17}/> Create monthly event</button>}
+        </header>
+
+        {showCreate && isAdmin && <section className="space-y-3 rounded-2xl border border-emerald-400/25 bg-white/[.04] p-4">
+          <h2 className="font-bold">Set up the monthly competition</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Competition title"><input className={input} value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></Field>
+            <Field label="Month / edition"><input className={input} placeholder="January 2027" value={draft.month_label} onChange={e=>setDraft({...draft,month_label:e.target.value})}/></Field>
+            <Field label="Registration opens"><input className={input} type="datetime-local" value={draft.registration_opens_at} onChange={e=>setDraft({...draft,registration_opens_at:e.target.value})}/></Field>
+            <Field label="Registration closes"><input className={input} type="datetime-local" value={draft.registration_closes_at} onChange={e=>setDraft({...draft,registration_closes_at:e.target.value})}/></Field>
+            <Field label="Preliminary begins"><input className={input} type="datetime-local" value={draft.preliminary_starts_at} onChange={e=>setDraft({...draft,preliminary_starts_at:e.target.value})}/></Field>
+            <Field label="Final begins"><input className={input} type="datetime-local" value={draft.final_starts_at} onChange={e=>setDraft({...draft,final_starts_at:e.target.value})}/></Field>
+            <Field label="Qualifiers per level"><input className={input} type="number" min="1" max="10" value={draft.qualifiers_per_level} onChange={e=>setDraft({...draft,qualifiers_per_level:e.target.value})}/></Field>
+            <Field label="Description"><input className={input} value={draft.description} onChange={e=>setDraft({...draft,description:e.target.value})}/></Field>
+          </div>
+          <div className="flex flex-wrap gap-4 text-sm"><label className="flex items-center gap-2"><input type="checkbox" checked={draft.quran} onChange={e=>setDraft({...draft,quran:e.target.checked})}/> Qur’an</label><label className="flex items-center gap-2"><input type="checkbox" checked={draft.hadith} onChange={e=>setDraft({...draft,hadith:e.target.checked})}/> Hadith</label></div>
+          <div className="flex gap-2"><button disabled={saving} onClick={createEvent} className="rounded-xl bg-emerald-400 px-4 py-2.5 text-sm font-bold text-emerald-950">{saving ? "Creating…" : "Create event"}</button><button onClick={()=>setShowCreate(false)} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Cancel</button></div>
+        </section>}
+
+        {loading ? <div className="py-16 text-center text-sm text-white/50">Loading competitions…</div> :
+          events.length === 0 ? <div className="rounded-2xl border border-white/10 p-8 text-center text-sm text-white/55">No Monthly Musābaqah has been published yet.</div> :
+          events.map(event => <section key={event.id} className="space-y-4 rounded-2xl border border-emerald-400/20 bg-[#102b1e] p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold uppercase tracking-wider text-emerald-300">{event.month_label}</div><h2 className="mt-1 text-xl font-extrabold">{event.title}</h2>{event.description && <p className="mt-1 text-sm text-white/55">{event.description}</p>}</div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-200">{stageLabel[event.status] || event.status}</span></div>
+            <div className="grid gap-2 text-xs text-white/60 sm:grid-cols-3"><div className="flex gap-2"><Clock3 size={14}/> Opens: {localDate(event.registration_opens_at)}</div><div className="flex gap-2"><CalendarDays size={14}/> Preliminary: {localDate(event.preliminary_starts_at)}</div><div className="flex gap-2"><Trophy size={14}/> Final: {localDate(event.final_starts_at)}</div></div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(event.monthly_musabaqah_categories || []).filter(c=>c.enabled).map(category => {
+                const mine = myEntries.find(en=>en.category_id===category.id);
+                const open = isOpen(event);
+                return <div key={category.id} className="rounded-xl border border-white/10 bg-black/10 p-3">
+                  <div className="flex items-center gap-2 font-bold">{category.category==="quran" ? <BookOpen size={17}/> : <Users size={17}/>} {category.category==="quran" ? "Qur’an" : "Hadith"}</div>
+                  <p className="mt-1 text-xs leading-5 text-white/55">{category.category==="quran" ? "Sūratul-‘Ankabūt, Juz’ Tabārak to An-Nās, Tajwīd and Tafsīr." : "An-Nawawī Hadith 1–10, including detailed narrator questions."}</p>
+                  {mine ? <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-300"><CheckCircle2 size={15}/> Registered · {mine.status}</div> :
+                    open ? <button onClick={()=>register(event,category)} className="mt-3 rounded-lg bg-emerald-400 px-3 py-2 text-xs font-bold text-emerald-950">Register for this category</button> :
+                    <div className="mt-3 text-xs text-white/40">{event.status==="registration_open" ? "Registration window is not open yet or has closed." : "Registration is currently closed."}</div>}
+                </div>;
+              })}
+            </div>
+            {isAdmin && <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3"><span className="mr-auto text-xs text-white/45">Admin stage controls</span>{stages.slice(1,7).map(stage=><button key={stage} onClick={()=>updateStage(event,stage)} disabled={event.status===stage} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] disabled:opacity-30">{stageLabel[stage]}</button>)}</div>}
+          </section>)}
+        <div className="flex justify-center"><button onClick={()=>void load()} className="inline-flex items-center gap-2 text-xs text-white/45"><RefreshCw size={13}/> Refresh</button></div>
+      </div>
+    </main>
+  );
+}
+const input = "w-full rounded-xl border border-white/15 bg-black/20 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-400";
+function Field({label,children}:{label:string;children:React.ReactNode}) { return <label className="grid gap-1 text-xs font-medium text-white/65">{label}{children}</label>; }
