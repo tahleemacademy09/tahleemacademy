@@ -222,8 +222,7 @@ const getScopePool = (cfg:any): ScopeAyah[] => {
   });
 };
 
-/** Registration is open unless the judge manually closed it, or a deadline has
- *  passed and the judge hasn't manually overridden it back open. */
+/** Registration is open only inside the configured window; manual close always wins. */
 const isRegistrationOpen = (comp: {registration_opens_at?:string|null; registration_deadline?:string|null; registration_override?:string}) => {
   if (comp.registration_override==="closed") return false;
   const now = Date.now();
@@ -2458,7 +2457,6 @@ export default function MustabaqahPage() {
     const startMs = new Date(form.session_start_at).getTime();
     const opensMs = form.registration_opens_at ? new Date(form.registration_opens_at).getTime() : null;
     if (opensMs !== null && (!Number.isFinite(opensMs) || opensMs >= startMs)) { toast({title:"Registration opening must be before the competition start",variant:"destructive"}); return; }
-    if (opensMs !== null && opensMs < Date.now() && opensMs > startMs) { toast({title:"Invalid registration opening date",variant:"destructive"}); return; }
     if (!(startMs > Date.now())) { toast({title:"Start time must be in the future",variant:"destructive"}); return; }
     if (form.registration_deadline && opensMs !== null && new Date(form.registration_deadline).getTime() <= opensMs) { toast({title:"Registration deadline must be after the opening time",variant:"destructive"}); return; }
     if (form.registration_deadline && new Date(form.registration_deadline).getTime() > startMs) {
