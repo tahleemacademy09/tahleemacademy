@@ -142,7 +142,7 @@ for insert to authenticated with check (
   and exists (
     select 1 from public.monthly_musabaqah_events e
     join public.monthly_musabaqah_categories c on c.event_id = e.id
-    where e.id = event_id and c.id = category_id and c.enabled = true
+    where e.id = monthly_musabaqah_entries.event_id and c.id = monthly_musabaqah_entries.category_id and c.enabled = true
       and e.status = 'registration_open'
       and (e.registration_opens_at is null or e.registration_opens_at <= now())
       and (e.registration_closes_at is null or e.registration_closes_at > now())
