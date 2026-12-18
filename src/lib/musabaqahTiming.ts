@@ -73,3 +73,19 @@ export function formatCountdownBig(ms: number): string {
   const dayPart = p.days > 0 ? `${p.days}d ` : "";
   return `${dayPart}${pad2(p.hours)}:${pad2(p.minutes)}:${pad2(p.seconds)}.${pad3(p.millis)}`;
 }
+
+
+export type RegistrationWindowState = "upcoming" | "open" | "closed";
+
+/** Resolve the registration window consistently for every Musabaqah page. */
+export function getRegistrationWindowState(
+  event: GMEventTiming & { status?: string | null },
+  now = Date.now(),
+): RegistrationWindowState {
+  const opensAt = getRegistrationOpenMs(event);
+  const closesAt = getRegistrationCloseMs(event);
+  if (opensAt !== null && now < opensAt) return "upcoming";
+  if (closesAt !== null && now >= closesAt) return "closed";
+  if (event.status && !["registration_open", "registration_closed"].includes(event.status)) return "closed";
+  return event.status === "registration_closed" ? "closed" : "open";
+}
