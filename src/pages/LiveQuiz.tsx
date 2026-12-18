@@ -34,6 +34,9 @@ interface Room {
   current_question_index: number;
   total_questions: number;
   topic: string;
+  registration_opens_at?: string | null;
+  registration_closes_at?: string | null;
+  competition_starts_at?: string | null;
 }
 interface Participant {
   id: string; room_id: string; player_name: string;
@@ -210,6 +213,11 @@ const LiveQuiz = () => {
   const [loading,      setLoading]      = useState(false);
   const [countdown,    setCountdown]    = useState(3);
   const [joinCode,     setJoinCode]     = useState("");
+  const [registrationOpensAt, setRegistrationOpensAt] = useState("");
+  const [registrationClosesAt, setRegistrationClosesAt] = useState("");
+  const [competitionStartsAt, setCompetitionStartsAt] = useState("");
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setClockNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const [playerName,   setPlayerName]   = useState("");
   const [settings,     setSettingsRaw]  = useState(() => {
     try { const s = sessionStorage.getItem("lq_settings"); return s ? JSON.parse(s) : { topic:"All Topics", numQ:10, timeQ:20 }; } catch { return { topic:"All Topics", numQ:10, timeQ:20 }; }
@@ -707,6 +715,12 @@ Make questions educational, clearly worded, and accurate.`
   /* ── Actions ── */
   const createRoom = async () => {
     if (!user) return;
+    const opensMs = registrationOpensAt ? new Date(registrationOpensAt).getTime() : null;
+    const closesMs = registrationClosesAt ? new Date(registrationClosesAt).getTime() : null;
+    const startsMs = competitionStartsAt ? new Date(competitionStartsAt).getTime() : null;
+    if (opensMs !== null && (!Number.isFinite(opensMs) || (startsMs !== null && opensMs >= startsMs))) { toast({ title: "Check the registration opening time", variant: "destructive" }); return; }
+    if (closesMs !== null && (!Number.isFinite(closesMs) || (opensMs !== null && closesMs <= opensMs) || (startsMs !== null && closesMs >= startsMs))) { toast({ title: "Registration must close after it opens and before the competition starts", variant: "destructive" }); return; }
+    if (startsMs !== null && !Number.isFinite(startsMs)) { toast({ title: "Invalid competition start time", variant: "destructive" }); return; }
     setLoading(true);
     try {
       const code = genCode();
@@ -724,6 +738,9 @@ Make questions educational, clearly worded, and accurate.`
         code, host_id: user.id, status: "waiting",
         current_question_index: 0, total_questions: selected.length,
         topic: quizName.trim() || settings.topic,
+        registration_opens_at: registrationOpensAt ? new Date(registrationOpensAt).toISOString() : null,
+        registration_closes_at: registrationClosesAt ? new Date(registrationClosesAt).toISOString() : null,
+        competition_starts_at: competitionStartsAt ? new Date(competitionStartsAt).toISOString() : null,
       } as any).select().single();
       if (error) throw error;
 
@@ -750,6 +767,9 @@ Make questions educational, clearly worded, and accurate.`
     try {
       const { data: rd } = await supabase.from("live_quiz_rooms" as any).select("*").eq("code", joinCode.trim()).eq("status","waiting").single();
       if (!rd) throw new Error("Room not found or already started");
+      const now = Date.now();
+      if ((rd as any).registration_opens_at && now < new Date((rd as any).registration_opens_at).getTime()) throw new Error(`Registration opens ${new Date((rd as any).registration_opens_at).toLocaleString()}`);
+      if ((rd as any).registration_closes_at && now >= new Date((rd as any).registration_closes_at).getTime()) throw new Error("Registration has closed for this quiz.");
       setRoom(rd as unknown as Room);
       const { data: pd, error: pe } = await supabase.from("live_quiz_participants" as any).insert({
         room_id: (rd as any).id, user_id: user.id, player_name: playerName.trim(), score:0, streak:0,
@@ -1367,6 +1387,14 @@ Make questions educational, clearly worded, and accurate.`
           <div style={{flex:1,height:1,background:"rgba(201,146,42,0.15)"}}/>
         </div>
 
+        {/* ── Registration schedule ── */}
+        <div style={{...glassCard,display:"flex",flexDirection:"column",gap:12}}>
+          <div><p style={{fontSize:15,fontWeight:900,color:"#fff",margin:"0 0 3px"}}>Registration schedule</p><p style={{fontSize:11,color:"rgba(255,255,255,.4)",margin:0}}>Optional. Leave the opening blank for immediate registration.</p></div>
+          {[["Registration opens",registrationOpensAt,setRegistrationOpensAt],["Registration closes",registrationClosesAt,setRegistrationClosesAt],["Competition starts",competitionStartsAt,setCompetitionStartsAt]].map(([label,value,setter]:any)=>(
+            <label key={label} style={{fontSize:11,fontWeight:700,color:GOLD,display:"block"}}>{label}<input type="datetime-local" value={value} onChange={e=>setter(e.target.value)} style={{display:"block",width:"100%",marginTop:6,padding:"11px 12px",borderRadius:10,border:"1px solid rgba(201,146,42,.3)",background:"rgba(255,255,255,.06)",color:"#fff",colorScheme:"dark",boxSizing:"border-box"}} /></label>
+          ))}
+          <p style={{fontSize:10,color:"rgba(255,255,255,.35)",margin:0}}>Registration closes automatically. Students already registered remain in the lobby. A countdown to the competition start is shown after closing.</p>
+        </div>
         {/* ── SECTION 2: Settings ── */}
         <div>
           <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:14}}>
@@ -1719,6 +1747,12 @@ Note: The Quran has 114 Surahs.
       <div style={{position:"relative",zIndex:1,maxWidth:500,margin:"0 auto"}}>
 
         {/* Room code hero */}
+        {room.registration_closes_at && (
+          <div style={{...glassCard,textAlign:"center",marginBottom:16}}>
+            <p style={{fontSize:11,fontWeight:800,color:GOLD,letterSpacing:1.5,textTransform:"uppercase",margin:"0 0 8px"}}>Competition starts in</p>
+            {room.competition_starts_at ? <p style={{fontSize:26,fontWeight:900,color:"#fff",fontFamily:"monospace",margin:0}}>{(() => { const s=Math.max(0,Math.floor((new Date(room.competition_starts_at).getTime()-clockNow)/1000)); return `${Math.floor(s/86400)}d ${String(Math.floor(s%86400/3600)).padStart(2,"0")}:${String(Math.floor(s%3600/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`; })()}</p> : <p style={{fontSize:12,color:"rgba(255,255,255,.55)",margin:0}}>Registration has closed. Your teacher will announce the start.</p>}
+          </div>
+        )}
         <div style={{textAlign:"center",marginBottom:24}}>
           <p style={{fontSize:11,color:GOLD,fontWeight:700,letterSpacing:2,textTransform:"uppercase",margin:"0 0 10px"}}>Share this code</p>
           <div style={{background:`rgba(201,146,42,0.12)`,border:`2px solid ${GOLD}`,borderRadius:22,padding:"20px 36px",display:"inline-block",boxShadow:`0 8px 32px rgba(201,146,42,0.25)`}}>
