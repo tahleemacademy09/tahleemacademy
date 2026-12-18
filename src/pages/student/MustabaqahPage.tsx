@@ -3581,6 +3581,7 @@ export default function MustabaqahPage() {
         )}
 
         <MusabaqahActionBar>
+          <MusabaqahButton accent={ACCENT.quran} onClick={()=>navigate("/musabaqah/monthly")}><Trophy size={17}/> Monthly Musābaqah</MusabaqahButton>
           {isAdmin&&<MusabaqahButton variant="primary" accent={ACCENT.quran} onClick={()=>setView("setup")}><Plus size={18}/> New Competition</MusabaqahButton>}
           <MusabaqahButton accent={ACCENT.quran} onClick={()=>setView("join")}><LogIn size={18}/> Join with Code</MusabaqahButton>
           <MusabaqahButton variant="icon" title="Refresh" onClick={loadCompetitions}><RefreshCw size={16}/></MusabaqahButton>
