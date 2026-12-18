@@ -2460,6 +2460,7 @@ export default function MustabaqahPage() {
     if (opensMs !== null && (!Number.isFinite(opensMs) || opensMs >= startMs)) { toast({title:"Registration opening must be before the competition start",variant:"destructive"}); return; }
     if (opensMs !== null && opensMs < Date.now() && opensMs > startMs) { toast({title:"Invalid registration opening date",variant:"destructive"}); return; }
     if (!(startMs > Date.now())) { toast({title:"Start time must be in the future",variant:"destructive"}); return; }
+    if (form.registration_deadline && opensMs !== null && new Date(form.registration_deadline).getTime() <= opensMs) { toast({title:"Registration deadline must be after the opening time",variant:"destructive"}); return; }
     if (form.registration_deadline && new Date(form.registration_deadline).getTime() > startMs) {
       toast({title:"Registration deadline must be before the start time",variant:"destructive"}); return;
     }
@@ -2735,6 +2736,7 @@ export default function MustabaqahPage() {
     const startMs = new Date(ef.session_start_at).getTime();
     const opensMs = ef.registration_opens_at ? new Date(ef.registration_opens_at).getTime() : null;
     if (opensMs !== null && (!Number.isFinite(opensMs) || opensMs >= startMs)) { toast({title:"Registration opening must be before the competition start",variant:"destructive"}); return; }
+    if (ef.registration_deadline && opensMs !== null && new Date(ef.registration_deadline).getTime() <= opensMs) { toast({title:"Registration deadline must be after the opening time",variant:"destructive"}); return; }
     if (ef.registration_deadline && new Date(ef.registration_deadline).getTime() > startMs) {
       toast({title:"Registration deadline must be before the start time",variant:"destructive"}); return;
     }
