@@ -43,6 +43,7 @@ export default function MonthlyMusabaqah() {
   const [fixtures, setFixtures] = useState<FixtureRow[]>([]);
   const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [, setClock] = useState(Date.now());
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState({
@@ -84,6 +85,7 @@ export default function MonthlyMusabaqah() {
   }, [user?.id, isAdmin, toast]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
 
   const createEvent = async () => {
     if (!draft.title.trim() || !draft.month_label.trim() || (!draft.quran && !draft.hadith)) {
