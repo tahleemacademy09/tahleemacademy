@@ -151,6 +151,12 @@ export default function MonthlyMusabaqah() {
     else { toast({ title: "Final fixtures generated", description: `${data} student(s) qualified across their levels.` }); await load(); }
   };
 
+  const rankFinalists = async (category: Category) => {
+    const { data, error } = await supabase.rpc("monthly_musabaqah_rank_finalists", { p_category_id: category.id });
+    if (error) toast({ title: "Could not rank final results", description: error.message, variant: "destructive" });
+    else { toast({ title: "Final rankings calculated", description: `${data} finalist result(s) ranked.` }); await load(); }
+  };
+
   const register = async (event: EventRow, category: Category) => {
     if (!user?.id || !className.trim() || !levelName.trim()) {
       toast({ title: "Enter your class and level before registering.", variant: "destructive" }); return;
@@ -219,7 +225,7 @@ export default function MonthlyMusabaqah() {
               <div className="flex items-center gap-2 text-sm font-bold text-emerald-100"><Trophy size={16}/> Published fixtures and qualifiers</div>
               {fixtures.filter(f=>f.category_id===(event.monthly_musabaqah_categories||[]).find(c=>c.category=== "quran")?.id || f.category_id===(event.monthly_musabaqah_categories||[]).find(c=>c.category==="hadith")?.id).filter(f=>f.status==="published").length===0
                 ? <p className="text-xs text-white/45">Published preliminary and final fixtures will appear here.</p>
-                : fixtures.filter(f=>f.status==="published" && (event.monthly_musabaqah_categories||[]).some(c=>c.id===f.category_id)).map(f=>{const en=adminEntries.find(x=>x.id===f.entry_id);const cat=(event.monthly_musabaqah_categories||[]).find(c=>c.id===f.category_id);return <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 py-2 text-xs"><span className="text-white/75">{cat?.category==="quran"?"Qur’an":"Hadith"} · {f.stage==="final"?"Finalist":"Preliminary"} · {f.group_label||"Fixture"} · {en?.student_name||"Qualified participant"}</span><span className="font-semibold text-emerald-300">{f.stage==="final"?"Final":"Scheduled"}</span></div>;})}
+                : fixtures.filter(f=>f.status==="published" && (event.monthly_musabaqah_categories||[]).some(c=>c.id===f.category_id)).map(f=>{const en=adminEntries.find(x=>x.id===f.entry_id);const cat=(event.monthly_musabaqah_categories||[]).find(c=>c.id===f.category_id);return <div key={f.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-white/5 py-2 text-xs"><span className="text-white/75">{cat?.category==="quran"?"Qur’an":"Hadith"} · {f.stage==="final"?"Finalist":"Preliminary"} · {f.group_label||"Fixture"} · {en?.student_name||"Qualified participant"}{en?.final_rank ? ` · Rank #${en.final_rank}` : ""}</span><span className="font-semibold text-emerald-300">{f.stage==="final"?"Final":"Scheduled"}</span></div>;})}
             </div>
             {isAdmin && <div className="space-y-3 border-t border-white/10 pt-3">
               <div className="flex flex-wrap items-center gap-2"><span className="mr-auto text-xs font-bold text-white/65">Admin stage controls</span><button onClick={()=>generatePreliminaryFixtures(event)} className="rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-emerald-950">Generate preliminary fixtures</button>{stages.slice(1,7).map(stage=><button key={stage} onClick={()=>updateStage(event,stage)} disabled={event.status===stage} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] disabled:opacity-30">{stageLabel[stage]}</button>)}</div>
@@ -227,7 +233,7 @@ export default function MonthlyMusabaqah() {
                 const categoryEntries = adminEntries.filter(en=>en.category_id===category.id);
                 const categoryFixtures = fixtures.filter(f=>f.category_id===category.id);
                 return <div key={category.id} className="space-y-2 rounded-xl border border-white/10 bg-black/10 p-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{category.category==="quran" ? "Qur’an" : "Hadith"} · Preliminary scores</strong><button onClick={()=>generateFinalFixtures(category)} className="rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-emerald-950">Generate final qualifiers</button></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{category.category==="quran" ? "Qur’an" : "Hadith"} · Preliminary scores</strong><button onClick={()=>generateFinalFixtures(category)} className="rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-emerald-950">Generate final qualifiers</button><button onClick={()=>rankFinalists(category)} className="rounded-lg border border-amber-300/30 px-3 py-2 text-[11px] font-bold text-amber-100"><Medal size={13} className="mr-1 inline"/> Rank final results</button></div>
                   {categoryEntries.length===0 ? <p className="text-xs text-white/40">No registrations yet.</p> : categoryEntries.map(entry=><div key={entry.id} className="flex flex-wrap items-center gap-2 border-t border-white/5 py-2">
                     <div className="min-w-0 flex-1"><div className="text-xs font-semibold">{entry.student_name}</div><div className="text-[10px] text-white/45">{entry.class_name} · {entry.level_name} · {entry.status}{entry.approved_qualifier ? " · FINALIST" : ""}</div></div>
                     <input aria-label={`Preliminary score for ${entry.student_name}`} type="number" min="0" step="0.01" className="w-20 rounded-lg border border-white/15 bg-black/20 px-2 py-2 text-xs text-white" value={scoreDrafts[entry.id] ?? (entry.preliminary_score == null ? "" : String(entry.preliminary_score))} onChange={e=>setScoreDrafts(prev=>({...prev,[entry.id]:e.target.value}))} placeholder="Score"/>
