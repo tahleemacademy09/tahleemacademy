@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase as typedSupabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, Plus, RefreshCw, Trophy, Users } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, CheckCircle2, Clock3, Plus, RefreshCw, Trophy, Users, Medal } from "lucide-react";
 
 const supabase: any = typedSupabase;
 type Category = { id: string; category: "quran" | "hadith"; enabled: boolean; scope: any };
@@ -13,7 +13,8 @@ type EventRow = {
   preliminary_starts_at: string | null; final_starts_at: string | null;
   qualifiers_per_level: number; monthly_musabaqah_categories: Category[];
 };
-type EntryRow = { id: string; category_id: string; student_name: string; class_name: string; level_name: string; status: string; preliminary_score: number | null; approved_qualifier: boolean };\ntype FixtureRow = { id: string; category_id: string; stage: string; entry_id: string; fixture_number: number; group_label: string | null; status: string };
+type EntryRow = { id: string; category_id: string; student_name: string; class_name: string; level_name: string; status: string; preliminary_score: number | null; approved_qualifier: boolean };
+type FixtureRow = { id: string; category_id: string; stage: string; entry_id: string; fixture_number: number; group_label: string | null; status: string };
 
 const stages = ["draft", "registration_open", "registration_closed", "preliminary", "qualification_review", "final", "completed", "archived"];
 const stageLabel: Record<string, string> = {
@@ -32,7 +33,10 @@ export default function MonthlyMusabaqah() {
   const navigate = useNavigate();
   const isAdmin = hasRole("admin");
   const [events, setEvents] = useState<EventRow[]>([]);
-  const [myEntries, setMyEntries] = useState<EntryRow[]>([]);\n  const [adminEntries, setAdminEntries] = useState<EntryRow[]>([]);\n  const [fixtures, setFixtures] = useState<FixtureRow[]>([]);\n  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
+  const [myEntries, setMyEntries] = useState<EntryRow[]>([]);
+  const [adminEntries, setAdminEntries] = useState<EntryRow[]>([]);
+  const [fixtures, setFixtures] = useState<FixtureRow[]>([]);
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -53,6 +57,11 @@ export default function MonthlyMusabaqah() {
     if (error) toast({ title: "Could not load Monthly Musābaqah", description: error.message, variant: "destructive" });
     else setEvents((data || []) as EventRow[]);
     if (user?.id) {
+      const profileResult = await supabase.from("profiles").select("full_name,level,course_level").eq("user_id", user.id).maybeSingle();
+      if (profileResult.data) {
+        setClassName((v) => v || profileResult.data.level || "");
+        setLevelName((v) => v || profileResult.data.course_level || profileResult.data.level || "");
+      }
       const mine = await supabase.from("monthly_musabaqah_entries")
         .select("id,category_id,status").eq("student_id", user.id);
       if (!mine.error) setMyEntries(mine.data || []);
@@ -171,6 +180,10 @@ export default function MonthlyMusabaqah() {
           events.map(event => <section key={event.id} className="space-y-4 rounded-2xl border border-emerald-400/20 bg-[#102b1e] p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold uppercase tracking-wider text-emerald-300">{event.month_label}</div><h2 className="mt-1 text-xl font-extrabold">{event.title}</h2>{event.description && <p className="mt-1 text-sm text-white/55">{event.description}</p>}</div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-200">{stageLabel[event.status] || event.status}</span></div>
             <div className="grid gap-2 text-xs text-white/60 sm:grid-cols-3"><div className="flex gap-2"><Clock3 size={14}/> Opens: {localDate(event.registration_opens_at)}</div><div className="flex gap-2"><CalendarDays size={14}/> Preliminary: {localDate(event.preliminary_starts_at)}</div><div className="flex gap-2"><Trophy size={14}/> Final: {localDate(event.final_starts_at)}</div></div>
+            {!isAdmin && <div className="grid gap-3 rounded-xl border border-white/10 bg-black/10 p-3 sm:grid-cols-2">
+              <Field label="Your class"><input className={input} value={className} onChange={e=>setClassName(e.target.value)} placeholder="e.g. Intermediate"/></Field>
+              <Field label="Your level"><input className={input} value={levelName} onChange={e=>setLevelName(e.target.value)} placeholder="e.g. Level 2"/></Field>
+            </div>}
             <div className="grid gap-2 sm:grid-cols-2">
               {(event.monthly_musabaqah_categories || []).filter(c=>c.enabled).map(category => {
                 const mine = myEntries.find(en=>en.category_id===category.id);
@@ -192,8 +205,9 @@ export default function MonthlyMusabaqah() {
                 return <div key={category.id} className="space-y-2 rounded-xl border border-white/10 bg-black/10 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{category.category==="quran" ? "Qur’an" : "Hadith"} · Preliminary scores</strong><button onClick={()=>generateFinalFixtures(category)} className="rounded-lg bg-emerald-400 px-3 py-2 text-[11px] font-bold text-emerald-950">Generate final qualifiers</button></div>
                   {categoryEntries.length===0 ? <p className="text-xs text-white/40">No registrations yet.</p> : categoryEntries.map(entry=><div key={entry.id} className="flex flex-wrap items-center gap-2 border-t border-white/5 py-2">
-                    <div className="min-w-0 flex-1"><div className="text-xs font-semibold">{entry.student_name}</div><div className="text-[10px] text-white/45">{entry.class_name} · {entry.level_name} · {entry.status}</div></div>
+                    <div className="min-w-0 flex-1"><div className="text-xs font-semibold">{entry.student_name}</div><div className="text-[10px] text-white/45">{entry.class_name} · {entry.level_name} · {entry.status}{entry.approved_qualifier ? " · FINALIST" : ""}</div></div>
                     <input aria-label={`Preliminary score for ${entry.student_name}`} type="number" min="0" step="0.01" className="w-20 rounded-lg border border-white/15 bg-black/20 px-2 py-2 text-xs text-white" value={scoreDrafts[entry.id] ?? (entry.preliminary_score == null ? "" : String(entry.preliminary_score))} onChange={e=>setScoreDrafts(prev=>({...prev,[entry.id]:e.target.value}))} placeholder="Score"/>
+                    {entry.status === "pending" && <button onClick={async()=>{const result=await supabase.from("monthly_musabaqah_entries").update({status:"approved",reviewed_by:user?.id,reviewed_at:new Date().toISOString()}).eq("id",entry.id);if(result.error)toast({title:"Approval failed",description:result.error.message,variant:"destructive"});else await load();}} className="rounded-lg border border-emerald-400/30 px-2.5 py-2 text-[11px] text-emerald-200">Approve</button>}
                     <button onClick={()=>savePreliminaryScore(entry)} className="rounded-lg border border-white/15 px-2.5 py-2 text-[11px]">Save</button>
                   </div>)}
                   {categoryFixtures.filter(f=>f.stage==="final").length>0 && <div className="space-y-1 border-t border-white/10 pt-2"><div className="text-xs font-bold text-emerald-200">Generated final fixtures</div>{categoryFixtures.filter(f=>f.stage==="final").map(f=>{const en=categoryEntries.find(x=>x.id===f.entry_id);return <div key={f.id} className="flex items-center justify-between text-xs text-white/65"><span>Fixture {f.fixture_number} · {en?.student_name || "Participant"} ({en?.level_name || "Level"})</span><span className="text-emerald-300">Qualified</span></div>;})}</div>}
