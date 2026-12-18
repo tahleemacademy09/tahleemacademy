@@ -11,6 +11,7 @@ import { supabase, hasPersistedSupabaseSession } from "@/integrations/supabase/c
 import { logDiag } from "@/lib/diagnostics";
 import { useAcademySettings } from "@/hooks/useAcademySettings";
 import StudentMaintenanceGate from "@/components/shared/StudentMaintenanceGate";
+import MusabaqahMaintenanceGate from "@/components/shared/MusabaqahMaintenanceGate";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -109,6 +110,12 @@ const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   // No dashboard, no nav, no dismiss — until an admin flips status back to
   // Active from Admin Settings → Academy.
   const isPureStudent = effectiveHasRole("student") && !effectiveHasRole("admin") && !effectiveHasRole("teacher");
+
+  // Temporary Musābaqah maintenance; MUH remains available as the student test account.
+  const MUSABAQAH_TEST_BYPASS_USER_ID = "c08dbeb5-51ac-4cf6-a51d-ab868ef26a65";
+  if (isPureStudent && !isImpersonating && location.pathname.includes("/musabaqah") && user.id !== MUSABAQAH_TEST_BYPASS_USER_ID) {
+    return <MusabaqahMaintenanceGate />;
+  }
 
   const bypassIds = (academySettings.maintenance_bypass_user_ids || "")
     .split(",")
