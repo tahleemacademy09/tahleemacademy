@@ -65,6 +65,7 @@ export const routeLoaders: Record<string, () => Promise<unknown>> = {
   "/live-quiz": () => import("@/pages/LiveQuiz"),
   "/login": () => import("@/pages/Login"),
   "/musabaqah/general": () => import("@/pages/admin/GeneralMusabaqahAdmin"),
+  "/musabaqah/monthly": () => import("@/pages/student/MonthlyMusabaqah"),
   "/musabaqah/general/leaderboard": () => import("@/pages/student/MusabaqahOverallLeaderboard"),
   "/musabaqah/recitation": () => import("@/pages/student/MustabaqahPage"),
   "/onboarding": () => import("@/pages/student/Onboarding"),
