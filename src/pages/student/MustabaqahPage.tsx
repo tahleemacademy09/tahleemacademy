@@ -3599,7 +3599,9 @@ export default function MustabaqahPage() {
               label={c.status==="active"?"Live":c.status==="open"?"Open":c.status==="completed"?"Done":c.status}/>}
             meta={<>
               <MusabaqahMeta>{c.total_stages} Stages</MusabaqahMeta>
-              {c.status==="open"&&!isRegistrationOpen(c)&&<span style={{color:RED,fontWeight:700}}>Registration Closed</span>}
+              {c.status==="open" && c.registration_opens_at && new Date(c.registration_opens_at).getTime() > Date.now() && <span style={{color:GOLD,fontWeight:700}}>Opens {new Date(c.registration_opens_at).toLocaleString("en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span>}
+              {c.status==="open"&&!isRegistrationOpen(c)&&(!c.registration_opens_at || new Date(c.registration_opens_at).getTime() <= Date.now())&&<span style={{color:RED,fontWeight:700}}>Registration Closed</span>}
+              {c.status==="open"&&isRegistrationOpen(c)&&c.registration_deadline&&<span style={{color:"rgba(255,255,255,.5)"}}>Closes {new Date(c.registration_deadline).toLocaleString("en",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span>}
               {canJudge&&(
                 <button onClick={e=>copyCode(c.room_code,e)} style={{background:"none",border:"none",padding:0,cursor:"pointer",display:"flex",alignItems:"center",gap:4}}>
                   <span style={{color:GOLD,fontWeight:800,letterSpacing:2,fontSize:12}}>{c.room_code}</span>
