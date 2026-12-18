@@ -148,10 +148,6 @@ for insert to authenticated with check (
       and (e.registration_closes_at is null or e.registration_closes_at > now())
   )
 );
-drop policy if exists "monthly entries own withdrawal" on public.monthly_musabaqah_entries;
-create policy "monthly entries own withdrawal" on public.monthly_musabaqah_entries
-for update to authenticated using (student_id = auth.uid())
-with check (student_id = auth.uid());
 drop policy if exists "monthly entries admin manage" on public.monthly_musabaqah_entries;
 create policy "monthly entries admin manage" on public.monthly_musabaqah_entries
 for all to authenticated using (coalesce(public.has_role(auth.uid(), 'admin'::public.app_role), false))
