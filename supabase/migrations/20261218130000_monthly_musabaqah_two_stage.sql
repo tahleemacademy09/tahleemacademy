@@ -53,7 +53,7 @@ create table if not exists public.monthly_musabaqah_entries (
   reviewed_at timestamptz,
   registered_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(category_id,student_id)
+  unique(event_id,category_id,student_id)
 );
 
 create table if not exists public.monthly_musabaqah_fixtures (
@@ -188,7 +188,7 @@ begin
   insert into public.monthly_musabaqah_fixtures
     (event_id,category_id,stage,entry_id,fixture_number,group_label,scheduled_at,status,created_by)
   select e.event_id,e.category_id,'preliminary',e.id,
-    row_number() over (partition by e.category_id,e.class_name,e.level_name order by e.student_name,e.id)::integer,
+    row_number() over (partition by e.category_id order by e.class_name,e.level_name,e.student_name,e.id)::integer,
     concat(e.class_name,' · ',e.level_name),ev.preliminary_starts_at,'draft',(select auth.uid())
   from public.monthly_musabaqah_entries e
   join public.monthly_musabaqah_events ev on ev.id=e.event_id
@@ -222,7 +222,7 @@ begin
   delete from public.monthly_musabaqah_fixtures where category_id=p_category_id and stage='final';
   with ranked as (
     select en.id,en.class_name,en.level_name,
-      row_number() over (partition by lower(trim(en.level_name)) order by en.preliminary_score desc nulls last,en.registered_at,en.id) as level_rank
+      rank() over (partition by lower(trim(en.level_name)) order by en.preliminary_score desc nulls last) as level_rank
     from public.monthly_musabaqah_entries en
     where en.category_id=p_category_id and en.status='approved' and en.preliminary_score is not null
   ), winners as (
