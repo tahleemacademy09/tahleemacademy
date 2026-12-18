@@ -87,5 +87,8 @@ export function getRegistrationWindowState(
   if (opensAt !== null && now < opensAt) return "upcoming";
   if (closesAt !== null && now >= closesAt) return "closed";
   if (event.status && !["registration_open", "registration_closed"].includes(event.status)) return "closed";
-  return event.status === "registration_closed" ? "closed" : "open";
+  // A scheduled opening timestamp is authoritative and can open an event
+  // automatically even when its initial status was saved as closed.
+  if (event.status === "registration_closed" && opensAt === null) return "closed";
+  return "open";
 }
