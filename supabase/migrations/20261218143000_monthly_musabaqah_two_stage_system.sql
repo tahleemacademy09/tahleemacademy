@@ -119,7 +119,7 @@ begin
   with ranked as (
     select en.id, en.class_name, en.level_name,
       row_number() over (
-        partition by en.class_name, en.level_name
+        partition by en.level_name
         order by en.preliminary_score desc nulls last, en.created_at asc, en.id
       ) as class_rank
     from public.monthly_musabaqah_entries en
@@ -213,7 +213,7 @@ for select to authenticated using (
   student_id = (select auth.uid()) or public.monthly_musabaqah_is_staff()
   or exists (
     select 1 from public.monthly_musabaqah_fixtures f
-    where f.entry_id = id and f.status = 'published'
+    where f.entry_id = monthly_musabaqah_entries.id and f.status = 'published'
   )
 );
 create policy "monthly entries register in open window" on public.monthly_musabaqah_entries
