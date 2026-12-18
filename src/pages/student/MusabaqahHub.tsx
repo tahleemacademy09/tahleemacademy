@@ -1,5 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { Mic, Trophy } from "lucide-react";
+import { Mic, Trophy, CalendarDays } from "lucide-react";
 import MusabaqahCategoryHub from "@/components/musabaqah/MusabaqahCategoryHub";
 
 const GOLD = "#c9a84c";
@@ -15,6 +15,16 @@ export default function MusabaqahHub() {
       description={isStaff ? "Choose a competition to organise." : "Choose a competition to take part in."}
       showHallOfFame
       options={[
+        {
+          id: "monthly",
+          icon: <CalendarDays size={25} />,
+          title: "Monthly Musābaqah",
+          arabic: "المسابقة الشهرية",
+          description: "Monthly Qur’an and Hadith competition with class preliminaries, qualifiers and a grand final.",
+          action: isStaff ? "Manage monthly competition" : "Register and follow fixtures",
+          path: "/musabaqah/monthly",
+          accent: "#34d399",
+        },
         {
           id: "quran",
           icon: <Mic size={25} />,

@@ -185,25 +185,26 @@ export function MusabaqahListItem({
 }) {
   return (
     <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick}
-      className="mb-3 flex items-center gap-3 rounded-2xl border p-4 transition active:scale-[.99] hover:bg-white/[.07]"
+      className="mb-3 flex items-center gap-3 overflow-x-auto rounded-2xl border p-3 transition active:scale-[.99] hover:bg-white/[.07]"
       style={{
         background: "rgba(22,61,40,.55)", borderColor: highlight ? accent + "99" : accent + "33",
         boxShadow: highlight ? `0 0 28px ${accent}22` : "none", cursor: onClick ? "pointer" : "default",
+        scrollbarWidth: "none", msOverflowStyle: "none",
       }}>
-      <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+      <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
         style={{ background: accent + "1c", color: accent, border: `1.5px solid ${accent}44` }}>
         {icon}
         {dot && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2" style={{ background: "#ef4444", borderColor: MK_BG_DEEP }} />}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="mb-1 flex flex-wrap items-center gap-2">
-          <span className="text-[15px] font-extrabold text-white">{title}</span>
+      <span className="flex min-w-max flex-1 items-center gap-3 whitespace-nowrap">
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="max-w-[150px] truncate text-[14px] font-extrabold text-white">{title}</span>
           {pills}
         </span>
-        {subtitle && <span className="block text-[13px] font-semibold" style={{ color: accent }}>{subtitle}</span>}
-        {meta && <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55">{meta}</span>}
+        {subtitle && <span className="shrink-0 text-[12px] font-semibold" style={{ color: accent }}>{subtitle}</span>}
+        {meta && <span className="flex shrink-0 items-center gap-x-3 text-[11px] text-white/55">{meta}</span>}
       </span>
-      {actions}
+      {actions && <span className="flex shrink-0 items-center gap-1">{actions}</span>}
       {onClick && <ChevronRight size={18} className="shrink-0 text-white/40" />}
     </div>
   );

@@ -26,7 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { getCompetitionKickoffMs, getRegistrationCloseMs } from "@/lib/musabaqahTiming";
+import { getCompetitionKickoffMs, getRegistrationCloseMs, getRegistrationOpenMs, getRegistrationWindowState } from "@/lib/musabaqahTiming";
 import BigCountdown from "@/components/musabaqah/BigCountdown";
 import {
   BookOpen, Calendar, Loader2, CheckCircle2, Clock3, XCircle,
@@ -57,7 +57,7 @@ function EventCountdown({ targetMs, prefix, color }: { targetMs: number | null; 
 type GMEvent = {
   id: string; title: string; subject: string; topic: string | null;
   status: string; competition_date: string | null; start_time: string | null; target_level: string | null;
-  instructions: string | null; registration_closes_at: string | null;
+  instructions: string | null; registration_opens_at: string | null; registration_closes_at: string | null;
 };
 type GMRegistration = {
   id: string; event_id: string; status: string; full_name: string;
@@ -73,6 +73,8 @@ export default function GeneralMusabaqahRegister() {
   const [regs, setRegs]       = useState<Record<string, GMRegistration>>({});
   const [codes, setCodes]     = useState<Record<string, string>>({}); // event_id -> code
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
 
   const [dialogEvent, setDialogEvent] = useState<GMEvent | null>(null);
   const [form, setForm] = useState({ full_name: "", level_class: "", phone: "" });
@@ -86,7 +88,7 @@ export default function GeneralMusabaqahRegister() {
 
     const { data: ev } = await supabase
       .from("general_musabaqah_events")
-      .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_closes_at")
+      .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_opens_at,registration_closes_at")
       .in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"])
       .order("competition_date", { ascending: true });
     setEvents((ev as GMEvent[]) || []);
@@ -126,6 +128,10 @@ export default function GeneralMusabaqahRegister() {
 
   const submitRegistration = async () => {
     if (!dialogEvent || !user) return;
+    if (getRegistrationWindowState(dialogEvent, Date.now()) !== "open") {
+      toast({ title: "Registration is not open", description: "Please register during the published registration window.", variant: "destructive" });
+      setDialogEvent(null); load(); return;
+    }
     if (!form.full_name.trim()) {
       toast({ title: "Full name is required", variant: "destructive" });
       return;
@@ -210,18 +216,20 @@ export default function GeneralMusabaqahRegister() {
                       <div style={{ margin: "0 0 10px" }}>
                         {reg ? (
                           <EventCountdown targetMs={getCompetitionKickoffMs(ev)} prefix="Competition starts in" color={GOLD} />
-                        ) : (
+                        ) : getRegistrationWindowState(ev, now) === "upcoming" ? (
+                          <EventCountdown targetMs={getRegistrationOpenMs(ev)} prefix="Registration opens in" color={BLUE} />
+                        ) : getRegistrationWindowState(ev, now) === "open" ? (
                           <EventCountdown targetMs={getRegistrationCloseMs(ev)} prefix="Registration closes in" color={BLUE} />
-                        )}
+                        ) : null}
                       </div>
                     )}
 
-                    {!reg && ev.status === "registration_open" && (
+                    {!reg && getRegistrationWindowState(ev, now) === "open" && (
                       <Button onClick={() => openRegister(ev)} style={{ background: BLUE, color: "#06131f", fontWeight: 700 }}>
                         Register
                       </Button>
                     )}
-                    {!reg && ev.status !== "registration_open" && (
+                    {!reg && getRegistrationWindowState(ev, now) !== "open" && (
                       <Badge style={{ background: "rgba(148,163,184,0.15)", color: "#94A3B8", border: "none" }}>Registration closed</Badge>
                     )}
 
