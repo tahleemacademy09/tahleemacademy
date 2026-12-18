@@ -158,7 +158,7 @@ returns integer
 language plpgsql
 security invoker
 set search_path = public
-as $
+as $$
 declare v_count integer;
 begin
   if not public.monthly_musabaqah_is_staff() then
@@ -189,14 +189,14 @@ begin
   get diagnostics v_count = row_count;
   return v_count;
 end;
-$;
+$$;
 
 create or replace function public.monthly_musabaqah_rank_finalists(p_category_id uuid)
 returns integer
 language plpgsql
 security invoker
 set search_path = public
-as $
+as $$
 declare v_count integer;
 begin
   if not public.monthly_musabaqah_is_staff() then raise exception 'Only academy staff can rank final results'; end if;
@@ -211,7 +211,7 @@ begin
   get diagnostics v_count = row_count;
   return v_count;
 end;
-$;
+$$;
 
 alter table public.monthly_musabaqah_events enable row level security;
 alter table public.monthly_musabaqah_categories enable row level security;
