@@ -84,7 +84,8 @@ export default function MonthlyMusabaqah() {
     if (!draft.title.trim() || !draft.month_label.trim() || (!draft.quran && !draft.hadith)) {
       toast({ title: "Complete the title, month and at least one category.", variant: "destructive" }); return;
     }
-    if (draft.registration_opens_at && draft.registration_closes_at && draft.registration_opens_at >= draft.registration_closes_at) {
+    if (!draft.registration_opens_at || !draft.registration_closes_at) { toast({ title: "Set both registration opening and closing times.", variant: "destructive" }); return; }
+    if (draft.registration_opens_at >= draft.registration_closes_at) {
       toast({ title: "Registration must close after it opens.", variant: "destructive" }); return;
     }
     setSaving(true);
