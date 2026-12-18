@@ -133,7 +133,21 @@ for select to authenticated using (
 );
 drop policy if exists "monthly entries own registration" on public.monthly_musabaqah_entries;
 create policy "monthly entries own registration" on public.monthly_musabaqah_entries
-for insert to authenticated with check (student_id = auth.uid());
+for insert to authenticated with check (
+  student_id = auth.uid()
+  and status = 'registered'
+  and preliminary_score is null
+  and final_score is null
+  and approved_qualifier = false
+  and exists (
+    select 1 from public.monthly_musabaqah_events e
+    join public.monthly_musabaqah_categories c on c.event_id = e.id
+    where e.id = event_id and c.id = category_id and c.enabled = true
+      and e.status = 'registration_open'
+      and (e.registration_opens_at is null or e.registration_opens_at <= now())
+      and (e.registration_closes_at is null or e.registration_closes_at > now())
+  )
+);
 drop policy if exists "monthly entries own withdrawal" on public.monthly_musabaqah_entries;
 create policy "monthly entries own withdrawal" on public.monthly_musabaqah_entries
 for update to authenticated using (student_id = auth.uid())
@@ -193,3 +207,86 @@ $$;
 
 comment on table public.monthly_musabaqah_events is 'Monthly academy Musābaqah organiser for preliminary and final stages.';
 comment on table public.monthly_musabaqah_fixtures is 'Per-student scheduled fixture rows for class-based preliminary rounds and finals.';
+
+
+-- Admins may generate the final fixture only after recording preliminary scores.
+-- Top N from every level qualify independently for each category.
+create or replace function public.monthly_musabaqah_generate_final_fixtures(p_category_id uuid)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_event_id uuid;
+  v_limit integer;
+  v_count integer;
+begin
+  if not coalesce(public.has_role(auth.uid(), 'admin'::public.app_role), false) then
+    raise exception 'Only administrators can generate final fixtures';
+  end if;
+
+  select c.event_id, e.qualifiers_per_level
+    into v_event_id, v_limit
+  from public.monthly_musabaqah_categories c
+  join public.monthly_musabaqah_events e on e.id = c.event_id
+  where c.id = p_category_id and c.enabled = true;
+
+  if v_event_id is null then raise exception 'Competition category not found'; end if;
+
+  if exists (
+    select 1 from public.monthly_musabaqah_entries
+    where category_id = p_category_id
+      and status not in ('withdrawn','disqualified')
+      and preliminary_score is null
+  ) then
+    raise exception 'Every eligible preliminary participant must have a score before fixtures are generated';
+  end if;
+
+  with ranked as (
+    select en.id,
+      row_number() over (
+        partition by lower(trim(en.level_name))
+        order by en.preliminary_score desc, en.registered_at asc, en.id
+      ) as level_rank
+    from public.monthly_musabaqah_entries en
+    where en.category_id = p_category_id
+      and en.status not in ('withdrawn','disqualified')
+  ), qualifiers as (
+    select id, row_number() over (order by id) as stable_order
+    from ranked where level_rank <= v_limit
+  ), numbered as (
+    select id, row_number() over (order by stable_order) as fixture_no from qualifiers
+  )
+  insert into public.monthly_musabaqah_fixtures
+    (event_id, category_id, stage, entry_id, fixture_number, group_label)
+  select v_event_id, p_category_id, 'final', id, fixture_no::integer, 'Final'
+  from numbered
+  on conflict (category_id, stage, entry_id)
+  do update set fixture_number = excluded.fixture_number,
+                group_label = excluded.group_label,
+                updated_at = now();
+
+  update public.monthly_musabaqah_entries en
+  set approved_qualifier = exists (
+      select 1 from public.monthly_musabaqah_fixtures f
+      where f.category_id = p_category_id and f.stage = 'final' and f.entry_id = en.id
+    ),
+    status = case when exists (
+      select 1 from public.monthly_musabaqah_fixtures f
+      where f.category_id = p_category_id and f.stage = 'final' and f.entry_id = en.id
+    ) then 'qualified' else 'not_qualified' end,
+    updated_at = now()
+  where en.category_id = p_category_id
+    and en.status not in ('withdrawn','disqualified');
+
+  select count(*) into v_count from public.monthly_musabaqah_fixtures
+    where category_id = p_category_id and stage = 'final';
+  update public.monthly_musabaqah_events set status = 'qualification_review', updated_at = now()
+    where id = v_event_id and status in ('preliminary','qualification_review');
+  insert into public.monthly_musabaqah_audit(event_id, actor_id, action, details)
+    values (v_event_id, auth.uid(), 'final_fixtures_generated',
+      jsonb_build_object('category_id', p_category_id, 'qualifier_count', v_count, 'qualifiers_per_level', v_limit));
+  return v_count;
+end;
+$$;
