@@ -1222,6 +1222,26 @@ export default function GeneralMusabaqahExamRoom() {
             height: 100%;
           }
         }
+
+        /* Phone-first live room: keep the speaker/video area compact so the
+           question panel and participant controls get most of the screen.
+           Desktop keeps its existing 50/50 split. */
+        @media (max-width: 767px) {
+          .gm-live-split {
+            flex: 1 1 auto;
+            min-height: 0;
+          }
+          .gm-video-pane {
+            height: clamp(148px, 20dvh, 210px);
+            max-height: 210px;
+            flex: 0 0 auto;
+          }
+          .gm-content-pane {
+            height: auto;
+            flex: 1 1 0;
+            min-height: 0;
+          }
+        }
       `}</style>
       {timeUpFlash && (
         <div className="gm-timeup-flash" style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 60 }} />
