@@ -173,7 +173,7 @@ function compile(doc: LessonDoc, logoDataUri: string | null) {
       const items = itemsFor(s);
       // Steps in click order: item n → its Arabic (2n), then, if it has English, its meaning (2n+1).
       const st: number[] = [];
-      items.forEach((x, n) => { st.push(n * 2); if (/^<div class="item[^"]*\bhasen\b/.test(x)) st.push(n * 2 + 1); });
+      items.forEach((x, n) => { st.push(n * 2); });
       /* Word cards go in a 2-column grid only while every entry is short; long entries (names, phrases)
          get a full-width list instead so the text can breathe. Diacritics are not counted. */
       const longest = s.kind === "words"
@@ -224,7 +224,7 @@ h1{font:700 clamp(32px,9vw,56px)/1.5 'Noto Sans Arabic',serif;color:var(--gold);
 .na{background:var(--wash);border-right:4px solid var(--ph);border-radius:8px;padding:10px 16px}
 .na p{font:700 clamp(28px,6vw,34px)/2.25 'Noto Naskh Arabic',serif;margin:0;padding-block:2px}.na p b{color:var(--ph)}
 mark{background:rgba(169,121,30,.18);color:var(--ph);border-radius:5px;padding:0 5px;font-weight:700}
-.en{direction:ltr;text-align:left;color:var(--dim);font-size:clamp(16px,3.9vw,18px);line-height:1.8}
+.en{direction:ltr;text-align:left;color:var(--dim);font-size:clamp(12px,3.2vw,14px);line-height:1.6;margin-top:5px}
 /* The meaning stays hidden until its own click: first click = Arabic, next click = English */
 .hasen .en,.vc.hasen i{display:none}
 .hasen.rv .en{display:block}
@@ -232,7 +232,7 @@ mark{background:rgba(169,121,30,.18);color:var(--ph);border-radius:5px;padding:0
 .item.cur{outline:2px solid rgba(169,121,30,.5);outline-offset:3px}
 .hasen.cur.rv .en,.vc.hasen.cur.rv i{animation:fi .35s ease}
 @keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-#bar #all{font:700 12px 'Cairo',sans-serif;min-width:40px;direction:ltr}#bar #all.m1{background:#182b1d;color:#fff;border-color:#182b1d;text-decoration:line-through}#bar #all.m2{background:var(--gold);color:#fff;border-color:var(--gold)}
+#bar #all{font:700 12px 'Cairo',sans-serif;min-width:40px;direction:ltr}#bar #all.m1{background:var(--gold);color:#fff;border-color:var(--gold)}
 body.hen .en,body.hen .vc.hasen i{display:none!important}body.hen .item.hasen::after{display:none!important}
 #toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:rgba(24,43,29,.92);color:#fff;font:600 13px 'Cairo',sans-serif;padding:7px 14px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9;direction:ltr;white-space:nowrap}#toast.on{opacity:1}
 .item.hasen:not(.rv)::after{content:'EN';display:inline-block;align-self:center;margin-top:4px;padding:0 9px;font:700 11px/18px 'Cairo',sans-serif;color:var(--gold);border:1px solid var(--gold);border-radius:99px;opacity:.85;direction:ltr}
@@ -256,7 +256,7 @@ body.hen .en,body.hen .vc.hasen i{display:none!important}body.hen .item.hasen::a
 /* The page's own script. Plain strings only (no template literals) because it is embedded in a TS string. */
 const RUNTIME = [
 "var DATA=JSON.parse(document.getElementById('tl-data').textContent);",
-"var PH=DATA.phases,S=DATA.slides,si=0,ii=0,EM=0;/* EM = English mode: 0 step by step, 1 hidden, 2 all shown */",
+"var PH=DATA.phases,S=DATA.slides,si=0,ii=0,EM={};/* English visibility is remembered independently for each page */",
 "function $(id){return document.getElementById(id)}",
 "var stage=$('stage');",
 "function col(p){return p<0?'#0f6b4f':(PH[p]?PH[p].c:'#0f6b4f')}",
@@ -271,19 +271,19 @@ const RUNTIME = [
 " var cur=ii>0&&ii<=st.length?Math.floor(st[ii-1]/2):-1;",
 " var h='<div class=\"kick\">'+(s.k||'')+'</div>';",
 " if(s.cover)h+='<div class=\"cover\">'+s.cover+'</div>';",
-" else h+='<h2>'+(s.t||'')+'</h2><div class=\"content'+(s.grid?' g':'')+(s.lg?' lg':'')+'\">'+s.i.map(function(x,i){return x.replace('class=\"item','class=\"item'+(seen[i*2]?' shown':'')+((EM!==1&&(EM===2?seen[i*2]:seen[i*2+1]))?' rv':'')+(i===cur?' cur':''))}).join('')+'</div>';",
+" else h+='<h2>'+(s.t||'')+'</h2><div class=\"content'+(s.grid?' g':'')+(s.lg?' lg':'')+'\">'+s.i.map(function(x,i){return x.replace('class=\"item','class=\"item'+(seen[i*2]?' shown':'')+(EM[si]?' rv':'')+(i===cur?' cur':''))}).join('')+'</div>';",
 " stage.innerHTML=h;",
 " var sh=stage.querySelector('.item.cur');if(sh)sh.scrollIntoView({behavior:'smooth',block:'nearest'});",
 " document.querySelectorAll('#tabs button').forEach(function(b,i){var on=i===s.p;b.classList.toggle('on',on);b.style.background=on?PH[i].c:''});",
 " document.querySelectorAll('#nums button').forEach(function(b,i){b.classList.toggle('on',i===si)});",
 " var ab=document.querySelector('#nums button.on');if(ab)ab.scrollIntoView({inline:'center',block:'nearest'});",
 " document.querySelector('#prog i').style.width=((si+(st.length?ii/st.length:1))/S.length*100)+'%';",
-" var tot=st.length,done=ii;if(EM===1){tot=0;done=0;for(var q=0;q<st.length;q++){if(st[q]%2===0){tot++;if(q<ii)done++}}}",
+" var tot=st.length,done=ii;",
 " $('cnt').textContent=tot?done+'/'+tot:'';",
-" document.body.classList.toggle('hen',EM===1);$('all').className=EM?'m'+EM:'';",
+" $('all').className=EM[si]?'m1':'';$('all').textContent=EM[si]?'EN ✓':'EN';",
 " var dots=document.querySelectorAll('#syncdots .dot');for(var d=0;d<dots.length;d++)dots[d].classList.toggle('active',d===si);",
 "}",
-"function isEn(s,k){return (steps(s)[k-1]||0)%2===1}",
+"function isEn(s,k){return false}",
 "/* with English hidden, English steps are stepped over (the step numbers stay the same, so live-sync still lines up) */",
 "function adv(){var s=S[si],n=steps(s).length,k=ii+1;if(EM===1)while(k<=n&&isEn(s,k))k++;",
 " if(k<=n){ii=k;render()}else if(si<S.length-1){si++;ii=0;render()}else if(ii<n){ii=n;render()}}",
@@ -298,7 +298,7 @@ const RUNTIME = [
 "};",
 "$('nx').onclick=adv;$('pv').onclick=back;",
 "var tt;function toast(m){var t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('on')},1600)}",
-"$('all').onclick=function(){EM=(EM+1)%3;toast(['English: shown step by step','English: hidden','English: all shown'][EM]);render()};",
+"$('all').onclick=function(){EM[si]=!EM[si];toast(EM[si]?'English translation shown on this page':'English translation hidden on this page');render()};",
 "$('nums').onclick=function(e){var b=e.target.closest('button');if(b)go(+b.dataset.n)};",
 "$('tabs').onclick=function(e){var b=e.target.closest('button');if(b){var k=S.findIndex(function(s){return s.p===+b.dataset.p});if(k>=0)go(k)}};",
 "document.addEventListener('keydown',function(e){if(['Space','ArrowLeft','Enter'].indexOf(e.code)>=0){e.preventDefault();adv()}else if(e.code==='ArrowRight'){e.preventDefault();back()}});",
