@@ -114,7 +114,7 @@ const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   // Temporary Musābaqah-only maintenance. MUH is the explicitly approved
   // student test account; all other pure students see the maintenance screen.
   const MUSABAQAH_TEST_BYPASS_USER_ID = "c08dbeb5-51ac-4cf6-a51d-ab868ef26a65";
-  const isMusabaqahRoute = location.pathname === "/musabaqah" || location.pathname.startsWith("/musabaqah/");
+  const isMusabaqahRoute = location.pathname.includes("/musabaqah");
   if (
     isPureStudent &&
     !isImpersonating &&
