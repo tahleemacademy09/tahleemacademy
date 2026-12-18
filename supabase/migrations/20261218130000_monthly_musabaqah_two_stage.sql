@@ -189,9 +189,9 @@ begin
   select ranked.id, ranked.student_name, ranked.level_name, ranked.preliminary_score, ranked.rank_in_level
   from (
     select en.id, en.student_name, en.level_name, en.preliminary_score,
-      row_number() over (
+      rank() over (
         partition by lower(trim(en.level_name))
-        order by en.preliminary_score desc nulls last, en.registered_at asc, en.id
+        order by en.preliminary_score desc nulls last
       ) as rank_in_level
     from public.monthly_musabaqah_entries en
     where en.category_id = p_category_id
@@ -241,9 +241,9 @@ begin
 
   with ranked as (
     select en.id,
-      row_number() over (
+      rank() over (
         partition by lower(trim(en.level_name))
-        order by en.preliminary_score desc, en.registered_at asc, en.id
+        order by en.preliminary_score desc
       ) as level_rank
     from public.monthly_musabaqah_entries en
     where en.category_id = p_category_id
