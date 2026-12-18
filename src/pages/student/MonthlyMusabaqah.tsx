@@ -26,6 +26,11 @@ const localDate = (value: string | null) => value ? new Date(value).toLocaleStri
 const isOpen = (e: EventRow) => e.status === "registration_open" &&
   (!e.registration_opens_at || Date.now() >= new Date(e.registration_opens_at).getTime()) &&
   (!e.registration_closes_at || Date.now() < new Date(e.registration_closes_at).getTime());
+const currentStageLabel = (e: EventRow) => {
+  if (e.status === "registration_open" && e.registration_opens_at && Date.now() < new Date(e.registration_opens_at).getTime()) return "Registration scheduled";
+  if (e.status === "registration_open" && e.registration_closes_at && Date.now() >= new Date(e.registration_closes_at).getTime()) return "Registration closed";
+  return stageLabel[e.status] || e.status;
+};
 
 export default function MonthlyMusabaqah() {
   const { user, hasRole } = useAuth();
@@ -203,7 +208,7 @@ export default function MonthlyMusabaqah() {
         {loading ? <div className="py-16 text-center text-sm text-white/50">Loading competitions…</div> :
           events.length === 0 ? <div className="rounded-2xl border border-white/10 p-8 text-center text-sm text-white/55">No Monthly Musābaqah has been published yet.</div> :
           events.map(event => <section key={event.id} className="space-y-4 rounded-2xl border border-emerald-400/20 bg-[#102b1e] p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold uppercase tracking-wider text-emerald-300">{event.month_label}</div><h2 className="mt-1 text-xl font-extrabold">{event.title}</h2>{event.description && <p className="mt-1 text-sm text-white/55">{event.description}</p>}</div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-200">{stageLabel[event.status] || event.status}</span></div>
+            <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="text-xs font-bold uppercase tracking-wider text-emerald-300">{event.month_label}</div><h2 className="mt-1 text-xl font-extrabold">{event.title}</h2>{event.description && <p className="mt-1 text-sm text-white/55">{event.description}</p>}</div><span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-semibold text-emerald-200">{currentStageLabel(event)}</span></div>
             <div className="grid gap-2 text-xs text-white/60 sm:grid-cols-3"><div className="flex gap-2"><Clock3 size={14}/> Opens: {localDate(event.registration_opens_at)}</div><div className="flex gap-2"><CalendarDays size={14}/> Preliminary: {localDate(event.preliminary_starts_at)}</div><div className="flex gap-2"><Trophy size={14}/> Final: {localDate(event.final_starts_at)}</div></div>
             {!isAdmin && <div className="grid gap-3 rounded-xl border border-white/10 bg-black/10 p-3 sm:grid-cols-2">
               <Field label="Your class"><input className={input} value={className} readOnly placeholder="Set in your student profile"/></Field>
