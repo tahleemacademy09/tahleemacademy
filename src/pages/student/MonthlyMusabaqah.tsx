@@ -13,7 +13,7 @@ type EventRow = {
   preliminary_starts_at: string | null; final_starts_at: string | null;
   qualifiers_per_level: number; monthly_musabaqah_categories: Category[];
 };
-type EntryRow = { id: string; category_id: string; student_name: string; class_name: string; level_name: string; status: string; preliminary_score: number | null; final_score: number | null; final_rank: number | null; approved_qualifier: boolean };
+type EntryRow = { id: string; event_id: string; category_id: string; student_name: string; class_name: string; level_name: string; status: string; preliminary_score: number | null; final_score: number | null; final_rank: number | null; approved_qualifier: boolean };
 type FixtureRow = { id: string; category_id: string; stage: string; entry_id: string; fixture_number: number; group_label: string | null; status: string };
 
 const stages = ["draft", "registration_open", "registration_closed", "preliminary", "qualification_review", "final", "completed", "archived"];
@@ -68,13 +68,13 @@ export default function MonthlyMusabaqah() {
         setLevelName((v) => v || profileResult.data.course_level || profileResult.data.level || "");
       }
       const mine = await supabase.from("monthly_musabaqah_entries")
-        .select("id,category_id,status").eq("student_id", user.id);
+        .select("id,event_id,category_id,status").eq("student_id", user.id);
       if (!mine.error) setMyEntries(mine.data || []);
     }
     if (data?.length) {
       const ids = data.map((e: EventRow) => e.id);
       const [entryResult, fixtureResult] = await Promise.all([
-        supabase.from("monthly_musabaqah_entries").select("id,category_id,student_name,class_name,level_name,status,preliminary_score,final_score,final_rank,approved_qualifier").in("event_id", ids),
+        supabase.from("monthly_musabaqah_entries").select("id,event_id,category_id,student_name,class_name,level_name,status,preliminary_score,final_score,final_rank,approved_qualifier").in("event_id", ids),
         supabase.from("monthly_musabaqah_fixtures").select("id,category_id,stage,entry_id,fixture_number,group_label,status").in("event_id", ids).order("fixture_number"),
       ]);
       if (!entryResult.error) setAdminEntries(entryResult.data || []);
@@ -216,7 +216,7 @@ export default function MonthlyMusabaqah() {
             </div>}
             <div className="grid gap-2 sm:grid-cols-2">
               {(event.monthly_musabaqah_categories || []).filter(c=>c.enabled).map(category => {
-                const mine = myEntries.find(en=>en.category_id===category.id);
+                const mine = myEntries.find(en=>en.event_id===event.id && en.category_id===category.id);
                 const open = isOpen(event);
                 return <div key={category.id} className="rounded-xl border border-white/10 bg-black/10 p-3">
                   <div className="flex items-center gap-2 font-bold">{category.category==="quran" ? <BookOpen size={17}/> : <Users size={17}/>} {category.category==="quran" ? "Qur’an" : "Hadith"}</div>
