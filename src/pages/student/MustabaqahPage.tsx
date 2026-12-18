@@ -224,11 +224,13 @@ const getScopePool = (cfg:any): ScopeAyah[] => {
 
 /** Registration is open unless the judge manually closed it, or a deadline has
  *  passed and the judge hasn't manually overridden it back open. */
-const isRegistrationOpen = (comp: {registration_deadline?:string|null; registration_override?:string}) => {
+const isRegistrationOpen = (comp: {registration_opens_at?:string|null; registration_deadline?:string|null; registration_override?:string}) => {
   if (comp.registration_override==="closed") return false;
+  const now = Date.now();
+  if (comp.registration_opens_at && new Date(comp.registration_opens_at).getTime() > now) return false;
+  if (comp.registration_deadline && new Date(comp.registration_deadline).getTime() <= now) return false;
   if (comp.registration_override==="open") return true;
-  if (!comp.registration_deadline) return true;
-  return new Date(comp.registration_deadline).getTime() > Date.now();
+  return true;
 };
 
 /** Purely time-based: has the registration deadline itself passed, regardless
@@ -805,7 +807,7 @@ interface Competition {
   id:string; title:string; description?:string; scope_type:string; scope_config:any;
   total_stages:number; current_stage:number; time_limit_seconds:number; status:CompStatus;
   current_participant_id?:string|null; room_code:string; created_by:string; created_at:string; use_criteria_scoring:boolean;
-  registration_deadline?:string|null; registration_override?:"auto"|"open"|"closed";
+  registration_opens_at?:string|null; registration_deadline?:string|null; registration_override?:"auto"|"open"|"closed";
   session_start_at?:string|null;
   queue_reveal_active?:boolean; queue_box_count?:number;
   revealed_participant_ids?:string[]; results_reveal_active?:boolean;
@@ -983,7 +985,7 @@ export default function MustabaqahPage() {
   const [form, setForm] = useState({title:"",description:"",scope_type:"juz30",total_stages:5,time_limit:300,use_criteria:true,tiles_per_stage:10,use_custom_q:false,custom_questions:"",
     juz_number:1, hizb_number:1, range_surah_start:1, range_ayah_start:1, range_surah_end:1, range_ayah_end:7,
     mix_juz:[] as number[], mix_surahs:[] as number[], mix_pages:"", mix_surah_q:"", mix_random_n:5,
-    registration_deadline:"" as string, session_start_at:"" as string, juz_options:[] as number[]});
+    registration_opens_at:"" as string, registration_deadline:"" as string, session_start_at:"" as string, juz_options:[] as number[]});
   // Editable copy of a competition's registration-time settings (Settings page).
   const [editForm, setEditForm] = useState<any>(null);
   const [savingDetails, setSavingDetails] = useState(false);
@@ -2454,6 +2456,9 @@ export default function MustabaqahPage() {
     // see the Join button once it arrives.
     if (!form.session_start_at) { toast({title:"Set the competition start date & time",description:"Students see a countdown to this moment.",variant:"destructive"}); return; }
     const startMs = new Date(form.session_start_at).getTime();
+    const opensMs = form.registration_opens_at ? new Date(form.registration_opens_at).getTime() : null;
+    if (opensMs !== null && (!Number.isFinite(opensMs) || opensMs >= startMs)) { toast({title:"Registration opening must be before the competition start",variant:"destructive"}); return; }
+    if (opensMs !== null && opensMs < Date.now() && opensMs > startMs) { toast({title:"Invalid registration opening date",variant:"destructive"}); return; }
     if (!(startMs > Date.now())) { toast({title:"Start time must be in the future",variant:"destructive"}); return; }
     if (form.registration_deadline && new Date(form.registration_deadline).getTime() > startMs) {
       toast({title:"Registration deadline must be before the start time",variant:"destructive"}); return;
@@ -2497,6 +2502,7 @@ export default function MustabaqahPage() {
       },
       total_stages:form.total_stages,current_stage:1,time_limit_seconds:form.time_limit,
       status:"open",room_code,created_by:user?.id,use_criteria_scoring:form.use_criteria,
+      registration_opens_at: form.registration_opens_at ? new Date(form.registration_opens_at).toISOString() : null,
       registration_deadline: form.registration_deadline ? new Date(form.registration_deadline).toISOString() : null,
       registration_override: "auto",
       session_start_at: new Date(form.session_start_at).toISOString(),
@@ -2714,7 +2720,7 @@ export default function MustabaqahPage() {
       range_surah_end:cfg.range_surah_end ?? 1, range_ayah_end:cfg.range_ayah_end ?? 7,
       mix_juz:(cfg.mix_juz||[]) as number[], mix_surahs:(cfg.mix_surahs||[]) as number[],
       mix_pages:compactPageList(cfg.mix_pages||[]), mix_surah_q:"", mix_random_n:5,
-      registration_deadline:toLocalInput(c.registration_deadline), session_start_at:toLocalInput(c.session_start_at),
+      registration_opens_at:toLocalInput(c.registration_opens_at), registration_deadline:toLocalInput(c.registration_deadline), session_start_at:toLocalInput(c.session_start_at),
       registration_override:c.registration_override || "auto", juz_options:(c.juz_options||[]) as number[],
     };
   };
@@ -2727,6 +2733,8 @@ export default function MustabaqahPage() {
     if (!ef.title.trim()) { toast({title:"Enter a title"}); return; }
     if (!ef.session_start_at) { toast({title:"Start date & time is required",variant:"destructive"}); return; }
     const startMs = new Date(ef.session_start_at).getTime();
+    const opensMs = ef.registration_opens_at ? new Date(ef.registration_opens_at).getTime() : null;
+    if (opensMs !== null && (!Number.isFinite(opensMs) || opensMs >= startMs)) { toast({title:"Registration opening must be before the competition start",variant:"destructive"}); return; }
     if (ef.registration_deadline && new Date(ef.registration_deadline).getTime() > startMs) {
       toast({title:"Registration deadline must be before the start time",variant:"destructive"}); return;
     }
@@ -2772,6 +2780,7 @@ export default function MustabaqahPage() {
     const patch:any = {
       title: ef.title.trim(), description: ef.description.trim(), scope_type: ef.scope_type, scope_config: newConfig,
       total_stages: ef.total_stages, time_limit_seconds: ef.time_limit, use_criteria_scoring: ef.use_criteria,
+      registration_opens_at: ef.registration_opens_at ? new Date(ef.registration_opens_at).toISOString() : null,
       registration_deadline: ef.registration_deadline ? new Date(ef.registration_deadline).toISOString() : null,
       registration_override: ef.registration_override || "auto",
       session_start_at: startIso,
@@ -3424,6 +3433,12 @@ export default function MustabaqahPage() {
             )}
           </div>
           <div style={{marginBottom:16}}>
+            <Label>Registration Opens (optional)</Label>
+            <input type="datetime-local" value={fm.registration_opens_at || ""} onChange={e=>setFm(f=>({...f,registration_opens_at:e.target.value}))}
+              style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.25)",borderRadius:12,padding:"12px 14px",color:"#fff",fontSize:14,colorScheme:"dark"}}/>
+            <div style={{color:"rgba(255,255,255,.3)",fontSize:11,marginTop:4}}>Students can register from this date and time. Leave blank to allow registration immediately.</div>
+          </div>
+          <div style={{marginBottom:16}}>
             <Label>Competition Start — Date &amp; Time *</Label>
             <input type="datetime-local" required value={fm.session_start_at} min={mode==="create"?toLocalInput(new Date().toISOString()):undefined} onChange={e=>setFm(f=>({...f,session_start_at:e.target.value}))}
               style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.45)",borderRadius:12,padding:"12px 14px",color:"#fff",fontSize:14,colorScheme:"dark"}}/>
@@ -3433,7 +3448,7 @@ export default function MustabaqahPage() {
             <Label>Registration Deadline (optional)</Label>
             <input type="datetime-local" value={fm.registration_deadline} onChange={e=>setFm(f=>({...f,registration_deadline:e.target.value}))}
               style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.25)",borderRadius:12,padding:"12px 14px",color:"#fff",fontSize:14,colorScheme:"dark"}}/>
-            <div style={{color:"rgba(255,255,255,.3)",fontSize:11,marginTop:4}}>Leave blank for no deadline. Registration auto-closes at this time — you can always reopen it manually from the arena. Must be before the start time.</div>
+            <div style={{color:"rgba(255,255,255,.3)",fontSize:11,marginTop:4}}>Registration closes automatically at this time. Existing registrations are kept. Must be after the opening time and before the competition starts.</div>
           </div>
           {mode==="edit"&&(
             <div style={{marginBottom:16}}>
