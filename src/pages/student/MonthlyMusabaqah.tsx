@@ -95,6 +95,8 @@ export default function MonthlyMusabaqah() {
     if (draft.registration_opens_at >= draft.registration_closes_at) {
       toast({ title: "Registration must close after it opens.", variant: "destructive" }); return;
     }
+    if (draft.preliminary_starts_at && new Date(draft.preliminary_starts_at) < new Date(draft.registration_closes_at)) { toast({ title: "The preliminary stage must begin after registration closes.", variant: "destructive" }); return; }
+    if (draft.preliminary_starts_at && draft.final_starts_at && new Date(draft.final_starts_at) <= new Date(draft.preliminary_starts_at)) { toast({ title: "The final must begin after the preliminary stage.", variant: "destructive" }); return; }
     setSaving(true);
     const { data, error } = await supabase.from("monthly_musabaqah_events").insert({
       title: draft.title.trim(), month_label: draft.month_label.trim(), description: draft.description.trim() || null,
