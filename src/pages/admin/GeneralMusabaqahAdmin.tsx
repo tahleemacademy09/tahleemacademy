@@ -111,6 +111,7 @@ export default function GeneralMusabaqahAdmin() {
     const { data, error } = await supabase
       .from("general_musabaqah_events")
       .select("id,title,subject,topic,status,competition_date,num_questions_per_student,registration_opens_at,registration_closes_at,created_at")
+      .not("subject", "ilike", "%quran%")
       .order("created_at", { ascending: false });
     if (error) {
       toast({ title: "Failed to load events", description: error.message, variant: "destructive" });
