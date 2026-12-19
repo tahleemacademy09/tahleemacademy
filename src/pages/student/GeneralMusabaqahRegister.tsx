@@ -88,6 +88,7 @@ export default function GeneralMusabaqahRegister() {
       .from("general_musabaqah_events")
       .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_closes_at")
       .in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"])
+      .not("subject", "ilike", "%quran%")
       .order("competition_date", { ascending: true });
     setEvents((ev as GMEvent[]) || []);
 
