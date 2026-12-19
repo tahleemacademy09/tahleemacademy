@@ -105,6 +105,18 @@ const QSTATUS_COLORS: Record<string, string> = {
 // having to read several different status colors to know what's pickable.
 const TAKEN_GREY = "rgba(120,130,140,0.45)";
 
+// Dark surfaces for every dialog / field in the room — the shadcn defaults are
+// white, which clashed with the dark-green theme and made text hard to read.
+const DLG: React.CSSProperties = { background: "#0f2d1f", color: "#fff", border: "1px solid rgba(201,168,76,0.3)" };
+const DLG_FIELD: React.CSSProperties = { background: "rgba(255,255,255,0.06)", color: "#fff", border: "1px solid rgba(255,255,255,0.18)" };
+const DLG_GHOST: React.CSSProperties = { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.8)", border: "1px solid rgba(255,255,255,0.2)" };
+const CARD = "#123824";   // question card surface — dark green, never white
+const HEADER_BTN: React.CSSProperties = {
+  width: 34, height: 34, borderRadius: 9, display: "flex", alignItems: "center", justifyContent: "center",
+  background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", color: "rgba(255,255,255,0.8)",
+  cursor: "pointer", flexShrink: 0, position: "relative", padding: 0,
+};
+
 export default function GeneralMusabaqahExamRoom() {
   const { id: eventId } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -181,6 +193,19 @@ export default function GeneralMusabaqahExamRoom() {
   // every stage is complete, or was previously via the Stop button before
   // this change).
   const [activeSignal, setActiveSignal] = useState<{ kind: "error" | "stop"; id: number } | null>(null);
+  // Server-pushed snapshot (general_musabaqah_events.live_state). Every screen — judge, on-stage
+  // student and spectators — is driven by this one realtime row, so nothing waits on RLS-filtered
+  // participant rows or on a chain of follow-up queries.
+  const [liveQuestion, setLiveQuestion] = useState<any>(null);
+  const [liveMarked, setLiveMarked] = useState<string[]>([]);
+  const [mistakeCount, setMistakeCount] = useState(0);
+  const [stopped, setStopped] = useState(false);
+  const liveRef = useRef<any>(null);
+  const lastSignalSeqRef = useRef<number | null>(null);
+  const clockOffsetRef = useRef(0); // server clock minus this device's clock
+  const reconcileRef = useRef<() => Promise<void> | void>(() => {});
+  const reconcileTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevEventKeyRef = useRef<string>("");
   const gmChannelRef = useRef<any>(null);
   // Imperative bridge into whatever LiveKit local participant is currently
   // connected, so code outside the LiveKitRoom tree (the roster drawer's own
@@ -260,8 +285,9 @@ export default function GeneralMusabaqahExamRoom() {
     if (!eventId) return;
     const { data } = await supabase.from("general_musabaqah_events").select("*").eq("id", eventId).single();
     setEvent(data);
+    if (data?.live_state) applyLiveState(data.live_state);
     return data;
-  }, [eventId]);
+  }, [eventId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // "participant" is always whoever is ON STAGE (event.current_participant_id) —
   // that's the video/question everyone in the room is looking at, judge or
@@ -289,8 +315,16 @@ export default function GeneralMusabaqahExamRoom() {
     if (!ev.current_participant_id) { setP(null); return null; }
     const participantSource = isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_room";
     const { data } = await supabase.from(participantSource as any).select("*").eq("id", ev.current_participant_id).single();
-    setP(data);
-    return data;
+    const ls = liveRef.current;
+    const merged = data && ls && ls.participant_id === data.id ? {
+      ...data,
+      status: ls.status, current_question_id: ls.current_question_id,
+      question_timer_started_at: ls.question_timer_started_at, timer_remaining_seconds: ls.timer_remaining_seconds,
+      pause_reason: ls.pause_reason, video_allowed: ls.video_allowed, connection_status: ls.connection_status,
+      mic_on: ls.mic_on, camera_on: ls.camera_on,
+    } : data;
+    setP(merged);
+    return merged;
   }, [eventId, isJudge, user?.id]);
 
   const loadQuestions = useCallback(async () => {
@@ -299,7 +333,7 @@ export default function GeneralMusabaqahExamRoom() {
     const { data } = await supabase.from(questionSource as any).select("*").eq("event_id", eventId).eq("status", "approved").order("created_at");
     setQuestions(data || []);
     return data || [];
-  }, [eventId]);
+  }, [eventId, isJudge]);
 
   const loadStages = useCallback(async () => {
     if (!eventId) return;
@@ -323,9 +357,12 @@ export default function GeneralMusabaqahExamRoom() {
   const loadUsedQuestions = useCallback(async (eventQuestions: any[]) => {
     const ids = eventQuestions.map(q => q.id);
     if (!ids.length) { setUsedQuestionIds(new Set()); return; }
+    // Students have no read access to question_usage (RLS) — their copy comes from
+    // live_state.used_question_ids, pushed by the server on every pick.
+    if (!isJudge) return;
     const { data } = await supabase.from("general_musabaqah_question_usage").select("question_id").in("question_id", ids);
-    setUsedQuestionIds(new Set((data || []).map((r: any) => r.question_id)));
-  }, []);
+    setUsedQuestionIds(prev => new Set([...(data || []).map((r: any) => r.question_id), ...Array.from(prev)]));
+  }, [isJudge]);
 
   const loadQueueCounts = useCallback(async () => {
     if (!eventId) return;
@@ -333,7 +370,7 @@ export default function GeneralMusabaqahExamRoom() {
     const { count: waiting } = await supabase.from(participantSource as any).select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["admitted", "waiting"]);
     const { count: completed } = await supabase.from(participantSource as any).select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["completed", "finalized"]);
     setQueueCount({ waiting: waiting || 0, completed: completed || 0 });
-  }, [eventId]);
+  }, [eventId, isJudge]);
 
   // Full roster for the hamburger drawer — every participant in the event,
   // regardless of status, so the judge can call anyone (not just the "next
@@ -344,7 +381,7 @@ export default function GeneralMusabaqahExamRoom() {
     const participantSource = isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_room";
     const { data } = await supabase.from(participantSource as any).select("*").eq("event_id", eventId).order("created_at");
     setRoster(data || []);
-  }, [eventId]);
+  }, [eventId, isJudge]);
 
   const loadChatMessages = useCallback(async () => {
     if (!eventId) return;
@@ -367,33 +404,92 @@ export default function GeneralMusabaqahExamRoom() {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
-  // Realtime: event (who's current) + this participant's row + answers.
+  // Applies the server's live snapshot the instant it arrives (no network round-trip).
+  function applyLiveState(ls: any) {
+    if (!ls || typeof ls !== "object") return;
+    liveRef.current = ls;
+    if (ls.server_now) clockOffsetRef.current = new Date(ls.server_now).getTime() - Date.now();
+    if (Array.isArray(ls.used_question_ids)) setUsedQuestionIds(prev => new Set([...Array.from(prev), ...ls.used_question_ids]));
+    setLiveQuestion(ls.question ?? null);
+    setLiveMarked(Array.isArray(ls.marked_question_ids) ? ls.marked_question_ids : []);
+    setMistakeCount(Number(ls.mistakes ?? 0));
+    setStopped(!!ls.stopped);
+    if (!ls.participant_id) { setP(null); }
+    else {
+      setP((prev: any) => {
+        const base = prev && prev.id === ls.participant_id
+          ? prev
+          : { id: ls.participant_id, user_id: ls.user_id, participant_name: ls.participant_name, event_id: eventId };
+        return {
+          ...base,
+          status: ls.status, current_question_id: ls.current_question_id,
+          question_timer_started_at: ls.question_timer_started_at, timer_remaining_seconds: ls.timer_remaining_seconds,
+          pause_reason: ls.pause_reason, video_allowed: ls.video_allowed, connection_status: ls.connection_status,
+          mic_on: ls.mic_on, camera_on: ls.camera_on,
+        };
+      });
+    }
+    const sig = ls.signal;
+    if (sig && typeof sig.seq === "number") {
+      if (lastSignalSeqRef.current === null) lastSignalSeqRef.current = sig.seq; // first load: remember, don't replay an old flash
+      else if (sig.seq !== lastSignalSeqRef.current) {
+        lastSignalSeqRef.current = sig.seq;
+        if (sig.kind === "error" || sig.kind === "stop") setActiveSignal({ kind: sig.kind, id: Date.now() });
+      }
+    }
+  }
+
+  // Light, parallel reconcile — replaces the old full loadAll() that ran ten queries one after
+  // another on EVERY realtime event (including the old 5-second timer writes), which is what made
+  // the room feel slow.
+  const reconcile = useCallback(async () => {
+    const ev = await loadEvent();
+    const p = await loadParticipant(ev);
+    await Promise.all([
+      p ? loadAnswers(p.id) : Promise.resolve(),
+      loadQueueCounts(), loadRoster(),
+    ]);
+  }, [loadEvent, loadParticipant, loadAnswers, loadQueueCounts, loadRoster]);
+  useEffect(() => { reconcileRef.current = reconcile; }, [reconcile]);
+  const scheduleReconcile = useCallback((delay = 300) => {
+    if (reconcileTimerRef.current) clearTimeout(reconcileTimerRef.current);
+    reconcileTimerRef.current = setTimeout(() => { reconcileRef.current(); }, delay);
+  }, []);
+
+  // Realtime — one channel for the life of the page (handlers read refs, so it is never torn down
+  // and re-created mid-competition and can't miss a message while resubscribing).
   useEffect(() => {
     if (!eventId) return;
-    const ch = supabase.channel(`gm-exam-${eventId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_events", filter: `id=eq.${eventId}` }, () => loadAll())
-      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_participants", filter: `event_id=eq.${eventId}` }, () => loadAll())
-      // Chat: append new messages live instead of a full loadAll() reload
-      // (which would also needlessly re-fetch the last 200 messages on
-      // every keystroke-worth of chat activity). Dedup by id in case the
-      // sender's own optimistic path and the realtime echo both land.
+    let everSubscribed = false;
+    const ch = supabase.channel(`gm-exam-${eventId}`, { config: { broadcast: { self: false } } })
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_events", filter: `id=eq.${eventId}` }, (payload: any) => {
+        const row = payload?.new;
+        if (row && row.id) {
+          setEvent(row);
+          applyLiveState(row.live_state);
+          // Only pull the heavier data when the stage actually changed hands / the event changed state.
+          const key = `${row.current_participant_id}|${row.status}|${row.reveal_index}`;
+          if (key !== prevEventKeyRef.current) { prevEventKeyRef.current = key; scheduleReconcile(120); }
+        } else scheduleReconcile(100);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_participants", filter: `event_id=eq.${eventId}` }, () => scheduleReconcile(350))
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_answers", filter: `event_id=eq.${eventId}` }, () => scheduleReconcile(250))
+      // Chat: append new messages live; dedupe by id.
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "general_musabaqah_chat_messages", filter: `event_id=eq.${eventId}` }, (payload: any) => {
         const row = payload?.new;
         if (!row) return;
         setChatMessages(prev => prev.some(m => m.id === row.id) ? prev : [...prev, row]);
         if (!chatOpenRef.current) setUnreadChat(n => n + 1);
       })
-      // Ephemeral Error/Stop flash — see activeSignal above. Broadcast (not
-      // a DB table) since it's a live "everyone look now" cue, not state
-      // that needs to persist or survive a refresh.
+      // Instant Mistake / Stop flash (broadcast = fastest path; live_state.signal is the persisted
+      // fallback. Both carry the same seq so the flash only plays once).
       .on("broadcast", { event: "gm_signal" }, ({ payload }: any) => {
         if (payload?.kind !== "error" && payload?.kind !== "stop") return;
+        if (payload.seq && payload.seq === lastSignalSeqRef.current) return;
+        if (payload.seq) lastSignalSeqRef.current = payload.seq;
         setActiveSignal({ kind: payload.kind, id: Date.now() });
+        if (payload.kind === "error") setMistakeCount(n => n + 1);
       })
-      // Presence: every client that has this room open tracks itself under
-      // its own user id. "sync" fires with the full current set whenever
-      // anyone joins/leaves, so onlineIds just gets rebuilt from that —
-      // no manual add/remove bookkeeping needed.
       .on("presence", { event: "sync" }, () => {
         const state = ch.presenceState();
         const ids = new Set<string>(
@@ -402,27 +498,53 @@ export default function GeneralMusabaqahExamRoom() {
         setOnlineIds(ids);
       })
       .subscribe(async (status: string) => {
-        if (status === "SUBSCRIBED" && user?.id) {
-          await ch.track({ user_id: user.id, online_at: new Date().toISOString() });
+        if (status === "SUBSCRIBED") {
+          if (user?.id) await ch.track({ user_id: user.id, online_at: new Date().toISOString() });
+          // After a drop/reconnect, catch up on anything missed while offline.
+          if (everSubscribed) reconcileRef.current();
+          everSubscribed = true;
         }
       });
     gmChannelRef.current = ch;
     return () => { supabase.removeChannel(ch); gmChannelRef.current = null; };
-  }, [eventId, loadAll, user?.id]);
+  }, [eventId, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Phones background tabs and drop sockets — resync the moment the room is visible / online again,
+  // plus a slow safety-net poll (roster + counts only) for anyone RLS hides realtime rows from.
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === "visible") reconcileRef.current(); };
+    const onOnline = () => reconcileRef.current();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("online", onOnline);
+    const poll = setInterval(() => { if (document.visibilityState === "visible") { loadQueueCounts(); loadRoster(); } }, 12000);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("online", onOnline);
+      clearInterval(poll);
+    };
+  }, [loadQueueCounts, loadRoster]);
 
   // Auto-clear the flash a few seconds after it appears.
   useEffect(() => {
     if (!activeSignal) return;
-    const t = setTimeout(() => setActiveSignal(null), 3200);
+    const t = setTimeout(() => setActiveSignal(null), 2200);
     return () => clearTimeout(t);
   }, [activeSignal]);
 
-  // Fires the flash for everyone (including the sender, who won't get their
-  // own broadcast back by default) — purely visual, no DB write.
+  // Judge-only. Fires the flash locally + broadcasts it (instant), and writes it through the
+  // server RPC so it is logged, counted, and replayed to anyone whose socket missed the broadcast.
   const sendSignal = useCallback((kind: "error" | "stop") => {
-    gmChannelRef.current?.send({ type: "broadcast", event: "gm_signal", payload: { kind } });
-    setActiveSignal({ kind, id: Date.now() });
-  }, []);
+    const seq = Date.now();
+    lastSignalSeqRef.current = seq;
+    gmChannelRef.current?.send({ type: "broadcast", event: "gm_signal", payload: { kind, seq } });
+    setActiveSignal({ kind, id: seq });
+    if (kind === "error") setMistakeCount(n => n + 1);
+    if (eventId) {
+      supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: kind, p_seq: seq }).then(({ error }) => {
+        if (error) toast({ title: "Signal not saved", description: error.message, variant: "destructive" });
+      });
+    }
+  }, [eventId, toast]);
 
   useEffect(() => {
     if (participant?.id) loadAnswers(participant.id);
@@ -468,41 +590,12 @@ export default function GeneralMusabaqahExamRoom() {
     return () => { window.removeEventListener("offline", markOffline); window.removeEventListener("online", markOnline); };
   }, [myParticipant?.id, myParticipant?.status, eventId, toast]);
 
-  /* ── TIMER (autosaved, not fully server-authoritative — see file header) */
-  // Frozen by the Stop button below — halts the countdown immediately and
-  // stays frozen until the active stage genuinely advances (see the
-  // stageTimerState effect further down, which clears it and hands the
-  // participant a fresh countdown for whatever stage comes next).
+  /* ── CLOCK ─────────────────────────────────────────────────────────
+     The on-screen clock is the per-question countdown, derived from the server timestamp
+     (see below) on every device. The old local ticking clock — which also wrote
+     timer_remaining_seconds to the database every 5 seconds from two browsers at once and
+     triggered a full reload for everyone — is gone. */
   const [timerFrozen, setTimerFrozen] = useState(false);
-  useEffect(() => {
-    if (!participant) return;
-    setLocalTimer(participant.timer_remaining_seconds ?? event?.max_exam_time_seconds ?? 900);
-    setTimerFrozen(false);
-  }, [participant?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    // The visible clock is now fully tied to the per-question timer: it
-    // never runs on its own just because the participant is "in_progress".
-    // It only counts down while the judge has actually pressed "Start
-    // Timer" for the question currently on screen (questionTimerActive) —
-    // not while a question is being read aloud, not while the participant
-    // is picking a tile, and not at any other idle moment. It stops the
-    // instant the per-question timer stops, whether that's because time
-    // ran out (questionTimerActive flips false on its own) or because the
-    // judge pressed Stop (timerFrozen, set by handleStop below, which also
-    // kills questionTimerActive so both clocks halt together).
-    if (participant?.status !== "in_progress" || !questionTimerActive || timerFrozen) { if (timerRef.current) clearInterval(timerRef.current); return; }
-    timerRef.current = setInterval(() => {
-      setLocalTimer(prev => {
-        const next = Math.max(0, (prev ?? 0) - 1);
-        if (next % 5 === 0 && participant?.id) {
-          supabase.from("general_musabaqah_participants").update({ timer_remaining_seconds: next }).eq("id", participant.id);
-        }
-        return next;
-      });
-    }, 1000);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [participant?.status, participant?.id, participant?.current_question_id, questionTimerActive, timerFrozen]);
 
   /* ── PER-QUESTION TIMER (server-synced) ────────────────────────────
      Resets every time a new question is revealed (or cleared): the clock
@@ -527,9 +620,12 @@ export default function GeneralMusabaqahExamRoom() {
 
   useEffect(() => {
     setTimeUpFlash(false);
+    if (!currentQuestionIdForTimer) { setRevealedQuestion(false); return; }
+    // Someone joining / refreshing mid-question goes straight to the question; a fresh pick
+    // shows the chosen number first (for judge AND student) and then the question text.
+    if (liveRef.current?.question_timer_started_at) { setRevealedQuestion(true); return; }
     setRevealedQuestion(false);
-    if (!currentQuestionIdForTimer) return;
-    const t = setTimeout(() => setRevealedQuestion(true), 550);
+    const t = setTimeout(() => setRevealedQuestion(true), 900);
     return () => clearTimeout(t);
   }, [currentQuestionIdForTimer]);
 
@@ -556,10 +652,15 @@ export default function GeneralMusabaqahExamRoom() {
   useEffect(() => {
     if (questionTimerRef.current) clearInterval(questionTimerRef.current);
     if (!currentQuestionIdForTimer) { setQuestionTimerActive(false); setQuestionTimeLeft(null); return; }
-    if (!timerStartedAtMs) { setQuestionTimerActive(false); setQuestionTimeLeft(questionDurationSeconds); return; }
+    if (!timerStartedAtMs) {
+      setQuestionTimerActive(false);
+      // After the judge presses Stop the clock stays frozen on what was left.
+      setQuestionTimeLeft(stopped && participant?.timer_remaining_seconds != null ? participant.timer_remaining_seconds : questionDurationSeconds);
+      return;
+    }
     lastTickLeftRef.current = null;
     const tick = () => {
-      const elapsed = Math.floor((Date.now() - timerStartedAtMs) / 1000);
+      const elapsed = Math.floor((Date.now() + clockOffsetRef.current - timerStartedAtMs) / 1000);
       const left = Math.max(0, questionDurationSeconds - elapsed);
       setQuestionTimeLeft(left);
       if (left !== lastTickLeftRef.current && left >= 1 && left <= 3) playTick(left === 1 ? 440 : 880); // tik-tak on 3, 2, 1
@@ -574,13 +675,17 @@ export default function GeneralMusabaqahExamRoom() {
     tick();
     questionTimerRef.current = setInterval(tick, 1000);
     return () => { if (questionTimerRef.current) clearInterval(questionTimerRef.current); };
-  }, [currentQuestionIdForTimer, timerStartedAtMs, questionDurationSeconds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentQuestionIdForTimer, timerStartedAtMs, questionDurationSeconds, stopped, participant?.timer_remaining_seconds]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Judge presses Start after reading the question. The server stamps the start time (so every
+  // device counts from the same instant); we also show it locally right away.
   const startQuestionTimer = async () => {
-    if (!currentQuestionIdForTimer || questionTimerActive || (questionTimeLeft ?? 0) <= 0 || !participant?.id) return;
-    await supabase.from("general_musabaqah_participants").update({ question_timer_started_at: new Date().toISOString() }).eq("id", participant.id);
-    await logEvent("question_timer_started", "Judge started the per-question timer — participant may answer now");
-    loadAll();
+    if (!currentQuestionIdForTimer || questionTimerActive || !participant?.id) return;
+    const optimistic = new Date(Date.now() + clockOffsetRef.current).toISOString();
+    setStopped(false);
+    setP((prev: any) => prev ? { ...prev, question_timer_started_at: optimistic } : prev);
+    const { error } = await supabase.rpc("gm_start_question_timer", { p_participant_id: participant.id });
+    if (error) { toast({ title: "Could not start the timer", description: error.message, variant: "destructive" }); reconcileRef.current(); }
   };
 
   /* ── JUDGE ACTIONS ───────────────────────────────────────────────── */
@@ -603,10 +708,10 @@ export default function GeneralMusabaqahExamRoom() {
     // the on-screen clock kept whatever stale value it had (often 0 left over
     // from a previous turn) instead of the fresh stage duration.
     setLocalTimer(initialLimit);
-    await supabase.from("general_musabaqah_participants").update({ status: "in_progress", timer_remaining_seconds: initialLimit }).eq("id", participant.id);
+    await supabase.from("general_musabaqah_participants").update({ status: "in_progress" }).eq("id", participant.id);
     await logEvent("started", `${participant.participant_name}'s examination started`);
     toast({ title: "Examination started" });
-    loadAll();
+    reconcileRef.current();
   };
 
   // Gate for Section 1 of the fix request: everyone can be in the room
@@ -621,7 +726,7 @@ export default function GeneralMusabaqahExamRoom() {
     if (error) { toast({ title: "Could not start competition", description: error.message, variant: "destructive" }); return; }
     await logEvent("competition_started", "Competition started by admin");
     toast({ title: "Competition started" });
-    loadAll();
+    reconcileRef.current();
   };
 
 
@@ -637,14 +742,15 @@ export default function GeneralMusabaqahExamRoom() {
   const stageProgress = useMemo(() => {
     if (!stages.length) return null;
     const markedByStage = new Map<string, number>();
-    answers.filter(a => a.status === "marked").forEach(a => {
-      const q = questions.find(qq => qq.id === a.question_id);
+    const markedIds = new Set<string>([...answers.filter(a => a.status === "marked").map(a => a.question_id), ...liveMarked]);
+    markedIds.forEach(qid => {
+      const q = questions.find(qq => qq.id === qid);
       if (q?.stage_id) markedByStage.set(q.stage_id, (markedByStage.get(q.stage_id) || 0) + 1);
     });
     let activeIndex = stages.findIndex(s => (markedByStage.get(s.id) || 0) < QUESTIONS_PER_STAGE);
     if (activeIndex === -1) activeIndex = stages.length;
     return { markedByStage, activeIndex, activeStage: stages[activeIndex] ?? null };
-  }, [stages, answers, questions]);
+  }, [stages, answers, questions, liveMarked]);
 
   // Stop: freezes the countdown immediately (the interval effect above
   // checks timerFrozen) and pre-loads the clock with the NEXT stage's
@@ -654,20 +760,18 @@ export default function GeneralMusabaqahExamRoom() {
   // participant.status or ends/finalizes the turn — see the Stop button's
   // own comment for that history.
   const handleStop = () => {
-    sendSignal("stop");
-    setTimerFrozen(true);
-    // Also kill the per-question timer — locally right away for the judge's
-    // own screen, and by clearing question_timer_started_at in the DB so
-    // the participant's and any spectator's screens stop counting too,
-    // not just the judge's.
+    if (!participant?.id) return;
+    sendSignal("stop");           // instant flash for everyone
+    setStopped(true);
+    // Freeze the clock on this device right away; the RPC clears the server timestamp so every
+    // other device freezes on the same remaining time.
+    const left = questionTimeLeft ?? questionDurationSeconds;
     setQuestionTimerActive(false);
     if (questionTimerRef.current) clearInterval(questionTimerRef.current);
-    const nextStage = stageProgress ? stages[stageProgress.activeIndex + 1] : null;
-    const resetLimit = nextStage?.time_limit_seconds ?? event?.max_exam_time_seconds ?? 900;
-    setLocalTimer(resetLimit);
-    if (participant?.id) {
-      supabase.from("general_musabaqah_participants").update({ timer_remaining_seconds: resetLimit, question_timer_started_at: null }).eq("id", participant.id);
-    }
+    setP((prev: any) => prev ? { ...prev, question_timer_started_at: null, timer_remaining_seconds: left } : prev);
+    supabase.rpc("gm_stop_question", { p_participant_id: participant.id }).then(({ error }) => {
+      if (error) { toast({ title: "Could not stop", description: error.message, variant: "destructive" }); reconcileRef.current(); }
+    });
   };
 
   // Per-stage timer: each stage can have its own time_limit_seconds (set by
@@ -700,7 +804,6 @@ export default function GeneralMusabaqahExamRoom() {
     const limit = stageProgress?.activeStage?.time_limit_seconds ?? event?.max_exam_time_seconds ?? 900;
     setLocalTimer(limit);
     setTimerFrozen(false);
-    supabase.from("general_musabaqah_participants").update({ timer_remaining_seconds: limit }).eq("id", participant.id);
   }, [participant?.id, participant?.status, stageProgress?.activeStage?.id]);
 
   // Question selection is self-serve only now: the participant on stage taps
@@ -748,9 +851,9 @@ export default function GeneralMusabaqahExamRoom() {
     // avoids a round trip to the RPC (which re-checks the same thing
     // server-side anyway) and skips surfacing a raw Postgres error to a
     // student who just tapped a tile at a bad moment.
-    if (participant?.status !== "in_progress") {
-      toast({ title: "Not ready yet", description: "Waiting for the judge to start your examination." });
-      await loadAll(); // resync so the tiles reflect reality instead of staying stuck stale
+    if (!["in_progress", "called"].includes(participant?.status)) {
+      toast({ title: "Not ready yet", description: "Waiting for the judge to call you." });
+      await reconcileRef.current(); // resync so the tiles reflect reality
       return;
     }
     const { error } = await supabase.rpc("gm_self_ask_question", {
@@ -763,14 +866,28 @@ export default function GeneralMusabaqahExamRoom() {
         : /already asked/i.test(error.message) ? "That question was already used — pick another."
         : error.message;
       toast({ title: "Could not select question", description: friendly, variant: "destructive" });
-      await loadAll(); // resync — this is what actually clears the stale enabled tiles
+      await reconcileRef.current(); // resync — clears stale enabled tiles
       return;
     }
-    await loadAll();
+    // Show the chosen number on this screen immediately; the server's live_state push
+    // (a few hundred ms) brings the question text to everyone else.
+    setP((prev: any) => prev ? { ...prev, status: "in_progress", current_question_id: question.id, question_timer_started_at: null } : prev);
+    setUsedQuestionIds(prev => new Set([...Array.from(prev), question.id]));
+    setStopped(false);
+    reconcileRef.current();
   };
 
   const currentAnswer = useMemo(() => answers.find(a => a.question_id === participant?.current_question_id && a.status !== "marked"), [answers, participant?.current_question_id]);
-  const currentQuestion = useMemo(() => questions.find(q => q.id === participant?.current_question_id), [questions, participant?.current_question_id]);
+  const currentQuestion = useMemo(() => {
+    const id = participant?.current_question_id;
+    if (!id) return null;
+    const base = questions.find(q => q.id === id);
+    const live = liveQuestion && liveQuestion.id === id ? liveQuestion : null;
+    if (!base && !live) return null;
+    // Judge rows already hold the full question (incl. expected_answer); the live copy fills in
+    // the text for students, whose list view hides it until the question is actually picked.
+    return { ...(base || {}), ...(live || {}), id };
+  }, [questions, liveQuestion, participant?.current_question_id]);
 
   // The tile number the picked question shows as — same numbering the
   // navigator grid used (stage-relative when the event has stages,
@@ -814,7 +931,7 @@ export default function GeneralMusabaqahExamRoom() {
     await logEvent("score_saved", `Score ${scoreNum}/${currentQuestion.marks} for "${currentQuestion.question_text.slice(0, 40)}"`);
     setSavingScore(false);
     toast({ title: "Score saved" });
-    loadAll();
+    reconcileRef.current();
   };
 
   // Judge-only: advances past the just-marked question once they're ready.
@@ -825,14 +942,14 @@ export default function GeneralMusabaqahExamRoom() {
     if (!participant) return;
     await supabase.from("general_musabaqah_participants").update({ current_question_id: null }).eq("id", participant.id);
     await logEvent("advanced", "Judge moved on after recording the score");
-    loadAll();
+    reconcileRef.current();
   };
 
   const skipQuestion = async () => {
     if (!currentAnswer) return;
     await supabase.from("general_musabaqah_answers").update({ status: "skipped" }).eq("id", currentAnswer.id);
     await supabase.from("general_musabaqah_participants").update({ current_question_id: null }).eq("id", participant.id);
-    loadAll();
+    reconcileRef.current();
   };
 
   const submitPause = async () => {
@@ -843,7 +960,7 @@ export default function GeneralMusabaqahExamRoom() {
     await logEvent("paused", `Paused: ${pauseReason}`);
     setPauseOpen(false);
     toast({ title: "Examination paused" });
-    loadAll();
+    reconcileRef.current();
   };
 
   const resumeExamination = async () => {
@@ -851,7 +968,7 @@ export default function GeneralMusabaqahExamRoom() {
     await supabase.from("general_musabaqah_participants").update({ status: "in_progress", pause_reason: null, paused_at: null, timer_paused_at: null }).eq("id", participant.id);
     await logEvent("resumed");
     toast({ title: "Examination resumed" });
-    loadAll();
+    reconcileRef.current();
   };
 
   // Judge-only: call any student from the roster drawer straight onto the
@@ -861,16 +978,12 @@ export default function GeneralMusabaqahExamRoom() {
   // navigator to pick their own number.
   const callRosterParticipant = async (p: any) => {
     if (!eventId || !isJudge) return;
-    const { error: e1 } = await supabase.from("general_musabaqah_participants").update({ status: "called" }).eq("id", p.id);
-    const { error: e2 } = await supabase.from("general_musabaqah_events").update({ current_participant_id: p.id }).eq("id", eventId);
-    if (e1 || e2) { toast({ title: "Call failed", description: (e1 || e2)?.message, variant: "destructive" }); return; }
-    await supabase.from("general_musabaqah_event_log").insert({
-      event_id: eventId, participant_id: p.id, action_type: "called",
-      description: `${p.participant_name} called to examination`, created_by: user?.id ?? null,
-    });
-    toast({ title: `Calling ${p.participant_name}…` });
+    // gm_call_participant puts the student straight "in progress" (no separate Start Examination
+    // step), releases whoever was on stage, points the event at them and logs it — one round trip.
+    const { error } = await supabase.rpc("gm_call_participant", { p_event_id: eventId, p_participant_id: p.id });
+    if (error) { toast({ title: "Call failed", description: error.message, variant: "destructive" }); return; }
+    toast({ title: `${p.participant_name} is on stage — waiting for them to pick a number` });
     setRosterOpen(false);
-    loadAll();
   };
 
   // Mic toggle from the drawer. Anyone who's joined the room (not just
@@ -920,10 +1033,10 @@ export default function GeneralMusabaqahExamRoom() {
   };
 
   const submitError = async () => {
-    await logEvent("error", errorForm.reason, { error_type: errorForm.type, notes: errorForm.notes, affected_question: currentQuestion?.id });
+    await logEvent("error_note", errorForm.reason, { error_type: errorForm.type, notes: errorForm.notes, affected_question: currentQuestion?.id });
     setErrorOpen(false);
     setErrorForm({ type: "recitation_mistake", reason: "", notes: "" });
-    toast({ title: "Error logged" });
+    toast({ title: "Note saved" });
   };
 
   // Finalizing clears the stage; the judge picks who's next manually from
@@ -938,7 +1051,7 @@ export default function GeneralMusabaqahExamRoom() {
     setFinalizeOpen(false);
     toast({ title: `${participant.participant_name} finalized` });
     setRosterOpen(true); // hand the judge straight to the roster to call whoever's next
-    await loadAll();
+    await reconcileRef.current();
   };
 
   // Ends the whole competition (not just whoever is on stage). This used to
@@ -1046,15 +1159,7 @@ export default function GeneralMusabaqahExamRoom() {
   // on stage — this is the "change it live, not just from the overview
   // screen" behaviour.
   const applyCurrentTimerNow = async (seconds: number) => {
-    if (!participant?.id || !Number.isFinite(seconds) || seconds < 0) return;
-    setSavingSettings(true);
-    setLocalTimer(seconds);
-    setTimerFrozen(false);
-    const { error } = await supabase.from("general_musabaqah_participants").update({ timer_remaining_seconds: seconds }).eq("id", participant.id);
-    setSavingSettings(false);
-    if (error) { toast({ title: "Could not update the running timer", description: error.message, variant: "destructive" }); return; }
-    await logEvent("timer_adjusted", `Judge set the live timer to ${seconds}s`);
-    toast({ title: `Timer set to ${seconds}s` });
+    await saveTimerSettings(seconds);
   };
 
   // "Refresh timer" — resets the clock straight back to its full configured
@@ -1067,9 +1172,10 @@ export default function GeneralMusabaqahExamRoom() {
     const limit = stageProgress?.activeStage?.time_limit_seconds ?? event?.max_exam_time_seconds ?? 900;
     setLocalTimer(limit);
     setTimerFrozen(false);
+    setStopped(false);
     setQuestionTimerActive(false);
     if (questionTimerRef.current) clearInterval(questionTimerRef.current);
-    const { error } = await supabase.from("general_musabaqah_participants").update({ timer_remaining_seconds: limit, question_timer_started_at: null }).eq("id", participant.id);
+    const { error } = await supabase.from("general_musabaqah_participants").update({ timer_remaining_seconds: null, question_timer_started_at: null }).eq("id", participant.id);
     if (error) { toast({ title: "Could not refresh timer", description: error.message, variant: "destructive" }); return; }
     await logEvent("timer_refreshed", "Judge refreshed the timer to start it again");
     toast({ title: "Timer refreshed" });
@@ -1119,9 +1225,29 @@ export default function GeneralMusabaqahExamRoom() {
   // judges have no persisted participant row so always start off too.
   const cameraOnForMe = isJudge ? false : (myParticipant?.camera_on ?? false);
 
-  const mm = Math.floor((localTimer ?? 0) / 60), ss = (localTimer ?? 0) % 60;
+  // One clock for everyone: the per-question countdown (full duration while idle).
+  const clockSeconds = Math.max(0, currentQuestion ? (questionTimeLeft ?? questionDurationSeconds) : questionDurationSeconds);
+  const mm = Math.floor(clockSeconds / 60), ss = clockSeconds % 60;
   const isPaused = participant?.status === "paused";
   const isDisconnected = participant?.status === "disconnected";
+  const onStageName = participant?.participant_name || "The participant";
+  const questionMarked = !!participant?.current_question_id && (
+    liveMarked.includes(participant.current_question_id) ||
+    answers.some(a => a.question_id === participant.current_question_id && a.status === "marked")
+  );
+  const timerRanOut = questionTimeLeft === 0 && !!timerStartedAtMs;
+  // The single "what is happening right now" line shown to everyone — the flow, step by step.
+  const phase: { step: string; text: string; color: string } = (() => {
+    if (isPaused) return { step: "Paused", text: participant?.pause_reason ? `Paused — ${participant.pause_reason}` : "Paused", color: RED };
+    if (!participant) return { step: "Next", text: isJudge ? "Call a student to the stage from the menu" : "Waiting for the judge to call the next participant", color: "rgba(255,255,255,0.6)" };
+    if (!currentQuestion) return { step: "1 · Pick", text: isOnStage ? "Your turn — choose a number" : `${onStageName} is choosing a number`, color: BLUE };
+    if (!revealedQuestion) return { step: "1 · Pick", text: `Number ${currentQuestionNumber ?? ""} chosen`, color: GOLD };
+    if (questionMarked) return { step: "5 · Done", text: isJudge ? "Score saved — press Next to continue" : "Score recorded — the judge will continue", color: GREEN };
+    if (stopped) return { step: "4 · Stopped", text: isOnStage ? "The judge asked you to stop" : "Stopped — the judge is scoring", color: RED };
+    if (questionTimerActive) return { step: "3 · Answer", text: isOnStage ? "Answer now — the timer is running" : `${onStageName} is answering`, color: GREEN };
+    if (timerRanOut) return { step: "4 · Time up", text: "Time is up — the judge is scoring", color: RED };
+    return { step: "2 · Read", text: isJudge ? "Read the question aloud, then press Start" : "The judge is reading the question — get ready", color: GOLD };
+  })();
 
   return (
     <div style={{ height: "100dvh", background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, display: "flex", flexDirection: "column", fontFamily: "'Cairo', sans-serif", overflow: "hidden" }}>
@@ -1260,65 +1386,67 @@ export default function GeneralMusabaqahExamRoom() {
           own comment) since two side-by-side cameras should actually use
           the screen's width, not sit narrow in a centered column. */}
       <div style={{ maxWidth: 720, margin: "0 auto", width: "100%" }}>
-      {/* Row 1 — kept to a single, never-wrapping line: back button, event
-          title (truncates instead of wrapping), and just "Stage X/Y" (no
-          stage name — that used to make this whole header wrap onto 2-3
-          lines on narrow phones). Everything else that was here moved down
-          to the swipeable strip below. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 16px 6px", flexWrap: "nowrap", overflow: "hidden" }}>
-        <button onClick={() => navigate(isJudge ? `/musabaqah/general/${eventId}` : "/student/musabaqah/general")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", cursor: "pointer", flexShrink: 0 }}>
+      {/* Header — same layout as the Qur'an Musabaqah arena: back + title on the left, and the
+          Settings · Chat · Menu buttons PINNED to the right (they no longer sit inside a
+          scrolling strip, so they can't drift or get pushed off-screen). Everything else lives
+          in the info strip underneath. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(4,12,6,0.97)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
+        <button onClick={() => navigate(isJudge ? `/musabaqah/general/${eventId}` : "/student/musabaqah/general")} aria-label="Back" style={HEADER_BTN}>
           <ArrowLeft size={16} />
         </button>
-        <span style={{ color: "#fff", fontWeight: 700, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{event?.title}</span>
-        {stages.length > 0 && stageProgress && (
-          <Badge style={{ background: "rgba(201,168,76,0.15)", color: GOLD, border: "none", flexShrink: 0, whiteSpace: "nowrap" }}>
-            {stageProgress.activeStage ? `Stage ${stageProgress.activeIndex + 1}/${stages.length}` : "All stages complete"}
-          </Badge>
-        )}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{event?.title}</div>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 1, flexWrap: "nowrap", overflow: "hidden" }}>
+            <span style={{
+              fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 20, flexShrink: 0, letterSpacing: 0.5,
+              background: competitionLive ? "rgba(74,222,128,0.15)" : "rgba(201,168,76,0.15)",
+              color: competitionLive ? GREEN : GOLD, border: `1px solid ${competitionLive ? GREEN : GOLD}`,
+            }}>{competitionLive ? "● LIVE" : String(event?.status || "").replace(/_/g, " ").toUpperCase()}</span>
+            {stages.length > 0 && stageProgress && (
+              <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 10.5, whiteSpace: "nowrap", flexShrink: 0 }}>
+                {stageProgress.activeStage ? `Stage ${stageProgress.activeIndex + 1}/${stages.length}` : "All stages complete"}
+              </span>
+            )}
+            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 10.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {isJudge ? "Judge" : isOnStage ? "You're on stage" : "Watching"}
+            </span>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, marginLeft: "auto" }}>
+          {isJudge && (
+            <button onClick={() => setSettingsOpen(true)} aria-label="Timer settings" style={HEADER_BTN}>
+              <Settings size={17} />
+            </button>
+          )}
+          <button onClick={() => setChatOpen(true)} aria-label="Chat" style={HEADER_BTN}>
+            <MessageCircle size={17} />
+            {unreadChat > 0 && (
+              <span style={{ position: "absolute", top: -5, right: -5, minWidth: 15, height: 15, padding: "0 3px", borderRadius: 8, background: GOLD, color: G, fontSize: 9, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                {unreadChat > 9 ? "9+" : unreadChat}
+              </span>
+            )}
+          </button>
+          <button onClick={() => setRosterOpen(true)} aria-label="Participants" style={HEADER_BTN}>
+            <Menu size={18} />
+          </button>
+        </div>
       </div>
-      {/* Row 2 — everything that used to crowd/wrap row 1: full stage name,
-          participant badges, question count, connection status, and the
-          icon buttons. One line, horizontally scrollable (swipe left) so
-          it never wraps either — same nowrap+overflow-x pattern as the
-          Error/Stop control strip further down. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 14, padding: "0 16px 10px", borderBottom: "1px solid rgba(255,255,255,0.08)", flexWrap: "nowrap", overflowX: "auto" }}>
+      {/* Info strip — who is up, question count, connection. Scrolls sideways if it must; the
+          buttons above never do. */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 12px 8px", borderBottom: "1px solid rgba(255,255,255,0.08)", flexWrap: "nowrap", overflowX: "auto" }}>
         {stages.length > 0 && stageProgress?.activeStage && (
           <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, flexShrink: 0, whiteSpace: "nowrap" }}>{stageProgress.activeStage.name}</span>
         )}
-        <Badge style={{ background: "rgba(96,165,250,0.15)", color: BLUE, border: "none", flexShrink: 0, whiteSpace: "nowrap" }}>{participant?.participant_name}</Badge>
-        {!isJudge && (
-          <Badge style={{
-            flexShrink: 0, whiteSpace: "nowrap",
-            ...(isOnStage
-              ? { background: "rgba(74,222,128,0.15)", color: "#4ADE80", border: "none" }
-              : { background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.6)", border: "none" }),
-          }}>
-            {isOnStage ? "You're up — go ahead" : "Watching"}
-          </Badge>
+        {participant?.participant_name && (
+          <Badge style={{ background: "rgba(96,165,250,0.15)", color: BLUE, border: "none", flexShrink: 0, whiteSpace: "nowrap" }}>{participant.participant_name}</Badge>
         )}
-        <span style={{ display: "flex", alignItems: "center", gap: 5, color: "rgba(255,255,255,0.6)", fontSize: 12, flexShrink: 0, whiteSpace: "nowrap" }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 5, color: "rgba(255,255,255,0.65)", fontSize: 12, flexShrink: 0, whiteSpace: "nowrap" }}>
           <ScrollText size={13} />
           {stages.length > 0 && stageProgress?.activeStage
             ? `Q${stageProgress.markedByStage.get(stageProgress.activeStage.id) || 0}/${QUESTIONS_PER_STAGE}`
             : `Q${answers.filter(a => a.status === "marked").length}/${event?.num_questions_per_student}`}
         </span>
         <span style={{ flexShrink: 0 }}><ConnectionBadge status={participant?.connection_status} /></span>
-        {isJudge && (
-          <button onClick={() => setSettingsOpen(true)} aria-label="Timer settings" style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer", padding: 2, display: "flex", flexShrink: 0 }}>
-            <Settings size={18} />
-          </button>
-        )}
-        <button onClick={() => setChatOpen(true)} aria-label="Chat" style={{ position: "relative", background: "none", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer", padding: 2, display: "flex", flexShrink: 0 }}>
-          <MessageCircle size={18} />
-          {unreadChat > 0 && (
-            <span style={{ position: "absolute", top: -4, right: -4, minWidth: 14, height: 14, padding: "0 3px", borderRadius: 7, background: GOLD, color: G, fontSize: 9, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              {unreadChat > 9 ? "9+" : unreadChat}
-            </span>
-          )}
-        </button>
-        <button onClick={() => setRosterOpen(true)} aria-label="Participants" style={{ background: "none", border: "none", color: "rgba(255,255,255,0.7)", cursor: "pointer", padding: 2, display: "flex", flexShrink: 0 }}>
-          <Menu size={20} />
-        </button>
       </div>
       </div>
       </div>
@@ -1334,8 +1462,9 @@ export default function GeneralMusabaqahExamRoom() {
           {isJudge ? (
             <>
               <p style={{ color: "#fff", fontSize: 15, fontWeight: 700, margin: 0 }}>Everyone's in the room — start when ready.</p>
-              <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, margin: 0, maxWidth: 320 }}>
-                Cameras and mics stay off for everyone until you press start.
+              <p style={{ color: GREEN, fontSize: 13, fontWeight: 700, margin: 0 }}>{onlineIds.size} online · {roster.length} admitted</p>
+              <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 12, margin: 0, maxWidth: 320 }}>
+                Cameras and mics stay off for everyone until you press start. Once you do, every admitted student is pulled into the live room automatically.
               </p>
               <Button onClick={startCompetitionFromRoom} style={{ background: GOLD, color: G, fontWeight: 800 }}>
                 <Play size={16} className="mr-1.5" /> Start Competition
@@ -1425,7 +1554,7 @@ export default function GeneralMusabaqahExamRoom() {
                   of a face/roster button it happens to land on. Starts
                   centered over the video like before; position is local to
                   this viewer only and resets on remount. */}
-              <DraggableClock mm={mm} ss={ss} low={localTimer !== null && localTimer < 60} />
+              <DraggableClock mm={mm} ss={ss} low={questionTimerActive && clockSeconds <= 10} />
             </div>
           </LiveKitRoom>
         ) : (
@@ -1468,54 +1597,59 @@ export default function GeneralMusabaqahExamRoom() {
         </div>
       )}
 
-      {/* ── Control strip (Section 13) ──────────────────────────────
-          Kept to two buttons for the judge mid-turn: Mistake and Stop both
-          fire a full-screen colour+icon flash (yellow lightning / red
-          hand) to everyone in the room via sendSignal(), purely to get
-          attention. Neither one ends or finalizes the turn by itself —
-          finalizing still only happens automatically once every stage is
-          complete (see the autoPromptedFor effect above):
-            - Mistake (formerly labelled "Error") is NOT a technical fault
-              report — it's the judge's live signal to the participant that
-              they made a mistake in what they just said, the moment it
-              happens, same as a real muhawarah judge would speak up. It
-              also still opens the log dialog below so the judge can record
-              what the mistake was, for the record.
-            - Stop (handleStop) additionally freezes the countdown clock
-              immediately and pre-loads it with the next stage's duration,
-              ready to go once that stage actually starts. It does NOT
-              change participant.status or advance the stage itself.
-          Start Timer sits between the two — same button/handler that used
-          to live down in the question card, moved up here so the judge
-          doesn't have to scroll to it, and so it visually reads as "flag a
-          mistake → start the clock → stop" in one line.
-          nowrap + overflow-x so they always sit on one line on mobile
-          instead of wrapping to a second row. */}
-      <div style={{ display: "flex", gap: 8, padding: "12px 16px 12px", flexWrap: "nowrap", overflowX: "auto", flexShrink: 0 }}>
-        <Button size="sm" variant="outline" onClick={() => { sendSignal("error"); setErrorOpen(true); }} style={{ flexShrink: 0, background: "rgba(255,255,255,0.04)", color: "#FBBF24", borderColor: "rgba(251,191,36,0.4)" }}>
-          <AlertTriangle size={14} className="mr-1" /> Mistake
-        </Button>
-        {isJudge && currentQuestion && revealedQuestion && !questionTimerActive && (questionTimeLeft ?? 0) > 0 && (
-          <Button size="sm" onClick={startQuestionTimer} style={{ flexShrink: 0, background: BLUE, color: "#06131f", fontWeight: 700 }}>
-            <Play size={14} className="mr-1" /> Start Timer
+      {/* ── Flow bar — one line, visible to everyone, saying which step of the turn we are on:
+          1 Pick → 2 Read → 3 Answer → 4 Stop / time up → 5 Score. ───────────────────────── */}
+      {participant && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 14px", flexShrink: 0, background: "rgba(0,0,0,0.22)", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+          <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: 0.6, color: phase.color, border: `1px solid ${phase.color}`, borderRadius: 20, padding: "2px 9px", whiteSpace: "nowrap", flexShrink: 0 }}>{phase.step}</span>
+          <span style={{ color: "#fff", fontSize: 13, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{phase.text}</span>
+          {!isJudge && mistakeCount > 0 && currentQuestion && (
+            <span style={{ marginLeft: "auto", flexShrink: 0, display: "flex", alignItems: "center", gap: 4, color: "#FBBF24", fontSize: 12, fontWeight: 800 }}>
+              <Zap size={13} /> {mistakeCount}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* ── Judge controls: Mistake · Start · Stop. Judges only — students never see these.
+          Mistake flashes instantly on every screen and is logged against the question on screen
+          (one tap, no dialog; the small flag button next to it adds an optional note).
+          Start begins the participant's countdown for everyone at the same server instant.
+          Stop freezes it and tells the participant to stop. ─────────────────────────────── */}
+      {isJudge && (
+        <div style={{ display: "flex", gap: 8, padding: "10px 14px", flexWrap: "nowrap", overflowX: "auto", flexShrink: 0, alignItems: "center" }}>
+          <Button size="sm" variant="outline" disabled={!participant} onClick={() => sendSignal("error")}
+            style={{ flexShrink: 0, background: "rgba(251,191,36,0.1)", color: "#FBBF24", borderColor: "rgba(251,191,36,0.5)", fontWeight: 700 }}>
+            <AlertTriangle size={14} className="mr-1" /> Mistake{mistakeCount > 0 && currentQuestion ? ` · ${mistakeCount}` : ""}
           </Button>
-        )}
-        {isJudge && participant?.status === "called" && (
-          <Button size="sm" onClick={startExamination} style={{ flexShrink: 0, background: GREEN, color: "#06301a", fontWeight: 700 }}>
-            <Play size={14} className="mr-1" /> Start Examination
-          </Button>
-        )}
-        {isJudge && isPaused && (
-          <Button size="sm" onClick={resumeExamination} style={{ flexShrink: 0, background: GREEN, color: "#06301a", fontWeight: 700 }}>
-            <Play size={14} className="mr-1" /> Resume
-          </Button>
-        )}
-        {isJudge && ["in_progress", "paused"].includes(participant?.status) && (
-          <Button size="sm" onClick={handleStop} style={{ flexShrink: 0, background: RED, color: "#fff", fontWeight: 700, marginLeft: "auto" }}>
-            <Square size={14} className="mr-1" /> Stop
-          </Button>
-        )}
-      </div>
+          <button onClick={() => setErrorOpen(true)} aria-label="Add a note about the mistake" title="Add a note"
+            style={{ ...HEADER_BTN, width: 32, height: 32, color: "#FBBF24" }}>
+            <Flag size={14} />
+          </button>
+          {participant?.status === "called" && (
+            <Button size="sm" onClick={startExamination} style={{ flexShrink: 0, background: GREEN, color: "#06301a", fontWeight: 700 }}>
+              <Play size={14} className="mr-1" /> Begin Turn
+            </Button>
+          )}
+          {currentQuestion && !questionTimerActive && (
+            <Button size="sm" disabled={!revealedQuestion || questionMarked} onClick={startQuestionTimer}
+              style={{ flexShrink: 0, background: BLUE, color: "#06131f", fontWeight: 800 }}>
+              <Play size={14} className="mr-1" /> {timerStartedAtMs || stopped ? "Restart" : "Start"}
+            </Button>
+          )}
+          {isPaused && (
+            <Button size="sm" onClick={resumeExamination} style={{ flexShrink: 0, background: GREEN, color: "#06301a", fontWeight: 700 }}>
+              <Play size={14} className="mr-1" /> Resume
+            </Button>
+          )}
+          {participant && ["in_progress", "paused"].includes(participant.status) && (
+            <Button size="sm" onClick={handleStop} disabled={!currentQuestion}
+              style={{ flexShrink: 0, background: RED, color: "#fff", fontWeight: 800, marginLeft: "auto" }}>
+              <Square size={14} className="mr-1" /> Stop
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* ── Question / judging panel (Section 10-12) ──────────────── */}
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 24px", maxWidth: 720, margin: "0 auto", width: "100%" }}>
@@ -1529,6 +1663,18 @@ export default function GeneralMusabaqahExamRoom() {
             also hides the instant a tile is tapped (currentQuestion becomes
             truthy) so the flip-reveal panel below has the floor to itself,
             and reappears once that question is marked/skipped. */}
+        {participant && !currentQuestion && (
+          <div style={{ margin: "4px 0 12px" }}>
+            <p style={{ color: "#fff", fontSize: 17, fontWeight: 800, margin: 0 }}>
+              {isOnStage ? "Your turn — choose a number" : `${onStageName} is choosing a number…`}
+            </p>
+            <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 12.5, margin: "3px 0 0" }}>
+              {isOnStage
+                ? "Tap any available number. Your question appears for you and the judge at the same moment."
+                : "The question appears here the instant the number is picked."}
+            </p>
+          </div>
+        )}
         {participant && !currentQuestion && stages.length > 0 ? (
           (() => {
             const stage = stageProgress?.activeStage ?? null;
@@ -1562,14 +1708,14 @@ export default function GeneralMusabaqahExamRoom() {
                     return (
                       <button
                         key={q.id}
-                        disabled={!canAct || taken || participant?.status !== "in_progress" || (!!currentAnswer && !isCurrent)}
+                        disabled={!canAct || taken || !["in_progress", "called"].includes(participant?.status) || (!!currentAnswer && !isCurrent)}
                         onClick={() => (canAct ? selfAskQuestion(q) : undefined)}
                         title={taken ? "Already picked" : isJudge ? "View only — the participant picks their own number" : "Tap to reveal your question"}
                         style={{
-                          width: 34, height: 34, borderRadius: 8, border: isCurrent ? `2px solid ${BLUE}` : "1px solid rgba(255,255,255,0.15)",
+                          width: 42, height: 42, borderRadius: 10, border: isCurrent ? `2px solid ${BLUE}` : "1px solid rgba(255,255,255,0.15)",
                           background: taken ? TAKEN_GREY : QSTATUS_COLORS[status],
                           color: taken ? "rgba(255,255,255,0.5)" : status === "not_asked" ? "rgba(255,255,255,0.6)" : "#06131f",
-                          fontWeight: 800, fontSize: 12, cursor: canAct && !taken ? "pointer" : "default", opacity: canAct ? 1 : 0.7,
+                          fontWeight: 800, fontSize: 15, cursor: canAct && !taken ? "pointer" : "default", opacity: canAct ? 1 : 0.7,
                         }}
                       >
                         {stageIndex + 1}
@@ -1591,14 +1737,14 @@ export default function GeneralMusabaqahExamRoom() {
               return (
                 <button
                   key={q.id}
-                  disabled={!canAct || taken || participant?.status !== "in_progress" || (!!currentAnswer && !isCurrent)}
+                  disabled={!canAct || taken || !["in_progress", "called"].includes(participant?.status) || (!!currentAnswer && !isCurrent)}
                   onClick={() => (canAct ? selfAskQuestion(q) : undefined)}
                   title={taken ? "Already picked" : isJudge ? "View only — the participant picks their own number" : "Tap to reveal your question"}
                   style={{
-                    width: 34, height: 34, borderRadius: 8, border: isCurrent ? `2px solid ${BLUE}` : "1px solid rgba(255,255,255,0.15)",
+                    width: 42, height: 42, borderRadius: 10, border: isCurrent ? `2px solid ${BLUE}` : "1px solid rgba(255,255,255,0.15)",
                     background: taken ? TAKEN_GREY : QSTATUS_COLORS[status],
                     color: taken ? "rgba(255,255,255,0.5)" : status === "not_asked" ? "rgba(255,255,255,0.6)" : "#06131f",
-                    fontWeight: 800, fontSize: 12, cursor: canAct && !taken ? "pointer" : "default", opacity: canAct ? 1 : 0.7,
+                    fontWeight: 800, fontSize: 15, cursor: canAct && !taken ? "pointer" : "default", opacity: canAct ? 1 : 0.7,
                   }}
                 >
                   {i + 1}
@@ -1614,15 +1760,16 @@ export default function GeneralMusabaqahExamRoom() {
           // only playing once on the very first pick.
           <div key={currentQuestion.id}>
             {!revealedQuestion ? (
-              <div className="gm-reveal-number" style={{ minHeight: 120, display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 14, background: `linear-gradient(135deg, ${GOLD}, #a9863a)`, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
-                <span style={{ fontSize: 48, fontWeight: 900, color: "#06131f" }}>{currentQuestionNumber}</span>
+              <div className="gm-reveal-number" style={{ minHeight: 140, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, borderRadius: 14, background: `linear-gradient(135deg, ${GOLD}, #a9863a)`, boxShadow: "0 8px 24px rgba(0,0,0,0.35)" }}>
+                <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1.5, color: "#3a2c00" }}>NUMBER CHOSEN</span>
+                <span style={{ fontSize: 60, fontWeight: 900, color: "#06131f", lineHeight: 1.1 }}>{currentQuestionNumber}</span>
               </div>
             ) : (
-              <div className="gm-reveal-question" style={{ background: GM, border: "1px solid rgba(201,168,76,0.25)", borderRadius: 14, padding: 18 }}>
+              <div className="gm-reveal-question" style={{ background: CARD, border: "1px solid rgba(201,168,76,0.3)", borderTop: `3px solid ${GOLD}`, borderRadius: 14, padding: 20, boxShadow: "0 8px 24px rgba(0,0,0,0.3)" }}>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10, alignItems: "center" }}>
-                  <Badge variant="secondary">{labelize(currentQuestion.category)}</Badge>
+                  <Badge style={{ background: "rgba(96,165,250,0.16)", color: "#9CC8FF", border: "none" }}>{labelize(currentQuestion.category)}</Badge>
                   <Badge style={{ background: "rgba(201,168,76,0.15)", color: GOLD, border: "none" }}>{currentQuestion.marks} marks</Badge>
-                  <Badge variant="outline" style={{ color: "#fff", borderColor: "rgba(255,255,255,0.25)" }}>{labelize(currentQuestion.difficulty)}</Badge>
+                  <Badge style={{ background: "rgba(255,255,255,0.08)", color: "#fff", border: "1px solid rgba(255,255,255,0.22)" }}>{labelize(currentQuestion.difficulty)}</Badge>
                   {/* ── Per-question timer (Section 4/5) ─────────────────
                       Sits idle right after reveal — the judge reads the
                       question aloud, then taps Start Timer, which is the
@@ -1630,32 +1777,59 @@ export default function GeneralMusabaqahExamRoom() {
                   {questionTimeLeft !== null && (
                     <Badge
                       style={{
-                        marginLeft: "auto", fontFamily: "monospace", fontWeight: 800,
-                        background: questionTimeLeft <= 3 ? "rgba(248,113,113,0.2)" : "rgba(255,255,255,0.08)",
-                        color: questionTimeLeft <= 3 ? RED : "#fff", border: "none",
+                        marginLeft: "auto", fontFamily: "monospace", fontWeight: 800, fontSize: 14,
+                        background: questionTimeLeft <= 3 ? "rgba(248,113,113,0.2)" : questionTimerActive ? "rgba(74,222,128,0.16)" : "rgba(255,255,255,0.08)",
+                        color: questionTimeLeft <= 3 ? RED : questionTimerActive ? GREEN : "#fff", border: "none",
                       }}
                     >
                       <Clock size={12} className="mr-1" /> {questionTimeLeft}s
                     </Badge>
                   )}
                 </div>
-                <p style={{ color: "#fff", fontSize: 17, fontWeight: 600, margin: "0 0 8px" }}>{currentQuestion.question_text}</p>
-                {currentQuestion.question_text_ar && <p dir="rtl" style={{ color: "rgba(255,255,255,0.85)", fontSize: 20, lineHeight: 1.9, margin: "0 0 10px", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>}
+                {currentQuestion.question_text
+                  ? <p style={{ color: "#fff", fontSize: 20, fontWeight: 600, lineHeight: 1.5, margin: "4px 0 10px" }}>{currentQuestion.question_text}</p>
+                  : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 14, margin: "4px 0 10px" }}><Loader2 size={14} className="animate-spin" style={{ display: "inline", marginRight: 6 }} />Loading the question…</p>}
+                {currentQuestion.question_text_ar && (
+                  ["recitation", "continuation"].includes(currentQuestion.question_type)
+                    // Qur'an format: large, centred Mushaf-style Arabic on a framed panel. Everything
+                    // else in the room (flow, timer, judging) is identical to every other subject.
+                    ? <p dir="rtl" style={{ color: "#fff", fontSize: 32, lineHeight: 2.2, textAlign: "center", margin: "6px 0 14px", padding: "14px 10px", borderRadius: 12, background: "rgba(0,0,0,0.25)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
+                    : <p dir="rtl" style={{ color: "#fff", fontSize: 24, lineHeight: 1.9, margin: "0 0 12px", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
+                )}
+                {Array.isArray(currentQuestion.options) && currentQuestion.options.length > 0 && (
+                  <div style={{ display: "grid", gap: 8, margin: "4px 0 12px" }}>
+                    {currentQuestion.options.map((opt: any, i: number) => (
+                      <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "9px 12px", borderRadius: 10, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", color: "#fff", fontSize: 15 }}>
+                        <span style={{ color: GOLD, fontWeight: 800, flexShrink: 0 }}>{String.fromCharCode(65 + i)}</span>
+                        <span>{typeof opt === "string" ? opt : (opt?.text ?? opt?.label ?? JSON.stringify(opt))}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {isJudge && currentQuestion.expected_answer && (
-                  <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, background: "rgba(0,0,0,0.2)", padding: 8, borderRadius: 8 }}>
-                    Expected: {currentQuestion.expected_answer}
-                  </p>
+                  <div style={{ margin: "10px 0 4px", padding: "10px 12px", borderRadius: 10, background: "rgba(0,0,0,0.28)", borderLeft: `3px solid ${GOLD}` }}>
+                    <p style={{ color: GOLD, fontSize: 10.5, fontWeight: 800, letterSpacing: 1, margin: "0 0 4px" }}>MODEL ANSWER · JUDGE ONLY</p>
+                    <p dir={/[\u0600-\u06FF]/.test(currentQuestion.expected_answer) ? "rtl" : "ltr"} style={{ color: "#F1EAD2", fontSize: /[\u0600-\u06FF]/.test(currentQuestion.expected_answer) ? 22 : 14, lineHeight: /[\u0600-\u06FF]/.test(currentQuestion.expected_answer) ? 2 : 1.55, margin: 0, fontFamily: /[\u0600-\u06FF]/.test(currentQuestion.expected_answer) ? "'Amiri Quran', 'Amiri', serif" : undefined }}>{currentQuestion.expected_answer}</p>
+                  </div>
                 )}
 
                 {/* Judge's "Start Timer" button now lives in the control
                     strip above (between Error and Stop) instead of here —
                     see Section 13 — so it stays reachable without scrolling
                     down to the question card first. */}
-                {!isJudge && !questionTimerActive && (questionTimeLeft ?? 0) > 0 && (
-                  <p style={{ marginTop: 12, color: "rgba(255,255,255,0.5)", fontSize: 12 }}>Waiting for the judge to start the timer…</p>
+                {!isJudge && !questionTimerActive && !stopped && !timerRanOut && !questionMarked && (
+                  <p style={{ marginTop: 12, padding: "9px 12px", borderRadius: 10, background: "rgba(201,168,76,0.12)", color: "#F1EAD2", fontSize: 13 }}>
+                    {isOnStage ? "Listen carefully — the judge is reading your question. Start answering when the timer begins." : "The judge is reading the question…"}
+                  </p>
                 )}
-                {questionTimeLeft === 0 && (
-                  <p style={{ marginTop: 12, color: RED, fontSize: 13, fontWeight: 700 }}>⏱ Time's up!</p>
+                {!isJudge && questionTimerActive && isOnStage && (
+                  <p style={{ marginTop: 12, padding: "9px 12px", borderRadius: 10, background: "rgba(74,222,128,0.14)", color: GREEN, fontSize: 14, fontWeight: 800 }}>Answer now — your time is running.</p>
+                )}
+                {stopped && !questionMarked && (
+                  <p style={{ marginTop: 12, padding: "9px 12px", borderRadius: 10, background: "rgba(248,113,113,0.16)", color: RED, fontSize: 14, fontWeight: 800 }}>✋ Stop — the judge has asked you to stop.</p>
+                )}
+                {timerRanOut && !stopped && (
+                  <p style={{ marginTop: 12, color: RED, fontSize: 14, fontWeight: 800 }}>⏱ Time's up!</p>
                 )}
 
                 {isJudge && currentAnswer && (
@@ -1713,28 +1887,27 @@ export default function GeneralMusabaqahExamRoom() {
                 {/* Score recorded — tiles stay hidden until the judge taps
                     Next, which is what actually advances to the next
                     stage's tile grid (see advanceAfterMark above). */}
-                {isJudge && !currentAnswer && (
+                {isJudge && !currentAnswer && questionMarked && (
                   <div style={{ marginTop: 16, borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: 16 }}>
                     <Button onClick={advanceAfterMark} style={{ background: GOLD, color: "#06131f", fontWeight: 700 }}>
                       <SkipForward size={14} className="mr-1" /> Next
                     </Button>
                   </div>
                 )}
-                {!isJudge && !currentAnswer && (
-                  <p style={{ marginTop: 12, color: "rgba(255,255,255,0.5)", fontSize: 12 }}>Waiting for the judge to move on…</p>
+                {!isJudge && questionMarked && (
+                  <p style={{ marginTop: 12, color: "rgba(255,255,255,0.7)", fontSize: 13 }}>Your answer has been scored. Waiting for the judge to move on…</p>
                 )}
               </div>
             )}
           </div>
         ) : (
-          <div style={{ background: GM, border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 24, textAlign: "center" }}>
-            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 13 }}>
-              {isJudge && participant?.status === "in_progress" ? "Waiting for the participant to pick their number."
-                : isJudge ? "Start the examination to begin."
-                : isOnStage && participant?.status === "in_progress" ? "Tap a tile above to reveal your question."
-                : isOnStage ? "Waiting for the judge to start your examination…"
-                : participant ? `Watching ${participant.participant_name} — waiting for their next question…`
-                : "Waiting for the judge to call the next participant…"}
+          <div style={{ background: CARD, border: "1px solid rgba(255,255,255,0.12)", borderRadius: 14, padding: 22, textAlign: "center" }}>
+            <p style={{ color: "rgba(255,255,255,0.75)", fontSize: 14, margin: 0 }}>
+              {!participant
+                ? (isJudge ? "Open the menu and call a student to the stage." : "Waiting for the judge to call the next participant…")
+                : participant.status === "called" && isJudge ? "Press Begin Turn so the student can pick a number."
+                : isOnStage ? "Tap one of the numbers above."
+                : `${onStageName} is about to pick a number…`}
             </p>
           </div>
         )}
@@ -1753,11 +1926,11 @@ export default function GeneralMusabaqahExamRoom() {
 
       {/* ── Pause dialog ───────────────────────────────────────────── */}
       <Dialog open={pauseOpen} onOpenChange={setPauseOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Pause Musabaqah?</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-sm" style={DLG}>
+          <DialogHeader><DialogTitle style={{ color: "#fff" }}>Pause Musabaqah?</DialogTitle></DialogHeader>
           <Select value={pauseReason} onValueChange={setPauseReason}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
+            <SelectTrigger style={DLG_FIELD}><SelectValue /></SelectTrigger>
+            <SelectContent style={DLG}>
               <SelectItem value="technical_issue">Technical issue</SelectItem>
               <SelectItem value="student_issue">Student issue</SelectItem>
               <SelectItem value="judge_issue">Judge issue</SelectItem>
@@ -1766,7 +1939,7 @@ export default function GeneralMusabaqahExamRoom() {
             </SelectContent>
           </Select>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPauseOpen(false)}>Cancel</Button>
+            <Button variant="outline" style={DLG_GHOST} onClick={() => setPauseOpen(false)}>Cancel</Button>
             <Button onClick={submitPause} style={{ background: RED, color: "#fff" }}>Pause</Button>
           </DialogFooter>
         </DialogContent>
@@ -1959,13 +2132,13 @@ export default function GeneralMusabaqahExamRoom() {
 
       {/* ── Finalize whole competition dialog ─────────────────────── */}
       <Dialog open={finalizeEventOpen} onOpenChange={setFinalizeEventOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Announce results?</DialogTitle></DialogHeader>
-          <p style={{ color: "#6b7280", fontSize: 13 }}>
+        <DialogContent className="max-w-sm" style={DLG}>
+          <DialogHeader><DialogTitle style={{ color: "#fff" }}>Announce results?</DialogTitle></DialogHeader>
+          <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>
             This locks all scores and starts the results announcement in the room — positions get called out one at a time, last place first, up to the winner. Results only get published once you end it after announcing 1st place.
           </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFinalizeEventOpen(false)}>Cancel</Button>
+            <Button variant="outline" style={DLG_GHOST} onClick={() => setFinalizeEventOpen(false)}>Cancel</Button>
             <Button onClick={finalizeEvent} disabled={finalizingEvent} style={{ background: GOLD, color: G, fontWeight: 700 }}>
               {finalizingEvent ? <Loader2 size={14} className="animate-spin mr-1" /> : <Trophy size={14} className="mr-1" />} Finalize & Announce Results
             </Button>
@@ -1975,23 +2148,23 @@ export default function GeneralMusabaqahExamRoom() {
 
       {/* ── Live timer settings dialog ────────────────────────────── */}
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Timer settings</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-sm" style={DLG}>
+          <DialogHeader><DialogTitle style={{ color: "#fff" }}>Timer settings</DialogTitle></DialogHeader>
           <div style={{ display: "grid", gap: 6 }}>
-            <label style={{ fontSize: 13, fontWeight: 600, color: "#374151" }}>Per-question time limit (seconds)</label>
+            <label style={{ fontSize: 13, fontWeight: 600, color: "rgba(255,255,255,0.88)" }}>Per-question time limit (seconds)</label>
             <Input
               key={event?.question_time_seconds}
               ref={questionTimeInputRef}
-              type="number" min={5}
+              type="number" min={5} style={DLG_FIELD}
               defaultValue={event?.question_time_seconds ?? 60}
               onKeyDown={e => { if (e.key === "Enter") saveTimerSettings(Number(questionTimeInputRef.current?.value)); }}
             />
-            <p style={{ color: "#6b7280", fontSize: 12, margin: 0 }}>
-              How long a participant has to answer once you start their question timer. Takes effect on the next question started — it doesn't change a timer already running.
+            <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 12, margin: 0 }}>
+              How long a participant has to answer once you press Start. It applies to everyone live — even a timer that is already running.
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setSettingsOpen(false)}>Cancel</Button>
+            <Button variant="outline" style={DLG_GHOST} onClick={() => setSettingsOpen(false)}>Cancel</Button>
             <Button
               disabled={savingSettings}
               onClick={() => saveTimerSettings(Number(questionTimeInputRef.current?.value))}
@@ -2008,12 +2181,12 @@ export default function GeneralMusabaqahExamRoom() {
           the technical-fault options stay available for the rare case
           this doubles as an actual error report). ─────────────────── */}
       <Dialog open={errorOpen} onOpenChange={setErrorOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Flag a Mistake</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-sm" style={DLG}>
+          <DialogHeader><DialogTitle style={{ color: "#fff" }}>Add a note about the mistake</DialogTitle></DialogHeader>
           <div style={{ display: "grid", gap: 10 }}>
             <Select value={errorForm.type} onValueChange={v => setErrorForm({ ...errorForm, type: v })}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
+              <SelectTrigger style={DLG_FIELD}><SelectValue /></SelectTrigger>
+              <SelectContent style={DLG}>
                 <SelectItem value="recitation_mistake">Participant made a mistake</SelectItem>
                 <SelectItem value="audio_failure">Audio failure</SelectItem>
                 <SelectItem value="video_failure">Video failure</SelectItem>
@@ -2023,31 +2196,31 @@ export default function GeneralMusabaqahExamRoom() {
                 <SelectItem value="technical_problem">Other technical problem</SelectItem>
               </SelectContent>
             </Select>
-            <Textarea rows={2} placeholder="Reason" value={errorForm.reason} onChange={e => setErrorForm({ ...errorForm, reason: e.target.value })} />
-            <Textarea rows={2} placeholder="Notes (optional)" value={errorForm.notes} onChange={e => setErrorForm({ ...errorForm, notes: e.target.value })} />
+            <Textarea rows={2} style={DLG_FIELD} placeholder="Reason" value={errorForm.reason} onChange={e => setErrorForm({ ...errorForm, reason: e.target.value })} />
+            <Textarea rows={2} style={DLG_FIELD} placeholder="Notes (optional)" value={errorForm.notes} onChange={e => setErrorForm({ ...errorForm, notes: e.target.value })} />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setErrorOpen(false)}>Cancel</Button>
-            <Button onClick={submitError} style={{ background: "#FBBF24", color: "#1a1400" }}><Flag size={14} className="mr-1" /> Log Mistake</Button>
+            <Button variant="outline" style={DLG_GHOST} onClick={() => setErrorOpen(false)}>Cancel</Button>
+            <Button onClick={submitError} style={{ background: "#FBBF24", color: "#1a1400", fontWeight: 700 }}><Flag size={14} className="mr-1" /> Save Note</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* ── Finalize dialog ────────────────────────────────────────── */}
       <Dialog open={finalizeOpen} onOpenChange={setFinalizeOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Finalize Examination</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-sm" style={DLG}>
+          <DialogHeader><DialogTitle style={{ color: "#fff" }}>Finalize Examination</DialogTitle></DialogHeader>
           <div style={{ textAlign: "center", padding: "8px 0" }}>
-            <p style={{ fontWeight: 700, fontSize: 16 }}>{participant?.participant_name}</p>
-            <p style={{ color: "#6b7280", fontSize: 13 }}>
+            <p style={{ fontWeight: 700, fontSize: 16, color: "#fff" }}>{participant?.participant_name}</p>
+            <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13 }}>
               {answers.filter(a => a.status === "marked").length} questions answered
             </p>
-            <p style={{ fontSize: 28, fontWeight: 900, color: G, margin: "8px 0" }}>{participant?.total_score ?? 0}</p>
-            <p style={{ fontSize: 12, color: "#6b7280" }}>This locks the examination unless reopened by an admin.</p>
+            <p style={{ fontSize: 30, fontWeight: 900, color: GOLD, margin: "8px 0" }}>{participant?.total_score ?? 0}</p>
+            <p style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>This locks the examination unless reopened by an admin.</p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setFinalizeOpen(false)}>Cancel</Button>
-            <Button onClick={finalize} style={{ background: G, color: "#fff" }}>Finalize</Button>
+            <Button variant="outline" style={DLG_GHOST} onClick={() => setFinalizeOpen(false)}>Cancel</Button>
+            <Button onClick={finalize} style={{ background: GOLD, color: G, fontWeight: 800 }}>Finalize</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

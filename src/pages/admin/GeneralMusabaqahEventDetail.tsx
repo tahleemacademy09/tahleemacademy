@@ -52,7 +52,22 @@ const DARK_SWITCH = "data-[state=unchecked]:bg-white/15 data-[state=unchecked]:b
 // White-on-near-white made every field value invisible. Force these back to
 // their own theme-correct foreground color, same "override at the call site"
 // approach as DARK_SWITCH above.
-const DARK_FIELD = "text-foreground placeholder:text-muted-foreground";
+// Dark, readable form fields (no white boxes) — styled by the .gm-dark-field / .gm-dark-dialog
+// rules injected below.
+const DARK_FIELD = "gm-dark-field";
+const GM_DARK_CSS = `
+  .gm-dark-field, .gm-dark-dialog input, .gm-dark-dialog textarea, .gm-dark-dialog button[role="combobox"] {
+    background: rgba(255,255,255,0.07) !important; color: #fff !important;
+    border: 1px solid rgba(255,255,255,0.22) !important;
+  }
+  .gm-dark-field:focus, .gm-dark-dialog input:focus, .gm-dark-dialog textarea:focus { border-color: #c9a84c !important; outline: none !important; box-shadow: 0 0 0 2px rgba(201,168,76,0.25) !important; }
+  .gm-dark-field::placeholder, .gm-dark-dialog ::placeholder { color: rgba(255,255,255,0.42) !important; }
+  .gm-dark-field option { background: #0f2d1f; color: #fff; }
+  .gm-dark-dialog { background: #0f2d1f !important; color: #fff !important; border: 1px solid rgba(201,168,76,0.3) !important; }
+  .gm-dark-dialog p { color: rgba(255,255,255,0.72) !important; background: transparent !important; }
+  .gm-dark-dialog label, .gm-dark-dialog h2, .gm-dark-dialog h3 { color: #fff !important; }
+  .gm-dark-dialog > button { color: #fff !important; }
+`;
 
 const CATEGORIES = [
   "memorization","narrator","arabic_text","translation","vocabulary",
@@ -136,6 +151,10 @@ export default function GeneralMusabaqahEventDetail() {
   const [breakdownFor, setBreakdownFor] = useState<any | null>(null);
 
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  // Qur'an question format — builds recitation questions from a surah/ayah range (text from alquran.cloud).
+  const [quranOpen, setQuranOpen] = useState(false);
+  const [quranBusy, setQuranBusy] = useState(false);
+  const [quranForm, setQuranForm] = useState({ stage_id: "", surah: "1", from: "1", to: "7", count: "5", marks: "10", difficulty: "medium", mode: "continue" });
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiForm, setAiForm] = useState({
     instructions: "",
@@ -563,6 +582,51 @@ export default function GeneralMusabaqahEventDetail() {
     const { error } = await supabase.from("general_musabaqah_questions").update({ stage_id: newStageId }).eq("id", qid);
     if (error) { toast({ title: "Move failed", description: error.message, variant: "destructive" }); loadQuestions(); return; }
     toast({ title: "Question moved" });
+  };
+
+  const generateQuranQuestions = async () => {
+    const surah = Number(quranForm.surah), from = Number(quranForm.from), to = Number(quranForm.to);
+    const count = Math.min(Math.max(Number(quranForm.count) || 1, 1), 50);
+    if (!quranForm.stage_id) { toast({ title: "Choose a stage first", variant: "destructive" }); return; }
+    if (!(surah >= 1 && surah <= 114) || !(from >= 1) || !(to >= from)) { toast({ title: "Check the surah and ayah range", variant: "destructive" }); return; }
+    setQuranBusy(true);
+    try {
+      const r = await fetch(`https://api.alquran.cloud/v1/surah/${surah}/quran-uthmani`);
+      const d = await r.json();
+      if (d?.code !== 200) throw new Error("Could not load the surah");
+      const surahName: string = d.data.englishName, surahAr: string = d.data.name;
+      let pool = (d.data.ayahs as any[]).filter(a => a.numberInSurah >= from && a.numberInSurah <= to);
+      if (pool.length === 0) throw new Error("No ayahs in that range");
+      pool = pool.sort(() => Math.random() - 0.5).slice(0, count);
+      const clean = (a: any) => {
+        let t: string = a.text;
+        // alquran.cloud prepends the basmalah to ayah 1 of every surah except 1 and 9 — drop it.
+        if (a.numberInSurah === 1 && surah !== 1 && surah !== 9) t = t.split(" ").slice(4).join(" ");
+        return t.trim();
+      };
+      const rows = pool.map(a => {
+        const full = clean(a);
+        const words = full.split(" ");
+        const opening = words.slice(0, Math.min(4, Math.max(1, words.length - 1))).join(" ");
+        const cont = quranForm.mode === "continue";
+        return {
+          event_id: id, stage_id: quranForm.stage_id, category: "memorization",
+          question_type: cont ? "continuation" : "recitation",
+          question_text: cont ? `Continue the recitation — Surah ${surahName}, ayah ${a.numberInSurah}` : `Recite Surah ${surahName}, ayah ${a.numberInSurah}`,
+          question_text_ar: cont ? `${opening} …` : `سورة ${surahAr} — الآية ${a.numberInSurah}`,
+          expected_answer: full, source_reference: `${surah}:${a.numberInSurah}`,
+          marks: Number(quranForm.marks) || 10, difficulty: quranForm.difficulty, status: "approved",
+        };
+      });
+      const { error } = await supabase.from("general_musabaqah_questions").insert(rows);
+      if (error) throw new Error(error.message);
+      toast({ title: `${rows.length} Qur'an questions added` });
+      setQuranOpen(false);
+      loadQuestions();
+    } catch (e: any) {
+      toast({ title: "Could not generate", description: e?.message || "Check your connection and try again.", variant: "destructive" });
+    }
+    setQuranBusy(false);
   };
 
   const saveQuestion = async () => {
@@ -1102,6 +1166,9 @@ Do not invent content outside the given subject/topic/source. Every "question_te
                 )}
               </div>
               <div style={{ display: "flex", gap: 8 }}>
+                <Button variant="outline" disabled={stages.length === 0} onClick={() => { setQuranForm(f => ({ ...f, stage_id: f.stage_id || stages[0]?.id || "" })); setQuranOpen(true); }} style={{ color: "#4ade80", borderColor: "rgba(74,222,128,0.4)" }}>
+                  📖 Qur'an Ayahs
+                </Button>
                 <Button variant="outline" disabled={stages.length === 0} onClick={() => setAiDialogOpen(true)} style={{ color: BLUE_ACCENT, borderColor: "rgba(96,165,250,0.4)" }}>
                   <Sparkles size={16} className="mr-1" /> Generate with AI
                 </Button>
@@ -1395,9 +1462,58 @@ Do not invent content outside the given subject/topic/source. Every "question_te
         </Tabs>
       </div>
 
+      <style>{GM_DARK_CSS}</style>
+      {/* ── Qur'an question format ─────────────────────────────────── */}
+      <Dialog open={quranOpen} onOpenChange={(o) => !quranBusy && setQuranOpen(o)}>
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto gm-dark-dialog">
+          <DialogHeader><DialogTitle>📖 Qur'an recitation questions</DialogTitle></DialogHeader>
+          <div style={{ display: "grid", gap: 12 }}>
+            <p style={{ fontSize: 12 }}>Same room and flow as every other subject — only the question format changes. Ayahs are picked at random from your range; the judge sees the full ayah as the model answer.</p>
+            <Field label="Stage">
+              <Select value={quranForm.stage_id} onValueChange={v => setQuranForm({ ...quranForm, stage_id: v })}>
+                <SelectTrigger><SelectValue placeholder="Choose a stage" /></SelectTrigger>
+                <SelectContent>{stages.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </Field>
+            <Field label="Question style">
+              <Select value={quranForm.mode} onValueChange={v => setQuranForm({ ...quranForm, mode: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="continue">Continue the recitation (shows the opening words)</SelectItem>
+                  <SelectItem value="recite">Recite the ayah (shows surah and ayah number)</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <Row2>
+              <Field label="Surah number (1–114)"><Input type="number" min={1} max={114} value={quranForm.surah} onChange={e => setQuranForm({ ...quranForm, surah: e.target.value })} /></Field>
+              <Field label="How many questions"><Input type="number" min={1} max={50} value={quranForm.count} onChange={e => setQuranForm({ ...quranForm, count: e.target.value })} /></Field>
+            </Row2>
+            <Row2>
+              <Field label="From ayah"><Input type="number" min={1} value={quranForm.from} onChange={e => setQuranForm({ ...quranForm, from: e.target.value })} /></Field>
+              <Field label="To ayah"><Input type="number" min={1} value={quranForm.to} onChange={e => setQuranForm({ ...quranForm, to: e.target.value })} /></Field>
+            </Row2>
+            <Row2>
+              <Field label="Marks each"><Input type="number" min={1} value={quranForm.marks} onChange={e => setQuranForm({ ...quranForm, marks: e.target.value })} /></Field>
+              <Field label="Difficulty">
+                <Select value={quranForm.difficulty} onValueChange={v => setQuranForm({ ...quranForm, difficulty: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{DIFFICULTIES.map(d => <SelectItem key={d} value={d}>{labelize(d)}</SelectItem>)}</SelectContent>
+                </Select>
+              </Field>
+            </Row2>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={quranBusy} onClick={() => setQuranOpen(false)}>Cancel</Button>
+            <Button disabled={quranBusy} onClick={generateQuranQuestions} style={{ background: GOLD, color: G, fontWeight: 700 }}>
+              {quranBusy ? <Loader2 size={14} className="animate-spin mr-1" /> : null} Add questions
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* ── AI generation dialog ──────────────────────────────────────── */}
       <Dialog open={aiDialogOpen} onOpenChange={(o) => !aiGenerating && setAiDialogOpen(o)}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto gm-dark-dialog">
           <DialogHeader>
             <DialogTitle><Sparkles size={16} className="inline mr-1" /> Generate Questions with AI</DialogTitle>
           </DialogHeader>
@@ -1482,7 +1598,7 @@ Do not invent content outside the given subject/topic/source. Every "question_te
 
       {/* ── Score breakdown dialog ────────────────────────────────────── */}
       <Dialog open={!!breakdownFor} onOpenChange={(o) => !o && setBreakdownFor(null)}>
-        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto gm-dark-dialog">
           <DialogHeader>
             <DialogTitle>{breakdownFor?.participant_name} — Result Breakdown</DialogTitle>
           </DialogHeader>
@@ -1523,7 +1639,7 @@ Do not invent content outside the given subject/topic/source. Every "question_te
 
       {/* ── Question dialog ───────────────────────────────────────────── */}
       <Dialog open={qDialogOpen} onOpenChange={setQDialogOpen}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto gm-dark-dialog">
           <DialogHeader>
             <DialogTitle>{qDraft?.id ? "Edit Question" : "Add Question"}</DialogTitle>
           </DialogHeader>
@@ -1591,7 +1707,7 @@ Do not invent content outside the given subject/topic/source. Every "question_te
 
       {/* ── Stage dialog ───────────────────────────────────────────────── */}
       <Dialog open={stageDialogOpen} onOpenChange={setStageDialogOpen}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto gm-dark-dialog">
           <DialogHeader>
             <DialogTitle>{stageDraft?.id ? "Edit Stage" : "Add Stage"}</DialogTitle>
           </DialogHeader>

@@ -116,6 +116,11 @@ const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/Quiz
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
 const ReadingClass = lazy(() => import("./pages/ReadingClass"));
 const MustabaqahPage = lazyRoute("student", () => import("./pages/student/MustabaqahPage"));
+function QuranMusabaqahRedirect() {
+  const { hasRole } = useAuth();
+  const staff = hasRole("admin") || hasRole("teacher");
+  return <Navigate to={staff ? "/musabaqah/general" : "/student/musabaqah/general"} replace />;
+}
 const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
 const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahEventDetail"));
 const GeneralMusabaqahRegister    = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
@@ -279,7 +284,10 @@ const AppMain = () => (
                   {/* Keep existing quiz unchanged */}
                   <Route path="/live-quiz" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
                   {/* New: Qur'an recitation competition — full-screen like /live-quiz */}
-                  <Route path="/musabaqah/recitation" element={<ProtectedRoute><MustabaqahPage /></ProtectedRoute>} />
+                  {/* The Qur'an Musabaqah now runs on the SAME live room, flow and screens as every other subject
+                      (only the question format differs). The old arena stays reachable at -legacy. */}
+                  <Route path="/musabaqah/recitation" element={<ProtectedRoute><QuranMusabaqahRedirect /></ProtectedRoute>} />
+                  <Route path="/musabaqah/recitation-legacy" element={<ProtectedRoute><MustabaqahPage /></ProtectedRoute>} />
                   <Route path="/musabaqah/quiz" element={<ProtectedRoute><QuizMusabaqahHub /></ProtectedRoute>} />
                   <Route path="/musabaqah/general"     element={<ProtectedRoute><GeneralMusabaqahAdmin /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/:id" element={<ProtectedRoute><GeneralMusabaqahEventDetail /></ProtectedRoute>} />

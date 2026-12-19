@@ -15,7 +15,7 @@
   Admin/teacher who land here (e.g. via a shared link) are bounced
   to the admin management page instead.
 */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,9 +80,9 @@ export default function GeneralMusabaqahRegister() {
 
   useEffect(() => { if (isStaff) navigate("/musabaqah/general"); }, [isStaff]);
 
-  const load = async () => {
+  const load = async (silent = false) => {
     if (!user) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
 
     const { data: ev } = await supabase
       .from("general_musabaqah_events")
@@ -98,6 +98,7 @@ export default function GeneralMusabaqahRegister() {
     const regMap: Record<string, GMRegistration> = {};
     (rg || []).forEach(r => { regMap[r.event_id] = r as GMRegistration; });
     setRegs(regMap);
+    regsRef.current = regMap;
 
     const admittedRegIds = (rg || []).filter(r => r.status === "admitted").map(r => r.id);
     if (admittedRegIds.length) {
@@ -114,6 +115,25 @@ export default function GeneralMusabaqahRegister() {
   };
 
   useEffect(() => { load(); }, [user]);
+
+  // Live: the list updates by itself, and the moment the admin starts a competition this student
+  // is admitted to, they are taken straight into the live room — no refresh, no tapping Join.
+  const regsRef = useRef<Record<string, GMRegistration>>({});
+  useEffect(() => {
+    if (!user?.id || isStaff) return;
+    const ch = supabase.channel(`gm-register-${user.id}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_events" }, (payload: any) => {
+        const row = payload?.new;
+        load(true);
+        if (row?.status === "in_progress" && payload?.old?.status !== "in_progress" && regsRef.current[row.id]?.status === "admitted") {
+          toast({ title: "The competition has started", description: "Taking you into the live room…" });
+          navigate(`/musabaqah/general/${row.id}/exam`);
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_registrations", filter: `user_id=eq.${user.id}` }, () => load(true))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [user?.id, isStaff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openRegister = (ev: GMEvent) => {
     setForm({

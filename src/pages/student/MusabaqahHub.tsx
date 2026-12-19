@@ -20,9 +20,9 @@ export default function MusabaqahHub() {
           icon: <Mic size={25} />,
           title: "Qur’an Musābaqah",
           arabic: "مسابقة القرآن الكريم",
-          description: "Qur’an recitation competition with live judging, stages and scores.",
+          description: "Qur’an recitation competition — same live room, judging and stages as every subject.",
           action: isStaff ? "Manage Qur’an competition" : "View Qur’an competition",
-          path: "/musabaqah/recitation",
+          path: isStaff ? "/musabaqah/general" : "/student/musabaqah/general",
           accent: "#4ade80",
         },
         {
