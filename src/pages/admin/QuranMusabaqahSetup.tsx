@@ -183,7 +183,7 @@ function Wizard() {
     let eventId: string | null = null;
     try {
       setProgress("Loading the verses…");
-      const pool = s.stage_types.some((t) => t !== "tajweed") ? await fetchQuranPool(s.scope) : [];
+      const pool = await fetchQuranPool(s.scope);
       const settings: QuranSettings = { ...s, tajweed_questions: [] };
 
       setProgress("Creating the competition…");
@@ -509,7 +509,7 @@ function PreLive({ eventId }: { eventId: string }) {
     try {
       const { data: stages, error: sErr } = await supabase.from("general_musabaqah_stages").select("id,stage_order").eq("event_id", eventId).order("stage_order");
       if (sErr || !stages?.length) throw new Error(sErr?.message || "This competition has no stages");
-      const pool = settings.stage_types.some((t) => t !== "tajweed") ? await fetchQuranPool(settings.scope) : [];
+      const pool = await fetchQuranPool(settings.scope);
       const used = new Set<string>(); const rows: any[] = [];
       settings.stage_types.forEach((t, i) => {
         const stageId = stages[i]?.id; if (!stageId) return;
