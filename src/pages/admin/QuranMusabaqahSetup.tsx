@@ -224,13 +224,18 @@ function Wizard() {
       s.stage_types.forEach((t, i) => {
         const stageId = byOrder[i].id;
         if (t === "tajweed") {
-          rows.push(...buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage }));
+          const generated = buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage });
+          if (generated.length < s.tiles_per_stage) short += 1;
+          rows.push(...generated);
         } else {
           const r = buildQuranQuestionRows({ eventId: eventId!, stageId, type: t, pool, tiles: s.tiles_per_stage, marks: s.marks_per_question, used });
           if (r.length < s.tiles_per_stage) short += 1;
           rows.push(...r);
         }
       });
+      await Promise.all(byOrder.map(stage => supabase.from("general_musabaqah_stages").update({
+        question_count: rows.filter(row => row.stage_id === stage.id).length,
+      }).eq("id", stage.id)));
       if (rows.length) {
         const { error: qErr } = await supabase.from("general_musabaqah_questions").insert(rows);
         if (qErr) throw new Error(qErr.message);
@@ -511,15 +516,22 @@ function PreLive({ eventId }: { eventId: string }) {
       if (sErr || !stages?.length) throw new Error(sErr?.message || "This competition has no stages");
       const pool = await fetchQuranPool(settings.scope);
       const used = new Set<string>(); const rows: any[] = [];
+      let short = 0;
       settings.stage_types.forEach((t, i) => {
         const stageId = stages[i]?.id; if (!stageId) return;
-        if (t === "tajweed") rows.push(...buildTajweedQuestionRows({ eventId, stageId, pool, marks: settings.marks_per_question, tiles: settings.tiles_per_stage }));
-        else rows.push(...buildQuranQuestionRows({ eventId, stageId, type: t, pool, tiles: settings.tiles_per_stage, marks: settings.marks_per_question, used }));
+        if (t === "tajweed") {
+          const generated = buildTajweedQuestionRows({ eventId, stageId, pool, marks: settings.marks_per_question, tiles: settings.tiles_per_stage });
+          if (generated.length < settings.tiles_per_stage) short += 1;
+          rows.push(...generated);
+        } else rows.push(...buildQuranQuestionRows({ eventId, stageId, type: t, pool, tiles: settings.tiles_per_stage, marks: settings.marks_per_question, used }));
       });
+      await Promise.all(stages.map(stage => supabase.from("general_musabaqah_stages").update({
+        question_count: rows.filter(row => row.stage_id === stage.id).length,
+      }).eq("id", stage.id)));
       const { error: dErr } = await supabase.from("general_musabaqah_questions").delete().eq("event_id", eventId);
       if (dErr) throw new Error(dErr.message);
       if (rows.length) { const { error: iErr } = await supabase.from("general_musabaqah_questions").insert(rows); if (iErr) throw new Error(iErr.message); }
-      toast({ title: `${rows.length} new questions ready` });
+      toast({ title: `${rows.length} new questions ready`, description: short ? `${short} stage(s) had fewer verified/available questions than requested.` : undefined });
     } catch (e: any) {
       toast({ title: "Could not regenerate", description: e?.message || "Check your connection.", variant: "destructive" });
     }
