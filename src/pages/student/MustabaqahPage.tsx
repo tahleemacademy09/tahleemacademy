@@ -2569,7 +2569,7 @@ export default function MustabaqahPage() {
     }
     setLoading(false);
     if (!participant) { toast({title:"Failed",description:insertErr?.message||"Could not register",variant:"destructive"}); return; }
-    setCompetition(compRow); setMyParticipant(participant as Participant); setUserRole("participant");
+    setCompetition(compRow); setMyParticipant(participant as Participant); setParticipants(prev=>[...prev.filter(p=>p.id!==participant.id),participant as Participant]); setUserRole("participant");
     if (needsWaitingGate(compRow)) {
       setView("registered");
       toast({title:"🎉 Successfully registered!",description:"You'll wait here with a countdown — the Join button appears when the competition starts."});
@@ -3741,6 +3741,9 @@ export default function MustabaqahPage() {
       !hasSessionTime ? "awaitingSession" : !sessionDone ? "countingToSession" : "readyToEnter";
     const regStillOpen = !!competition.registration_deadline && !deadlinePassed(competition);
     const needsCodeReveal = !myParticipant.code_acknowledged;
+    const levelPeers = participants.filter(p=>p.role!=="judge"&&p.role!=="observer"&&p.level===myParticipant.level).sort((a,b)=>b.total_score-a.total_score);
+    const myLevelRank = levelPeers.findIndex(p=>p.id===myParticipant.id)+1;
+    const levelLabel = MUSABAQAH_LEVELS.find(l=>l.value===myParticipant.level)?.label || myParticipant.level || "Unassigned";
 
     const regSecs = regCountdownMs !== null ? Math.floor(regCountdownMs/1000) : 0;
     const rdd = Math.floor(regSecs/86400), rhh = Math.floor((regSecs%86400)/3600), rmm = Math.floor((regSecs%3600)/60), rss = regSecs%60;
@@ -3823,6 +3826,21 @@ export default function MustabaqahPage() {
               <p style={{color:"rgba(255,255,255,.35)",fontSize:11,margin:0}}>The Join button appears here when the countdown ends — keep this page open.</p>
             </div>
           )}
+
+          <div style={{margin:"18px 0",padding:14,borderRadius:16,background:"rgba(255,255,255,.04)",border:"1px solid rgba(201,168,76,.2)",textAlign:"left"}}>
+            <div style={{display:"flex",alignItems:"center",gap:8,color:GOLD,fontWeight:800,fontSize:13,marginBottom:8}}><GitFork size={17}/> Preliminary · {levelLabel}</div>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+              <div><div style={{color:"rgba(255,255,255,.4)",fontSize:10}}>YOUR POSITION</div><div style={{color:"#fff",fontSize:22,fontWeight:900}}>{myLevelRank>0&&myParticipant.total_score>0?"#"+myLevelRank:"TBD"}</div></div>
+              <div style={{textAlign:"right"}}><div style={{color:"rgba(255,255,255,.4)",fontSize:10}}>LEVEL PARTICIPANTS</div><div style={{color:"#fff",fontSize:18,fontWeight:800}}>{levelPeers.length}</div></div>
+            </div>
+            <div style={{height:1,background:"rgba(255,255,255,.08)",margin:"10px 0"}}/>
+            <div style={{display:"grid",gridTemplateColumns:"1fr auto 1fr",alignItems:"center",gap:8}}>
+              <div style={{background:"rgba(201,168,76,.1)",border:"1px solid rgba(201,168,76,.25)",borderRadius:9,padding:8,textAlign:"center"}}><div style={{color:GOLD,fontSize:10,fontWeight:800}}>FINALIST 1</div><div style={{color:"#fff",fontSize:11,fontWeight:700}}>{levelPeers[0]?.total_score>0?levelPeers[0].participant_name:"TBD"}</div></div>
+              <GitFork size={19} color={GOLD}/>
+              <div style={{background:"rgba(201,168,76,.1)",border:"1px solid rgba(201,168,76,.25)",borderRadius:9,padding:8,textAlign:"center"}}><div style={{color:GOLD,fontSize:10,fontWeight:800}}>FINALIST 2</div><div style={{color:"#fff",fontSize:11,fontWeight:700}}>{levelPeers[1]?.total_score>0?levelPeers[1].participant_name:"TBD"}</div></div>
+            </div>
+            <div style={{color:"rgba(255,255,255,.32)",fontSize:10,marginTop:8}}>Final places remain TBD until preliminary results are confirmed.</div>
+          </div>
 
           {phase==="readyToEnter" && (
             <div style={{marginTop:8}}>
