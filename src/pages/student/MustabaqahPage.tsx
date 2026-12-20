@@ -3981,7 +3981,7 @@ export default function MustabaqahPage() {
   /* ── STANDALONE SETTINGS PAGE (gear icon on a card — same live Q-settings state as the old in-arena drawer, now a full page) ── */
   if (view==="settings" && competition) {
     return (
-      <div style={{minHeight:"100vh",position:"relative",fontFamily:"Cairo,sans-serif",overflowY:"auto",paddingBottom:100}}>
+      <div style={{height:"100dvh",position:"relative",fontFamily:"Cairo,sans-serif",overflow:"hidden",paddingBottom:8,boxSizing:"border-box"}}>
         <GlobalStyles/><IslamicBackground/>
         <div style={{position:"relative",zIndex:1,padding:"16px 20px 0"}}>
           <button onClick={()=>setView("list")} style={{background:"rgba(255,255,255,.07)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,padding:"8px 14px",cursor:"pointer",color:"rgba(255,255,255,.6)",display:"flex",alignItems:"center",gap:6,fontSize:13,fontFamily:"Cairo,sans-serif"}}>
