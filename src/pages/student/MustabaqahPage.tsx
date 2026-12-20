@@ -3838,7 +3838,7 @@ export default function MustabaqahPage() {
     const sesSecs = sessionCountdownMs !== null ? Math.floor(sessionCountdownMs/1000) : 0;
     const psdd = Math.floor(sesSecs/86400), pshh = Math.floor((sesSecs%86400)/3600), psmm = Math.floor((sesSecs%3600)/60), psss = sesSecs%60;
     return (
-      <div style={{minHeight:"100vh",position:"relative",fontFamily:"Cairo,sans-serif",overflowY:"auto",paddingBottom:100}}>
+      <div style={{height:"100dvh",position:"relative",fontFamily:"Cairo,sans-serif",overflow:"hidden",paddingBottom:12,boxSizing:"border-box"}}>
         <GlobalStyles/><IslamicBackground/>
         <div style={{position:"relative",zIndex:1,padding:"16px 20px 0"}}>
           <button onClick={()=>setView("list")} style={{background:"rgba(255,255,255,.07)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,padding:"8px 14px",cursor:"pointer",color:"rgba(255,255,255,.6)",display:"flex",alignItems:"center",gap:6,fontSize:13,fontFamily:"Cairo,sans-serif"}}>
@@ -3989,8 +3989,8 @@ export default function MustabaqahPage() {
           </button>
         </div>
 
-        <div style={{position:"relative",zIndex:1,maxWidth:520,margin:"0 auto",padding:"18px 16px 0"}}>
-          <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:16}}>
+        <div style={{position:"relative",zIndex:1,maxWidth:760,height:"calc(100dvh - 58px)",margin:"0 auto",padding:"12px 12px 0",display:"flex",flexDirection:"column",boxSizing:"border-box"}}>
+          <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:10,flexShrink:0}}>
             <div style={{width:36,height:36,borderRadius:10,background:`linear-gradient(135deg,${GOLD},${GOLDD})`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Wand2 size={16} color={G}/></div>
             <div>
               <div style={{color:"#fff",fontWeight:800,fontSize:16}}>Competition Settings</div>
@@ -3998,21 +3998,21 @@ export default function MustabaqahPage() {
             </div>
           </div>
 
-          {/* Settings sections stay visible in a horizontal tab row; content changes without a long scroll. */}
-          <div style={{display:"flex",gap:6,overflowX:"auto",padding:"0 0 12px",marginBottom:12,scrollbarWidth:"none",borderBottom:"1px solid rgba(255,255,255,.08)"}}>
-            {([
-              ["overview","Overview",Settings],
-              ["judges","Judges",Users],
-              ["scoring","Scoring",Award],
-              ["questions","Questions",BookOpen],
-              ["ai","AI Generate",Sparkles],
-            ] as const).map(([key,label,Icon])=>(
-              <button key={key} onClick={()=>setSettingsSection(key)} style={{flex:"0 0 auto",display:"flex",alignItems:"center",gap:5,background:settingsSection===key?"rgba(201,168,76,.2)":"rgba(255,255,255,.04)",border:settingsSection===key?"1px solid rgba(201,168,76,.5)":"1px solid rgba(255,255,255,.1)",borderRadius:9,padding:"8px 11px",color:settingsSection===key?GOLD:"rgba(255,255,255,.5)",fontWeight:700,fontSize:11,cursor:"pointer",fontFamily:"Cairo,sans-serif",whiteSpace:"nowrap"}}>
-                <Icon size={12}/>{label}
-              </button>
-            ))}
-          </div>
-
+          <div style={{display:"grid",gridTemplateColumns:"104px minmax(0,1fr)",gap:10,height:"calc(100dvh - 150px)",minHeight:420,overflow:"hidden"}}>
+            <nav aria-label="Settings sections" style={{display:"flex",flexDirection:"column",gap:6,overflowY:"auto",paddingRight:6,borderRight:"1px solid rgba(255,255,255,.1)"}}>
+              {([
+                ["overview","Overview",Settings],
+                ["judges","Judges",Users],
+                ["scoring","Scoring",Award],
+                ["questions","Questions",BookOpen],
+                ["ai","AI Generate",Sparkles],
+              ] as const).map(([key,label,Icon])=>(
+                <button key={key} onClick={()=>setSettingsSection(key)} style={{width:"100%",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,minHeight:58,background:settingsSection===key?"rgba(201,168,76,.2)":"rgba(255,255,255,.04)",border:settingsSection===key?"1px solid rgba(201,168,76,.5)":"1px solid rgba(255,255,255,.08)",borderRadius:10,padding:"8px 4px",color:settingsSection===key?GOLD:"rgba(255,255,255,.55)",fontWeight:700,fontSize:10,cursor:"pointer",fontFamily:"Cairo,sans-serif",textAlign:"center"}}>
+                  <Icon size={16}/><span>{label}</span>
+                </button>
+              ))}
+            </nav>
+            <div style={{minWidth:0,minHeight:0,overflowY:"auto",overscrollBehavior:"contain",paddingRight:2}}>
           {/* ── Competition details — everything chosen at registration time, editable ── */}
           {settingsSection==="overview" && editForm && (
             <div className="glass-card" style={{borderRadius:16,padding:"16px 16px 18px",marginBottom:16}}>
@@ -4087,6 +4087,7 @@ export default function MustabaqahPage() {
           )}
 
           {settingsSection==="questions" && (
+            <>
             <div style={{padding:"14px 0 4px"}}>
               <div style={{color:"rgba(255,255,255,.4)",fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5}}>Editing Stage</div>
               <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
@@ -4122,7 +4123,6 @@ export default function MustabaqahPage() {
           )}
 
           <div style={{padding:"10px 0 0"}}>
-              <>
                 {renderAutoFillPanel()}
                 <div style={{color:"rgba(255,255,255,.45)",fontSize:11,marginBottom:6,lineHeight:1.6}}>
                   <strong style={{color:GOLD}}>Stage {qSettingsStage} questions</strong> — one per line.{" "}
@@ -4163,9 +4163,11 @@ export default function MustabaqahPage() {
 
                 <div style={{color:GOLD,fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5,display:"flex",alignItems:"center",gap:3}}><Eye size={10}/> Instructions for Participants</div>
                 <textarea value={liveInstructions} onChange={e=>setLiveInstructions(e.target.value)} placeholder={"e.g. Recite with proper Tajweed rules. Begin with Bismillah."} rows={3} style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.15)",borderRadius:11,padding:"9px 13px",color:"#fff",fontSize:13,fontFamily:"Cairo,sans-serif",resize:"vertical",lineHeight:1.7,boxSizing:"border-box",marginBottom:14}}/>
-              </>
+          </div>
+            </>
           )}
           {settingsSection==="ai" && (
+            <div style={{padding:"14px 0 4px"}}>
               <>
                 <div style={{background:"rgba(201,168,76,.08)",border:"1px solid rgba(201,168,76,.2)",borderRadius:11,padding:"11px 13px",marginBottom:12,display:"flex",alignItems:"flex-start",gap:7}}>
                   <Sparkles size={13} color={GOLD} style={{flexShrink:0,marginTop:2}}/>
@@ -4203,9 +4205,10 @@ export default function MustabaqahPage() {
                   {aiGenLoading?<><Loader2 size={15} style={{animation:"spin 1s linear infinite"}}/> Generating…</>:<><Sparkles size={15}/> Generate {aiQCount} Questions for Stage {qSettingsStage}</>}
                 </button>
               </>
-          </div>
-
           )}
+
+            </div>
+          </div>
 
           <div style={{display:"flex",gap:8,paddingTop:6}}>
             <button onClick={()=>setView("list")} style={{flex:1,background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.1)",borderRadius:11,padding:"13px",cursor:"pointer",color:"rgba(255,255,255,.5)",fontWeight:700,fontSize:13,fontFamily:"Cairo,sans-serif"}}>Cancel</button>
