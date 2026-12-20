@@ -3119,7 +3119,7 @@ export default function MustabaqahPage() {
   /** Find explicit Tajweed targets in an Uthmani ayah. Only use visible,
    *  rule-bearing words; never attach a guessed rule-name hint to a random ayah. */
   const findTajweedTargetWords = (verse: string): number[] => {
-    const words = verse.trim().split(/\\s+/);
+    const words = verse.trim().split(/\s+/);
     const clean = (word: string) => word.replace(/[﴿﴾۞۩ۚۖۗۙۘۛۜ]/g, "");
     const firstLetter = (word: string) => clean(word).match(/[ء-يٱآأإؤئ]/)?.[0] || "";
     const targets = new Set<number>();
@@ -3148,7 +3148,7 @@ export default function MustabaqahPage() {
   /** Underline each Arabic letter cluster in a target word while preserving
    *  the original Qur'anic letters and vowel marks in the saved text. */
   const underlineTajweedWord = (word: string) =>
-    word.replace(/([ء-يٱآأإؤئ][\\u064B-\\u065F\\u0670]*)/g, "$1\\u0332");
+    word.replace(/([ء-يٱآأإؤئ][\u064B-\u065F\u0670]*)/g, "$1\u0332");
 
   const TAJWEED_RULE_BANK = [
     "Idghaam (with Ghunnah)", "Idghaam (without Ghunnah)", "Ikhfa",
