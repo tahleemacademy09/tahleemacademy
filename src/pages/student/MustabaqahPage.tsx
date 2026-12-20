@@ -3992,7 +3992,7 @@ export default function MustabaqahPage() {
             <div style={{width:36,height:36,borderRadius:10,background:`linear-gradient(135deg,${GOLD},${GOLDD})`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Wand2 size={16} color={G}/></div>
             <div>
               <div style={{color:"#fff",fontWeight:800,fontSize:16}}>Competition Settings</div>
-              <div style={{color:"rgba(255,255,255,.35)",fontSize:11}}>{competition.title} — details, registration, questions & scoring</div>
+              <div style={{color:"rgba(255,255,255,.35)",fontSize:11}}>{competition.title} — competition, judges, questions & scoring</div>
             </div>
           </div>
 
@@ -4035,7 +4035,7 @@ export default function MustabaqahPage() {
                 </div>
               ))}
             </div>
-            <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>Give one code to each judge — tap a code to copy, or add more codes if more teachers are judging. A judge claims a seat by entering it the first time they open this competition.</div>
+            <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>One code per judge. Tap to copy; add or remove seats as needed.</div>
           </div>
 
           {/* ── Scoring configuration — how much each error/wrong answer costs ── */}
@@ -4060,7 +4060,7 @@ export default function MustabaqahPage() {
                 </div>
               ))}
             </div>
-            <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>Points deducted per tap during recitation stages, and per wrong answer on Tajweed/Waqf stages. Saved with the rest of these settings below.</div>
+            <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>Deductions apply to recitation errors and incorrect Tajweed/Waqf answers.</div>
           </div>
 
           <div style={{display:"flex",padding:"0 0 4px",gap:7}}>
@@ -5635,23 +5635,6 @@ export default function MustabaqahPage() {
                       AI generates questions for <strong style={{color:GOLD}}>Stage {qSettingsStage}</strong>. They're added to that stage's list for review before saving.
                     </div>
                   </div>
-                  {/* Stage selector for AI tab too */}
-                  {competition&&(
-                    <div style={{marginBottom:12}}>
-                      <div style={{color:GOLD,fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5}}>Target Stage</div>
-                      <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-                        {Array.from({length:competition.total_stages},(_,i)=>{
-                          const s=i+1;
-                          return(
-                            <button key={s} onClick={()=>setQSettingsStage(s)}
-                              style={{background:qSettingsStage===s?`${GOLD}22`:"rgba(255,255,255,.04)",border:`1.5px solid ${qSettingsStage===s?GOLD:"rgba(255,255,255,.12)"}`,borderRadius:9,padding:"5px 12px",cursor:"pointer",color:qSettingsStage===s?GOLD:"rgba(255,255,255,.45)",fontWeight:700,fontSize:12,fontFamily:"Cairo,sans-serif"}}>
-                              S{s}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
                   <div style={{marginBottom:11}}>
                     <div style={{color:GOLD,fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5}}>Prompt / Scope</div>
                     <textarea value={aiPrompt} onChange={e=>setAiPrompt(e.target.value)} placeholder={"e.g. Juz 30 short surahs for junior students"} rows={3} style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.25)",borderRadius:11,padding:"11px 13px",color:"#fff",fontSize:13,fontFamily:"Cairo,sans-serif",resize:"none",lineHeight:1.7,boxSizing:"border-box"}}/>
