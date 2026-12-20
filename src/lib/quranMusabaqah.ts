@@ -204,10 +204,11 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
     const verseLine = words.join(" ");
     const underlineLine = words.map((w, i) => i >= index && i < index + targetWords.length ? "ــــ".repeat(Math.max(2, Array.from(w).length)) : " ").join(" ");
     const marked = `${verseLine}\n${underlineLine}`;
-    opts.used?.add(key);
     return [{ example, ayah, marked }];
   });
-  return shuffle(eligible).slice(0, opts.tiles).map(({ example, marked }) => ({
+  const picked = shuffle(eligible).slice(0, opts.tiles);
+  picked.forEach(({ example }) => opts.used?.add(`${example.surah}:${example.ayah}`));
+  return picked.map(({ example, marked }) => ({
     event_id: opts.eventId, stage_id: opts.stageId, category: "memorization",
     question_type: "oral",
     question_text: "What is the Tajweed rule in the marked word of this verse?",
