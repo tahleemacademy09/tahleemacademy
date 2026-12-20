@@ -929,11 +929,39 @@ Do not invent content outside the given subject/topic/source. Every "question_te
           <ArrowLeft size={14} /> All General Musabaqah events
         </button>
 
-        <div style={{ marginBottom: 16 }}>
-          <h1 style={{ color: "#fff", fontSize: 22, fontWeight: 800, margin: 0 }}>{event.title}</h1>
-          <p style={{ color: GOLD, fontSize: 13, fontWeight: 600, margin: "4px 0 0" }}>
-            {event.subject}{event.topic ? ` — ${event.topic}` : ""}
-          </p>
+        {/* General Subject pre-live lobby — follows the Qur'an Musabaqah pre-room
+            hierarchy while keeping every existing General Subject control below. */}
+        <div style={{ background:"linear-gradient(145deg,rgba(22,61,40,.96),rgba(7,25,15,.98))", border:"1px solid rgba(201,168,76,.28)", borderRadius:20, padding:"18px 16px 15px", marginBottom:14, boxShadow:"0 12px 34px rgba(0,0,0,.2)" }}>
+          <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
+            <div style={{minWidth:0,flex:1}}>
+              <div style={{color:"rgba(255,255,255,.42)",fontSize:10,fontWeight:800,letterSpacing:1.4,textTransform:"uppercase",marginBottom:5}}>General Subject · Pre-live room</div>
+              <h1 style={{ color: "#fff", fontSize: 20, fontWeight: 800, margin: 0, lineHeight:1.3 }}>{event.title}</h1>
+              <p style={{ color: GOLD, fontSize: 12, fontWeight: 700, margin: "5px 0 0" }}>
+                {event.subject}{event.topic ? ` — ${event.topic}` : ""}
+              </p>
+            </div>
+            <span style={{flexShrink:0,borderRadius:30,padding:"5px 10px",fontSize:10,fontWeight:800,letterSpacing:.4,background:event.status==="in_progress"?"rgba(74,222,128,.14)":"rgba(201,168,76,.13)",border:`1px solid ${event.status==="in_progress"?"rgba(74,222,128,.45)":"rgba(201,168,76,.35)"}`,color:event.status==="in_progress"?"#4ADE80":GOLD}}>
+              {String(event.status||"draft").replace(/_/g," ").toUpperCase()}
+            </span>
+          </div>
+          {event.description && <p style={{color:"rgba(255,255,255,.58)",fontSize:12,lineHeight:1.6,margin:"12px 0 0"}}>{event.description}</p>}
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:7,marginTop:15}}>
+            {[
+              [String(participants.length),"Admitted"],
+              [String(questions.filter(q=>q.status==="approved").length),"Questions"],
+              [String(assignedJudges.length),"Judges"],
+            ].map(([value,label])=>(
+              <div key={label} style={{background:"rgba(255,255,255,.045)",border:"1px solid rgba(255,255,255,.075)",borderRadius:11,padding:"9px 7px",textAlign:"center",minWidth:0}}>
+                <div style={{color:"#fff",fontSize:18,fontWeight:900,lineHeight:1.2}}>{value}</div>
+                <div style={{color:"rgba(255,255,255,.42)",fontSize:9,fontWeight:700,marginTop:3,textTransform:"uppercase",letterSpacing:.5}}>{label}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{display:"flex",gap:7,marginTop:12,flexWrap:"wrap"}}>
+            <button onClick={()=>setActiveTab("registrations")} style={{flex:"1 1 110px",background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,padding:"9px 10px",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer"}}>Registrations</button>
+            <button onClick={()=>setActiveTab("questions")} style={{flex:"1 1 110px",background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.12)",borderRadius:10,padding:"9px 10px",color:"#fff",fontSize:11,fontWeight:700,cursor:"pointer"}}>Question bank</button>
+            <button onClick={()=>setActiveTab("queue")} style={{flex:"1 1 110px",background:"rgba(201,168,76,.14)",border:"1px solid rgba(201,168,76,.38)",borderRadius:10,padding:"9px 10px",color:GOLD,fontSize:11,fontWeight:800,cursor:"pointer"}}>Pre-live queue</button>
+          </div>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
