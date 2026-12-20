@@ -68,7 +68,13 @@ export const STAGE_TYPE_LABEL: Record<QuranStageType, { title: string; hint: str
 export function readQuranSettings(event: any): QuranSettings | null {
   const raw = event?.category_targets?.quran;
   if (!raw || typeof raw !== "object") return null;
-  return { ...DEFAULT_QURAN_SETTINGS, ...raw };
+  const incoming = raw.scope || DEFAULT_QURAN_SETTINGS.scope;
+  const scope: QuranScope = incoming.kind === "mixed"
+    ? { kind: "mixed", juz: incoming.juz || [], pages: incoming.pages || [], hizbs: incoming.hizbs || [], ranges: incoming.ranges || [] }
+    : incoming.kind === "range"
+      ? { kind: "mixed", juz: [], pages: [], hizbs: [], ranges: [{ surah: incoming.surah, from: incoming.from, to: incoming.to }] }
+      : { kind: "mixed", juz: incoming.juz || [], pages: [], hizbs: [], ranges: [] };
+  return { ...DEFAULT_QURAN_SETTINGS, ...raw, scope };
 }
 
 export function isQuranEvent(event: any): boolean {
@@ -178,7 +184,7 @@ const VERIFIED_TAJWEED_EXAMPLES = [
   { surah: 2, ayah: 5, word: "مِنْ رَبِّهِمْ", rule: "Idghām without ghunnah (نْ before ر)" },
   { surah: 2, ayah: 27, word: "مِنْ بَعْدِ", rule: "Iqlāb (نْ before ب)" },
   { surah: 113, ayah: 2, word: "مِنْ شَرِّ", rule: "Ikhfā’ ḥaqīqī (نْ before ش)" },
-  { surah: 39, ayah: 36, word: "مِنْ هَادٍ", rule: "Iẓhār ḥalqī (نْ before ه)" },
+
   { surah: 108, ayah: 1, word: "إِنَّا", rule: "Ghunnah on nūn mushaddadah" },
   { surah: 2, ayah: 6, word: "سَوَاءٌ", rule: "Madd ṭabī‘ī (alif madd)" },
   { surah: 112, ayah: 1, word: "أَحَدٌ", rule: "Qalqalah when stopping on دْ" },
@@ -191,9 +197,10 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
     if (!ayah) return [];
     const target = normTajweed(example.word);
     const words = ayah.text.split(/\s+/);
-    const index = words.findIndex(w => normTajweed(w) === target);
+    const targetWords = example.word.split(/\s+/).map(normTajweed);
+    const index = words.findIndex((_, i) => targetWords.every((w, offset) => normTajweed(words[i + offset] || "") === w));
     if (index < 0) return [];
-    const marked = words.map((w, i) => i === index ? `[${w}]` : w).join(" ");
+    const marked = words.map((w, i) => i >= index && i < index + targetWords.length ? `[${w}]` : w).join(" ");
     return [{ example, ayah, marked }];
   });
   return shuffle(eligible).slice(0, opts.tiles).map(({ example, marked }) => ({
