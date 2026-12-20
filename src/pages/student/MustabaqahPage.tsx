@@ -4835,7 +4835,15 @@ export default function MustabaqahPage() {
   return (
     <div className="quran-live-room" style={{minHeight:"100dvh",height:"100dvh",maxHeight:"100dvh",display:"flex",flexDirection:"column",fontFamily:"Cairo,sans-serif",overflow:"hidden",position:"relative",background:"#050f08"}}>
       <GlobalStyles/><IslamicBackground/>
-      <style>{`\n        .quran-live-split{display:grid;grid-template-rows:minmax(220px,44dvh) minmax(0,1fr);height:calc(100dvh - 54px);min-height:0;flex:1;overflow:hidden;position:relative;z-index:1}\n        .quran-live-video-pane{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#000;border-bottom:1px solid rgba(201,168,76,.18)}\n        .quran-live-video-pane .quran-live-video-hero{height:auto!important;min-height:0!important;max-height:none!important;flex:1 1 auto!important}\n        .quran-live-question-pane{min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative}\n        .quran-live-question-pane::-webkit-scrollbar{width:4px}\n        .quran-live-question-pane::-webkit-scrollbar-thumb{background:rgba(201,168,76,.25);border-radius:8px}\n        @media(min-width:768px){.quran-live-split{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:minmax(0,1fr);height:calc(100dvh - 54px)}.quran-live-video-pane{border-bottom:0;border-right:1px solid rgba(201,168,76,.18)}.quran-live-video-pane .quran-live-video-hero{min-height:260px!important}}\n      `}</style>
+      <style>{`
+        .quran-live-split{display:grid;grid-template-rows:minmax(220px,44dvh) minmax(0,1fr);height:calc(100dvh - 54px);min-height:0;flex:1;overflow:hidden;position:relative;z-index:1}
+        .quran-live-video-pane{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#000;border-bottom:1px solid rgba(201,168,76,.18)}
+        .quran-live-video-pane .quran-live-video-hero{height:auto!important;min-height:0!important;max-height:none!important;flex:1 1 auto!important}
+        .quran-live-question-pane{min-height:0;overflow-y:auto;overscroll-behavior:contain;position:relative}
+        .quran-live-question-pane::-webkit-scrollbar{width:4px}
+        .quran-live-question-pane::-webkit-scrollbar-thumb{background:rgba(201,168,76,.25);border-radius:8px}
+        @media(min-width:768px){.quran-live-split{grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);grid-template-rows:minmax(0,1fr);height:calc(100dvh - 54px)}.quran-live-video-pane{border-bottom:0;border-right:1px solid rgba(201,168,76,.18)}.quran-live-video-pane .quran-live-video-hero{min-height:260px!important}}
+      `}</style>
       <BellFlash visible={bellFlash} count={(isJudge||isObserver)?bellCount:majorCount}/>
       <CountdownOverlay value={countdownValue}/>
       <StopFlash visible={stopFlash}/>
