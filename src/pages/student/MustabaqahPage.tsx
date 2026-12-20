@@ -4358,6 +4358,62 @@ export default function MustabaqahPage() {
             </p>
           </div>
 
+          {/* Level-based preliminary standings and finals bracket */}
+          <section className="glass-card" style={{borderRadius:18,padding:14,marginBottom:18}}>
+            <div style={{display:"flex",alignItems:"center",gap:9,marginBottom:12}}>
+              <GitFork size={22} color={GOLD}/>
+              <div><div style={{color:GOLD,fontWeight:900,fontSize:15}}>Tournament Bracket</div><div style={{color:"rgba(255,255,255,.35)",fontSize:10}}>Preliminary by level → Finals</div></div>
+            </div>
+            <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) 28px minmax(0,1fr)",gap:6,alignItems:"stretch"}}>
+              <div>
+                <div style={{color:"rgba(255,255,255,.45)",fontSize:10,fontWeight:800,letterSpacing:1,marginBottom:8}}>PRELIMINARY</div>
+                {MUSABAQAH_LEVELS.map(level=>{
+                  const group=sorted.filter(p=>p.level===level.value).sort((a,b)=>b.total_score-a.total_score);
+                  if(!group.length)return null;
+                  return <div key={level.value} style={{background:"rgba(255,255,255,.035)",border:"1px solid rgba(255,255,255,.08)",borderRadius:10,padding:8,marginBottom:7}}>
+                    <div style={{color:GOLD,fontWeight:800,fontSize:11,marginBottom:5}}>{level.label}</div>
+                    {group.map((p,i)=>{
+                      const unlocked=canJudge||revealedIds.includes(p.id);
+                      const qualified=competition.status==="completed"&&i<2;
+                      return <div key={p.id} style={{display:"flex",alignItems:"center",gap:5,padding:"4px 0",borderTop:i?"1px solid rgba(255,255,255,.05)":undefined}}>
+                        <span style={{color:"rgba(255,255,255,.35)",fontSize:10,width:13}}>{i+1}</span>
+                        <span style={{color:unlocked?"#fff":"rgba(255,255,255,.25)",fontSize:10,flex:1,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{unlocked?p.participant_name:"TBD"}</span>
+                        <span style={{color:unlocked?GOLD:"rgba(255,255,255,.2)",fontSize:10,fontWeight:800}}>{unlocked?p.total_score:"—"}</span>
+                        {qualified&&<span style={{color:GREEN,fontSize:9,fontWeight:900}}>Q</span>}
+                      </div>;
+                    })}
+                  </div>;
+                })}
+              </div>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"center",color:GOLD,opacity:.8}}><GitFork size={24}/></div>
+              <div>
+                <div style={{color:"rgba(255,255,255,.45)",fontSize:10,fontWeight:800,letterSpacing:1,marginBottom:8}}>FINALS</div>
+                {MUSABAQAH_LEVELS.map(level=>{
+                  const group=sorted.filter(p=>p.level===level.value).sort((a,b)=>b.total_score-a.total_score);
+                  if(!group.length)return null;
+                  const finalized=competition.status==="completed";
+                  const qualifiers=finalized?group.slice(0,2):[];
+                  return <div key={level.value} style={{background:"rgba(201,168,76,.055)",border:"1px solid rgba(201,168,76,.16)",borderRadius:10,padding:8,marginBottom:7}}>
+                    <div style={{color:GOLD,fontWeight:800,fontSize:10,marginBottom:5}}>{level.label}</div>
+                    {Array.from({length:2},(_,i)=>{
+                      const p=qualifiers[i];
+                      const unlocked=!!p&&(canJudge||revealedIds.includes(p.id));
+                      return <div key={i} style={{display:"flex",alignItems:"center",gap:4,padding:"5px 0",borderTop:i?"1px solid rgba(255,255,255,.05)":undefined}}>
+                        <span style={{color:"rgba(255,255,255,.3)",fontSize:9}}>S{i+1}</span>
+                        <span style={{color:unlocked?"#fff":"rgba(255,255,255,.35)",fontSize:10,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{!finalized?"TBD":unlocked?p!.participant_name:"Qualified · hidden"}</span>
+                      </div>;
+                    })}
+                  </div>;
+                })}
+                <div style={{border:"1px dashed rgba(201,168,76,.35)",borderRadius:10,padding:8,textAlign:"center",marginTop:5}}>
+                  <div style={{color:GOLD,fontSize:10,fontWeight:900}}>GRAND FINAL</div>
+                  <div style={{color:"rgba(255,255,255,.55)",fontSize:10,marginTop:4}}>TBD <span style={{color:GOLD}}>VS</span> TBD</div>
+                </div>
+              </div>
+            </div>
+            <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8}}>Top two in each level qualify when the preliminary competition is completed. Q marks a confirmed qualifier.</div>
+          </section>
+
           {/* ── Judge-only controls: release it, then unveil last place → first ── */}
           {canJudge && !released && (
             <div className="glass-card" style={{borderRadius:16,padding:14,marginBottom:20,textAlign:"center"}}>
