@@ -4124,7 +4124,6 @@ export default function MustabaqahPage() {
                 </div>
               </div>
             </div>
-          )}
 
           <div style={{padding:"10px 0 0"}}>
                 {renderAutoFillPanel()}
@@ -4209,9 +4208,9 @@ export default function MustabaqahPage() {
                   {aiGenLoading?<><Loader2 size={15} style={{animation:"spin 1s linear infinite"}}/> Generating…</>:<><Sparkles size={15}/> Generate {aiQCount} Questions for Stage {qSettingsStage}</>}
                 </button>
               </>
+            </div>
           )}
 
-            </div>
           </div>
 
           <div style={{display:"flex",gap:8,paddingTop:6}}>
