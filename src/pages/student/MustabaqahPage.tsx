@@ -3150,11 +3150,6 @@ export default function MustabaqahPage() {
   const underlineTajweedWord = (word: string) =>
     word.replace(/([ء-يٱآأإؤئ][\u064B-\u065F\u0670]*)/g, "$1\u0332");
 
-  const TAJWEED_RULE_BANK = [
-    "Idghaam (with Ghunnah)", "Idghaam (without Ghunnah)", "Ikhfa",
-    "Qalqalah", "Madd (natural)", "Madd (necessary)", "Ghunnah",
-    "Iqlaab", "Noon Sakinah / Tanween rule", "Meem Sakinah rule",
-  ];
   const WAQF_SIGN_BANK = [
     "Waqf Lazim (compulsory stop)", "Waqf Jaiz (permissible stop)",
     "Waqf Mamnu' (stopping prohibited)", "Waslu Awla (continuing preferred)",
