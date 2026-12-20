@@ -201,7 +201,7 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
     if (index < 0) return [];
     const verseLine = words.join(" ");
     const underlineLine = words.map((w, i) => i >= index && i < index + targetWords.length ? "ــــ".repeat(Math.max(2, Array.from(w).length)) : " ").join(" ");
-    const marked = `${verseLine}\\n${underlineLine}`;
+    const marked = `${verseLine}\n${underlineLine}`;
     return [{ example, ayah, marked }];
   });
   return shuffle(eligible).slice(0, opts.tiles).map(({ example, marked }) => ({
