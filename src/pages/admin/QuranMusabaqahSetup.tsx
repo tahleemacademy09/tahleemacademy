@@ -342,7 +342,7 @@ function Wizard() {
                 <Plus size={14} /> Add a stage
               </button>
             )}
-            {hasTajweed && <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3 text-[11px] leading-relaxed text-white/65">Tajweed questions are generated only from the curated verified example bank. No rule is inferred from a word. If selected verses contain too few verified examples, fewer questions are generated.</div>}}
+            {hasTajweed && <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3 text-[11px] leading-relaxed text-white/65">Tajweed questions are generated only from the curated verified example bank. No rule is inferred from a word. If selected verses contain too few verified examples, fewer questions are generated.</div>}
           </Card>
 
           <Card title="Numbers" icon={<Settings2 size={15} />}>
