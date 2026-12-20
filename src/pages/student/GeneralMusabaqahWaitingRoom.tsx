@@ -120,17 +120,27 @@ export default function GeneralMusabaqahWaitingRoom() {
   const isMeCalled = ["called", "ready", "in_progress"].includes(myParticipant.status);
 
   return (
-    <div style={{ minHeight: "100%", background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, padding: "20px 16px 56px", fontFamily: "'Cairo', sans-serif" }}>
+    <div style={{ minHeight: "100dvh", background: `radial-gradient(ellipse at 50% -15%,rgba(201,168,76,.13),transparent 45%),linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, padding: "16px 14px 40px", fontFamily: "'Cairo', sans-serif", boxSizing:"border-box" }}>
       <div style={{ maxWidth: 560, margin: "0 auto" }}>
         <button onClick={() => navigate("/student/musabaqah/general")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", display: "flex", alignItems: "center", gap: 6, marginBottom: 16, cursor: "pointer", fontSize: 13 }}>
           <ArrowLeft size={14} /> Back
         </button>
 
-        <h1 style={{ color: "#fff", fontSize: 20, fontWeight: 800, margin: "0 0 4px" }}>{event.title}</h1>
-        <p style={{ color: BLUE, fontSize: 13, fontWeight: 600, margin: "0 0 20px" }}>{event.subject}{event.topic ? ` — ${event.topic}` : ""}</p>
+        <div style={{background:"linear-gradient(145deg,rgba(22,61,40,.96),rgba(7,25,15,.98))",border:"1px solid rgba(201,168,76,.28)",borderRadius:18,padding:"16px 15px",marginBottom:14,boxShadow:"0 12px 30px rgba(0,0,0,.18)"}}>
+          <div style={{color:"rgba(255,255,255,.4)",fontSize:10,fontWeight:800,letterSpacing:1.3,textTransform:"uppercase",marginBottom:5}}>General Subject · Pre-live room</div>
+          <h1 style={{ color: "#fff", fontSize: 19, fontWeight: 800, lineHeight:1.3, margin: "0 0 5px" }}>{event.title}</h1>
+          <p style={{ color: GOLD, fontSize: 12, fontWeight: 700, margin: 0 }}>{event.subject}{event.topic ? ` — ${event.topic}` : ""}</p>
+          {event.instructions && <p style={{color:"rgba(255,255,255,.58)",fontSize:11,lineHeight:1.6,margin:"10px 0 0"}}>{event.instructions}</p>}
+          <div style={{display:"flex",alignItems:"center",gap:7,marginTop:12,flexWrap:"wrap"}}>
+            <span style={{background:"rgba(96,165,250,.12)",border:"1px solid rgba(96,165,250,.25)",color:BLUE,borderRadius:20,padding:"4px 9px",fontSize:10,fontWeight:800}}>PRE-LIVE</span>
+            <span style={{color:"rgba(255,255,255,.42)",fontSize:10}}>{queue.length} in the waiting queue</span>
+            <span style={{color:"rgba(255,255,255,.42)",fontSize:10}}>·</span>
+            <span style={{color:navigator.onLine?"#4ADE80":"#F87171",fontSize:10,fontWeight:700,display:"inline-flex",alignItems:"center",gap:4}}>{navigator.onLine?<Wifi size={12}/>:<WifiOff size={12}/>} {navigator.onLine?"Connected":"Offline"}</span>
+          </div>
+        </div>
 
         {isMeCalled ? (
-          <Card style={{ background: "linear-gradient(135deg, rgba(74,222,128,0.15), rgba(74,222,128,0.05))", border: "1.5px solid #4ADE80" }}>
+          <Card style={{ background: "linear-gradient(145deg,rgba(22,61,40,.96),rgba(7,25,15,.98))", border: "1.5px solid rgba(74,222,128,.55)", borderRadius:18, boxShadow:"0 12px 30px rgba(0,0,0,.16)" }}>
             <CardContent className="pt-8 pb-8 text-center">
               <PhoneCall size={32} color="#4ADE80" style={{ margin: "0 auto 12px" }} />
               <h2 style={{ color: "#fff", fontSize: 18, fontWeight: 800, margin: "0 0 6px" }}>You have been called!</h2>
@@ -149,7 +159,7 @@ export default function GeneralMusabaqahWaitingRoom() {
             </CardContent>
           </Card>
         ) : (
-          <Card style={{ background: GM, border: "1px solid rgba(96,165,250,0.25)" }}>
+          <Card style={{ background: "linear-gradient(145deg,rgba(22,61,40,.96),rgba(7,25,15,.98))", border: "1px solid rgba(201,168,76,.25)", borderRadius:18, boxShadow:"0 12px 30px rgba(0,0,0,.16)" }}>
             <CardContent className="pt-8 pb-8 text-center">
               <Users size={30} color={BLUE} style={{ margin: "0 auto 10px" }} />
               <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, marginBottom: 4 }}>Status</p>
