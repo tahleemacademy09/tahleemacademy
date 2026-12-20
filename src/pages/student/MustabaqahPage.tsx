@@ -4014,7 +4014,6 @@ export default function MustabaqahPage() {
 
           {/* ── Competition details — everything chosen at registration time, editable ── */}
           {settingsSection==="overview" && editForm && (
-          {editForm && (
             <div className="glass-card" style={{borderRadius:16,padding:"16px 16px 18px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:14}}>
                 <Settings size={13} color={GOLD}/>
@@ -4026,8 +4025,6 @@ export default function MustabaqahPage() {
               </button>
               <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>Changing the scope rebuilds the question pool. Questions you already wrote per stage are kept. Moving the start time notifies registered students.</div>
             </div>
-          )}
-
           )}
 
           {/* ── Judge codes — generate as many seats as you need, one per judge ── */}
@@ -4089,7 +4086,6 @@ export default function MustabaqahPage() {
           )}
 
           {settingsSection==="questions" && (
-          {qSettingsTab==="manual"&&(
             <div style={{padding:"14px 0 4px"}}>
               <div style={{color:"rgba(255,255,255,.4)",fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5}}>Editing Stage</div>
               <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
@@ -4171,7 +4167,6 @@ export default function MustabaqahPage() {
             )}
           )}
           {settingsSection==="ai" && (
-            {qSettingsTab==="ai"&&(
               <>
                 <div style={{background:"rgba(201,168,76,.08)",border:"1px solid rgba(201,168,76,.2)",borderRadius:11,padding:"11px 13px",marginBottom:12,display:"flex",alignItems:"flex-start",gap:7}}>
                   <Sparkles size={13} color={GOLD} style={{flexShrink:0,marginTop:2}}/>
