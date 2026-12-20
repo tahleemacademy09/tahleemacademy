@@ -32,6 +32,8 @@ import {
 } from "@/lib/quranMusabaqah";
 
 const GREEN = ACCENT.quran;
+
+const SURAH_AYAH_COUNTS = [7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
 const FIELD = "w-full rounded-xl border border-white/15 bg-white/[.06] px-3 py-2.5 text-sm text-white outline-none focus:border-[#4ade80]/70";
 
 const toLocalInput = (iso: string | null | undefined) => {
@@ -162,7 +164,6 @@ function Wizard() {
   const [regCloses, setRegCloses] = useState("");
   const [s, setS] = useState<QuranSettings>({ ...DEFAULT_QURAN_SETTINGS, tajweed_questions: [] });
   const [pagesInput, setPagesInput] = useState("");
-  const [hizbsInput, setHizbsInput] = useState("");
   const [leaderboard, setLeaderboard] = useState(true);
 
   const patch = (p: Partial<QuranSettings>) => setS((prev) => ({ ...prev, ...p }));
@@ -305,25 +306,25 @@ function Wizard() {
       {step === 1 && (
         <>
           <Card title="What to recite" icon={<BookOpen size={15} />}>
-            <p className="mb-3 text-[11px] text-white/50">Combine Juz, Mushaf pages, Hizbs and Surah ranges. Overlapping selections are automatically deduplicated.</p>
+            <p className="mb-3 text-[11px] text-white/50">Choose any combination of Juz, Hizb, Surah and Mushaf pages. Only pages use manual range entry. Overlapping selections are automatically deduplicated.</p>
             <Label>Juz (1–30)</Label>
-            <div className="mb-3 grid grid-cols-6 gap-1.5 sm:grid-cols-10">
-              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => { const on=s.scope.juz.includes(n); return <button key={n} type="button" onClick={()=>patch({scope:{...s.scope,juz:on?s.scope.juz.filter(x=>x!==n):[...s.scope.juz,n]}})} className="rounded-lg py-2 text-xs font-extrabold" style={{background:on?GREEN:"rgba(255,255,255,.07)",color:on?"#0f2d1f":"rgba(255,255,255,.7)"}}>{n}</button>; })}
+            <div className="mb-4 grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => { const on=s.scope.juz.includes(n); return <button key={n} type="button" aria-pressed={on} onClick={()=>patch({scope:{...s.scope,juz:on?s.scope.juz.filter(x=>x!==n):[...s.scope.juz,n]}})} className="rounded-lg py-2 text-xs font-extrabold" style={{background:on?GREEN:"rgba(255,255,255,.07)",color:on?"#0f2d1f":"rgba(255,255,255,.7)"}}>{n}</button>; })}
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Pages (1–604)</Label><input className={FIELD} placeholder="e.g. 1-5, 20, 30-32" value={pagesInput} onChange={e=>{setPagesInput(e.target.value);const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=603?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,pages:[...new Set(vals)].filter(n=>n>=1&&n<=604)}});}} /></div>
-              <div><Label>Hizbs (1–60)</Label><input className={FIELD} placeholder="e.g. 1, 3-5" value={hizbsInput} onChange={e=>{setHizbsInput(e.target.value);const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=59?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,hizbs:[...new Set(vals)].filter(n=>n>=1&&n<=60)}});}} /></div>
+
+            <Label>Hizb (1–60)</Label>
+            <div className="mb-4 grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+              {Array.from({ length: 60 }, (_, i) => i + 1).map(n => { const on=s.scope.hizbs.includes(n); return <button key={n} type="button" aria-pressed={on} onClick={()=>patch({scope:{...s.scope,hizbs:on?s.scope.hizbs.filter(x=>x!==n):[...s.scope.hizbs,n]}})} className="rounded-lg py-2 text-xs font-extrabold" style={{background:on?GREEN:"rgba(255,255,255,.07)",color:on?"#0f2d1f":"rgba(255,255,255,.7)"}}>{n}</button>; })}
             </div>
-            <div className="mt-3"><Label>Surah / ayah ranges</Label>
-              {s.scope.ranges.map((r,i)=><div key={i} className="mb-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
-                <input aria-label="Surah number" type="number" min={1} max={114} className={FIELD} value={r.surah} onChange={e=>patch({scope:{...s.scope,ranges:s.scope.ranges.map((x,k)=>k===i?{...x,surah:Number(e.target.value)}:x)}})} />
-                <input aria-label="From ayah" type="number" min={1} className={FIELD} value={r.from} onChange={e=>patch({scope:{...s.scope,ranges:s.scope.ranges.map((x,k)=>k===i?{...x,from:Number(e.target.value)}:x)}})} />
-                <input aria-label="To ayah" type="number" min={1} className={FIELD} value={r.to} onChange={e=>patch({scope:{...s.scope,ranges:s.scope.ranges.map((x,k)=>k===i?{...x,to:Number(e.target.value)}:x)}})} />
-                <button type="button" aria-label="Remove range" onClick={()=>patch({scope:{...s.scope,ranges:s.scope.ranges.filter((_,k)=>k!==i)}})} className="px-2 text-white/60"><Trash2 size={15}/></button>
-              </div>)}
-              <button type="button" onClick={()=>patch({scope:{...s.scope,ranges:[...s.scope.ranges,{surah:1,from:1,to:7}]}})} className="text-xs font-bold" style={{color:GREEN}}><Plus size={14} className="inline"/> Add Surah range</button>
-              <p className="mt-1 text-[10px] text-white/40">Fields: Surah number · From ayah · To ayah</p>
+
+            <Label>Surah (1–114)</Label>
+            <div className="mb-4 grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+              {Array.from({ length: 114 }, (_, i) => i + 1).map(n => { const selected=s.scope.ranges.some(r=>r.surah===n); return <button key={n} type="button" aria-pressed={selected} title={`Surah ${n}`} onClick={()=>patch({scope:{...s.scope,ranges:selected?s.scope.ranges.filter(r=>r.surah!==n):[...s.scope.ranges,{surah:n,from:1,to:SURAH_AYAH_COUNTS[n-1]}]}})} className="rounded-lg py-2 text-xs font-extrabold" style={{background:selected?GREEN:"rgba(255,255,255,.07)",color:selected?"#0f2d1f":"rgba(255,255,255,.7)"}}>{n}</button>; })}
             </div>
+            {s.scope.ranges.length > 0 && <p className="mb-4 text-[11px] text-white/55">Selected Surahs: {s.scope.ranges.map(r=>r.surah).sort((a,b)=>a-b).join(", ")}</p>}
+
+            <Label>Pages (1–604)</Label>
+            <input className={FIELD} placeholder="Enter pages or ranges, e.g. 1-5, 20, 30-32" value={pagesInput} onChange={e=>{setPagesInput(e.target.value);const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=603?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,pages:[...new Set(vals)].filter(n=>n>=1&&n<=604)}});}} />
           </Card>
 
           <Card title="Stages" icon={<Trophy size={15} />}>
