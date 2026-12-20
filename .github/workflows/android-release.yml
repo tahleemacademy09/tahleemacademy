@@ -40,6 +40,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build web app
@@ -67,7 +68,13 @@ jobs:
           PROPS
       - name: Build signed APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "Gradle attempt $i failed (often Maven 429 Too Many Requests). Retrying after a pause..."
+            sleep $((i * 60))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: tahleem-release-apk
