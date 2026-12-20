@@ -191,8 +191,10 @@ const VERIFIED_TAJWEED_EXAMPLES = [
 ] as const;
 const normTajweed = (s: string) => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[أإآٱ]/g, "ا");
 
-export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; pool: PoolAyah[]; marks: number; tiles: number }) {
+export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; pool: PoolAyah[]; marks: number; tiles: number; used?: Set<string> }) {
   const eligible = VERIFIED_TAJWEED_EXAMPLES.flatMap(example => {
+    const key = `${example.surah}:${example.ayah}`;
+    if (opts.used?.has(key)) return [];
     const ayah = opts.pool.find(a => a.surah === example.surah && a.ayah === example.ayah);
     if (!ayah) return [];
     const words = ayah.text.split(/\s+/);
@@ -202,6 +204,7 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
     const verseLine = words.join(" ");
     const underlineLine = words.map((w, i) => i >= index && i < index + targetWords.length ? "ــــ".repeat(Math.max(2, Array.from(w).length)) : " ").join(" ");
     const marked = `${verseLine}\n${underlineLine}`;
+    opts.used?.add(key);
     return [{ example, ayah, marked }];
   });
   return shuffle(eligible).slice(0, opts.tiles).map(({ example, marked }) => ({
