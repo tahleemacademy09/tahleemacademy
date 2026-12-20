@@ -181,6 +181,11 @@ export function buildQuranQuestionRows(opts: {
  * Qur'an text; unmatched entries are skipped rather than guessed.
  */
 const VERIFIED_TAJWEED_EXAMPLES = [
+  { surah: 2, ayah: 2, word: "هُدًى لِّلْمُتَّقِينَ", rule: "Idghām without ghunnah (tanwīn before ل)" },
+  { surah: 88, ayah: 8, word: "وُجُوهٌ يَوْمَئِذٍ", rule: "Idghām with ghunnah (tanwīn before ي)" },
+  { surah: 104, ayah: 4, word: "لَيُنْبَذَنَّ", rule: "Iqlāb (نْ before ب within the word)" },
+  { surah: 113, ayah: 1, word: "الْفَلَقِ", rule: "Lām qamariyyah" },
+  { surah: 114, ayah: 1, word: "النَّاسِ", rule: "Lām shamsiyyah" },
   { surah: 2, ayah: 5, word: "مِنْ رَبِّهِمْ", rule: "Idghām without ghunnah (نْ before ر)" },
   { surah: 2, ayah: 27, word: "مِنْ بَعْدِ", rule: "Iqlāb (نْ before ب)" },
   { surah: 113, ayah: 2, word: "مِنْ شَرِّ", rule: "Ikhfā’ ḥaqīqī (نْ before ش)" },
