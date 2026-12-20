@@ -4212,6 +4212,7 @@ export default function MustabaqahPage() {
           )}
 
           </div>
+          </div>
 
           <div style={{display:"flex",gap:8,paddingTop:6}}>
             <button onClick={()=>setView("list")} style={{flex:1,background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.1)",borderRadius:11,padding:"13px",cursor:"pointer",color:"rgba(255,255,255,.5)",fontWeight:700,fontSize:13,fontFamily:"Cairo,sans-serif"}}>Cancel</button>
