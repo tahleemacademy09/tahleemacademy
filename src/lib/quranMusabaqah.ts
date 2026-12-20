@@ -128,11 +128,24 @@ export async function fetchQuranPool(scope: QuranScope): Promise<PoolAyah[]> {
   })());
   const groups = await Promise.all(requests);
   const unique = new Map<string, PoolAyah>();
-  groups.flat().forEach(a => {
-    const key = `${a.surah.number}:${a.numberInSurah}`;
-    if (!unique.has(key)) unique.set(key, { surah: a.surah.number, surahEn: a.surah.englishName, surahAr: a.surah.name, ayah: a.numberInSurah, text: clean(a.text, a.surah.number, a.numberInSurah) });
+  groups.flat().forEach((a) => {
+    // The API normally returns a nested surah object. Guard it because a partial
+    // or inconsistent response must not crash competition creation.
+    const surahNumber = typeof a?.surah === "number" ? a.surah : a?.surah?.number;
+    const ayahNumber = a?.numberInSurah;
+    const text = typeof a?.text === "string" ? a.text : "";
+    if (!Number.isInteger(surahNumber) || !Number.isInteger(ayahNumber) || !text.trim()) return;
+    const surahEn = typeof a?.surah?.englishName === "string" ? a.surah.englishName : `Surah ${surahNumber}`;
+    const surahAr = typeof a?.surah?.name === "string" ? a.surah.name : "";
+    const key = `${surahNumber}:${ayahNumber}`;
+    if (!unique.has(key)) unique.set(key, {
+      surah: surahNumber, surahEn, surahAr, ayah: ayahNumber,
+      text: clean(text, surahNumber, ayahNumber),
+    });
   });
-  return [...unique.values()].filter(a => a.text.length > 0).sort((a,b) => a.surah-b.surah || a.ayah-b.ayah);
+  const pool = [...unique.values()].filter(a => a.text.length > 0).sort((a,b) => a.surah-b.surah || a.ayah-b.ayah);
+  if (!pool.length) throw new Error("The selected Qur’an range returned no usable verses. Please check your selection and try again.");
+  return pool;
 }
 
 function shuffle<T>(arr: T[]): T[] {
