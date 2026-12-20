@@ -3116,6 +3116,41 @@ export default function MustabaqahPage() {
    *  across a picked ayah reference so admins get a ready-to-review starting
    *  point without needing the AI Generate tab. They are templates, not
    *  verified per-ayah tajweed analysis — admins should review before saving. */
+  /** Find explicit Tajweed targets in an Uthmani ayah. Only use visible,
+   *  rule-bearing words; never attach a guessed rule-name hint to a random ayah. */
+  const findTajweedTargetWords = (verse: string): number[] => {
+    const words = verse.trim().split(/\\s+/);
+    const clean = (word: string) => word.replace(/[﴿﴾۞۩ۚۖۗۙۘۛۜ]/g, "");
+    const firstLetter = (word: string) => clean(word).match(/[ء-يٱآأإؤئ]/)?.[0] || "";
+    const targets = new Set<number>();
+    const ikhfaIdghamLetters = new Set(Array.from("تثجدذزسشصضطظفقكلمروين"));
+    for (let i = 0; i < words.length; i++) {
+      const w = clean(words[i]);
+      const next = clean(words[i + 1] || "");
+      const nextLetter = firstLetter(next);
+      if (/[قطبجد]ْ/.test(w)) targets.add(i); // Qalqalah
+      if (/مْ/.test(w)) {
+        targets.add(i);
+        if (nextLetter) targets.add(i + 1); // Meem sakinah rule spans the boundary
+      }
+      if (/نْ/.test(w)) {
+        targets.add(i);
+        if (nextLetter && ikhfaIdghamLetters.has(nextLetter)) targets.add(i + 1);
+      }
+      if (/[ًٌٍ]/.test(w) && nextLetter) {
+        targets.add(i);
+        if (ikhfaIdghamLetters.has(nextLetter)) targets.add(i + 1);
+      }
+      if (/[ٰٓ]/.test(w) || /[آ]/.test(w)) targets.add(i); // explicit madd signs / maddah
+    }
+    return [...targets].filter(i => i >= 0 && i < words.length);
+  };
+
+  /** Underline each Arabic letter cluster in a target word while preserving
+   *  the original Qur'anic letters and vowel marks in the saved text. */
+  const underlineTajweedWord = (word: string) =>
+    word.replace(/([ء-يٱآأإؤئ][\\u064B-\\u065F\\u0670]*)/g, "$1\\u0332");
+
   const TAJWEED_RULE_BANK = [
     "Idghaam (with Ghunnah)", "Idghaam (without Ghunnah)", "Ikhfa",
     "Qalqalah", "Madd (natural)", "Madd (necessary)", "Ghunnah",
@@ -3176,19 +3211,30 @@ export default function MustabaqahPage() {
       const verses: string[] = [];
       for (const t of texts) {
         if (!t || seenText.has(t) || verses.includes(t)) continue;
+        // Tajweed questions must have an actual identifiable rule-bearing
+        // word in the ayah; skip verses with no reliably detectable target.
+        if (stageType === "tajweed" && findTajweedTargetWords(t).length === 0) continue;
         verses.push(t);
         if (verses.length >= poolSize) break;
       }
-      if (verses.length === 0) throw new Error("no verses");
+      if (verses.length === 0) {
+        throw new Error(stageType === "tajweed"
+          ? "No verses with clearly identifiable Tajweed targets were found in this selection. Widen the guide or Quran scope and try again."
+          : "no verses");
+      }
 
       let questions: string[];
       if (stageType === "recitation") {
         questions = verses; // the verse itself, written out — no numbers
+      } else if (stageType === "tajweed") {
+        questions = verses.map(v => {
+          const words = v.trim().split(/\\s+/);
+          const targets = new Set(findTajweedTargetWords(v));
+          const marked = words.map((word, i) => targets.has(i) ? underlineTajweedWord(word) : word).join(" ");
+          return `What is the rule of Tajweed in this verse? ﴿ ${marked} ﴾`;
+        });
       } else {
-        const bank = stageType === "tajweed" ? TAJWEED_RULE_BANK : WAQF_SIGN_BANK;
-        questions = verses.map((v, i) => stageType === "tajweed"
-          ? `What tajweed rule applies in: ﴿ ${v} ﴾ (e.g. ${bank[i % bank.length]})`
-          : `Is stopping permitted at the end of: ﴿ ${v} ﴾ (${bank[i % bank.length]})`);
+        questions = verses.map(v => `Is stopping permitted at the end of: ﴿ ${v} ﴾`);
       }
 
       const existing = (stageQuestions[stageKey] || "").trim();
@@ -3301,7 +3347,7 @@ export default function MustabaqahPage() {
 
       const basePromptByType: Record<"recitation"|"tajweed"|"waqf", string> = {
         recitation: `Generate exactly ${aiQCount} concise Quran recitation competition passage assignments. Each item should be on its own line, formatted simply like: "Al-Fatiha full" or "Al-Baqarah 1-5" or "Surah Al-Ikhlas complete". No numbering, no bullets, just one item per line.`,
-        tajweed: `Generate exactly ${aiQCount} Tajweed rule questions for a live Qur'an competition judge to read aloud and mark correct/wrong. Each question should ask the participant to identify or explain a specific tajweed rule (e.g. Idghaam, Ikhfaa, Qalqalah, Madd, Ghunnah, Iqlaab, Noon Sakinah/Tanween rules) as it applies in a specific ayah. Each item on its own line, phrased as a short direct question, e.g. "What tajweed rule applies to the noon sakinah in Surah Al-Baqarah, Ayah 3?". No numbering, no bullets, no answers included — just the question, one per line.`,
+        tajweed: `Generate exactly ${aiQCount} written-response Tajweed questions for a live Qur'an competition. Each line must ask only: "What is the rule of Tajweed in this verse?" followed by one complete, exact Uthmani Qur'anic ayah. Mark every word the student must identify by underlining the Arabic word itself with a visible underline (do not name or hint at any Tajweed rule). Select only ayat that contain clear Tajweed targets, and underline the specific word or words where the rule occurs. Do not include examples, rule names, answer choices, surah/ayah-number-only references, explanations, or answers. No numbering or bullets; one question per line. Preserve all Qur'anic letters and harakat exactly.`,
         waqf: `Generate exactly ${aiQCount} Waqf (stopping/pause sign) questions for a live Qur'an competition judge to read aloud and mark correct/wrong. Each question should ask the participant to identify the correct waqf sign, or whether stopping is permitted/preferred/prohibited, at a specific point in a specific ayah. Each item on its own line, phrased as a short direct question, e.g. "Is it permissible to stop after 'ٱلرَّحِيمِ' in Surah Al-Fatiha, Ayah 3?". No numbering, no bullets, no answers included — just the question, one per line.`,
       };
 
