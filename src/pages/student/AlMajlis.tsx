@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply,
-  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, Settings, Mic, Square, CheckCheck,
+  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, Settings, Mic, Square, CheckCheck, Radio,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import CreateChannelDialog from "@/components/majlis/CreateChannelDialog";
+import MajlisLive from "@/components/majlis/MajlisLive";
 import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/types";
 import { loadMajlisChannels, saveMajlisChannels, loadMajlisMessages, saveMajlisMessages } from "@/lib/majlisOfflineStore";
 
@@ -109,6 +110,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { user, hasRole } = useAuth();
   const { toast } = useToast();
   const canModerate = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
+  const [showMajlisLive, setShowMajlisLive] = useState(false);
   // Restore a lightweight last-known messenger snapshot so opening Al-Majlis
   // paints the conversation list immediately while Supabase refreshes it.
   const [channels, setChannels] = useState<ChatChannel[]>(() => {
@@ -679,6 +681,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
               <h1 className="font-display text-lg font-semibold leading-none tracking-tight text-white sm:text-xl">Al-Majlis</h1>
               <span lang="ar" dir="rtl" className="font-arabic text-base leading-none text-gold">المجلس</span>
             </div>
+            <button type="button" onClick={() => setShowMajlisLive(true)} aria-label="Open Majlis Live" title="Majlis Live" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 text-[11px] font-bold text-amber-100 ring-1 ring-white/10 transition hover:bg-amber-400/25"><Radio size={14}/> <span>Live</span></button>
             <button type="button" onClick={openPeople} aria-label="Search registered members" title="Search members" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Search size={17}/></button>
             <div className="flex shrink-0 items-center gap-1.5">
               <button onClick={() => setSettingsOpen(true)} aria-label="Messenger settings" title="Messenger settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"><Settings size={15}/></button>
@@ -884,6 +887,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         <button onClick={() => setDeleteTarget(null)} className="mt-2 w-full rounded-xl px-4 py-2.5 text-sm text-muted-foreground hover:bg-accent">Cancel</button>
       </section>
     </div>}
+    {showMajlisLive && <MajlisLive onClose={() => setShowMajlisLive(false)} isPrivileged={!!canModerate} />}
     {peopleOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setPeopleOpen(false)}>
       <div role="dialog" aria-label="New conversation" className="majlis-pop flex max-h-[85dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-background shadow-2xl sm:rounded-[28px]" onClick={e => e.stopPropagation()}>
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border sm:hidden"/>
