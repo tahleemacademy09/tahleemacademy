@@ -11,7 +11,7 @@
   Does not touch the existing Quran Musabaqah or Quiz Musabaqah pages.
 */
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,6 +91,7 @@ const emptyDraft = () => ({
 export default function GeneralMusabaqahAdmin() {
   const { user, hasRole } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const isStaff = hasRole("admin") || hasRole("teacher");
 
@@ -133,6 +134,14 @@ export default function GeneralMusabaqahAdmin() {
   };
 
   useEffect(() => { load(); loadPendingCounts(); }, []);
+
+  // The central Al-Musabaqah Create New selector opens this existing form directly.
+  useEffect(() => {
+    if (searchParams.get("create") === "1") {
+      openCreate();
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Live: a student registering (or an admin approving/rejecting elsewhere)
   // should update this list's badges immediately, not just on next visit.
