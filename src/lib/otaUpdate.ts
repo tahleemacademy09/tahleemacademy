@@ -55,6 +55,7 @@ const STATUS_KEY = "ta_ota_status";
 function status(step: string, extra?: Record<string, unknown>) {
   logDiag(`ota:${step}`, extra);
   try { localStorage.setItem(STATUS_KEY, JSON.stringify({ step, at: new Date().toISOString(), base: BASE ?? null, ...extra })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new Event("ta:ota-status")); } catch { /* ignore */ }
 }
 export function getOtaStatus(): Record<string, unknown> | null {
   try { return JSON.parse(localStorage.getItem(STATUS_KEY) || "null"); } catch { return null; }
@@ -132,7 +133,10 @@ export async function checkForOta(force = false): Promise<void> {
     setAvailable({ version: m.version, notes: m.notes, totalBytes, url: m.url, checksum: m.checksum });
     status("available", { version: m.version, totalBytes });
   } catch (e: any) {
-    await recordFailure(e);
+    // Show the failure immediately. The extra network/native diagnostics must
+    // never leave the phone stuck displaying "checking".
+    status("failed", { error: String(e?.message ?? e) });
+    void recordFailure(e);
   } finally {
     busy = false;
   }
