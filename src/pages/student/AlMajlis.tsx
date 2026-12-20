@@ -110,7 +110,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { user, hasRole } = useAuth();
   const { toast } = useToast();
   const canModerate = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
-  const [showMajlisLive, setShowMajlisLive] = useState(false);
+  const [showMajlisLive, setShowMajlisLive] = useState(() => new URLSearchParams(window.location.search).get("open") === "live");
   // Restore a lightweight last-known messenger snapshot so opening Al-Majlis
   // paints the conversation list immediately while Supabase refreshes it.
   const [channels, setChannels] = useState<ChatChannel[]>(() => {
