@@ -2804,6 +2804,7 @@ export default function MustabaqahPage() {
   };
 
   const openSettings = async (comp: Competition) => {
+    setSettingsSection("overview");
     setCompetition(comp);
     setEditForm(buildEditForm(comp));
     const cqs: string[] = comp.scope_config?.custom_questions ?? [];
@@ -4121,7 +4122,6 @@ export default function MustabaqahPage() {
           )}
 
           <div style={{padding:"10px 0 0"}}>
-            {qSettingsTab==="manual"&&(
               <>
                 {renderAutoFillPanel()}
                 <div style={{color:"rgba(255,255,255,.45)",fontSize:11,marginBottom:6,lineHeight:1.6}}>
@@ -4164,7 +4164,6 @@ export default function MustabaqahPage() {
                 <div style={{color:GOLD,fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5,display:"flex",alignItems:"center",gap:3}}><Eye size={10}/> Instructions for Participants</div>
                 <textarea value={liveInstructions} onChange={e=>setLiveInstructions(e.target.value)} placeholder={"e.g. Recite with proper Tajweed rules. Begin with Bismillah."} rows={3} style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.15)",borderRadius:11,padding:"9px 13px",color:"#fff",fontSize:13,fontFamily:"Cairo,sans-serif",resize:"vertical",lineHeight:1.7,boxSizing:"border-box",marginBottom:14}}/>
               </>
-            )}
           )}
           {settingsSection==="ai" && (
               <>
@@ -4204,7 +4203,6 @@ export default function MustabaqahPage() {
                   {aiGenLoading?<><Loader2 size={15} style={{animation:"spin 1s linear infinite"}}/> Generating…</>:<><Sparkles size={15}/> Generate {aiQCount} Questions for Stage {qSettingsStage}</>}
                 </button>
               </>
-            )}
           </div>
 
           )}
