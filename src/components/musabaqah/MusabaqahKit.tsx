@@ -185,26 +185,28 @@ export function MusabaqahListItem({
 }) {
   return (
     <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick}
-      className="mb-3 flex items-center gap-3 rounded-2xl border p-4 transition active:scale-[.99] hover:bg-white/[.07]"
+      className="mb-3 rounded-2xl border p-4 transition active:scale-[.99] hover:bg-white/[.07]"
       style={{
         background: "rgba(22,61,40,.55)", borderColor: highlight ? accent + "99" : accent + "33",
         boxShadow: highlight ? `0 0 28px ${accent}22` : "none", cursor: onClick ? "pointer" : "default",
       }}>
-      <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
-        style={{ background: accent + "1c", color: accent, border: `1.5px solid ${accent}44` }}>
-        {icon}
-        {dot && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2" style={{ background: "#ef4444", borderColor: MK_BG_DEEP }} />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="mb-1 flex flex-wrap items-center gap-2">
-          <span className="text-[15px] font-extrabold text-white">{title}</span>
-          {pills}
+      <div dir="rtl" style={{display:"flex",alignItems:"center",justifyContent:"flex-start",gap:8,minWidth:0,width:"100%",whiteSpace:"nowrap",overflow:"hidden",marginBottom:10}}>
+        <span className="text-[15px] font-extrabold text-white" style={{direction:"rtl",unicodeBidi:"plaintext",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"right",lineHeight:1.5}}>{title}</span>
+        {pills}
+      </div>
+      <div className="flex items-center gap-3 min-w-0">
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+          style={{ background: accent + "1c", color: accent, border: `1.5px solid ${accent}44` }}>
+          {icon}
+          {dot && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2" style={{ background: "#ef4444", borderColor: MK_BG_DEEP }} />}
         </span>
-        {subtitle && <span className="block text-[13px] font-semibold" style={{ color: accent }}>{subtitle}</span>}
-        {meta && <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55">{meta}</span>}
-      </span>
-      {actions}
-      {onClick && <ChevronRight size={18} className="shrink-0 text-white/40" />}
+        <span className="min-w-0 flex-1">
+          {subtitle && <span className="block text-[13px] font-semibold" style={{ color: accent }}>{subtitle}</span>}
+          {meta && <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55">{meta}</span>}
+        </span>
+        {actions}
+        {onClick && <ChevronRight size={18} className="shrink-0 text-white/40" />}
+      </div>
     </div>
   );
 }
