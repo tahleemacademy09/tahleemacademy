@@ -195,12 +195,13 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
   const eligible = VERIFIED_TAJWEED_EXAMPLES.flatMap(example => {
     const ayah = opts.pool.find(a => a.surah === example.surah && a.ayah === example.ayah);
     if (!ayah) return [];
-    const target = normTajweed(example.word);
     const words = ayah.text.split(/\s+/);
     const targetWords = example.word.split(/\s+/).map(normTajweed);
     const index = words.findIndex((_, i) => targetWords.every((w, offset) => normTajweed(words[i + offset] || "") === w));
     if (index < 0) return [];
-    const marked = words.map((w, i) => i >= index && i < index + targetWords.length ? `[${w}]` : w).join(" ");
+    const verseLine = words.join(" ");
+    const underlineLine = words.map((w, i) => i >= index && i < index + targetWords.length ? "ــــ".repeat(Math.max(2, Array.from(w).length)) : " ").join(" ");
+    const marked = `${verseLine}\\n${underlineLine}`;
     return [{ example, ayah, marked }];
   });
   return shuffle(eligible).slice(0, opts.tiles).map(({ example, marked }) => ({
