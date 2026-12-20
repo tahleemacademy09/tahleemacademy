@@ -161,6 +161,7 @@ function Wizard() {
 
   const [title, setTitle] = useState("");
   const [startAt, setStartAt] = useState("");
+  const [regOpens, setRegOpens] = useState("");
   const [regCloses, setRegCloses] = useState("");
   const [s, setS] = useState<QuranSettings>({ ...DEFAULT_QURAN_SETTINGS, tajweed_questions: [] });
   const [pagesInput, setPagesInput] = useState("");
@@ -196,6 +197,7 @@ function Wizard() {
         title: title.trim(), subject: QURAN_SUBJECT, topic: describeScope(s.scope),
         description: null, instructions: null,
         start_time: fromLocalInput(startAt), competition_date: startAt ? startAt.slice(0, 10) : null,
+        registration_opens_at: fromLocalInput(regOpens),
         registration_closes_at: fromLocalInput(regCloses),
         timezone: "Africa/Lagos", status: "draft",
         num_questions_per_student: s.stage_types.length,
@@ -295,6 +297,10 @@ function Wizard() {
             <div>
               <Label hint="Students see a countdown to this time. You can still start earlier or later.">Start time (optional)</Label>
               <input type="datetime-local" className={FIELD} value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+            </div>
+            <div>
+              <Label hint="Students can begin registering from this time.">Registration opens (optional)</Label>
+              <input type="datetime-local" className={FIELD} value={regOpens} onChange={(e) => setRegOpens(e.target.value)} />
             </div>
             <div>
               <Label hint="Leave empty to close registration yourself.">Registration closes (optional)</Label>
@@ -458,7 +464,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const [counts, setCounts] = useState({ questions: 0, pending: 0, admitted: 0, judges: 0 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [edit, setEdit] = useState<{ startAt: string; regCloses: string; seconds: number; major: number; minor: number } | null>(null);
+  const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; major: number; minor: number } | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: ev }, q, pend, adm, j] = await Promise.all([
@@ -485,7 +491,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const settings = useMemo(() => readQuranSettings(event), [event]);
   useEffect(() => {
     if (event && settings && !edit) {
-      setEdit({ startAt: toLocalInput(event.start_time), regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, major: settings.major_penalty, minor: settings.minor_penalty });
+      setEdit({ startAt: toLocalInput(event.start_time), regOpens: toLocalInput(event.registration_opens_at), regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, major: settings.major_penalty, minor: settings.minor_penalty });
     }
   }, [event, settings, edit]);
 
@@ -515,7 +521,7 @@ function PreLive({ eventId }: { eventId: string }) {
     const next: QuranSettings = { ...settings, seconds_per_question: edit.seconds, major_penalty: edit.major, minor_penalty: edit.minor };
     const { error } = await supabase.from("general_musabaqah_events").update({
       start_time: fromLocalInput(edit.startAt), competition_date: edit.startAt ? edit.startAt.slice(0, 10) : null,
-      registration_closes_at: fromLocalInput(edit.regCloses), question_time_seconds: edit.seconds,
+      registration_opens_at: fromLocalInput(edit.regOpens), registration_closes_at: fromLocalInput(edit.regCloses), question_time_seconds: edit.seconds,
       category_targets: { ...(event.category_targets || {}), quran: next },
     }).eq("id", eventId);
     setBusy(null);
@@ -649,6 +655,7 @@ function PreLive({ eventId }: { eventId: string }) {
             <Card title="Settings" icon={<Settings2 size={15} />}>
               <div className="grid gap-3">
                 <div><Label>Start time</Label><input type="datetime-local" className={FIELD} value={edit.startAt} onChange={(e) => setEdit({ ...edit, startAt: e.target.value })} /></div>
+                <div><Label>Registration opens</Label><input type="datetime-local" className={FIELD} value={edit.regOpens} onChange={(e) => setEdit({ ...edit, regOpens: e.target.value })} /></div>
                 <div><Label>Registration closes</Label><input type="datetime-local" className={FIELD} value={edit.regCloses} onChange={(e) => setEdit({ ...edit, regCloses: e.target.value })} /></div>
                 <div className="grid grid-cols-3 gap-3">
                   <div><Label>Seconds to recite</Label><input type="number" min={30} step={10} className={FIELD} value={edit.seconds} onChange={(e) => setEdit({ ...edit, seconds: Math.max(30, Number(e.target.value) || 30) })} /></div>
