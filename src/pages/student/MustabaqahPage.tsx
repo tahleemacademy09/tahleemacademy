@@ -3123,7 +3123,6 @@ export default function MustabaqahPage() {
     const clean = (word: string) => word.replace(/[﴿﴾۞۩ۚۖۗۙۘۛۜ]/g, "");
     const firstLetter = (word: string) => clean(word).match(/[ء-يٱآأإؤئ]/)?.[0] || "";
     const targets = new Set<number>();
-    const ikhfaIdghamLetters = new Set(Array.from("تثجدذزسشصضطظفقكلمروين"));
     for (let i = 0; i < words.length; i++) {
       const w = clean(words[i]);
       const next = clean(words[i + 1] || "");
@@ -3135,11 +3134,11 @@ export default function MustabaqahPage() {
       }
       if (/نْ/.test(w)) {
         targets.add(i);
-        if (nextLetter && ikhfaIdghamLetters.has(nextLetter)) targets.add(i + 1);
+        if (nextLetter) targets.add(i + 1);
       }
       if (/[ًٌٍ]/.test(w) && nextLetter) {
         targets.add(i);
-        if (ikhfaIdghamLetters.has(nextLetter)) targets.add(i + 1);
+        targets.add(i + 1);
       }
       if (/[ٰٓ]/.test(w) || /[آ]/.test(w)) targets.add(i); // explicit madd signs / maddah
     }
