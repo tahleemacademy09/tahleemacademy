@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, GraduationCap, Mic, Plus, ChevronDown } from "lucide-react";
+import { BookOpen, GraduationCap, Mic, Plus, ChevronDown, Trophy } from "lucide-react";
 import MusabaqahCategoryHub from "@/components/musabaqah/MusabaqahCategoryHub";
 import { MusabaqahShell, MusabaqahHeader, MusabaqahButton, ACCENT } from "@/components/musabaqah/MusabaqahKit";
 
@@ -32,7 +32,7 @@ export default function MusabaqahHub() {
       <MusabaqahShell maxWidth={560}>
         <MusabaqahHeader title="Al-Musābaqah" arabic="المسابقة الإسلامية"
           subtitle="Create a new competition. Choose its type to open the correct setup."
-          icon={<TrophyIcon />} accent={GOLD} />
+          icon={<Trophy size={30} />} accent={GOLD} />
         <section className="rounded-2xl border p-4 sm:p-5" style={{ background: "rgba(22,61,40,.62)", borderColor: "rgba(201,168,76,.35)" }}>
           <label htmlFor="musabaqah-type" className="mb-2 block text-sm font-extrabold text-white">Competition type</label>
           <div className="relative">
@@ -75,6 +75,3 @@ export default function MusabaqahHub() {
   );
 }
 
-function TrophyIcon() {
-  return <span className="text-[30px] leading-none">🏆</span>;
-}
