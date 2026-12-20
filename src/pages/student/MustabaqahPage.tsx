@@ -2696,9 +2696,18 @@ export default function MustabaqahPage() {
       setView("results");
       return;
     }
-    const {data}=await supabase.from("musabaqah_participants" as any).select("*").eq("competition_id",comp.id).eq("user_id",user?.id).single();
+    const {data}=await supabase.from("musabaqah_participants" as any).select("*").eq("competition_id",comp.id).eq("user_id",user?.id).maybeSingle();
     if (data) { await enterAsExistingParticipant(comp, data as Participant); }
-    else setView("role_select");
+    else if (isRegistrationOpen(comp)) {
+      // Registration is the default first step for every student while the
+      // registration window is open — no role-choice screen.
+      setView("join");
+    } else {
+      // Once registration closes, late arrivals can only watch and follow.
+      setUserRole("observer");
+      setObserverNameInput(profile?.full_name||"");
+      setView("observer_gate");
+    }
   };
 
   // ── Standalone Settings page (gear icon on a competition card) ────
@@ -3675,11 +3684,6 @@ export default function MustabaqahPage() {
           <h2 style={{fontFamily:"Cinzel,sans-serif",color:"#fff",fontSize:19,margin:"0 0 4px",fontWeight:700}}>Register</h2>
           <p style={{color:"rgba(255,255,255,.4)",fontSize:12,margin:0}}>{competition?.title}</p>
         </div>
-        <div style={{marginBottom:16}}>
-          <Label>Room Code</Label>
-          <input value={joinForm.room_code} onChange={e=>setJoinForm(f=>({...f,room_code:e.target.value.toUpperCase()}))} placeholder="AB3XY7" maxLength={6}
-            style={{width:"100%",background:"rgba(201,168,76,.08)",border:"2px solid rgba(201,168,76,.4)",borderRadius:14,padding:"16px 20px",color:GOLD,fontSize:28,fontWeight:900,letterSpacing:10,textAlign:"center",textTransform:"uppercase"}}/>
-        </div>
         <Inp label="Your Full Name" value={joinForm.name} onChange={(e:any)=>setJoinForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Ahmad Muhammad"/>
         <Inp label="School / Institute (optional)" value={joinForm.school} onChange={(e:any)=>setJoinForm(f=>({...f,school:e.target.value}))} placeholder="e.g. Tahleem Academy"/>
         {!!competition?.juz_options?.length && (
@@ -4250,7 +4254,7 @@ export default function MustabaqahPage() {
       <div style={{minHeight:"100vh",position:"relative",fontFamily:"Cairo,sans-serif",display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
         <GlobalStyles/><IslamicBackground/>
         <div className="anim-slide-up glass-card" style={{position:"relative",zIndex:1,width:"100%",maxWidth:420,borderRadius:24,padding:"32px 24px"}}>
-          <button onClick={()=>setView("role_select")} style={{background:"none",border:"none",color:"rgba(255,255,255,.4)",cursor:"pointer",marginBottom:16,fontSize:13,display:"flex",alignItems:"center",gap:6}}><ArrowLeft size={14}/> Back</button>
+          <button onClick={()=>setView("list")} style={{background:"none",border:"none",color:"rgba(255,255,255,.4)",cursor:"pointer",marginBottom:16,fontSize:13,display:"flex",alignItems:"center",gap:6}}><ArrowLeft size={14}/> Back</button>
           <div style={{textAlign:"center",marginBottom:20}}>
             <div style={{fontSize:40,marginBottom:8}}>👁️</div>
             <h2 style={{fontFamily:"Cinzel,sans-serif",color:"#fff",fontSize:18,margin:"0 0 4px",fontWeight:700}}>Watch & Follow</h2>
