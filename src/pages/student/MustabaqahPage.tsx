@@ -4002,21 +4002,21 @@ export default function MustabaqahPage() {
             </div>
           </div>
 
-          <div style={{display:"grid",gridTemplateColumns:"104px minmax(0,1fr)",gap:10,height:"calc(100dvh - 150px)",minHeight:420,overflow:"hidden"}}>
-            <nav aria-label="Settings sections" style={{display:"flex",flexDirection:"column",gap:6,overflowY:"auto",paddingRight:6,borderRight:"1px solid rgba(255,255,255,.1)"}}>
+          <div style={{display:"flex",flexDirection:"column",gap:8,height:"calc(100dvh - 150px)",minHeight:0,overflow:"hidden"}}>
+            <nav aria-label="Settings sections" style={{display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:5,flexShrink:0,paddingBottom:8,borderBottom:"1px solid rgba(255,255,255,.1)"}}>
               {([
                 ["overview","Overview",Settings],
                 ["judges","Judges",Users],
                 ["scoring","Scoring",Award],
                 ["questions","Questions",BookOpen],
-                ["ai","AI Generate",Sparkles],
+                ["ai","AI",Sparkles],
               ] as const).map(([key,label,Icon])=>(
-                <button key={key} onClick={()=>setSettingsSection(key)} style={{width:"100%",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:4,minHeight:58,background:settingsSection===key?"rgba(201,168,76,.2)":"rgba(255,255,255,.04)",border:settingsSection===key?"1px solid rgba(201,168,76,.5)":"1px solid rgba(255,255,255,.08)",borderRadius:10,padding:"8px 4px",color:settingsSection===key?GOLD:"rgba(255,255,255,.55)",fontWeight:700,fontSize:10,cursor:"pointer",fontFamily:"Cairo,sans-serif",textAlign:"center"}}>
-                  <Icon size={16}/><span>{label}</span>
+                <button key={key} onClick={()=>setSettingsSection(key)} style={{minWidth:0,width:"100%",display:"flex",flexDirection:"row",alignItems:"center",justifyContent:"center",gap:4,minHeight:40,background:settingsSection===key?"rgba(201,168,76,.2)":"rgba(255,255,255,.04)",border:settingsSection===key?"1px solid rgba(201,168,76,.5)":"1px solid rgba(255,255,255,.08)",borderRadius:9,padding:"5px 2px",color:settingsSection===key?GOLD:"rgba(255,255,255,.55)",fontWeight:700,fontSize:9,cursor:"pointer",fontFamily:"Cairo,sans-serif",textAlign:"center",whiteSpace:"nowrap"}}>
+                  <Icon size={14}/><span>{label}</span>
                 </button>
               ))}
             </nav>
-            <div style={{minWidth:0,minHeight:0,overflowY:"auto",overscrollBehavior:"contain",paddingRight:2}}>
+            <div style={{flex:1,minWidth:0,minHeight:0,overflowY:"auto",overscrollBehavior:"contain",paddingRight:2}}>
           {/* ── Competition details — everything chosen at registration time, editable ── */}
           {settingsSection==="overview" && editForm && (
             <div className="glass-card" style={{borderRadius:16,padding:"16px 16px 18px",marginBottom:16}}>
