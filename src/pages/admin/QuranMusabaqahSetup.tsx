@@ -161,6 +161,8 @@ function Wizard() {
   const [startAt, setStartAt] = useState("");
   const [regCloses, setRegCloses] = useState("");
   const [s, setS] = useState<QuranSettings>({ ...DEFAULT_QURAN_SETTINGS, tajweed_questions: [] });
+  const [pagesInput, setPagesInput] = useState("");
+  const [hizbsInput, setHizbsInput] = useState("");
   const [leaderboard, setLeaderboard] = useState(true);
 
   const patch = (p: Partial<QuranSettings>) => setS((prev) => ({ ...prev, ...p }));
@@ -308,8 +310,8 @@ function Wizard() {
               {Array.from({ length: 30 }, (_, i) => i + 1).map(n => { const on=s.scope.juz.includes(n); return <button key={n} type="button" onClick={()=>patch({scope:{...s.scope,juz:on?s.scope.juz.filter(x=>x!==n):[...s.scope.juz,n]}})} className="rounded-lg py-2 text-xs font-extrabold" style={{background:on?GREEN:"rgba(255,255,255,.07)",color:on?"#0f2d1f":"rgba(255,255,255,.7)"}}>{n}</button>; })}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div><Label>Pages (1–604)</Label><input className={FIELD} placeholder="e.g. 1-5, 20, 30-32" value={s.scope.pages.join(", ")} onChange={e=>{const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=603?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,pages:[...new Set(vals)].filter(n=>n>=1&&n<=604)}});}} /></div>
-              <div><Label>Hizbs (1–60)</Label><input className={FIELD} placeholder="e.g. 1, 3-5" value={s.scope.hizbs.join(", ")} onChange={e=>{const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=59?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,hizbs:[...new Set(vals)].filter(n=>n>=1&&n<=60)}});}} /></div>
+              <div><Label>Pages (1–604)</Label><input className={FIELD} placeholder="e.g. 1-5, 20, 30-32" value={pagesInput} onChange={e=>{setPagesInput(e.target.value);const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=603?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,pages:[...new Set(vals)].filter(n=>n>=1&&n<=604)}});}} /></div>
+              <div><Label>Hizbs (1–60)</Label><input className={FIELD} placeholder="e.g. 1, 3-5" value={hizbsInput} onChange={e=>{setHizbsInput(e.target.value);const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=59?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,hizbs:[...new Set(vals)].filter(n=>n>=1&&n<=60)}});}} /></div>
             </div>
             <div className="mt-3"><Label>Surah / ayah ranges</Label>
               {s.scope.ranges.map((r,i)=><div key={i} className="mb-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
