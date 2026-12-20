@@ -28,9 +28,11 @@ jobs:
       VITE_PAYSTACK_PUBLIC_KEY: ${{ secrets.VITE_PAYSTACK_PUBLIC_KEY }}
       VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
       VITE_OTA_BASE_URL: ${{ secrets.OTA_BASE_URL }}
-      VITE_OTA_VERSION: builtin
+
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp build time as the built-in version
+        run: echo "VITE_OTA_VERSION=$(date -u +%Y.%m.%d-%H%M)" >> $GITHUB_ENV
       - uses: actions/setup-node@v4
         with:
           node-version: 22
