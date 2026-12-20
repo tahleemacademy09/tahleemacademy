@@ -17,9 +17,13 @@
 
 export type QuranStageType = "continuation" | "recitation" | "tajweed";
 
-export type QuranScope =
-  | { kind: "juz"; juz: number[] }
-  | { kind: "range"; surah: number; from: number; to: number };
+export type QuranScope = {
+  kind: "mixed";
+  juz: number[];
+  pages: number[];
+  hizbs: number[];
+  ranges: { surah: number; from: number; to: number }[];
+};
 
 export type QuranSettings = {
   version: 1;
@@ -44,7 +48,7 @@ export const QURAN_SUBJECT = "Quran";
 
 export const DEFAULT_QURAN_SETTINGS: QuranSettings = {
   version: 1,
-  scope: { kind: "juz", juz: [30] },
+  scope: { kind: "mixed", juz: [30], pages: [], hizbs: [], ranges: [] },
   stage_types: ["continuation", "recitation", "recitation"],
   tiles_per_stage: 10,
   marks_per_question: 10,
@@ -74,11 +78,12 @@ export function isQuranEvent(event: any): boolean {
 }
 
 export function describeScope(scope: QuranScope): string {
-  if (scope.kind === "juz") {
-    const j = [...scope.juz].sort((a, b) => a - b);
-    return j.length === 1 ? `Juz ${j[0]}` : `Juz ${j.join(", ")}`;
-  }
-  return `Surah ${scope.surah}, ayah ${scope.from}–${scope.to}`;
+  const parts: string[] = [];
+  if (scope.juz?.length) parts.push(`Juz ${[...scope.juz].sort((a,b)=>a-b).join(", ")}`);
+  if (scope.pages?.length) parts.push(`Pages ${[...scope.pages].sort((a,b)=>a-b).join(", ")}`);
+  if (scope.hizbs?.length) parts.push(`Hizb ${[...scope.hizbs].sort((a,b)=>a-b).join(", ")}`);
+  if (scope.ranges?.length) parts.push(...scope.ranges.map(r => `Surah ${r.surah}: ${r.from}–${r.to}`));
+  return parts.join(" · ") || "No recitation range selected";
 }
 
 /** Marks lost so far, and the score the judge is offered. Whole marks only. */
@@ -100,30 +105,28 @@ function clean(text: string, surah: number, ayah: number): string {
 }
 
 export async function fetchQuranPool(scope: QuranScope): Promise<PoolAyah[]> {
-  const out: PoolAyah[] = [];
-  if (scope.kind === "juz") {
-    const results = await Promise.all(scope.juz.map(async (j) => {
-      const r = await fetch(`${API}/juz/${j}/quran-uthmani`);
-      const d = await r.json();
-      if (d?.code !== 200) throw new Error(`Could not load Juz ${j}`);
-      return d.data.ayahs as any[];
-    }));
-    results.flat().forEach((a) => out.push({
-      surah: a.surah.number, surahEn: a.surah.englishName, surahAr: a.surah.name,
-      ayah: a.numberInSurah, text: clean(a.text, a.surah.number, a.numberInSurah),
-    }));
-  } else {
-    const r = await fetch(`${API}/surah/${scope.surah}/quran-uthmani`);
+  const requests: Promise<any[]>[] = [];
+  const get = async (path: string) => {
+    const r = await fetch(`${API}/${path}/quran-uthmani`);
     const d = await r.json();
-    if (d?.code !== 200) throw new Error("Could not load the surah");
-    (d.data.ayahs as any[])
-      .filter((a) => a.numberInSurah >= scope.from && a.numberInSurah <= scope.to)
-      .forEach((a) => out.push({
-        surah: d.data.number, surahEn: d.data.englishName, surahAr: d.data.name,
-        ayah: a.numberInSurah, text: clean(a.text, d.data.number, a.numberInSurah),
-      }));
-  }
-  return out.filter((a) => a.text.length > 0);
+    if (d?.code !== 200 || !Array.isArray(d?.data?.ayahs)) throw new Error(`Could not load Qur'an range: ${path}`);
+    return d.data.ayahs as any[];
+  };
+  for (const j of scope.juz || []) requests.push(get(`juz/${j}`));
+  for (const p of scope.pages || []) requests.push(get(`page/${p}`));
+  for (const h of scope.hizbs || []) for (let q = (h - 1) * 4 + 1; q <= h * 4; q++) requests.push(get(`hizbQuarter/${q}`));
+  for (const r of scope.ranges || []) requests.push((async () => {
+    const d = await fetch(`${API}/surah/${r.surah}/quran-uthmani`).then(x => x.json());
+    if (d?.code !== 200) throw new Error(`Could not load Surah ${r.surah}`);
+    return (d.data.ayahs as any[]).filter(a => a.numberInSurah >= r.from && a.numberInSurah <= r.to);
+  })());
+  const groups = await Promise.all(requests);
+  const unique = new Map<string, PoolAyah>();
+  groups.flat().forEach(a => {
+    const key = `${a.surah.number}:${a.numberInSurah}`;
+    if (!unique.has(key)) unique.set(key, { surah: a.surah.number, surahEn: a.surah.englishName, surahAr: a.surah.name, ayah: a.numberInSurah, text: clean(a.text, a.surah.number, a.numberInSurah) });
+  });
+  return [...unique.values()].filter(a => a.text.length > 0).sort((a,b) => a.surah-b.surah || a.ayah-b.ayah);
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -166,11 +169,40 @@ export function buildQuranQuestionRows(opts: {
   });
 }
 
-export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; lines: string[]; marks: number; tiles: number }) {
-  return opts.lines.slice(0, Math.max(opts.tiles, opts.lines.length)).map((line) => ({
+/**
+ * Curated Tajweed examples. These are explicit references, not inferred rules.
+ * An item is emitted only when its exact target word is present in the selected
+ * Qur'an text; unmatched entries are skipped rather than guessed.
+ */
+const VERIFIED_TAJWEED_EXAMPLES = [
+  { surah: 2, ayah: 5, word: "مِنْ رَبِّهِمْ", rule: "Idghām without ghunnah (نْ before ر)" },
+  { surah: 2, ayah: 27, word: "مِنْ بَعْدِ", rule: "Iqlāb (نْ before ب)" },
+  { surah: 113, ayah: 2, word: "مِنْ شَرِّ", rule: "Ikhfā’ ḥaqīqī (نْ before ش)" },
+  { surah: 39, ayah: 36, word: "مِنْ هَادٍ", rule: "Iẓhār ḥalqī (نْ before ه)" },
+  { surah: 108, ayah: 1, word: "إِنَّا", rule: "Ghunnah on nūn mushaddadah" },
+  { surah: 2, ayah: 6, word: "سَوَاءٌ", rule: "Madd ṭabī‘ī (alif madd)" },
+  { surah: 112, ayah: 1, word: "أَحَدٌ", rule: "Qalqalah when stopping on دْ" },
+] as const;
+const normTajweed = (s: string) => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[أإآٱ]/g, "ا");
+
+export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; pool: PoolAyah[]; marks: number; tiles: number }) {
+  const eligible = VERIFIED_TAJWEED_EXAMPLES.flatMap(example => {
+    const ayah = opts.pool.find(a => a.surah === example.surah && a.ayah === example.ayah);
+    if (!ayah) return [];
+    const target = normTajweed(example.word);
+    const words = ayah.text.split(/\s+/);
+    const index = words.findIndex(w => normTajweed(w) === target);
+    if (index < 0) return [];
+    const marked = words.map((w, i) => i === index ? `[${w}]` : w).join(" ");
+    return [{ example, ayah, marked }];
+  });
+  return shuffle(eligible).slice(0, opts.tiles).map(({ example, marked }) => ({
     event_id: opts.eventId, stage_id: opts.stageId, category: "memorization",
-    question_type: "oral", question_text: line, question_text_ar: null,
-    expected_answer: null, source_reference: null,
+    question_type: "oral",
+    question_text: "What is the Tajweed rule in the marked word of this verse?",
+    question_text_ar: marked,
+    expected_answer: example.rule,
+    source_reference: `${example.surah}:${example.ayah}`,
     marks: opts.marks, difficulty: "medium", status: "approved",
   }));
 }
