@@ -28,7 +28,7 @@ import { Track, RoomEvent, ConnectionState } from "livekit-client";
 import { ALL_SURAHS, parseGuide, guideToAyahs, resolveVerseTexts, isMostlyArabic } from "@/lib/musabaqahQuestions";
 import { queueMediaOp } from "@/components/classroom/classroomComponents";
 import {
-  Mic, MicOff, Video, VideoOff, Bell, Play, Trophy, Users,
+  Mic, MicOff, Video, VideoOff, Bell, Play, Trophy, Users, GitFork,
   Plus, Clock, BookOpen, CheckCircle, RefreshCw, ChevronRight,
   Award, Radio, ArrowRight, LogIn, StopCircle, Loader2,
   PhoneCall, List, LayoutGrid, Volume2, Crown, ArrowLeft,
@@ -812,7 +812,7 @@ interface Competition {
   juz_options?:number[]|null;
 }
 interface Participant {
-  id:string; competition_id:string; user_id?:string; participant_name:string; school?:string;
+  id:string; competition_id:string; user_id?:string; participant_name:string; school?:string; level?:string|null;
   queue_position:number; status:PStatus; total_score:number; stage_scores:Record<string,number>;
   bell_counts:Record<string,number>; proctor_flagged:boolean; camera_on:boolean; created_at:string;
   queue_box_id?:number|null;
@@ -831,6 +831,12 @@ interface JudgeScore {
   id:string; attempt_id:string; participant_id:string; judge_user_id:string; judge_name:string;
   score_breakdown:Record<string,number>; total_score:number; comment?:string; created_at:string;
 }
+
+const MUSABAQAH_LEVELS = [
+  { value: "tamhidi", label: "Tamhidi" },
+  { value: "beginner", label: "Beginner" },
+  { value: "intermediate", label: "Intermediate" },
+] as const;
 
 const SCORING_CRITERIA = [
   {key:"tajweed",label:"Tajweed",labelAr:"التجويد",max:40},
@@ -987,7 +993,7 @@ export default function MustabaqahPage() {
   // Editable copy of a competition's registration-time settings (Settings page).
   const [editForm, setEditForm] = useState<any>(null);
   const [savingDetails, setSavingDetails] = useState(false);
-  const [joinForm, setJoinForm] = useState({room_code:"",name:profile?.full_name||"",school:profile?.school||"",juz:undefined as number|undefined});
+  const [joinForm, setJoinForm] = useState({room_code:"",name:profile?.full_name||"",school:profile?.school||"",level:String(profile?.level||profile?.course_level||"").toLowerCase(),juz:undefined as number|undefined});
   // Live countdown (ms remaining) to a competition's registration_deadline —
   // drives the "registered" holding screen: shows the countdown while it's
   // running, then flips to the access-code entry prompt once it hits zero.
@@ -2542,6 +2548,7 @@ export default function MustabaqahPage() {
       setLoading(false); return;
     }
     const compRow = comp as Competition;
+    if (!MUSABAQAH_LEVELS.some(level=>level.value===joinForm.level)) { toast({title:"Please select your level"}); setLoading(false); return; }
     if (compRow.juz_options?.length && !joinForm.juz) { toast({title:"Please select your Juz"}); setLoading(false); return; }
     const {count}=await supabase.from("musabaqah_participants" as any).select("id",{count:"exact",head:true}).eq("competition_id",compRow.id);
 
@@ -2552,7 +2559,7 @@ export default function MustabaqahPage() {
     for (let attempt=0; attempt<3 && !participant; attempt++) {
       const access_code = genCode();
       const res = await supabase.from("musabaqah_participants" as any).insert({
-        competition_id:compRow.id,user_id:user?.id||null,participant_name:name,school:joinForm.school||null,
+        competition_id:compRow.id,user_id:user?.id||null,participant_name:name,school:joinForm.school||null,level:joinForm.level,
         queue_position:(count??0)+1,status:"pending",total_score:0,stage_scores:{},bell_counts:{},proctor_flagged:false,camera_on:false,
         access_code, assigned_juz: joinForm.juz ?? null,
       }).select().single();
@@ -3686,6 +3693,14 @@ export default function MustabaqahPage() {
         </div>
         <Inp label="Your Full Name" value={joinForm.name} onChange={(e:any)=>setJoinForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Ahmad Muhammad"/>
         <Inp label="School / Institute (optional)" value={joinForm.school} onChange={(e:any)=>setJoinForm(f=>({...f,school:e.target.value}))} placeholder="e.g. Tahleem Academy"/>
+        <div style={{marginBottom:16}}>
+          <Label>Your Competition Level</Label>
+          <select value={joinForm.level} onChange={e=>setJoinForm(f=>({...f,level:e.target.value}))} style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.25)",borderRadius:12,padding:"12px 14px",color:"#fff",fontSize:14,fontFamily:"Cairo,sans-serif"}}>
+            <option value="" style={{background:G}}>Select your level...</option>
+            {MUSABAQAH_LEVELS.map(level=><option key={level.value} value={level.value} style={{background:G}}>{level.label}</option>)}
+          </select>
+          <div style={{color:"rgba(255,255,255,.3)",fontSize:11,marginTop:4}}>You will be ranked against participants in the same level.</div>
+        </div>
         {!!competition?.juz_options?.length && (
           <div style={{marginBottom:16}}>
             <Label>Your Juz</Label>
