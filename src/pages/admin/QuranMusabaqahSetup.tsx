@@ -224,7 +224,7 @@ function Wizard() {
       s.stage_types.forEach((t, i) => {
         const stageId = byOrder[i].id;
         if (t === "tajweed") {
-          const generated = buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage });
+          const generated = buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage, used });
           if (generated.length < s.tiles_per_stage) short += 1;
           rows.push(...generated);
         } else {
@@ -520,7 +520,7 @@ function PreLive({ eventId }: { eventId: string }) {
       settings.stage_types.forEach((t, i) => {
         const stageId = stages[i]?.id; if (!stageId) return;
         if (t === "tajweed") {
-          const generated = buildTajweedQuestionRows({ eventId, stageId, pool, marks: settings.marks_per_question, tiles: settings.tiles_per_stage });
+          const generated = buildTajweedQuestionRows({ eventId, stageId, pool, marks: settings.marks_per_question, tiles: settings.tiles_per_stage, used });
           if (generated.length < settings.tiles_per_stage) short += 1;
           rows.push(...generated);
         } else rows.push(...buildQuranQuestionRows({ eventId, stageId, type: t, pool, tiles: settings.tiles_per_stage, marks: settings.marks_per_question, used }));
