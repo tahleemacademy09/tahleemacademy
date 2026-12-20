@@ -161,22 +161,18 @@ function Wizard() {
   const [startAt, setStartAt] = useState("");
   const [regCloses, setRegCloses] = useState("");
   const [s, setS] = useState<QuranSettings>({ ...DEFAULT_QURAN_SETTINGS, tajweed_questions: [] });
-  const [tajweedText, setTajweedText] = useState("");
   const [leaderboard, setLeaderboard] = useState(true);
 
   const patch = (p: Partial<QuranSettings>) => setS((prev) => ({ ...prev, ...p }));
   const hasTajweed = s.stage_types.includes("tajweed");
-  const tajweedLines = useMemo(() => tajweedText.split("\n").map((l) => l.trim()).filter(Boolean), [tajweedText]);
 
   const stepOneError = !title.trim() ? "Give the competition a name." : null;
   const stepTwoError = (() => {
-    if (s.scope.kind === "juz" && s.scope.juz.length === 0) return "Choose at least one Juz.";
-    if (s.scope.kind === "range") {
-      const { surah, from, to } = s.scope;
-      if (!(surah >= 1 && surah <= 114) || !(from >= 1) || !(to >= from)) return "Check the surah and ayah range.";
-    }
+    const scope = s.scope;
+    if (!scope.juz.length && !scope.pages.length && !scope.hizbs.length && !scope.ranges.length) return "Choose at least one Juz, page, Hizb or Surah range.";
+    if (scope.juz.some(n => n < 1 || n > 30) || scope.pages.some(n => n < 1 || n > 604) || scope.hizbs.some(n => n < 1 || n > 60)) return "Check the Juz, page and Hizb numbers.";
+    if (scope.ranges.some(r => r.surah < 1 || r.surah > 114 || r.from < 1 || r.to < r.from)) return "Check each Surah and ayah range.";
     if (s.stage_types.length === 0) return "Add at least one stage.";
-    if (hasTajweed && tajweedLines.length === 0) return "Write at least one tajweed / waqf question, or remove that stage.";
     return null;
   })();
   const error = step === 0 ? stepOneError : step === 1 ? stepTwoError : null;
@@ -188,7 +184,7 @@ function Wizard() {
     try {
       setProgress("Loading the verses…");
       const pool = s.stage_types.some((t) => t !== "tajweed") ? await fetchQuranPool(s.scope) : [];
-      const settings: QuranSettings = { ...s, tajweed_questions: tajweedLines };
+      const settings: QuranSettings = { ...s, tajweed_questions: [] };
 
       setProgress("Creating the competition…");
       const stageSeconds = s.seconds_per_question + 120;
@@ -214,7 +210,7 @@ function Wizard() {
       setProgress("Adding stages…");
       const stageRows = s.stage_types.map((t, i) => ({
         event_id: eventId!, name: `Stage ${i + 1} — ${STAGE_TYPE_LABEL[t].title}`, categories: ["memorization"],
-        difficulty: "medium", question_count: t === "tajweed" ? Math.max(1, tajweedLines.length) : s.tiles_per_stage,
+        difficulty: "medium", question_count: s.tiles_per_stage,
         stage_order: i, time_limit_seconds: stageSeconds,
       }));
       const { data: stages, error: stErr } = await supabase.from("general_musabaqah_stages").insert(stageRows).select("id,stage_order");
@@ -228,7 +224,7 @@ function Wizard() {
       s.stage_types.forEach((t, i) => {
         const stageId = byOrder[i].id;
         if (t === "tajweed") {
-          rows.push(...buildTajweedQuestionRows({ eventId: eventId!, stageId, lines: tajweedLines, marks: s.marks_per_question, tiles: s.tiles_per_stage }));
+          rows.push(...buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage }));
         } else {
           const r = buildQuranQuestionRows({ eventId: eventId!, stageId, type: t, pool, tiles: s.tiles_per_stage, marks: s.marks_per_question, used });
           if (r.length < s.tiles_per_stage) short += 1;
@@ -300,38 +296,26 @@ function Wizard() {
 
       {step === 1 && (
         <>
-          <Card title="Which verses?" icon={<BookOpen size={15} />}>
-            <div className="mb-3 grid grid-cols-2 gap-2">
-              {(["juz", "range"] as const).map((k) => (
-                <button key={k} type="button" onClick={() => patch({ scope: k === "juz" ? { kind: "juz", juz: [30] } : { kind: "range", surah: 1, from: 1, to: 7 } })}
-                  className="rounded-xl border px-3 py-2.5 text-sm font-bold transition"
-                  style={{ borderColor: s.scope.kind === k ? GREEN : "rgba(255,255,255,.15)", background: s.scope.kind === k ? GREEN + "22" : "rgba(255,255,255,.05)", color: s.scope.kind === k ? GREEN : "rgba(255,255,255,.7)" }}>
-                  {k === "juz" ? "By Juz" : "One surah / range"}
-                </button>
-              ))}
+          <Card title="What to recite" icon={<BookOpen size={15} />}>
+            <p className="mb-3 text-[11px] text-white/50">Combine Juz, Mushaf pages, Hizbs and Surah ranges. Overlapping selections are automatically deduplicated.</p>
+            <Label>Juz (1–30)</Label>
+            <div className="mb-3 grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+              {Array.from({ length: 30 }, (_, i) => i + 1).map(n => { const on=s.scope.juz.includes(n); return <button key={n} type="button" onClick={()=>patch({scope:{...s.scope,juz:on?s.scope.juz.filter(x=>x!==n):[...s.scope.juz,n]}})} className="rounded-lg py-2 text-xs font-extrabold" style={{background:on?GREEN:"rgba(255,255,255,.07)",color:on?"#0f2d1f":"rgba(255,255,255,.7)"}}>{n}</button>; })}
             </div>
-            {s.scope.kind === "juz" ? (
-              <>
-                <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
-                  {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => {
-                    const on = (s.scope as any).juz.includes(j);
-                    return (
-                      <button key={j} type="button"
-                        onClick={() => patch({ scope: { kind: "juz", juz: on ? (s.scope as any).juz.filter((x: number) => x !== j) : [...(s.scope as any).juz, j] } })}
-                        className="rounded-lg py-2 text-xs font-extrabold"
-                        style={{ background: on ? GREEN : "rgba(255,255,255,.07)", color: on ? "#0f2d1f" : "rgba(255,255,255,.7)" }}>{j}</button>
-                    );
-                  })}
-                </div>
-                <p className="mt-2 text-[11px] text-white/45">Tap every Juz the competition covers.</p>
-              </>
-            ) : (
-              <div className="grid grid-cols-3 gap-3">
-                <div><Label>Surah (1–114)</Label><input type="number" min={1} max={114} className={FIELD} value={s.scope.kind === "range" ? s.scope.surah : 1} onChange={(e) => patch({ scope: { ...(s.scope as any), kind: "range", surah: Number(e.target.value) } })} /></div>
-                <div><Label>From ayah</Label><input type="number" min={1} className={FIELD} value={s.scope.kind === "range" ? s.scope.from : 1} onChange={(e) => patch({ scope: { ...(s.scope as any), kind: "range", from: Number(e.target.value) } })} /></div>
-                <div><Label>To ayah</Label><input type="number" min={1} className={FIELD} value={s.scope.kind === "range" ? s.scope.to : 7} onChange={(e) => patch({ scope: { ...(s.scope as any), kind: "range", to: Number(e.target.value) } })} /></div>
-              </div>
-            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>Pages (1–604)</Label><input className={FIELD} placeholder="e.g. 1-5, 20, 30-32" value={s.scope.pages.join(", ")} onChange={e=>{const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=603?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,pages:[...new Set(vals)].filter(n=>n>=1&&n<=604)}});}} /></div>
+              <div><Label>Hizbs (1–60)</Label><input className={FIELD} placeholder="e.g. 1, 3-5" value={s.scope.hizbs.join(", ")} onChange={e=>{const vals=e.target.value.split(",").flatMap(part=>{const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return[];const a=+m[1],b=+(m[2]||m[1]);return b>=a&&b-a<=59?Array.from({length:b-a+1},(_,i)=>a+i):[];});patch({scope:{...s.scope,hizbs:[...new Set(vals)].filter(n=>n>=1&&n<=60)}});}} /></div>
+            </div>
+            <div className="mt-3"><Label>Surah / ayah ranges</Label>
+              {s.scope.ranges.map((r,i)=><div key={i} className="mb-2 grid grid-cols-[1fr_1fr_1fr_auto] gap-2">
+                <input aria-label="Surah number" type="number" min={1} max={114} className={FIELD} value={r.surah} onChange={e=>patch({scope:{...s.scope,ranges:s.scope.ranges.map((x,k)=>k===i?{...x,surah:Number(e.target.value)}:x)}})} />
+                <input aria-label="From ayah" type="number" min={1} className={FIELD} value={r.from} onChange={e=>patch({scope:{...s.scope,ranges:s.scope.ranges.map((x,k)=>k===i?{...x,from:Number(e.target.value)}:x)}})} />
+                <input aria-label="To ayah" type="number" min={1} className={FIELD} value={r.to} onChange={e=>patch({scope:{...s.scope,ranges:s.scope.ranges.map((x,k)=>k===i?{...x,to:Number(e.target.value)}:x)}})} />
+                <button type="button" aria-label="Remove range" onClick={()=>patch({scope:{...s.scope,ranges:s.scope.ranges.filter((_,k)=>k!==i)}})} className="px-2 text-white/60"><Trash2 size={15}/></button>
+              </div>)}
+              <button type="button" onClick={()=>patch({scope:{...s.scope,ranges:[...s.scope.ranges,{surah:1,from:1,to:7}]}})} className="text-xs font-bold" style={{color:GREEN}}><Plus size={14} className="inline"/> Add Surah range</button>
+              <p className="mt-1 text-[10px] text-white/40">Fields: Surah number · From ayah · To ayah</p>
+            </div>
           </Card>
 
           <Card title="Stages" icon={<Trophy size={15} />}>
@@ -358,13 +342,7 @@ function Wizard() {
                 <Plus size={14} /> Add a stage
               </button>
             )}
-            {hasTajweed && (
-              <div className="mt-4">
-                <Label hint="One question per line. The judge marks each answer.">Tajweed &amp; waqf questions</Label>
-                <textarea rows={4} className={FIELD} value={tajweedText} onChange={(e) => setTajweedText(e.target.value)}
-                  placeholder={"What is the rule of the noon in ‘min yawmi’?\nWhere may you stop in …"} />
-              </div>
-            )}
+            {hasTajweed && <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3 text-[11px] leading-relaxed text-white/65">Tajweed questions are generated only from the curated verified example bank. No rule is inferred from a word. If selected verses contain too few verified examples, fewer questions are generated.</div>}}
           </Card>
 
           <Card title="Numbers" icon={<Settings2 size={15} />}>
@@ -535,7 +513,7 @@ function PreLive({ eventId }: { eventId: string }) {
       const used = new Set<string>(); const rows: any[] = [];
       settings.stage_types.forEach((t, i) => {
         const stageId = stages[i]?.id; if (!stageId) return;
-        if (t === "tajweed") rows.push(...buildTajweedQuestionRows({ eventId, stageId, lines: settings.tajweed_questions, marks: settings.marks_per_question, tiles: settings.tiles_per_stage }));
+        if (t === "tajweed") rows.push(...buildTajweedQuestionRows({ eventId, stageId, pool, marks: settings.marks_per_question, tiles: settings.tiles_per_stage }));
         else rows.push(...buildQuranQuestionRows({ eventId, stageId, type: t, pool, tiles: settings.tiles_per_stage, marks: settings.marks_per_question, used }));
       });
       const { error: dErr } = await supabase.from("general_musabaqah_questions").delete().eq("event_id", eventId);
