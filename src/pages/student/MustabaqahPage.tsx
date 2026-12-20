@@ -1003,6 +1003,7 @@ export default function MustabaqahPage() {
   // ── Q-Settings panel (live editing of questions from arena) ──────
   const [showQSettings,    setShowQSettings]    = useState(false);
   const [qSettingsTab,     setQSettingsTab]     = useState<"manual"|"ai">("manual");
+  const [settingsSection, setSettingsSection] = useState<"overview"|"judges"|"scoring"|"questions"|"ai">("overview");
   const [qSettingsStage,   setQSettingsStage]   = useState<number>(1); // which stage's questions are being edited
   const [stageQuestions,   setStageQuestions]   = useState<Record<string,string>>({}); // stageNum -> newline-separated questions
   const [liveCustomQ,      setLiveCustomQ]      = useState("");   // editable custom questions text (all-stages fallback)
@@ -3996,7 +3997,23 @@ export default function MustabaqahPage() {
             </div>
           </div>
 
+          {/* Settings sections stay visible in a horizontal tab row; content changes without a long scroll. */}
+          <div style={{display:"flex",gap:6,overflowX:"auto",padding:"0 0 12px",marginBottom:12,scrollbarWidth:"none",borderBottom:"1px solid rgba(255,255,255,.08)"}}>
+            {([
+              ["overview","Overview",Settings],
+              ["judges","Judges",Users],
+              ["scoring","Scoring",Award],
+              ["questions","Questions",BookOpen],
+              ["ai","AI Generate",Sparkles],
+            ] as const).map(([key,label,Icon])=>(
+              <button key={key} onClick={()=>setSettingsSection(key)} style={{flex:"0 0 auto",display:"flex",alignItems:"center",gap:5,background:settingsSection===key?"rgba(201,168,76,.2)":"rgba(255,255,255,.04)",border:settingsSection===key?"1px solid rgba(201,168,76,.5)":"1px solid rgba(255,255,255,.1)",borderRadius:9,padding:"8px 11px",color:settingsSection===key?GOLD:"rgba(255,255,255,.5)",fontWeight:700,fontSize:11,cursor:"pointer",fontFamily:"Cairo,sans-serif",whiteSpace:"nowrap"}}>
+                <Icon size={12}/>{label}
+              </button>
+            ))}
+          </div>
+
           {/* ── Competition details — everything chosen at registration time, editable ── */}
+          {settingsSection==="overview" && editForm && (
           {editForm && (
             <div className="glass-card" style={{borderRadius:16,padding:"16px 16px 18px",marginBottom:16}}>
               <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:14}}>
@@ -4011,7 +4028,10 @@ export default function MustabaqahPage() {
             </div>
           )}
 
+          )}
+
           {/* ── Judge codes — generate as many seats as you need, one per judge ── */}
+          {settingsSection==="judges" && (
           <div className="glass-card" style={{borderRadius:16,padding:"14px 16px",marginBottom:16}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
               <div style={{display:"flex",alignItems:"center",gap:7}}>
@@ -4038,7 +4058,10 @@ export default function MustabaqahPage() {
             <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>One code per judge. Tap to copy; add or remove seats as needed.</div>
           </div>
 
+          )}
+
           {/* ── Scoring configuration — how much each error/wrong answer costs ── */}
+          {settingsSection==="scoring" && (
           <div className="glass-card" style={{borderRadius:16,padding:"14px 16px",marginBottom:16}}>
             <div style={{display:"flex",alignItems:"center",gap:7,marginBottom:10}}>
               <Award size={13} color={GOLD}/>
@@ -4063,12 +4086,9 @@ export default function MustabaqahPage() {
             <div style={{color:"rgba(255,255,255,.3)",fontSize:10,marginTop:8,lineHeight:1.6}}>Deductions apply to recitation errors and incorrect Tajweed/Waqf answers.</div>
           </div>
 
-          <div style={{display:"flex",padding:"0 0 4px",gap:7}}>
-            {([["manual","📝 Questions"],["ai","✨ AI Generate"]] as const).map(([t,l])=>(
-              <button key={t} onClick={()=>setQSettingsTab(t)} style={{flex:1,background:qSettingsTab===t?"rgba(201,168,76,.2)":"rgba(255,255,255,.04)",border:qSettingsTab===t?"1px solid rgba(201,168,76,.4)":"1px solid rgba(255,255,255,.1)",borderRadius:9,padding:"9px 0",color:qSettingsTab===t?GOLD:"rgba(255,255,255,.4)",fontWeight:700,fontSize:12,cursor:"pointer",fontFamily:"Cairo,sans-serif",transition:"all .2s"}}>{l}</button>
-            ))}
-          </div>
+          )}
 
+          {settingsSection==="questions" && (
           {qSettingsTab==="manual"&&(
             <div style={{padding:"14px 0 4px"}}>
               <div style={{color:"rgba(255,255,255,.4)",fontSize:10,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:5}}>Editing Stage</div>
@@ -4149,6 +4169,8 @@ export default function MustabaqahPage() {
                 <textarea value={liveInstructions} onChange={e=>setLiveInstructions(e.target.value)} placeholder={"e.g. Recite with proper Tajweed rules. Begin with Bismillah."} rows={3} style={{width:"100%",background:"rgba(255,255,255,.06)",border:"1.5px solid rgba(201,168,76,.15)",borderRadius:11,padding:"9px 13px",color:"#fff",fontSize:13,fontFamily:"Cairo,sans-serif",resize:"vertical",lineHeight:1.7,boxSizing:"border-box",marginBottom:14}}/>
               </>
             )}
+          )}
+          {settingsSection==="ai" && (
             {qSettingsTab==="ai"&&(
               <>
                 <div style={{background:"rgba(201,168,76,.08)",border:"1px solid rgba(201,168,76,.2)",borderRadius:11,padding:"11px 13px",marginBottom:12,display:"flex",alignItems:"flex-start",gap:7}}>
@@ -4189,6 +4211,8 @@ export default function MustabaqahPage() {
               </>
             )}
           </div>
+
+          )}
 
           <div style={{display:"flex",gap:8,paddingTop:6}}>
             <button onClick={()=>setView("list")} style={{flex:1,background:"rgba(255,255,255,.06)",border:"1px solid rgba(255,255,255,.1)",borderRadius:11,padding:"13px",cursor:"pointer",color:"rgba(255,255,255,.5)",fontWeight:700,fontSize:13,fontFamily:"Cairo,sans-serif"}}>Cancel</button>
