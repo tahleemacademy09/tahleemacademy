@@ -1,0 +1,655 @@
+/*
+  src/pages/admin/QuranMusabaqahSetup.tsx
+  ─────────────────────────────────────────────────────────────
+  Pre-live setup for the Qur'an Musabaqah. ONE page, three screens:
+
+    /musabaqah/quran        → your Qur'an competitions (list)
+    /musabaqah/quran/new    → 3-step wizard: When → What to recite → Judging
+    /musabaqah/quran/:id    → pre-live checklist, ending in "Go live"
+
+  "Go live" opens the SAME live room every subject uses
+  (/musabaqah/general/:id/exam). Everything specific to the Qur'an
+  (verse questions, minor/major mistake deductions) lives in
+  src/lib/quranMusabaqah.ts and is stored on the event itself.
+*/
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowRight, BookOpen, CalendarClock, Check, ChevronRight, CircleAlert, Gavel, Loader2,
+  Mic, Plus, RefreshCw, Settings2, Trash2, Trophy, UserCheck, Users,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import {
+  MusabaqahShell, MusabaqahHeader, MusabaqahButton, MusabaqahEmpty, MusabaqahListItem,
+  MusabaqahPill, MusabaqahNote, MusabaqahMeta, ACCENT, MK_GOLD,
+} from "@/components/musabaqah/MusabaqahKit";
+import {
+  DEFAULT_QURAN_SETTINGS, QURAN_SUBJECT, STAGE_TYPE_LABEL, buildQuranQuestionRows,
+  buildTajweedQuestionRows, describeScope, fetchQuranPool, readQuranSettings,
+  type QuranSettings, type QuranStageType,
+} from "@/lib/quranMusabaqah";
+
+const GREEN = ACCENT.quran;
+const FIELD = "w-full rounded-xl border border-white/15 bg-white/[.06] px-3 py-2.5 text-sm text-white outline-none focus:border-[#4ade80]/70";
+
+const toLocalInput = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+
+const STATUS_PILL: Record<string, { label: string; tone: "draft" | "open" | "live" | "done" | "warn" }> = {
+  draft: { label: "Setting up", tone: "draft" },
+  registration_open: { label: "Registration open", tone: "open" },
+  registration_closed: { label: "Registration closed", tone: "warn" },
+  in_progress: { label: "Live", tone: "live" },
+  paused: { label: "Paused", tone: "warn" },
+  completed: { label: "Finished", tone: "done" },
+  archived: { label: "Archived", tone: "draft" },
+};
+
+function Label({ children, hint }: { children: React.ReactNode; hint?: string }) {
+  return (
+    <label className="mb-1.5 block">
+      <span className="block text-xs font-bold text-white/80">{children}</span>
+      {hint && <span className="mt-0.5 block text-[11px] leading-snug text-white/45">{hint}</span>}
+    </label>
+  );
+}
+
+function Card({ children, title, icon }: { children: React.ReactNode; title?: string; icon?: React.ReactNode }) {
+  return (
+    <section className="mb-4 rounded-2xl border p-4" style={{ background: "rgba(22,61,40,.55)", borderColor: "rgba(74,222,128,.22)" }}>
+      {title && (
+        <h2 className="mb-3 flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wide text-white/85">
+          <span style={{ color: GREEN }}>{icon}</span>{title}
+        </h2>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   ROOT — picks the screen from the URL
+   ═══════════════════════════════════════════════════════════════════════ */
+export default function QuranMusabaqahSetup() {
+  const { id } = useParams<{ id: string }>();
+  const { hasRole } = useAuth();
+  const navigate = useNavigate();
+  const isStaff = hasRole("admin") || hasRole("teacher");
+
+  useEffect(() => { if (!isStaff) navigate("/student/musabaqah/quran", { replace: true }); }, [isStaff, navigate]);
+  if (!isStaff) return null;
+
+  if (id === "new") return <Wizard />;
+  if (id) return <PreLive eventId={id} />;
+  return <QuranList />;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   1. LIST
+   ═══════════════════════════════════════════════════════════════════════ */
+function QuranList() {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [events, setEvents] = useState<any[] | null>(null);
+
+  useEffect(() => {
+    supabase.from("general_musabaqah_events")
+      .select("id,title,status,start_time,competition_date,category_targets,created_at")
+      .ilike("subject", "%quran%").order("created_at", { ascending: false })
+      .then(({ data, error }) => {
+        if (error) toast({ title: "Could not load competitions", description: error.message, variant: "destructive" });
+        setEvents(data || []);
+      });
+  }, [toast]);
+
+  return (
+    <MusabaqahShell>
+      <MusabaqahHeader title="Qur’an Musābaqah" arabic="مسابقة القرآن الكريم" accent={GREEN}
+        icon={<Mic size={30} />} subtitle="Set a competition up in three short steps, then go live."
+        onBack={() => navigate("/admin/musabaqah")} backLabel="Al-Musābaqah" />
+
+      <div className="mb-5 flex gap-2">
+        <MusabaqahButton variant="primary" accent={GREEN} onClick={() => navigate("/musabaqah/quran/new")}>
+          <Plus size={17} /> New competition
+        </MusabaqahButton>
+      </div>
+
+      {events === null ? (
+        <div className="flex justify-center py-10"><Loader2 className="animate-spin" color={GREEN} /></div>
+      ) : events.length === 0 ? (
+        <MusabaqahEmpty title="No Qur’an competitions yet" hint="Create one — it takes about two minutes." />
+      ) : events.map((e) => {
+        const st = STATUS_PILL[e.status] || STATUS_PILL.draft;
+        const qs = readQuranSettings(e);
+        return (
+          <MusabaqahListItem key={e.id} accent={GREEN} icon={<BookOpen size={22} />} title={e.title}
+            pills={<MusabaqahPill label={st.label} tone={st.tone} />}
+            subtitle={qs ? describeScope(qs.scope) : "Qur’an"}
+            meta={<>
+              <MusabaqahMeta icon={<CalendarClock size={12} />}>
+                {e.start_time ? new Date(e.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "No start time"}
+              </MusabaqahMeta>
+              {qs && <MusabaqahMeta icon={<Trophy size={12} />}>{qs.stage_types.length} stages</MusabaqahMeta>}
+            </>}
+            onClick={() => navigate(`/musabaqah/quran/${e.id}`)} />
+        );
+      })}
+    </MusabaqahShell>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   2. WIZARD  (When → What to recite → Judging)
+   ═══════════════════════════════════════════════════════════════════════ */
+function Wizard() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState("");
+
+  const [title, setTitle] = useState("");
+  const [startAt, setStartAt] = useState("");
+  const [regCloses, setRegCloses] = useState("");
+  const [s, setS] = useState<QuranSettings>({ ...DEFAULT_QURAN_SETTINGS, tajweed_questions: [] });
+  const [tajweedText, setTajweedText] = useState("");
+  const [leaderboard, setLeaderboard] = useState(true);
+
+  const patch = (p: Partial<QuranSettings>) => setS((prev) => ({ ...prev, ...p }));
+  const hasTajweed = s.stage_types.includes("tajweed");
+  const tajweedLines = useMemo(() => tajweedText.split("\n").map((l) => l.trim()).filter(Boolean), [tajweedText]);
+
+  const stepOneError = !title.trim() ? "Give the competition a name." : null;
+  const stepTwoError = (() => {
+    if (s.scope.kind === "juz" && s.scope.juz.length === 0) return "Choose at least one Juz.";
+    if (s.scope.kind === "range") {
+      const { surah, from, to } = s.scope;
+      if (!(surah >= 1 && surah <= 114) || !(from >= 1) || !(to >= from)) return "Check the surah and ayah range.";
+    }
+    if (s.stage_types.length === 0) return "Add at least one stage.";
+    if (hasTajweed && tajweedLines.length === 0) return "Write at least one tajweed / waqf question, or remove that stage.";
+    return null;
+  })();
+  const error = step === 0 ? stepOneError : step === 1 ? stepTwoError : null;
+
+  const create = async () => {
+    if (!user) return;
+    setBusy(true);
+    let eventId: string | null = null;
+    try {
+      setProgress("Loading the verses…");
+      const pool = s.stage_types.some((t) => t !== "tajweed") ? await fetchQuranPool(s.scope) : [];
+      const settings: QuranSettings = { ...s, tajweed_questions: tajweedLines };
+
+      setProgress("Creating the competition…");
+      const stageSeconds = s.seconds_per_question + 120;
+      const { data: ev, error: evErr } = await supabase.from("general_musabaqah_events").insert({
+        title: title.trim(), subject: QURAN_SUBJECT, topic: describeScope(s.scope),
+        description: null, instructions: null,
+        start_time: fromLocalInput(startAt), competition_date: startAt ? startAt.slice(0, 10) : null,
+        registration_closes_at: fromLocalInput(regCloses),
+        timezone: "Africa/Lagos", status: "draft",
+        num_questions_per_student: s.stage_types.length,
+        question_selection_method: "hybrid", marks_per_question: s.marks_per_question,
+        question_time_seconds: s.seconds_per_question,
+        max_exam_time_seconds: Math.max(900, s.stage_types.length * stageSeconds),
+        num_judges: 1, judge_scoring_system: "single", judges_can_modify_marks: true,
+        randomize_questions: true, allow_question_repeat: false, max_attempts: 1,
+        connection_loss_pauses_timer: true, results_visibility: "private", leaderboard_enabled: leaderboard,
+        category_targets: { quran: settings },
+        created_by: user.id,
+      } as any).select("id").single();
+      if (evErr || !ev) throw new Error(evErr?.message || "Could not create the competition");
+      eventId = ev.id;
+
+      setProgress("Adding stages…");
+      const stageRows = s.stage_types.map((t, i) => ({
+        event_id: eventId!, name: `Stage ${i + 1} — ${STAGE_TYPE_LABEL[t].title}`, categories: ["memorization"],
+        difficulty: "medium", question_count: t === "tajweed" ? Math.max(1, tajweedLines.length) : s.tiles_per_stage,
+        stage_order: i, time_limit_seconds: stageSeconds,
+      }));
+      const { data: stages, error: stErr } = await supabase.from("general_musabaqah_stages").insert(stageRows).select("id,stage_order");
+      if (stErr || !stages) throw new Error(stErr?.message || "Could not create the stages");
+      const byOrder = [...stages].sort((a, b) => a.stage_order - b.stage_order);
+
+      setProgress("Writing the questions…");
+      const used = new Set<string>();
+      const rows: any[] = [];
+      let short = 0;
+      s.stage_types.forEach((t, i) => {
+        const stageId = byOrder[i].id;
+        if (t === "tajweed") {
+          rows.push(...buildTajweedQuestionRows({ eventId: eventId!, stageId, lines: tajweedLines, marks: s.marks_per_question, tiles: s.tiles_per_stage }));
+        } else {
+          const r = buildQuranQuestionRows({ eventId: eventId!, stageId, type: t, pool, tiles: s.tiles_per_stage, marks: s.marks_per_question, used });
+          if (r.length < s.tiles_per_stage) short += 1;
+          rows.push(...r);
+        }
+      });
+      if (rows.length) {
+        const { error: qErr } = await supabase.from("general_musabaqah_questions").insert(rows);
+        if (qErr) throw new Error(qErr.message);
+      }
+
+      setProgress("Adding you as the judge…");
+      const meta = (user.user_metadata as any) || {};
+      await supabase.from("general_musabaqah_judges").insert({
+        event_id: eventId, user_id: user.id, judge_name: meta.full_name || user.email || "Lead judge",
+        judge_role: "lead", categories_assigned: [], weight: 1, can_finalize: true,
+      });
+
+      if (short > 0) toast({ title: "Some stages have fewer questions", description: "The chosen verses are too few for every stage. Widen the scope or lower the numbers per stage." });
+      toast({ title: "Competition created", description: "Now finish the pre-live checklist." });
+      navigate(`/musabaqah/quran/${eventId}`, { replace: true });
+    } catch (e: any) {
+      // Do not leave a half-built competition behind.
+      if (eventId) await supabase.from("general_musabaqah_events").delete().eq("id", eventId);
+      toast({ title: "Could not create the competition", description: e?.message || "Check your connection and try again.", variant: "destructive" });
+      setBusy(false); setProgress("");
+    }
+  };
+
+  const STEPS = ["When", "What to recite", "Judging"];
+
+  return (
+    <MusabaqahShell>
+      <MusabaqahHeader title="New Qur’an competition" arabic="مسابقة جديدة" accent={GREEN} icon={<Mic size={30} />}
+        onBack={() => navigate("/musabaqah/quran")} backLabel="Qur’an competitions" />
+
+      {/* step indicator */}
+      <ol className="mb-5 flex items-center justify-center gap-2">
+        {STEPS.map((label, i) => (
+          <li key={label} className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-black"
+              style={{ background: i <= step ? GREEN : "rgba(255,255,255,.1)", color: i <= step ? "#0f2d1f" : "rgba(255,255,255,.55)" }}>
+              {i < step ? <Check size={14} /> : i + 1}
+            </span>
+            <span className={`text-xs font-bold ${i === step ? "text-white" : "text-white/45"}`}>{label}</span>
+            {i < STEPS.length - 1 && <span className="h-px w-5 bg-white/20" />}
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <Card title="When" icon={<CalendarClock size={15} />}>
+          <div className="grid gap-4">
+            <div>
+              <Label>Competition name</Label>
+              <input className={FIELD} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Juz ‘Amma Recitation — Ramadan 1448" />
+            </div>
+            <div>
+              <Label hint="Students see a countdown to this time. You can still start earlier or later.">Start time (optional)</Label>
+              <input type="datetime-local" className={FIELD} value={startAt} onChange={(e) => setStartAt(e.target.value)} />
+            </div>
+            <div>
+              <Label hint="Leave empty to close registration yourself.">Registration closes (optional)</Label>
+              <input type="datetime-local" className={FIELD} value={regCloses} onChange={(e) => setRegCloses(e.target.value)} />
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {step === 1 && (
+        <>
+          <Card title="Which verses?" icon={<BookOpen size={15} />}>
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              {(["juz", "range"] as const).map((k) => (
+                <button key={k} type="button" onClick={() => patch({ scope: k === "juz" ? { kind: "juz", juz: [30] } : { kind: "range", surah: 1, from: 1, to: 7 } })}
+                  className="rounded-xl border px-3 py-2.5 text-sm font-bold transition"
+                  style={{ borderColor: s.scope.kind === k ? GREEN : "rgba(255,255,255,.15)", background: s.scope.kind === k ? GREEN + "22" : "rgba(255,255,255,.05)", color: s.scope.kind === k ? GREEN : "rgba(255,255,255,.7)" }}>
+                  {k === "juz" ? "By Juz" : "One surah / range"}
+                </button>
+              ))}
+            </div>
+            {s.scope.kind === "juz" ? (
+              <>
+                <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-10">
+                  {Array.from({ length: 30 }, (_, i) => i + 1).map((j) => {
+                    const on = (s.scope as any).juz.includes(j);
+                    return (
+                      <button key={j} type="button"
+                        onClick={() => patch({ scope: { kind: "juz", juz: on ? (s.scope as any).juz.filter((x: number) => x !== j) : [...(s.scope as any).juz, j] } })}
+                        className="rounded-lg py-2 text-xs font-extrabold"
+                        style={{ background: on ? GREEN : "rgba(255,255,255,.07)", color: on ? "#0f2d1f" : "rgba(255,255,255,.7)" }}>{j}</button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-[11px] text-white/45">Tap every Juz the competition covers.</p>
+              </>
+            ) : (
+              <div className="grid grid-cols-3 gap-3">
+                <div><Label>Surah (1–114)</Label><input type="number" min={1} max={114} className={FIELD} value={s.scope.kind === "range" ? s.scope.surah : 1} onChange={(e) => patch({ scope: { ...(s.scope as any), kind: "range", surah: Number(e.target.value) } })} /></div>
+                <div><Label>From ayah</Label><input type="number" min={1} className={FIELD} value={s.scope.kind === "range" ? s.scope.from : 1} onChange={(e) => patch({ scope: { ...(s.scope as any), kind: "range", from: Number(e.target.value) } })} /></div>
+                <div><Label>To ayah</Label><input type="number" min={1} className={FIELD} value={s.scope.kind === "range" ? s.scope.to : 7} onChange={(e) => patch({ scope: { ...(s.scope as any), kind: "range", to: Number(e.target.value) } })} /></div>
+              </div>
+            )}
+          </Card>
+
+          <Card title="Stages" icon={<Trophy size={15} />}>
+            <p className="mb-3 text-[11px] leading-relaxed text-white/50">
+              Every reciter goes through each stage in order. In each stage they pick one numbered question and recite it.
+            </p>
+            <div className="grid gap-2">
+              {s.stage_types.map((t, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-black text-white/80">{i + 1}</span>
+                  <select className={FIELD} value={t}
+                    onChange={(e) => patch({ stage_types: s.stage_types.map((x, k) => (k === i ? (e.target.value as QuranStageType) : x)) })}>
+                    {(Object.keys(STAGE_TYPE_LABEL) as QuranStageType[]).map((k) => <option key={k} value={k} style={{ color: "#000" }}>{STAGE_TYPE_LABEL[k].title}</option>)}
+                  </select>
+                  <button type="button" aria-label="Remove stage" disabled={s.stage_types.length <= 1}
+                    onClick={() => patch({ stage_types: s.stage_types.filter((_, k) => k !== i) })}
+                    className="rounded-lg p-2.5 text-white/50 hover:bg-white/10 disabled:opacity-30"><Trash2 size={15} /></button>
+                </div>
+              ))}
+            </div>
+            {s.stage_types.length < 8 && (
+              <button type="button" onClick={() => patch({ stage_types: [...s.stage_types, "recitation"] })}
+                className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: GREEN }}>
+                <Plus size={14} /> Add a stage
+              </button>
+            )}
+            {hasTajweed && (
+              <div className="mt-4">
+                <Label hint="One question per line. The judge marks each answer.">Tajweed &amp; waqf questions</Label>
+                <textarea rows={4} className={FIELD} value={tajweedText} onChange={(e) => setTajweedText(e.target.value)}
+                  placeholder={"What is the rule of the noon in ‘min yawmi’?\nWhere may you stop in …"} />
+              </div>
+            )}
+          </Card>
+
+          <Card title="Numbers" icon={<Settings2 size={15} />}>
+            <div className="grid grid-cols-3 gap-3">
+              <div><Label hint="Per stage">Questions to pick from</Label>
+                <select className={FIELD} value={s.tiles_per_stage} onChange={(e) => patch({ tiles_per_stage: Number(e.target.value) })}>
+                  {[5, 8, 10, 12, 15, 20, 25, 30].map((n) => <option key={n} value={n} style={{ color: "#000" }}>{n}</option>)}
+                </select></div>
+              <div><Label>Marks per question</Label>
+                <input type="number" min={1} className={FIELD} value={s.marks_per_question} onChange={(e) => patch({ marks_per_question: Math.max(1, Number(e.target.value) || 1) })} /></div>
+              <div><Label>Seconds to recite</Label>
+                <input type="number" min={30} step={10} className={FIELD} value={s.seconds_per_question} onChange={(e) => patch({ seconds_per_question: Math.max(30, Number(e.target.value) || 30) })} /></div>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {step === 2 && (
+        <>
+          <Card title="Mistakes" icon={<Gavel size={15} />}>
+            <p className="mb-3 text-[11px] leading-relaxed text-white/50">
+              During the live, the judge taps <b className="text-white/80">Major</b> (flashes on every screen) or <b className="text-white/80">Minor</b> (only the judge sees it).
+              The room then suggests a score; the judge can always change it.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label hint="Marks lost each time">Major mistake</Label>
+                <input type="number" min={0} className={FIELD} value={s.major_penalty} onChange={(e) => patch({ major_penalty: Math.max(0, Number(e.target.value) || 0) })} /></div>
+              <div><Label hint="Marks lost each time">Minor mistake</Label>
+                <input type="number" min={0} className={FIELD} value={s.minor_penalty} onChange={(e) => patch({ minor_penalty: Math.max(0, Number(e.target.value) || 0) })} /></div>
+            </div>
+          </Card>
+          <Card title="Results" icon={<Trophy size={15} />}>
+            <label className="flex cursor-pointer items-center justify-between gap-3">
+              <span><span className="block text-sm font-bold text-white">Show a leaderboard</span>
+                <span className="block text-[11px] text-white/45">Reciters see the ranking when you reveal results.</span></span>
+              <input type="checkbox" checked={leaderboard} onChange={(e) => setLeaderboard(e.target.checked)} className="h-5 w-5 accent-[#4ade80]" />
+            </label>
+          </Card>
+          <Card title="Summary">
+            <ul className="grid gap-1.5 text-[13px] text-white/75">
+              <li><b className="text-white">{title || "—"}</b></li>
+              <li>{describeScope(s.scope)} · {s.stage_types.length} stage{s.stage_types.length === 1 ? "" : "s"} · {s.tiles_per_stage} questions each</li>
+              <li>{s.marks_per_question} marks per question · {s.seconds_per_question}s to recite</li>
+              <li>Major −{s.major_penalty} · Minor −{s.minor_penalty}</li>
+            </ul>
+          </Card>
+        </>
+      )}
+
+      {error && (
+        <p className="mb-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold" style={{ borderColor: "#fbbf2455", background: "#fbbf2410", color: "#fbbf24" }}>
+          <CircleAlert size={14} /> {error}
+        </p>
+      )}
+
+      <div className="flex gap-2">
+        {step > 0 && <MusabaqahButton variant="secondary" accent={GREEN} grow={false} disabled={busy} onClick={() => setStep(step - 1)}>Back</MusabaqahButton>}
+        {step < 2 ? (
+          <MusabaqahButton variant="primary" accent={GREEN} disabled={!!error} onClick={() => setStep(step + 1)}>Next <ArrowRight size={16} /></MusabaqahButton>
+        ) : (
+          <MusabaqahButton variant="primary" accent={GREEN} disabled={busy} onClick={create}>
+            {busy ? <><Loader2 size={16} className="animate-spin" /> {progress || "Working…"}</> : <>Create competition <Check size={16} /></>}
+          </MusabaqahButton>
+        )}
+      </div>
+    </MusabaqahShell>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   3. PRE-LIVE CHECKLIST
+   ═══════════════════════════════════════════════════════════════════════ */
+function PreLive({ eventId }: { eventId: string }) {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [event, setEvent] = useState<any>(null);
+  const [counts, setCounts] = useState({ questions: 0, pending: 0, admitted: 0, judges: 0 });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ startAt: string; regCloses: string; seconds: number; major: number; minor: number } | null>(null);
+
+  const load = useCallback(async () => {
+    const [{ data: ev }, q, pend, adm, j] = await Promise.all([
+      supabase.from("general_musabaqah_events").select("*").eq("id", eventId).maybeSingle(),
+      supabase.from("general_musabaqah_questions").select("id", { count: "exact", head: true }).eq("event_id", eventId).eq("status", "approved"),
+      supabase.from("general_musabaqah_registrations").select("id", { count: "exact", head: true }).eq("event_id", eventId).in("status", ["pending", "waitlisted"]),
+      supabase.from("general_musabaqah_participants").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+      supabase.from("general_musabaqah_judges").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+    ]);
+    setEvent(ev);
+    setCounts({ questions: q.count || 0, pending: pend.count || 0, admitted: adm.count || 0, judges: j.count || 0 });
+    setLoading(false);
+  }, [eventId]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const ch = supabase.channel(`quran-prelive-${eventId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_registrations", filter: `event_id=eq.${eventId}` }, () => load())
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_participants", filter: `event_id=eq.${eventId}` }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [eventId, load]);
+
+  const settings = useMemo(() => readQuranSettings(event), [event]);
+  useEffect(() => {
+    if (event && settings && !edit) {
+      setEdit({ startAt: toLocalInput(event.start_time), regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, major: settings.major_penalty, minor: settings.minor_penalty });
+    }
+  }, [event, settings, edit]);
+
+  if (loading) return <MusabaqahShell><div className="flex justify-center py-20"><Loader2 className="animate-spin" color={GREEN} /></div></MusabaqahShell>;
+  if (!event) return (
+    <MusabaqahShell><MusabaqahEmpty title="Competition not found">
+      <MusabaqahButton variant="secondary" accent={GREEN} grow={false} onClick={() => navigate("/musabaqah/quran")}>Back to list</MusabaqahButton>
+    </MusabaqahEmpty></MusabaqahShell>
+  );
+
+  const st = STATUS_PILL[event.status] || STATUS_PILL.draft;
+  const isLive = ["in_progress", "paused"].includes(event.status);
+  const isDone = ["completed", "archived"].includes(event.status);
+  const regOpen = event.status === "registration_open";
+
+  const setStatus = async (status: string, note: string) => {
+    setBusy("status");
+    const { error } = await supabase.from("general_musabaqah_events").update({ status }).eq("id", eventId);
+    setBusy(null);
+    if (error) { toast({ title: "Could not update", description: error.message, variant: "destructive" }); return; }
+    toast({ title: note }); load();
+  };
+
+  const saveSettings = async () => {
+    if (!edit || !settings) return;
+    setBusy("save");
+    const next: QuranSettings = { ...settings, seconds_per_question: edit.seconds, major_penalty: edit.major, minor_penalty: edit.minor };
+    const { error } = await supabase.from("general_musabaqah_events").update({
+      start_time: fromLocalInput(edit.startAt), competition_date: edit.startAt ? edit.startAt.slice(0, 10) : null,
+      registration_closes_at: fromLocalInput(edit.regCloses), question_time_seconds: edit.seconds,
+      category_targets: { ...(event.category_targets || {}), quran: next },
+    }).eq("id", eventId);
+    setBusy(null);
+    if (error) { toast({ title: "Could not save", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Settings saved" }); setEdit(null); load();
+  };
+
+  const admitAll = async () => {
+    const { data: pend } = await supabase.from("general_musabaqah_registrations").select("id").eq("event_id", eventId).in("status", ["pending", "waitlisted"]);
+    if (!pend?.length) return;
+    if (!window.confirm(`Admit all ${pend.length} registered student(s)?`)) return;
+    setBusy("admit");
+    let failed = 0;
+    for (const r of pend) {
+      const { error } = await supabase.rpc("admit_general_musabaqah_registration", { p_registration_id: r.id });
+      if (error) failed += 1;
+    }
+    setBusy(null);
+    toast({ title: failed ? `Admitted ${pend.length - failed}, ${failed} failed` : `Admitted ${pend.length} student(s)`, variant: failed ? "destructive" : undefined });
+    load();
+  };
+
+  const regenerate = async () => {
+    if (!settings) return;
+    if (!window.confirm("Replace every question with a fresh random set from the same verses?")) return;
+    setBusy("regen");
+    try {
+      const { data: stages, error: sErr } = await supabase.from("general_musabaqah_stages").select("id,stage_order").eq("event_id", eventId).order("stage_order");
+      if (sErr || !stages?.length) throw new Error(sErr?.message || "This competition has no stages");
+      const pool = settings.stage_types.some((t) => t !== "tajweed") ? await fetchQuranPool(settings.scope) : [];
+      const used = new Set<string>(); const rows: any[] = [];
+      settings.stage_types.forEach((t, i) => {
+        const stageId = stages[i]?.id; if (!stageId) return;
+        if (t === "tajweed") rows.push(...buildTajweedQuestionRows({ eventId, stageId, lines: settings.tajweed_questions, marks: settings.marks_per_question, tiles: settings.tiles_per_stage }));
+        else rows.push(...buildQuranQuestionRows({ eventId, stageId, type: t, pool, tiles: settings.tiles_per_stage, marks: settings.marks_per_question, used }));
+      });
+      const { error: dErr } = await supabase.from("general_musabaqah_questions").delete().eq("event_id", eventId);
+      if (dErr) throw new Error(dErr.message);
+      if (rows.length) { const { error: iErr } = await supabase.from("general_musabaqah_questions").insert(rows); if (iErr) throw new Error(iErr.message); }
+      toast({ title: `${rows.length} new questions ready` });
+    } catch (e: any) {
+      toast({ title: "Could not regenerate", description: e?.message || "Check your connection.", variant: "destructive" });
+    }
+    setBusy(null); load();
+  };
+
+  const goLive = async () => {
+    if (!isLive) {
+      const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId);
+      if (error) { toast({ title: "Could not start", description: error.message, variant: "destructive" }); return; }
+    }
+    navigate(`/musabaqah/general/${eventId}/exam`);
+  };
+
+  const checks = [
+    { ok: counts.questions > 0, label: "Questions ready", detail: `${counts.questions} approved question${counts.questions === 1 ? "" : "s"}` },
+    { ok: counts.judges > 0, label: "Judge assigned", detail: `${counts.judges} judge${counts.judges === 1 ? "" : "s"}` },
+    { ok: counts.admitted > 0, label: "Reciters admitted", detail: `${counts.admitted} admitted${counts.pending ? ` · ${counts.pending} waiting for approval` : ""}` },
+  ];
+  const ready = checks.every((c) => c.ok);
+
+  return (
+    <MusabaqahShell>
+      <MusabaqahHeader title={event.title} arabic="قبل البث المباشر" accent={GREEN} icon={<Mic size={30} />}
+        subtitle={settings ? `${describeScope(settings.scope)} · ${settings.stage_types.length} stages` : undefined}
+        onBack={() => navigate("/musabaqah/quran")} backLabel="Qur’an competitions" />
+      <div className="-mt-3 mb-5 flex justify-center"><MusabaqahPill label={st.label} tone={st.tone} /></div>
+
+      {isDone ? (
+        <Card>
+          <p className="mb-3 text-sm text-white/70">This competition has finished.</p>
+          <div className="flex gap-2">
+            <MusabaqahButton variant="primary" accent={GREEN} onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)}><Trophy size={16} /> Leaderboard</MusabaqahButton>
+            <MusabaqahButton variant="secondary" accent={GREEN} onClick={() => navigate(`/musabaqah/general/${eventId}?tab=results`)}>Results</MusabaqahButton>
+          </div>
+        </Card>
+      ) : (
+        <>
+          {/* 1 · readiness */}
+          <Card title="Ready to go live?" icon={<Check size={15} />}>
+            <ul className="mb-4 grid gap-2">
+              {checks.map((c) => (
+                <li key={c.label} className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,.05)" }}>
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                    style={{ background: c.ok ? GREEN : "rgba(251,191,36,.18)", color: c.ok ? "#0f2d1f" : "#fbbf24" }}>
+                    {c.ok ? <Check size={14} /> : <CircleAlert size={14} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-bold text-white">{c.label}</span>
+                    <span className="block text-[11px] text-white/50">{c.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <MusabaqahButton variant="primary" accent={GREEN} disabled={!ready && !isLive} onClick={goLive}>
+              <Mic size={17} /> {isLive ? "Return to the live room" : "Go live"} <ChevronRight size={16} />
+            </MusabaqahButton>
+            {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">Finish the items above to unlock Go live.</p>}
+            {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted reciters are taken into the live room automatically.</p>}
+          </Card>
+
+          {/* 2 · registration */}
+          {!isLive && (
+            <Card title="Registration" icon={<Users size={15} />}>
+              <p className="mb-3 text-[13px] text-white/70">
+                {regOpen ? "Students can register now from the Qur’an Musābaqah page." : "Students cannot see this competition until you open registration."}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {regOpen
+                  ? <MusabaqahButton variant="secondary" accent={GREEN} disabled={busy === "status"} onClick={() => setStatus("registration_closed", "Registration closed")}>Close registration</MusabaqahButton>
+                  : <MusabaqahButton variant="primary" accent={GREEN} disabled={busy === "status"} onClick={() => setStatus("registration_open", "Registration is open")}>Open registration</MusabaqahButton>}
+                <MusabaqahButton variant="secondary" accent={GREEN} disabled={counts.pending === 0 || busy === "admit"} onClick={admitAll}>
+                  {busy === "admit" ? <Loader2 size={15} className="animate-spin" /> : <UserCheck size={16} />} Admit all ({counts.pending})
+                </MusabaqahButton>
+              </div>
+              <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}?tab=registrations`)} className="mt-3 text-xs font-bold" style={{ color: GREEN }}>
+                Review registrations one by one →
+              </button>
+            </Card>
+          )}
+
+          {/* 3 · settings */}
+          {settings && edit && !isLive && (
+            <Card title="Settings" icon={<Settings2 size={15} />}>
+              <div className="grid gap-3">
+                <div><Label>Start time</Label><input type="datetime-local" className={FIELD} value={edit.startAt} onChange={(e) => setEdit({ ...edit, startAt: e.target.value })} /></div>
+                <div><Label>Registration closes</Label><input type="datetime-local" className={FIELD} value={edit.regCloses} onChange={(e) => setEdit({ ...edit, regCloses: e.target.value })} /></div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label>Seconds to recite</Label><input type="number" min={30} step={10} className={FIELD} value={edit.seconds} onChange={(e) => setEdit({ ...edit, seconds: Math.max(30, Number(e.target.value) || 30) })} /></div>
+                  <div><Label>Major −</Label><input type="number" min={0} className={FIELD} value={edit.major} onChange={(e) => setEdit({ ...edit, major: Math.max(0, Number(e.target.value) || 0) })} /></div>
+                  <div><Label>Minor −</Label><input type="number" min={0} className={FIELD} value={edit.minor} onChange={(e) => setEdit({ ...edit, minor: Math.max(0, Number(e.target.value) || 0) })} /></div>
+                </div>
+                <div className="flex gap-2">
+                  <MusabaqahButton variant="primary" accent={GREEN} disabled={busy === "save"} onClick={saveSettings}>Save settings</MusabaqahButton>
+                  <MusabaqahButton variant="secondary" accent={GREEN} disabled={busy === "regen"} onClick={regenerate}>
+                    {busy === "regen" ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} New questions
+                  </MusabaqahButton>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
+            Need more judges or to edit questions by hand? Open the{" "}
+            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}`)}>full event editor</button>.
+          </MusabaqahNote>
+        </>
+      )}
+    </MusabaqahShell>
+  );
+}

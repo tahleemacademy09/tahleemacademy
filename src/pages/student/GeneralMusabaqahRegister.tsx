@@ -63,7 +63,9 @@ type GMRegistration = {
   id: string; event_id: string; status: string; full_name: string;
 };
 
-export default function GeneralMusabaqahRegister() {
+// variant="quran" shows only Qur'an competitions (subject contains "quran"); the default shows every other subject.
+export default function GeneralMusabaqahRegister({ variant = "subject" }: { variant?: "subject" | "quran" } = {}) {
+  const isQuranList = variant === "quran";
   const { user, profile, hasRole } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -78,17 +80,17 @@ export default function GeneralMusabaqahRegister() {
   const [form, setForm] = useState({ full_name: "", level_class: "", phone: "" });
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => { if (isStaff) navigate("/musabaqah/general"); }, [isStaff]);
+  useEffect(() => { if (isStaff) navigate(isQuranList ? "/musabaqah/quran" : "/musabaqah/general"); }, [isStaff]);
 
   const load = async (silent = false) => {
     if (!user) return;
     if (!silent) setLoading(true);
 
-    const { data: ev } = await supabase
+    const evQuery = supabase
       .from("general_musabaqah_events")
       .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_closes_at")
-      .in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"])
-      .not("subject", "ilike", "%quran%")
+      .in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"]);
+    const { data: ev } = await (isQuranList ? evQuery.ilike("subject", "%quran%") : evQuery.not("subject", "ilike", "%quran%"))
       .order("competition_date", { ascending: true });
     setEvents((ev as GMEvent[]) || []);
 
@@ -190,9 +192,9 @@ export default function GeneralMusabaqahRegister() {
         </button>
 
         <div style={{ marginBottom: 20 }}>
-          <h1 style={{ color: "#fff", fontSize: 22, fontWeight: 800, margin: 0 }}>General Subject Musabaqah</h1>
+          <h1 style={{ color: "#fff", fontSize: 22, fontWeight: 800, margin: 0 }}>{isQuranList ? "Qur’an Musabaqah" : "General Subject Musabaqah"}</h1>
           <p style={{ color: "rgba(255,255,255,0.55)", fontSize: 13, margin: "4px 0 0" }}>
-            Hadith, Fiqh, Tawheed and more — live oral examinations.
+            {isQuranList ? "Qur’an recitation and memorisation — live with a judge." : "Hadith, Fiqh, Tawheed and more — live oral examinations."}
           </p>
         </div>
 

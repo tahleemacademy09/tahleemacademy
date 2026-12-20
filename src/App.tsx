@@ -119,8 +119,12 @@ const MustabaqahPage = lazyRoute("student", () => import("./pages/student/Mustab
 function QuranMusabaqahRedirect() {
   const { hasRole } = useAuth();
   const staff = hasRole("admin") || hasRole("teacher");
-  return <Navigate to={staff ? "/musabaqah/general" : "/student/musabaqah/general"} replace />;
+  return <Navigate to={staff ? "/musabaqah/quran" : "/student/musabaqah/quran"} replace />;
 }
+// Qur'an Musabaqah: short pre-live setup (staff) + Qur'an-only list (students). Both hand off to the general live room.
+const QuranMusabaqahSetup = lazyRoute("admin", () => import("./pages/admin/QuranMusabaqahSetup"));
+const StudentGeneralMusabaqahRegister = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
+const StudentQuranMusabaqahList = () => <StudentGeneralMusabaqahRegister {...({ variant: "quran" } as any)} />;
 const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
 const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahEventDetail"));
 const GeneralMusabaqahRegister    = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
@@ -289,6 +293,8 @@ const AppMain = () => (
                   <Route path="/musabaqah/recitation" element={<ProtectedRoute><QuranMusabaqahRedirect /></ProtectedRoute>} />
                   <Route path="/musabaqah/recitation-legacy" element={<ProtectedRoute><MustabaqahPage /></ProtectedRoute>} />
                   <Route path="/musabaqah/quiz" element={<ProtectedRoute><QuizMusabaqahHub /></ProtectedRoute>} />
+                  <Route path="/musabaqah/quran"     element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
+                  <Route path="/musabaqah/quran/:id" element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
                   <Route path="/musabaqah/general"     element={<ProtectedRoute><GeneralMusabaqahAdmin /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/:id" element={<ProtectedRoute><GeneralMusabaqahEventDetail /></ProtectedRoute>} />
                   <Route path="/student/musabaqah/general/:id/waiting" element={<ProtectedRoute><GeneralMusabaqahWaitingRoom /></ProtectedRoute>} />
@@ -350,6 +356,7 @@ const AppMain = () => (
                     <Route path="/student/musabaqah"           element={<MusabaqahHub />} />
                     <Route path="/student/ramadan"             element={<RamadanPrograms />} />
                     <Route path="/student/musabaqah/general"   element={<GeneralMusabaqahRegister />} />
+                    <Route path="/student/musabaqah/quran"     element={<StudentQuranMusabaqahList />} />
                   </Route>
 
                   {/* Student standalone */}

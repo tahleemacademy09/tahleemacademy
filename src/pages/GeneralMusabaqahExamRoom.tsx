@@ -44,6 +44,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import { isQuranEvent, readQuranSettings, suggestQuranScore, DEFAULT_QURAN_SETTINGS } from "@/lib/quranMusabaqah";
 import {
   Mic, MicOff, Video, VideoOff, Loader2, AlertTriangle, Play,
   CheckCircle2, XCircle, SkipForward, Save, Flag, Wifi, WifiOff,
@@ -146,6 +147,13 @@ export default function GeneralMusabaqahExamRoom() {
   }, [eventId, user?.id, hasRole]);
 
   const [event, setEvent]           = useState<any>(null);
+  // Qur'an competitions use this same room. They add a minor-mistake counter and a suggested score
+  // (settings come from the pre-live setup, stored on the event — see src/lib/quranMusabaqah.ts).
+  const isQuran = isQuranEvent(event);
+  const quran = useMemo(() => readQuranSettings(event) || DEFAULT_QURAN_SETTINGS, [event]);
+  const [minorCount, setMinorCount] = useState(0); // judge-only, current question
+  const judgeHome = isQuran ? `/musabaqah/quran/${eventId}` : `/musabaqah/general/${eventId}`;
+  const studentHome = isQuran ? "/student/musabaqah/quran" : "/student/musabaqah/general";
   const [participant, setP]         = useState<any>(null); // the person "on stage"
   const [myParticipant, setMyP]     = useState<any>(null); // this browser's own participant row (student view)
   const [questions, setQuestions]   = useState<any[]>([]);
@@ -889,6 +897,13 @@ export default function GeneralMusabaqahExamRoom() {
     return { ...(base || {}), ...(live || {}), id };
   }, [questions, liveQuestion, participant?.current_question_id]);
 
+  // Minor mistakes are per question — start again at zero whenever the question on screen changes.
+  useEffect(() => { setMinorCount(0); }, [currentQuestion?.id, participant?.id]);
+  const quranSuggestion = useMemo(
+    () => (isQuran && currentQuestion ? suggestQuranScore(Number(currentQuestion.marks) || 0, mistakeCount, minorCount, quran) : null),
+    [isQuran, currentQuestion, mistakeCount, minorCount, quran],
+  );
+
   // The tile number the picked question shows as — same numbering the
   // navigator grid used (stage-relative when the event has stages,
   // otherwise the global position) — so the flip card's big number
@@ -913,7 +928,8 @@ export default function GeneralMusabaqahExamRoom() {
     const judgeName = (user.user_metadata as any)?.full_name || user.email || "Judge";
     const { error: sErr } = await supabase.from("general_musabaqah_scores").upsert({
       answer_id: currentAnswer.id, participant_id: participant.id, judge_user_id: user.id, judge_name: judgeName,
-      score: scoreNum, max_score: currentQuestion.marks, correctness: scoreDraft.correctness, comment: scoreDraft.comment || null,
+      score: scoreNum, max_score: currentQuestion.marks, correctness: scoreDraft.correctness,
+      comment: [scoreDraft.comment.trim(), isQuran && (mistakeCount > 0 || minorCount > 0) ? `Mistakes: ${mistakeCount} major, ${minorCount} minor` : ""].filter(Boolean).join(" · ") || null,
     }, { onConflict: "answer_id,judge_user_id" });
     if (sErr) { toast({ title: "Could not save score", description: sErr.message, variant: "destructive" }); setSavingScore(false); return; }
 
@@ -1191,7 +1207,7 @@ export default function GeneralMusabaqahExamRoom() {
       <div style={{ minHeight: "100%", background: G, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
         <Users size={32} color={GOLD} />
         <p style={{ color: "#fff" }}>Musabaqah not found.</p>
-        <Button onClick={() => navigate(`/musabaqah/general`)} style={{ background: GOLD, color: G }}>Back</Button>
+        <Button onClick={() => navigate(isQuran ? "/musabaqah/quran" : "/musabaqah/general")} style={{ background: GOLD, color: G }}>Back</Button>
       </div>
     );
   }
@@ -1200,7 +1216,7 @@ export default function GeneralMusabaqahExamRoom() {
     return (
       <div style={{ minHeight: "100%", background: G, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 24, textAlign: "center" }}>
         <p style={{ color: "#fff" }}>You are not part of this Musabaqah.</p>
-        <Button onClick={() => navigate("/student/musabaqah/general")} style={{ background: GOLD, color: G }}>Back</Button>
+        <Button onClick={() => navigate(studentHome)} style={{ background: GOLD, color: G }}>Back</Button>
       </div>
     );
   }
@@ -1391,7 +1407,7 @@ export default function GeneralMusabaqahExamRoom() {
           scrolling strip, so they can't drift or get pushed off-screen). Everything else lives
           in the info strip underneath. */}
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(4,12,6,0.97)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
-        <button onClick={() => navigate(isJudge ? `/musabaqah/general/${eventId}` : "/student/musabaqah/general")} aria-label="Back" style={HEADER_BTN}>
+        <button onClick={() => navigate(isJudge ? judgeHome : studentHome)} aria-label="Back" style={HEADER_BTN}>
           <ArrowLeft size={16} />
         </button>
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -1486,7 +1502,7 @@ export default function GeneralMusabaqahExamRoom() {
         <div style={{ padding: "40px 20px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 14, textAlign: "center" }}>
           <Trophy size={26} color={GOLD} />
           <p style={{ color: "#fff", fontSize: 15, fontWeight: 700, margin: 0 }}>Competition concluded — results are published.</p>
-          <Button onClick={() => navigate("/student/musabaqah/general")} style={{ background: GOLD, color: G, fontWeight: 800 }}>
+          <Button onClick={() => navigate(studentHome)} style={{ background: GOLD, color: G, fontWeight: 800 }}>
             View Your Result
           </Button>
         </div>
@@ -1620,8 +1636,17 @@ export default function GeneralMusabaqahExamRoom() {
         <div style={{ display: "flex", gap: 8, padding: "10px 14px", flexWrap: "nowrap", overflowX: "auto", flexShrink: 0, alignItems: "center" }}>
           <Button size="sm" variant="outline" disabled={!participant} onClick={() => sendSignal("error")}
             style={{ flexShrink: 0, background: "rgba(251,191,36,0.1)", color: "#FBBF24", borderColor: "rgba(251,191,36,0.5)", fontWeight: 700 }}>
-            <AlertTriangle size={14} className="mr-1" /> Mistake{mistakeCount > 0 && currentQuestion ? ` · ${mistakeCount}` : ""}
+            <AlertTriangle size={14} className="mr-1" /> {isQuran ? "Major" : "Mistake"}{mistakeCount > 0 && currentQuestion ? ` · ${mistakeCount}` : ""}
           </Button>
+          {isQuran && (
+            // Minor mistake: counted for the judge only — the reciter and spectators are not interrupted.
+            <Button size="sm" variant="outline" disabled={!participant || !currentQuestion} onClick={() => setMinorCount(n => n + 1)}
+              onContextMenu={(e) => { e.preventDefault(); setMinorCount(n => Math.max(0, n - 1)); }}
+              title="Minor mistake — only you see it. Long-press / right-click to undo."
+              style={{ flexShrink: 0, background: "rgba(255,255,255,0.06)", color: "#FDE68A", borderColor: "rgba(253,230,138,0.4)", fontWeight: 700 }}>
+              Minor{minorCount > 0 ? ` · ${minorCount}` : ""}
+            </Button>
+          )}
           <button onClick={() => setErrorOpen(true)} aria-label="Add a note about the mistake" title="Add a note"
             style={{ ...HEADER_BTN, width: 32, height: 32, color: "#FBBF24" }}>
             <Flag size={14} />
@@ -1834,6 +1859,16 @@ export default function GeneralMusabaqahExamRoom() {
 
                 {isJudge && currentAnswer && (
                   <div style={{ marginTop: 16, borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: 16, display: "grid", gap: 10 }}>
+                    {quranSuggestion && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "8px 10px", borderRadius: 10, background: "rgba(74,222,128,0.08)", border: "1px solid rgba(74,222,128,0.3)" }}>
+                        <span style={{ color: "rgba(255,255,255,0.75)", fontSize: 12.5, flex: "1 1 160px" }}>
+                          {mistakeCount} major · {minorCount} minor → suggested <b style={{ color: GREEN }}>{quranSuggestion.score}/{currentQuestion.marks}</b>
+                          {quranSuggestion.lost > 0 ? <span style={{ color: "rgba(255,255,255,0.45)" }}> (−{quranSuggestion.lost})</span> : null}
+                        </span>
+                        <Button size="sm" onClick={() => setScoreDraft({ ...scoreDraft, score: String(quranSuggestion.score), correctness: quranSuggestion.score >= currentQuestion.marks ? "correct" : quranSuggestion.score === 0 ? "incorrect" : "partially_correct" })}
+                          style={{ background: GREEN, color: "#06301a", fontWeight: 800 }}>Use</Button>
+                      </div>
+                    )}
                     <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                       <label style={{ color: "rgba(255,255,255,0.6)", fontSize: 12 }}>Score</label>
                       <input

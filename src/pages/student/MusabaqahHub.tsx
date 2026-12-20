@@ -27,7 +27,7 @@ export default function MusabaqahHub() {
           arabic: "مسابقة القرآن الكريم",
           description: "Qur’an recitation, memorisation and Qur’anic performance only.",
           action: isStaff ? "Manage Qur’an competition" : "Enter Qur’an competition",
-          path: "/musabaqah/recitation-legacy", accent: "#4ade80",
+          path: isStaff ? "/musabaqah/quran" : "/student/musabaqah/quran", accent: "#4ade80",
         },
         {
           id: "general-subject", icon: <GraduationCap size={25} />, title: "General Subject Musābaqah",
