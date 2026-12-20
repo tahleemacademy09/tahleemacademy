@@ -3112,10 +3112,8 @@ export default function MustabaqahPage() {
   };
 
   // ── AI question generation ───────────────────────────────────────
-  /** Generic no-AI question banks for Tajweed/Waqf stages. These are rotated
-   *  across a picked ayah reference so admins get a ready-to-review starting
-   *  point without needing the AI Generate tab. They are templates, not
-   *  verified per-ayah tajweed analysis — admins should review before saving. */
+  /** Waqf prompts remain a simple verse-based format; Tajweed auto-fill uses
+   *  detected rule-bearing words in the actual Uthmani verse text. */
   /** Find explicit Tajweed targets in an Uthmani ayah. Only use visible,
    *  rule-bearing words; never attach a guessed rule-name hint to a random ayah. */
   const findTajweedTargetWords = (verse: string): number[] => {
@@ -3127,12 +3125,12 @@ export default function MustabaqahPage() {
       const w = clean(words[i]);
       const next = clean(words[i + 1] || "");
       const nextLetter = firstLetter(next);
-      if (/[قطبجد]ْ/.test(w)) targets.add(i); // Qalqalah
-      if (/مْ/.test(w)) {
+      if (/[قطبجد][ْۡ]/.test(w)) targets.add(i); // Qalqalah
+      if (/م[ْۡ]/.test(w)) {
         targets.add(i);
         if (nextLetter) targets.add(i + 1); // Meem sakinah rule spans the boundary
       }
-      if (/نْ/.test(w)) {
+      if (/ن[ْۡ]/.test(w)) {
         targets.add(i);
         if (nextLetter) targets.add(i + 1);
       }
