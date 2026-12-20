@@ -21,6 +21,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
+import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
 import {
   MusabaqahShell, MusabaqahHeader, MusabaqahButton, MusabaqahEmpty, MusabaqahListItem,
   MusabaqahPill, MusabaqahNote, MusabaqahMeta, ACCENT, MK_GOLD,
@@ -80,7 +81,7 @@ function Card({ children, title, icon }: { children: React.ReactNode; title?: st
 /* ═══════════════════════════════════════════════════════════════════════
    ROOT — picks the screen from the URL
    ═══════════════════════════════════════════════════════════════════════ */
-export default function QuranMusabaqahSetup() {
+export default function QuranMusabaqahSetup({ view }: { view?: "registrations" } = {}) {
   const { id } = useParams<{ id: string }>();
   const { hasRole } = useAuth();
   const navigate = useNavigate();
@@ -89,6 +90,12 @@ export default function QuranMusabaqahSetup() {
   useEffect(() => { if (!isStaff) navigate("/student/musabaqah/quran", { replace: true }); }, [isStaff, navigate]);
   if (!isStaff) return null;
 
+  if (id && view === "registrations") {
+    return (
+      <RegistrationsReview eventId={id} accent={GREEN} kindLabel="Qur’an Musābaqah" arabic="مراجعة التسجيلات"
+        backPath={`/musabaqah/quran/${id}`} backLabel="Qur’an competition" />
+    );
+  }
   if (id === "new") return <Wizard />;
   if (id) return <PreLive eventId={id} />;
   return <QuranList />;
@@ -602,7 +609,7 @@ function PreLive({ eventId }: { eventId: string }) {
           <p className="mb-3 text-sm text-white/70">This competition has finished.</p>
           <div className="flex gap-2">
             <MusabaqahButton variant="primary" accent={GREEN} onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)}><Trophy size={16} /> Leaderboard</MusabaqahButton>
-            <MusabaqahButton variant="secondary" accent={GREEN} onClick={() => navigate(`/musabaqah/general/${eventId}?tab=results`)}>Results</MusabaqahButton>
+            <MusabaqahButton variant="secondary" accent={GREEN} onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=results`)}>Results</MusabaqahButton>
           </div>
         </Card>
       ) : (
@@ -644,7 +651,7 @@ function PreLive({ eventId }: { eventId: string }) {
                   {busy === "admit" ? <Loader2 size={15} className="animate-spin" /> : <UserCheck size={16} />} Admit all ({counts.pending})
                 </MusabaqahButton>
               </div>
-              <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}?tab=registrations`)} className="mt-3 text-xs font-bold" style={{ color: GREEN }}>
+              <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}/registrations`)} className="mt-3 text-xs font-bold" style={{ color: GREEN }}>
                 Review registrations one by one →
               </button>
             </Card>
@@ -674,7 +681,7 @@ function PreLive({ eventId }: { eventId: string }) {
 
           <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
             Need more judges or to edit questions by hand? Open the{" "}
-            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}`)}>full event editor</button>.
+            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}/editor`)}>full event editor</button>.
           </MusabaqahNote>
         </>
       )}

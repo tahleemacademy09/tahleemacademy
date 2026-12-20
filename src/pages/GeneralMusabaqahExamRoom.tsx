@@ -1151,7 +1151,7 @@ export default function GeneralMusabaqahExamRoom() {
     if (error) { toast({ title: "Could not conclude the competition", description: error.message, variant: "destructive" }); return; }
     await logEvent("event_finalized", "Competition finalized by admin — results published");
     toast({ title: "Competition concluded — results published" });
-    navigate(`/musabaqah/general/${eventId}?tab=results`);
+    navigate(`/musabaqah/general/${eventId}/editor?tab=results`);
   };
 
   // Saves the per-question timer straight from the live room. Same column

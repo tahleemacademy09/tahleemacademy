@@ -19,7 +19,7 @@ export default function MusabaqahHub() {
   if (isStaff) {
     const destinations: Record<CompetitionType, string> = {
       quran: "/musabaqah/quran/new",
-      general: "/musabaqah/general?create=1",
+      general: "/musabaqah/general/new",
       quiz: "/musabaqah/quiz",
     };
     const selected = {

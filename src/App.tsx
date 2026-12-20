@@ -125,7 +125,9 @@ function QuranMusabaqahRedirect() {
 const QuranMusabaqahSetup = lazyRoute("admin", () => import("./pages/admin/QuranMusabaqahSetup"));
 const StudentGeneralMusabaqahRegister = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
 const StudentQuranMusabaqahList = () => <StudentGeneralMusabaqahRegister {...({ variant: "quran" } as any)} />;
-const GeneralMusabaqahAdmin       = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahAdmin"));
+const SubjectMusabaqahSetup       = lazyRoute("admin", () => import("./pages/admin/SubjectMusabaqahSetup"));
+const QuranRegistrationsReview    = () => <QuranMusabaqahSetup {...({ view: "registrations" } as any)} />;
+const SubjectRegistrationsReview  = () => <SubjectMusabaqahSetup {...({ view: "registrations" } as any)} />;
 const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/admin/GeneralMusabaqahEventDetail"));
 const GeneralMusabaqahRegister    = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
 const GeneralMusabaqahWaitingRoom = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahWaitingRoom"));
@@ -295,8 +297,12 @@ const AppMain = () => (
                   <Route path="/musabaqah/quiz" element={<ProtectedRoute><QuizMusabaqahHub /></ProtectedRoute>} />
                   <Route path="/musabaqah/quran"     element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
                   <Route path="/musabaqah/quran/:id" element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
-                  <Route path="/musabaqah/general"     element={<ProtectedRoute><GeneralMusabaqahAdmin /></ProtectedRoute>} />
-                  <Route path="/musabaqah/general/:id" element={<ProtectedRoute><GeneralMusabaqahEventDetail /></ProtectedRoute>} />
+                  <Route path="/musabaqah/quran/:id/registrations" element={<ProtectedRoute><QuranRegistrationsReview /></ProtectedRoute>} />
+                  {/* General Subject Musabaqah — same shape as the Qur'an one: list → wizard (/new) → pre-live (/:id) → live room (/:id/exam). */}
+                  <Route path="/musabaqah/general"     element={<ProtectedRoute><SubjectMusabaqahSetup /></ProtectedRoute>} />
+                  <Route path="/musabaqah/general/:id" element={<ProtectedRoute><SubjectMusabaqahSetup /></ProtectedRoute>} />
+                  <Route path="/musabaqah/general/:id/registrations" element={<ProtectedRoute><SubjectRegistrationsReview /></ProtectedRoute>} />
+                  <Route path="/musabaqah/general/:id/editor" element={<ProtectedRoute><GeneralMusabaqahEventDetail /></ProtectedRoute>} />
                   <Route path="/student/musabaqah/general/:id/waiting" element={<ProtectedRoute><GeneralMusabaqahWaitingRoom /></ProtectedRoute>} />
                   <Route path="/student/musabaqah/general/:id/result"  element={<ProtectedRoute><GeneralMusabaqahResult /></ProtectedRoute>} />
                   <Route path="/student/musabaqah/general/:id/leaderboard" element={<ProtectedRoute><GeneralMusabaqahEventLeaderboard /></ProtectedRoute>} />

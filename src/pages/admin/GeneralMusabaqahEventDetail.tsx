@@ -925,8 +925,8 @@ Do not invent content outside the given subject/topic/source. Every "question_te
   return (
     <div style={{ minHeight: "100%", width: "100%", maxWidth: "100vw", overflowX: "hidden", background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, padding: "20px 16px 56px", fontFamily: "'Cairo', sans-serif", boxSizing: "border-box" }}>
       <div style={{ maxWidth: 960, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
-        <button onClick={() => navigate("/musabaqah/general")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", display: "flex", alignItems: "center", gap: 6, marginBottom: 12, cursor: "pointer", fontSize: 13 }}>
-          <ArrowLeft size={14} /> All General Musabaqah events
+        <button onClick={() => navigate(/quran/i.test(String(event?.subject || "")) ? `/musabaqah/quran/${id}` : `/musabaqah/general/${id}`)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", display: "flex", alignItems: "center", gap: 6, marginBottom: 12, cursor: "pointer", fontSize: 13 }}>
+          <ArrowLeft size={14} /> Back to competition
         </button>
 
         {/* General Subject pre-live lobby — follows the Qur'an Musabaqah pre-room
