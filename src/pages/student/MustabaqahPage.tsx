@@ -1202,10 +1202,10 @@ export default function MustabaqahPage() {
   // the DB every few seconds so they don't get stuck staring at "wait for
   // judge to start" forever while the judge has actually already moved on.
   useEffect(()=>{
-    if (isJudge || myParticipant?.status!=="called") return;
+    if (isJudge || (myParticipant?.status!=="called" && view!=="registered" && view!=="leaderboard")) return;
     const iv = setInterval(()=>{ loadParticipants(); }, 4000);
     return ()=>clearInterval(iv);
-  },[isJudge, myParticipant?.status]);
+  },[isJudge, myParticipant?.status, view, loadParticipants]);
   const loadCompetitions = async () => {
     const {data} = await supabase.from("musabaqah_competitions" as any).select("*").order("created_at",{ascending:false});
     if (data) setCompetitions(data as Competition[]);
