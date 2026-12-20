@@ -1819,7 +1819,7 @@ export default function GeneralMusabaqahExamRoom() {
                     // Qur'an format: large, centred Mushaf-style Arabic on a framed panel. Everything
                     // else in the room (flow, timer, judging) is identical to every other subject.
                     ? <p dir="rtl" style={{ color: "#fff", fontSize: 32, lineHeight: 2.2, textAlign: "center", margin: "6px 0 14px", padding: "14px 10px", borderRadius: 12, background: "rgba(0,0,0,0.25)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
-                    : <p dir="rtl" style={{ color: "#fff", fontSize: 24, lineHeight: 1.9, margin: "0 0 12px", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
+                    : <p dir="rtl" style={{ color: "#fff", fontSize: 24, lineHeight: 1.9, margin: "0 0 12px", whiteSpace: "pre-line", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
                 )}
                 {Array.isArray(currentQuestion.options) && currentQuestion.options.length > 0 && (
                   <div style={{ display: "grid", gap: 8, margin: "4px 0 12px" }}>
