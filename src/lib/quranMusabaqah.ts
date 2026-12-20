@@ -216,7 +216,7 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
   return picked.map(({ example, marked }) => ({
     event_id: opts.eventId, stage_id: opts.stageId, category: "memorization",
     question_type: "oral",
-    question_text: "What is the Tajweed rule in the marked word of this verse?",
+    question_text: "What is the Tajweed rule in the underlined word(s) of this verse?",
     question_text_ar: marked,
     expected_answer: example.rule,
     source_reference: `${example.surah}:${example.ayah}`,
