@@ -610,7 +610,18 @@ function PreLive({ eventId }: { eventId: string }) {
       <MusabaqahHeader title={event.title} arabic="قبل البث المباشر" accent={GREEN} icon={<Mic size={30} />}
         subtitle={settings ? `${describeScope(settings.scope)} · ${settings.stage_types.length} stages` : undefined}
         onBack={() => navigate("/musabaqah/quran")} backLabel="Qur’an competitions" />
-      <div className="-mt-3 mb-5 flex justify-center"><MusabaqahPill label={st.label} tone={st.tone} /></div>
+      <div className="-mt-3 mb-2 flex justify-center">
+        <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=overview`)}
+          className="rounded-full border border-white/15 bg-white/[.04] px-3 py-1.5 text-[11px] font-bold text-white/75 hover:bg-white/10">
+          Edit competition name & details <ChevronRight size={12} className="ml-1 inline" />
+        </button>
+      </div>
+      <div className="mb-4 flex justify-center">
+        <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=overview`)}
+          aria-label="Edit competition status and details" className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]">
+          <MusabaqahPill label={st.label} tone={st.tone} />
+        </button>
+      </div>
 
       {isDone ? (
         <Card>
@@ -626,15 +637,21 @@ function PreLive({ eventId }: { eventId: string }) {
           <Card title="Ready to go live?" icon={<Check size={15} />}>
             <ul className="mb-4 grid gap-2">
               {checks.map((c) => (
-                <li key={c.label} className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,.05)" }}>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                    style={{ background: c.ok ? GREEN : "rgba(251,191,36,.18)", color: c.ok ? "#0f2d1f" : "#fbbf24" }}>
-                    {c.ok ? <Check size={14} /> : <CircleAlert size={14} />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-bold text-white">{c.label}</span>
-                    <span className="block text-[11px] text-white/50">{c.detail}</span>
-                  </span>
+                <li key={c.label}>
+                  <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=${c.label === "Questions ready" ? "questions" : c.label === "Judge assigned" ? "judges" : "queue"}`)}
+                    aria-label={`Manage ${c.label.toLowerCase()}`}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]"
+                    style={{ background: "rgba(255,255,255,.05)" }}>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                      style={{ background: c.ok ? GREEN : "rgba(251,191,36,.18)", color: c.ok ? "#0f2d1f" : "#fbbf24" }}>
+                      {c.ok ? <Check size={14} /> : <CircleAlert size={14} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13px] font-bold text-white">{c.label}</span>
+                      <span className="block text-[11px] text-white/50">{c.detail}</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-300"><span className="hidden sm:inline">Edit</span><ChevronRight size={15} /></span>
+                  </button>
                 </li>
               ))}
             </ul>
