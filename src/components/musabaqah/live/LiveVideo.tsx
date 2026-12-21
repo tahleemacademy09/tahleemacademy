@@ -23,18 +23,18 @@ function metaOf(p: any) {
   try { return p?.metadata ? JSON.parse(p.metadata) : {}; } catch { return {}; }
 }
 
-function Tile({ participant, label, mirror, highlight }: { participant: any; label: string; mirror: boolean; highlight?: boolean }) {
+function Tile({ participant, label, mirror, highlight, small }: { participant: any; label: string; mirror: boolean; highlight?: boolean; small?: boolean }) {
   const camPub = participant?.getTrackPublication?.(Track.Source.Camera);
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
-      style={{ outline: highlight ? "2px solid #c9a84c" : "none", outlineOffset: -2 }}>
+      style={{ outline: highlight && !small ? "2px solid #c9a84c" : "none", outlineOffset: -2 }}>
       {camPub?.track ? (
         <VideoTrack trackRef={{ participant, source: Track.Source.Camera, publication: camPub } as any}
           style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000", transform: mirror ? "scaleX(-1)" : "none" }} />
       ) : (
-        <span className="text-xs text-white/35">Camera off</span>
+        <span className={small ? "text-[9px] text-white/35" : "text-xs text-white/35"}>Camera off</span>
       )}
-      <span className="absolute bottom-1.5 left-2 rounded-full bg-black/55 px-2 py-0.5 text-[11px] text-white">{label}</span>
+      <span className={`absolute rounded-full bg-black/55 text-white ${small ? "bottom-1 left-1 px-1.5 py-px text-[9px]" : "bottom-1.5 left-2 px-2 py-0.5 text-[11px]"}`}>{label}</span>
     </div>
   );
 }
@@ -52,14 +52,27 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
     }),
   ].filter(t => t.judge || t.stage);
 
+  // Two people: the contestant on stage fills the frame and the judge sits in a small tile inside it.
+  // Tap the small tile to swap them.
+  const [swapped, setSwapped] = useState(false);
+  const stageTile = tiles.find(t => t.stage) || tiles[0];
+  const otherTile = tiles.find(t => t !== stageTile);
+  const big = tiles.length > 1 ? (swapped ? otherTile : stageTile) : tiles[0];
+  const small = tiles.length > 1 ? (swapped ? stageTile : otherTile) : null;
+
   return (
     <div className="relative h-full w-full bg-black">
-      {tiles.length === 0 ? (
+      {!big ? (
         <div className="flex h-full items-center justify-center text-xs text-white/35">Waiting for video…</div>
       ) : (
-        <div className={`grid h-full w-full ${tiles.length > 1 ? "grid-cols-2" : "grid-cols-1"} gap-px`}>
-          {tiles.map(t => <Tile key={t.id} participant={t.p} label={t.label} mirror={t.mirror} highlight={t.stage} />)}
-        </div>
+        <Tile key={big.id} participant={big.p} label={big.label} mirror={big.mirror} highlight={big.stage} />
+      )}
+      {small && (
+        <button type="button" aria-label="Switch video tiles" onClick={() => setSwapped(v => !v)}
+          className="absolute bottom-2 right-2 h-28 w-20 overflow-hidden rounded-xl border-2 border-white/70 shadow-lg shadow-black/50 active:scale-95"
+          style={{ padding: 0 }}>
+          <Tile key={small.id} participant={small.p} label={small.label} mirror={small.mirror} highlight={small.stage} small />
+        </button>
       )}
       {canPublish && (
         <div className="absolute right-2 top-2 flex gap-1.5">
