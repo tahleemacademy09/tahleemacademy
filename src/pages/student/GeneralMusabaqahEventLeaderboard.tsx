@@ -60,7 +60,16 @@ export default function GeneralMusabaqahEventLeaderboard() {
           .eq("event_id", eventId)
           .in("status", ["completed", "finalized"])
           .order("total_score", { ascending: false });
-        setRows(parts || []);
+        // Knockout competitions publish their own final order (deepest round reached first).
+        let list: any[] = parts || [];
+        const fr = (ev as any)?.category_targets?.live?.final_ranking;
+        if (Array.isArray(fr) && fr.length) {
+          const order = new Map<string, { i: number; score: number }>(fr.map((r: any, i: number) => [r.id, { i, score: r.score }]));
+          list = list
+            .map((p: any) => (order.has(p.id) ? { ...p, total_score: order.get(p.id)!.score } : p))
+            .sort((a: any, b: any) => (order.get(a.id)?.i ?? 9999) - (order.get(b.id)?.i ?? 9999));
+        }
+        setRows(list);
       }
 
       setLoading(false);

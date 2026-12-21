@@ -30,6 +30,8 @@ import {
   MusabaqahPill, MusabaqahNote, MusabaqahMeta, MusabaqahIconAction, ACCENT, MK_GOLD,
 } from "@/components/musabaqah/MusabaqahKit";
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
+import RoundsCard from "@/components/musabaqah/RoundsCard";
+import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   DEFAULT_SUBJECT_SETTINGS, STAGE_TYPE_LABEL, SUBJECT_OPTIONS, assignToStages, buildSubjectQuestionRows,
   parseQuestionBank, readSubjectSettings,
@@ -256,6 +258,8 @@ function Wizard() {
   const [s, setS] = useState<SubjectSettings>({ ...DEFAULT_SUBJECT_SETTINGS, stages: DEFAULT_SUBJECT_SETTINGS.stages.map(x => ({ ...x })) });
   const [bank, setBank] = useState("");
   const [leaderboard, setLeaderboard] = useState(true);
+  const [tour, setTour] = useState<TournamentSettings>(DEFAULT_TOURNAMENT(DEFAULT_SUBJECT_SETTINGS.stages.length));
+  const tourFit = useMemo(() => fitToStages(tour, s.stages.length), [tour, s.stages.length]);
 
   const patch = (p: Partial<SubjectSettings>) => setS(prev => ({ ...prev, ...p }));
   const subject = (subjectPick === "Other" ? subjectOther : subjectPick).trim();
@@ -265,7 +269,8 @@ function Wizard() {
     : /quran|qur’an|قرآن|قران/i.test(subject) ? "Qur’an competitions have their own setup — go back to Al-Musābaqah and choose Qur’an."
     : null;
   const stepTwoError = s.stages.length === 0 ? "Add at least one stage."
-    : s.stages.some(st => !st.name.trim()) ? "Every stage needs a name." : null;
+    : s.stages.some(st => !st.name.trim()) ? "Every stage needs a name."
+    : validateTournament(tourFit, s.stages.length);
   const error = step === 0 ? stepOneError : step === 1 ? stepTwoError : null;
 
   const create = async () => {
@@ -289,7 +294,7 @@ function Wizard() {
         num_judges: 1, judge_scoring_system: "single", judges_can_modify_marks: true,
         randomize_questions: true, allow_question_repeat: false, max_attempts: 1,
         connection_loss_pauses_timer: true, results_visibility: "private", leaderboard_enabled: leaderboard,
-        category_targets: { subject: s },
+        category_targets: { subject: s, tournament: tourFit },
         created_by: user.id,
       } as any).select("id").single();
       if (evErr || !ev) throw new Error(evErr?.message || "Could not create the competition");
@@ -421,6 +426,8 @@ function Wizard() {
               </button>
             )}
           </Card>
+
+          <RoundsCard value={tourFit} stageCount={s.stages.length} onChange={setTour} accent={BLUE} />
 
           <Card title="Questions" icon={<ClipboardPaste size={15} />}>
             <p className="mb-2 text-[11px] leading-relaxed text-white/50">

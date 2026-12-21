@@ -22,6 +22,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
+import RoundsCard from "@/components/musabaqah/RoundsCard";
+import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, readTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   MusabaqahShell, MusabaqahHeader, MusabaqahButton, MusabaqahEmpty, MusabaqahListItem,
   MusabaqahPill, MusabaqahNote, MusabaqahMeta, ACCENT, MK_GOLD,
@@ -174,6 +176,8 @@ function Wizard() {
   const [pagesInput, setPagesInput] = useState("");
   const [scopeTab, setScopeTab] = useState<"juz" | "hizb" | "surah" | "pages">("juz");
   const [leaderboard, setLeaderboard] = useState(true);
+  const [tour, setTour] = useState<TournamentSettings>(DEFAULT_TOURNAMENT(DEFAULT_QURAN_SETTINGS.stage_types.length));
+  const tourFit = useMemo(() => fitToStages(tour, s.stage_types.length), [tour, s.stage_types.length]);
 
   const patch = (p: Partial<QuranSettings>) => setS((prev) => ({ ...prev, ...p }));
   const hasTajweed = s.stage_types.includes("tajweed");
@@ -185,7 +189,7 @@ function Wizard() {
     if (scope.juz.some(n => n < 1 || n > 30) || scope.pages.some(n => n < 1 || n > 604) || scope.hizbs.some(n => n < 1 || n > 60)) return "Check the Juz, page and Hizb numbers.";
     if (scope.ranges.some(r => r.surah < 1 || r.surah > 114 || r.from < 1 || r.to < r.from)) return "Check each Surah and ayah range.";
     if (s.stage_types.length === 0) return "Add at least one stage.";
-    return null;
+    return validateTournament(tourFit, s.stage_types.length);
   })();
   const error = step === 0 ? stepOneError : step === 1 ? stepTwoError : null;
 
@@ -214,7 +218,7 @@ function Wizard() {
         num_judges: 1, judge_scoring_system: "single", judges_can_modify_marks: true,
         randomize_questions: true, allow_question_repeat: false, max_attempts: 1,
         connection_loss_pauses_timer: true, results_visibility: "private", leaderboard_enabled: leaderboard,
-        category_targets: { quran: settings },
+        category_targets: { quran: settings, tournament: tourFit },
         created_by: user.id,
       } as any).select("id").single();
       if (evErr || !ev) throw new Error(evErr?.message || "Could not create the competition");
@@ -393,6 +397,8 @@ function Wizard() {
             )}
             {hasTajweed && <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-3 text-[11px] leading-relaxed text-white/65">Tajweed questions are generated only from the curated verified example bank. No rule is inferred from a word. If selected verses contain too few verified examples, fewer questions are generated.</div>}
           </Card>
+
+          <RoundsCard value={tourFit} stageCount={s.stage_types.length} onChange={setTour} accent={GREEN} />
 
           <Card title="Numbers" icon={<Settings2 size={15} />}>
             <div className="grid grid-cols-3 gap-3">

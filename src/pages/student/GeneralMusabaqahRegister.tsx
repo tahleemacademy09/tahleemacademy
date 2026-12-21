@@ -325,6 +325,12 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                         </Button>
                       </div>
                     )}
+                    {/* Anyone who is not competing can still come and watch a competition that is on. */}
+                    {(!reg || !["admitted", "completed"].includes(reg.status)) && ["in_progress", "paused", "revealing"].includes(ev.status) && (
+                      <Button onClick={() => navigate(`/musabaqah/general/${ev.id}/exam`)} style={{ background: "rgba(220,38,38,0.9)", color: "#fff", fontWeight: 700 }}>
+                        Watch live now <ArrowRight size={15} className="ml-1" />
+                      </Button>
+                    )}
                   </CardContent>
                   {ev.status === "completed" && (
                     <div style={{ padding: "0 20px 16px" }}>

@@ -135,6 +135,7 @@ const GeneralMusabaqahResult      = lazyRoute("student", () => import("./pages/s
 const GeneralMusabaqahEventLeaderboard = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahEventLeaderboard"));
 const MusabaqahOverallLeaderboard      = lazyRoute("student", () => import("./pages/student/MusabaqahOverallLeaderboard"));
 const GeneralMusabaqahExamRoom    = lazy(() => import("./pages/GeneralMusabaqahExamRoom"));
+const MusabaqahLive               = lazy(() => import("./pages/live/MusabaqahLive"));
 
 // ── Admin pages ────────────────────────────────────────────────────────────
 const AdminDashboard        = lazyRoute("admin", () => import("./pages/admin/AdminDashboard"));
@@ -307,7 +308,9 @@ const AppMain = () => (
                   <Route path="/student/musabaqah/general/:id/result"  element={<ProtectedRoute><GeneralMusabaqahResult /></ProtectedRoute>} />
                   <Route path="/student/musabaqah/general/:id/leaderboard" element={<ProtectedRoute><GeneralMusabaqahEventLeaderboard /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/leaderboard"         element={<ProtectedRoute><MusabaqahOverallLeaderboard /></ProtectedRoute>} />
-                  <Route path="/musabaqah/general/:id/exam"           element={<ProtectedRoute><GeneralMusabaqahExamRoom /></ProtectedRoute>} />
+                  {/* The ONE live room for Qur'an and subject competitions (judge, contestant and spectator). The previous room stays as a fallback. */}
+                  <Route path="/musabaqah/general/:id/exam"           element={<ProtectedRoute><MusabaqahLive /></ProtectedRoute>} />
+                  <Route path="/musabaqah/general/:id/exam-classic"   element={<ProtectedRoute><GeneralMusabaqahExamRoom /></ProtectedRoute>} />
 
                   {/* Public quiz — no login needed; guests join a room with a code */}
                   <Route path="/quiz" element={<LiveQuiz />} />

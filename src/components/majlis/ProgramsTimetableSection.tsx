@@ -152,8 +152,8 @@ export default function ProgramsTimetableSection({ isStaff = false }: { isStaff?
     return lv.length === 0 || lv.includes(studentLevel) || lv.includes("all");
   });
 
-  // Keep the General Majlis entry visible even when no weekly programme slot
-  // exists for the current term. It is a live destination, not a timetable slot.
+  if (!isLoading && programs.length > 0 && slots.length === 0 && !isStaff) return null;
+  if (!programs.length) return null;
 
   // Week view starting from today so "what's next" is always on top.
   const order = Array.from({ length: 7 }, (_, i) => (todayIdx + i) % 7);
@@ -169,22 +169,6 @@ export default function ProgramsTimetableSection({ isStaff = false }: { isStaff?
             <Radio style={{ width: 10, height: 10 }} /> {t("LIVE", "مباشر")}
           </span>
         )}
-      </div>
-
-      {/* General Majlis Live is always available from the timetable. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 14, marginBottom: 12, borderRadius: 16, border: `1.5px solid ${liveProgramId ? "#dc2626" : "#e5e7eb"}`, background: "#fff", boxShadow: liveProgramId ? "0 0 0 3px #dc262622" : "0 1px 4px rgba(0,0,0,.04)" }}>
-        <div style={{ width: 42, height: 42, borderRadius: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: "#0f2d1f", color: "#f4d27a" }}><Radio size={19} /></div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 7, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13, fontWeight: 900, color: G }}>{t("General Majlis Live", "المجلس العام المباشر")}</span>
-            {liveProgramId && <span style={{ fontSize: 9, fontWeight: 900, padding: "2px 7px", borderRadius: 10, background: "#fef2f2", color: "#dc2626" }}>{t("LIVE NOW", "مباشر الآن")}</span>}
-          </div>
-          <p style={{ margin: "3px 0 0", fontSize: 11, color: "#6b7280" }}>{t("Open the live Majlis room", "افتح غرفة المجلس المباشر")}</p>
-        </div>
-        <button onClick={() => navigate(`/${isStaff ? "teacher" : "student"}/majlis?open=live`)}
-          style={{ display: "flex", alignItems: "center", gap: 5, padding: "9px 12px", borderRadius: 11, border: "none", background: liveProgramId ? "#dc2626" : GOLD, color: liveProgramId ? "#fff" : G, fontSize: 11, fontWeight: 900, cursor: "pointer", flexShrink: 0, fontFamily: "inherit" }}>
-          <Video style={{ width: 12, height: 12 }} /> {t("Open Majlis", "افتح المجلس")}
-        </button>
       </div>
 
       <div style={{ display: "flex", gap: 6, overflowX: "auto", scrollbarWidth: "none", marginBottom: 12 }}>

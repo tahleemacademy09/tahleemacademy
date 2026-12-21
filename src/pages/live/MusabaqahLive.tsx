@@ -1,0 +1,965 @@
+/*
+  src/pages/live/MusabaqahLive.tsx
+  ─────────────────────────────────────────────────────────────
+  ONE live room for the Qur'an AND the General Subject Musabaqah.
+
+    /musabaqah/general/:id/exam     (the URL every "Go live" / "Join" link already uses)
+
+  Three roles, one screen, chosen automatically:
+    • HOST        admin / teacher / assigned judge  → big "what to do next" button
+    • CONTESTANT  an admitted participant           → sees their turn, question and timer
+    • SPECTATOR   anyone else who is signed in      → watches: video, question, timer, scores
+
+  The whole competition happens in one flow:
+    start → (countdown) → call contestant → pick question → start timer → score → next
+          → round finished → choose who goes through → (countdown) → … → final
+          → announce results → release results & leaderboard → end
+
+  Data: the same tables/RPCs as before (gm_call_participant, gm_start_question_timer,
+  gm_stop_question, gm_send_signal, scores/answers). Rounds live in
+  events.category_targets (see src/lib/musabaqahTournament.ts). Spectators only read the
+  event row, which is public to signed-in users — nothing private is exposed.
+
+  The previous room is kept at /musabaqah/general/:id/exam-classic as a fallback.
+*/
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, VideoOff,
+  AlertTriangle, Radio, UserPlus, Medal,
+} from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import { ACCENT } from "@/components/musabaqah/MusabaqahKit";
+import LiveVideo from "@/components/musabaqah/live/LiveVideo";
+import RoadToFinal from "@/components/musabaqah/live/RoadToFinal";
+import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, TimerBlock, mmss } from "@/components/musabaqah/live/liveParts";
+import { readQuranSettings, suggestQuranScore } from "@/lib/quranMusabaqah";
+import { readSubjectSettings, suggestSubjectScore } from "@/lib/subjectMusabaqah";
+import {
+  EMPTY_LIVE, buildFinalRanking, rankIds, readLive, remainingSeconds, roundScores, scoreInRound,
+  stageRange, stagesDoneInRound, suggestAdvancers, tournamentFor,
+  type PublicStanding, type RoundResult, type TournamentLive,
+} from "@/lib/musabaqahTournament";
+
+const two = (n: number) => String(n).padStart(2, "0");
+const toLocalInput = (iso: string | null | undefined) => {
+  if (!iso) return "";
+  const d = new Date(iso); if (isNaN(d.getTime())) return "";
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+
+type Tab = "live" | "road" | "table" | "queue";
+const NOT_LIVE = ["draft", "registration_open", "registration_closed"];
+
+export default function MusabaqahLive() {
+  const { id: eventId } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { user, hasRole } = useAuth();
+  const { toast } = useToast();
+  const isStaff = hasRole("admin") || hasRole("teacher");
+
+  const [event, setEvent] = useState<any>(null);
+  const [stages, setStages] = useState<any[]>([]);
+  const [judgeRow, setJudgeRow] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [roster, setRoster] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<any[]>([]);
+  const [answers, setAnswers] = useState<any[]>([]);
+  const [mine, setMine] = useState<any>(null);
+  const [tab, setTab] = useState<Tab>("live");
+  const [videoOn, setVideoOn] = useState(true);
+  const [viewers, setViewers] = useState(0);
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState<string | null>(null);
+  const [minor, setMinor] = useState(0);
+  const [scoreDraft, setScoreDraft] = useState({ score: "", correctness: "correct" });
+  const [advSel, setAdvSel] = useState<Set<string>>(new Set());
+  const [flash, setFlash] = useState<"error" | "stop" | null>(null);
+  const [showAnswer, setShowAnswer] = useState(false);
+  const [myAnswers, setMyAnswers] = useState<any[]>([]);
+  const [pickRows, setPickRows] = useState<{ key: string; rows: any[] } | null>(null);
+  const [myPickNo, setMyPickNo] = useState<number | null>(null);
+  const [hostTiles, setHostTiles] = useState(false);
+  const [advWhen, setAdvWhen] = useState("");
+
+  const offsetRef = useRef(0);
+  const lastSeqRef = useRef<number | null>(null);
+  const firstApplyRef = useRef(true);
+  const initRef = useRef(false);
+  const hostReloadRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const isHost = isStaff || judgeRow;
+
+  /* ── tick ─────────────────────────────────────────────────────────── */
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
+
+  /* ── loading ──────────────────────────────────────────────────────── */
+  const applyEvent = useCallback((row: any) => {
+    if (!row) return;
+    setEvent(row);
+    const sn = row.live_state?.server_now;
+    if (sn) offsetRef.current = new Date(sn).getTime() - Date.now();
+    const sig = row.live_state?.signal;
+    if (sig && sig.seq !== lastSeqRef.current) {
+      if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 1300); }
+      lastSeqRef.current = sig.seq;
+    }
+    firstApplyRef.current = false;
+  }, []);
+
+  const loadBase = useCallback(async () => {
+    if (!eventId) return;
+    const [{ data: ev }, { data: st }] = await Promise.all([
+      supabase.from("general_musabaqah_events").select("*").eq("id", eventId).maybeSingle(),
+      supabase.from("general_musabaqah_stages").select("*").eq("event_id", eventId).order("stage_order"),
+    ]);
+    applyEvent(ev);
+    setStages(st || []);
+    if (user) {
+      const { data: j } = await supabase.from("general_musabaqah_judges").select("id").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
+      setJudgeRow(!!j);
+    }
+    setLoading(false);
+  }, [eventId, user, applyEvent]);
+
+  const loadHost = useCallback(async () => {
+    if (!eventId) return null;
+    const [p, q, a] = await Promise.all([
+      supabase.from("general_musabaqah_participants").select("*").eq("event_id", eventId).order("queue_position", { ascending: true, nullsFirst: false }).order("created_at"),
+      supabase.from("general_musabaqah_questions").select("*").eq("event_id", eventId).eq("status", "approved").order("created_at"),
+      supabase.from("general_musabaqah_answers").select("id,participant_id,question_id,status,general_musabaqah_scores(score)").eq("event_id", eventId),
+    ]);
+    const snap = { roster: (p.data as any[]) || [], questions: (q.data as any[]) || [], answers: (a.data as any[]) || [] };
+    setRoster(snap.roster); setQuestions(snap.questions); setAnswers(snap.answers);
+    return snap;
+  }, [eventId]);
+
+  const loadMine = useCallback(async () => {
+    if (!eventId || !user) return;
+    const { data } = await supabase.from("general_musabaqah_participants").select("*").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
+    setMine(data || null);
+    if (data?.id) {
+      const { data: a } = await supabase.from("general_musabaqah_answers").select("id,question_id,status").eq("participant_id", data.id);
+      setMyAnswers(a || []);
+    }
+  }, [eventId, user]);
+
+  useEffect(() => { loadBase(); }, [loadBase]);
+  useEffect(() => { if (isHost) loadHost(); else loadMine(); }, [isHost, loadHost, loadMine]);
+
+  /* ── realtime + presence ──────────────────────────────────────────── */
+  useEffect(() => {
+    if (!eventId || !user) return;
+    const scheduleHost = () => {
+      if (hostReloadRef.current) clearTimeout(hostReloadRef.current);
+      hostReloadRef.current = setTimeout(() => { if (isHost) loadHost(); else loadMine(); }, 250);
+    };
+    const ch = supabase.channel(`gm-live-${eventId}`, { config: { presence: { key: user.id } } })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "general_musabaqah_events", filter: `id=eq.${eventId}` }, (payload: any) => applyEvent(payload.new))
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_participants", filter: `event_id=eq.${eventId}` }, scheduleHost)
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_answers", filter: `event_id=eq.${eventId}` }, scheduleHost)
+      .on("presence", { event: "sync" }, () => setViewers(Object.keys(ch.presenceState()).length))
+      .subscribe(async (status: string) => { if (status === "SUBSCRIBED") await ch.track({ at: Date.now() }); });
+    return () => { if (hostReloadRef.current) clearTimeout(hostReloadRef.current); supabase.removeChannel(ch); };
+  }, [eventId, user, isHost, applyEvent, loadHost, loadMine]);
+
+  /* ── derived state ────────────────────────────────────────────────── */
+  const ls = event?.live_state || {};
+  const isQuran = /quran/i.test(String(event?.subject || ""));
+  const quran = useMemo(() => (isQuran ? readQuranSettings(event) : null), [event, isQuran]);
+  const subj = useMemo(() => (!isQuran ? readSubjectSettings(event) : null), [event, isQuran]);
+  const accent = isQuran ? ACCENT.quran : ACCENT.subject;
+  const t = useMemo(() => tournamentFor(event, stages.length), [event, stages.length]);
+  const live: TournamentLive = useMemo(() => readLive(event), [event]);
+  const liveRef = useRef<TournamentLive>(EMPTY_LIVE);
+  liveRef.current = live;
+
+  const stageIds = useMemo(() => stages.map((s: any) => s.id), [stages]);
+  const qStage = useMemo(() => { const m: Record<string, string | null> = {}; questions.forEach(q => { m[q.id] = q.stage_id; }); return m; }, [questions]);
+  const curRound = Math.min(live.round, t.rounds.length - 1);
+  const round = t.rounds[curRound];
+  const lastRound = curRound === t.rounds.length - 1;
+  const status: string = event?.status || "draft";
+  const started = !NOT_LIVE.includes(status);
+  const field: string[] = live.fields[String(curRound)] || [];
+  const scheduled = status === "paused" && live.phase === "scheduled";
+
+  const cdLeft = live.phase === "countdown" ? remainingSeconds(live.countdown_ends_at, offsetRef.current, now) : 0;
+  const inCountdown = started && status !== "revealing" && status !== "completed" && live.phase === "countdown" && cdLeft > 0;
+
+  const rs = useMemo(() => roundScores(t, stageIds, qStage, answers), [t, stageIds, qStage, answers]);
+  const hostStandings: PublicStanding[] = useMemo(() => roster.map(p => ({
+    id: p.id, name: p.participant_name, total: Number(p.total_score || 0), rounds: rs[p.id] || new Array(t.rounds.length).fill(0),
+  })), [roster, rs, t.rounds.length]);
+  const standings: PublicStanding[] = isHost ? hostStandings : live.standings;
+  const sMap = useMemo(() => new Map(standings.map(s => [s.id, s])), [standings]);
+
+  const doneIn = useCallback((pid: string, r = curRound) => stagesDoneInRound(t, r, stageIds, qStage, answers, pid) >= t.rounds[r].stage_count, [t, curRound, stageIds, qStage, answers]);
+  const onStage = isHost ? roster.find(p => p.id === event?.current_participant_id) || null : null;
+  const queue = roster.filter(p => field.includes(p.id) && !doneIn(p.id) && p.id !== event?.current_participant_id);
+  const roundComplete = isHost && started && field.length > 0 && !event?.current_participant_id && field.every(id => doneIn(id));
+
+  const [from, to] = stageRange(t, curRound);
+  const activeStageIdx = useMemo(() => {
+    if (!onStage) return -1;
+    for (let i = from; i < to; i++) {
+      const sid = stageIds[i];
+      const has = answers.some(a => a.participant_id === onStage.id && a.status === "marked" && qStage[a.question_id] === sid);
+      if (!has) return i;
+    }
+    return -1;
+  }, [onStage, from, to, stageIds, answers, qStage]);
+  const activeStage = activeStageIdx >= 0 ? stages[activeStageIdx] : null;
+  const turnComplete = !!onStage && activeStageIdx === -1;
+
+  const curQ = onStage?.current_question_id ? questions.find(q => q.id === onStage.current_question_id) || null : null;
+  const answerRow = curQ && onStage ? answers.find(a => a.participant_id === onStage.id && a.question_id === curQ.id) : null;
+  const scored = answerRow?.status === "marked";
+  const usedSet = useMemo(() => new Set<string>([...(ls.used_question_ids || []), ...answers.map(a => a.question_id)]), [ls.used_question_ids, answers]);
+  const tiles = activeStage ? questions.filter(q => q.stage_id === activeStage.id) : [];
+  const freeTiles = tiles.filter(q => !usedSet.has(q.id));
+
+  // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
+  const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
+  const liveQ = stageName ? ls.question : null;
+  const duration = Number(event?.question_time_seconds) || 60;
+  let tState: "idle" | "running" | "stopped" | "up" = "idle";
+  let tLeft = duration;
+  if (liveQ) {
+    if (ls.question_timer_started_at) {
+      tLeft = Math.max(0, duration - Math.floor((now + offsetRef.current - new Date(ls.question_timer_started_at).getTime()) / 1000));
+      tState = tLeft <= 0 ? "up" : "running";
+    } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
+  }
+  const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
+  const major = Number(ls.mistakes || 0);
+  const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
+  const meOnStage = !!mine && event?.current_participant_id === mine.id;
+  const canPublish = isHost || meOnStage;
+  const marks = Number(curQ?.marks) || 0;
+  const qNumber = curQ && activeStage ? tiles.findIndex(q => q.id === curQ.id) + 1 : null;
+
+  const suggestion: number | null = curQ
+    ? (isQuran && quran ? suggestQuranScore(marks, major, minor, quran).score : subj ? suggestSubjectScore(marks, major, subj).score : marks)
+    : null;
+  useEffect(() => {
+    setMinor(0); setShowAnswer(false);
+  }, [curQ?.id]);
+  useEffect(() => {
+    if (suggestion === null) return;
+    const c = suggestion >= marks ? "correct" : suggestion <= 0 ? "incorrect" : suggestion >= marks * 0.6 ? "partially_correct" : "partially_incorrect";
+    setScoreDraft({ score: String(suggestion), correctness: c });
+  }, [curQ?.id, major, minor]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pre-select who goes through when a round finishes.
+  const advanceRanked = useMemo(() => rankIds(field.map(id => sMap.get(id)).filter(Boolean) as PublicStanding[], s => scoreInRound(t, s.rounds, s.total, curRound)), [field, sMap, t, curRound]);
+  const advSuggestion = useMemo(() => (round.advance ? suggestAdvancers(advanceRanked, s => scoreInRound(t, s.rounds, s.total, curRound), round.advance) : { ids: [], tie: 0 }), [advanceRanked, round.advance, t, curRound]);
+  useEffect(() => {
+    if (roundComplete && !lastRound) { setAdvSel(new Set(advSuggestion.ids)); setAdvWhen(toLocalInput(t.rounds[curRound + 1]?.starts_at)); }
+  }, [roundComplete, curRound]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The contestant picks their OWN question number. The numbers are shuffled per turn (as before),
+  // and stay fixed while they choose.
+  const myMarkedCount = myAnswers.filter(a => a.status === "marked").length;
+  useEffect(() => {
+    if (!mine || !meOnStage || status !== "in_progress" || liveQ || inCountdown) return;
+    const key = `${mine.id}:${myMarkedCount}`;
+    if (pickRows?.key === key) return;
+    let cancelled = false;
+    supabase.rpc("gm_pickable_questions", { p_participant_id: mine.id }).then(({ data, error }: any) => {
+      if (cancelled) return;
+      if (error) { toast({ title: "Could not load the question numbers", description: error.message, variant: "destructive" }); return; }
+      setPickRows({ key, rows: (data as any[]) || [] });
+    });
+    return () => { cancelled = true; };
+  }, [mine?.id, meOnStage, status, !!liveQ, inCountdown, myMarkedCount]); // eslint-disable-line react-hooks/exhaustive-deps
+  const myActiveStageId = useMemo(() => {
+    if (!pickRows) return null;
+    const qs: Record<string, string | null> = {};
+    pickRows.rows.forEach((r: any) => { qs[r.question_id] = r.stage_id; });
+    for (let i = from; i < to; i++) {
+      const sid = stageIds[i];
+      if (!myAnswers.some(a => a.status === "marked" && qs[a.question_id] === sid)) return sid;
+    }
+    return null;
+  }, [pickRows, myAnswers, from, to, stageIds]);
+  const myTiles = pickRows && myActiveStageId ? pickRows.rows.filter((r: any) => r.stage_id === myActiveStageId) : [];
+
+  /* ── host plumbing ────────────────────────────────────────────────── */
+  const run = async (key: string, fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(key);
+    try { await fn(); } catch (e: any) { toast({ title: "Something went wrong", description: e?.message || String(e), variant: "destructive" }); }
+    setBusy(null);
+  };
+  const log = (action_type: string, description?: string, participant_id?: string | null, metadata?: any) =>
+    supabase.from("general_musabaqah_event_log").insert({ event_id: eventId, participant_id: participant_id ?? null, action_type, description, metadata: metadata || {}, created_by: user?.id ?? null });
+
+  const patchLive = async (patch: Partial<TournamentLive>) => {
+    const { data: cur } = await supabase.from("general_musabaqah_events").select("category_targets").eq("id", eventId).single();
+    const ct: any = { ...((cur as any)?.category_targets || {}) };
+    ct.live = { ...EMPTY_LIVE, ...(ct.live || {}), ...patch };
+    const { error } = await supabase.from("general_musabaqah_events").update({ category_targets: ct }).eq("id", eventId);
+    if (error) throw error;
+    setEvent((e: any) => (e ? { ...e, category_targets: ct } : e));
+    return ct.live as TournamentLive;
+  };
+
+  /** Recomputes the public standings from fresh data and publishes them for everyone. */
+  const refreshAndPublish = async (extra: Partial<TournamentLive> = {}) => {
+    const snap = await loadHost();
+    if (!snap) return;
+    const qs: Record<string, string | null> = {}; snap.questions.forEach(q => { qs[q.id] = q.stage_id; });
+    const rsNow = roundScores(t, stageIds, qs, snap.answers);
+    const fields = extra.fields ?? liveRef.current.fields;
+    const standingsNow: PublicStanding[] = snap.roster.map(p => ({
+      id: p.id, name: p.participant_name, total: Number(p.total_score || 0), rounds: rsNow[p.id] || new Array(t.rounds.length).fill(0),
+    }));
+    const done: Record<string, string[]> = {};
+    t.rounds.forEach((_, i) => {
+      done[String(i)] = (fields[String(i)] || []).filter(pid => stagesDoneInRound(t, i, stageIds, qs, snap.answers, pid) >= t.rounds[i].stage_count);
+    });
+    await patchLive({ standings: standingsNow, done, updated_at: new Date().toISOString(), ...extra });
+  };
+
+  const serverNow = () => Date.now() + offsetRef.current;
+
+  // Competitions that were already running before rounds existed get their field set up once.
+  useEffect(() => {
+    if (!isHost || !event || initRef.current || !roster.length) return;
+    if (["in_progress", "paused"].includes(status) && !live.fields[String(curRound)]) {
+      initRef.current = true;
+      run("init", async () => {
+        const ids = roster.filter(p => !["disqualified", "no_show"].includes(p.status)).map(p => p.id);
+        await refreshAndPublish({ round: 0, fields: { "0": ids } });
+      });
+    }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ── host actions ─────────────────────────────────────────────────── */
+  const startCompetition = () => run("start", async () => {
+    const snap = await loadHost();
+    const ids = (snap?.roster || []).filter(p => !["disqualified", "no_show"].includes(p.status)).map(p => p.id);
+    if (!ids.length) throw new Error("No contestants have been admitted yet.");
+    const cd = t.rounds[0].countdown_seconds;
+    await refreshAndPublish({
+      round: 0, fields: { "0": ids }, final_ranking: null,
+      phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
+      countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
+    });
+    const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId);
+    if (error) throw error;
+    await log("competition_started", "Competition started");
+    toast({ title: "Competition is live" });
+  });
+
+  const skipCountdown = () => run("cd", async () => { await patchLive({ phase: "turns", countdown_ends_at: null }); });
+
+  const callContestant = (p: any) => run("call", async () => {
+    if (inCountdown) throw new Error("The countdown is still running.");
+    const { error } = await supabase.rpc("gm_call_participant", { p_event_id: eventId, p_participant_id: p.id });
+    if (error) throw error;
+    setTab("live");
+    await loadHost();
+  });
+
+  const pickQuestion = (q: any) => run("pick", async () => {
+    if (!onStage) return;
+    const pid = onStage.id;
+    const { error: aErr } = await supabase.from("general_musabaqah_answers").insert({ event_id: eventId, participant_id: pid, question_id: q.id, status: "current", asked_at: new Date().toISOString() });
+    if (aErr) throw aErr;
+    await supabase.from("general_musabaqah_question_usage").insert({ question_id: q.id, participant_id: pid });
+    await supabase.from("general_musabaqah_questions").update({ times_used: (q.times_used || 0) + 1, last_used_at: new Date().toISOString() }).eq("id", q.id);
+    const asked = Array.isArray(onStage.questions_asked) ? onStage.questions_asked : [];
+    const { error: pErr } = await supabase.from("general_musabaqah_participants").update({
+      status: "in_progress", current_question_id: q.id, question_timer_started_at: null, questions_asked: [...asked, q.id],
+      session_state: { ...(onStage.session_state || {}), stopped: false },
+    }).eq("id", pid);
+    if (pErr) throw pErr;
+    await log("question_asked", "Question picked by the judge", pid, { question_id: q.id });
+    await loadHost();
+  });
+
+  const randomQuestion = () => {
+    if (!freeTiles.length) { toast({ title: "No questions left in this stage", variant: "destructive" }); return; }
+    pickQuestion(freeTiles[Math.floor(Math.random() * freeTiles.length)]);
+  };
+
+  const startTimer = () => run("timer", async () => {
+    if (!onStage) return;
+    const { error } = await supabase.rpc("gm_start_question_timer", { p_participant_id: onStage.id });
+    if (error) throw error;
+  });
+  const stopTimer = () => run("timer", async () => {
+    if (!onStage) return;
+    const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: onStage.id });
+    if (error) throw error;
+  });
+  const flagMistake = () => run("mistake", async () => {
+    const { error } = await supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: Date.now() });
+    if (error) throw error;
+  });
+
+  const saveScore = () => run("score", async () => {
+    if (!onStage || !curQ || !user) return;
+    const n = Number(scoreDraft.score);
+    if (isNaN(n) || n < 0 || n > marks) throw new Error(`Score must be between 0 and ${marks}.`);
+    let ansId = answerRow?.id as string | undefined;
+    if (!ansId) {
+      const { data } = await supabase.from("general_musabaqah_answers").select("id").eq("participant_id", onStage.id).eq("question_id", curQ.id).order("asked_at", { ascending: false }).limit(1).maybeSingle();
+      ansId = data?.id;
+    }
+    if (!ansId) throw new Error("This question has no answer record — pick it again.");
+    const judgeName = (user.user_metadata as any)?.full_name || user.email || "Judge";
+    const mistakeNote = major > 0 || minor > 0 ? `Mistakes: ${major} major${isQuran ? `, ${minor} minor` : ""}` : null;
+    const { error } = await supabase.from("general_musabaqah_scores").upsert({
+      answer_id: ansId, participant_id: onStage.id, judge_user_id: user.id, judge_name: judgeName,
+      score: n, max_score: marks, correctness: scoreDraft.correctness, comment: mistakeNote,
+    }, { onConflict: "answer_id,judge_user_id" });
+    if (error) throw error;
+    await supabase.from("general_musabaqah_answers").update({ status: "marked", answered_at: new Date().toISOString() }).eq("id", ansId);
+    const { data: all } = await supabase.from("general_musabaqah_scores").select("score").eq("participant_id", onStage.id);
+    const total = (all || []).reduce((s: number, r: any) => s + Number(r.score), 0);
+    await supabase.from("general_musabaqah_participants").update({ total_score: total }).eq("id", onStage.id);
+    await log("score_saved", `Score ${n}/${marks}`, onStage.id);
+    await refreshAndPublish();
+    toast({ title: `Scored ${n}/${marks}` });
+  });
+
+  const skipQuestion = () => run("skip", async () => {
+    if (!onStage || !answerRow) return;
+    await supabase.from("general_musabaqah_answers").update({ status: "skipped" }).eq("id", answerRow.id);
+    await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null }).eq("id", onStage.id);
+    await loadHost();
+  });
+
+  /** After a score: ask the next stage's question, or finish the turn when the round's stages are done. */
+  const nextStep = () => run("next", async () => {
+    if (!onStage) return;
+    const snap = await loadHost();
+    const done = stagesDoneInRound(t, curRound, stageIds, qStage, snap?.answers || answers, onStage.id) >= round.stage_count;
+    if (done) {
+      await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null }).eq("id", onStage.id);
+      await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
+      await log("turn_finished", `${onStage.participant_name} finished ${round.name}`, onStage.id);
+    } else {
+      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null }).eq("id", onStage.id);
+    }
+    await refreshAndPublish();
+  });
+
+  const pickMine = async (row: any, n: number) => {
+    if (busy || !mine) return;
+    setBusy("pickmine");
+    const { error } = await supabase.rpc("gm_self_ask_question", { p_participant_id: mine.id, p_question_id: row.question_id });
+    setBusy(null);
+    if (error) {
+      const friendly = /already asked|already been asked/i.test(error.message) ? "That number was already used — pick another."
+        : /not your turn/i.test(error.message) ? "It is not your turn right now."
+        : /not in progress/i.test(error.message) ? "Wait for the judge to start your turn."
+        : error.message;
+      toast({ title: "Could not choose that number", description: friendly, variant: "destructive" });
+      setPickRows(null); loadMine();
+      return;
+    }
+    setMyPickNo(n);
+    loadMine();
+  };
+
+  /** Ends a round: publishes who went through, and either continues now or schedules the next round for later. */
+  const confirmAdvance = () => run("advance", async () => {
+    const ids = [...advSel];
+    if (!ids.length) throw new Error("Pick at least one contestant to go through.");
+    const next = curRound + 1;
+    const results: RoundResult[] = advanceRanked.map(p => ({ id: p.id, name: p.name, score: scoreInRound(t, p.rounds, p.total, curRound), advanced: advSel.has(p.id) }));
+    const round_results = { ...live.round_results, [String(curRound)]: results };
+    const when = advWhen ? new Date(advWhen) : null;
+    if (when && !isNaN(when.getTime()) && when.getTime() - serverNow() > 2 * 60 * 1000) {
+      // Different day / later: a break with a countdown for everyone. Those who are out become spectators.
+      await refreshAndPublish({ round: next, fields: { ...live.fields, [String(next)]: ids }, phase: "scheduled", scheduled_at: when.toISOString(), countdown_ends_at: null, round_results });
+      const { error } = await supabase.from("general_musabaqah_events").update({ status: "paused", start_time: when.toISOString() }).eq("id", eventId);
+      if (error) throw error;
+      await log("round_scheduled", `${ids.length} contestants go through to ${t.rounds[next].name} on ${when.toISOString()}`);
+      toast({ title: `${t.rounds[next].name} scheduled` });
+    } else {
+      const cd = t.rounds[next].countdown_seconds;
+      await refreshAndPublish({
+        round: next, fields: { ...live.fields, [String(next)]: ids }, round_results,
+        phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
+        countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
+      });
+      await log("round_advanced", `${ids.length} contestants go through to ${t.rounds[next].name}`);
+    }
+    setTab("live");
+  });
+
+  const startScheduledRound = () => run("startround", async () => {
+    const cd = round.countdown_seconds;
+    await patchLive({
+      phase: cd > 0 ? "countdown" : "turns", scheduled_at: null, countdown_seconds: cd,
+      countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
+    });
+    const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId);
+    if (error) throw error;
+    await log("round_started", `${round.name} started`);
+  });
+
+  const rescheduleRound = (iso: string | null) => run("resched", async () => {
+    await patchLive({ scheduled_at: iso });
+    await supabase.from("general_musabaqah_events").update({ start_time: iso }).eq("id", eventId);
+    toast({ title: "Date and time updated" });
+  });
+
+  const addToRound = (p: any) => run("add", async () => {
+    await refreshAndPublish({ fields: { ...live.fields, [String(curRound)]: [...field, p.id] } });
+  });
+
+  const announceResults = () => run("announce", async () => {
+    const snap = await loadHost();
+    if (!snap) return;
+    const open = snap.roster.filter(p => !["finalized", "completed", "disqualified", "no_show"].includes(p.status));
+    if (open.length) {
+      await supabase.from("general_musabaqah_participants").update({ status: "finalized", current_question_id: null }).in("id", open.map(p => p.id));
+      await supabase.from("general_musabaqah_registrations").update({ status: "completed" }).in("id", open.map(p => p.registration_id).filter(Boolean));
+    }
+    const qs: Record<string, string | null> = {}; snap.questions.forEach(q => { qs[q.id] = q.stage_id; });
+    const rsNow = roundScores(t, stageIds, qs, snap.answers);
+    const ranking = buildFinalRanking(t, live.fields, snap.roster.filter(p => !["disqualified", "no_show"].includes(p.status)).map(p => ({ id: p.id, name: p.participant_name, total: Number(p.total_score || 0) })), rsNow);
+    await refreshAndPublish({ final_ranking: ranking });
+    const { error } = await supabase.from("general_musabaqah_events").update({ status: "revealing", reveal_index: 0, current_participant_id: null }).eq("id", eventId);
+    if (error) throw error;
+    await log("results_ceremony_started", "Results announcement started");
+  });
+
+  const setReveal = (idx: number) => run("reveal", async () => {
+    await supabase.from("general_musabaqah_events").update({ reveal_index: idx }).eq("id", eventId);
+  });
+
+  const releaseResults = () => run("release", async () => {
+    const { error } = await supabase.from("general_musabaqah_events").update({ status: "completed", results_visibility: "published", leaderboard_enabled: true }).eq("id", eventId);
+    if (error) throw error;
+    await log("event_finalized", "Results and leaderboard released");
+    toast({ title: "Results and leaderboard released" });
+  });
+
+  const resume = () => run("resume", async () => { await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId); });
+
+  const hostBack = isQuran ? `/musabaqah/quran/${eventId}` : `/musabaqah/general/${eventId}`;
+  const leaveTo = () => (isHost ? navigate(hostBack) : navigate(-1));
+
+  /* ── render guards ────────────────────────────────────────────────── */
+  if (loading) return <Screen><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
+  if (!event) return (
+    <Screen><div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-white/70">
+      <p>This competition could not be found.</p>
+      <button type="button" onClick={() => navigate(-1)} className="rounded-full border border-white/25 px-4 py-2 text-xs font-bold text-white">Go back</button>
+    </div></Screen>
+  );
+
+  /* ── primary action for the host ──────────────────────────────────── */
+  type Dock = { label: string; hint?: string; onClick: () => void; icon: React.ReactNode; disabled?: boolean; secondary?: { label: string; onClick: () => void; danger?: boolean }[] };
+  let dock: Dock | null = null;
+  if (isHost) {
+    if (!started) {
+      dock = { label: "Start competition", hint: `${roster.length} contestant${roster.length === 1 ? "" : "s"} admitted`, icon: <Play size={18} />, onClick: startCompetition, disabled: roster.length === 0 };
+    } else if (scheduled) {
+      const left = remainingSeconds(live.scheduled_at, offsetRef.current, now);
+      dock = { label: `Start ${round.name}`, hint: live.scheduled_at ? (left > 0 ? `Scheduled for ${new Date(live.scheduled_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "The scheduled time has come") : "No date set — start whenever you are ready", icon: <Play size={18} />, onClick: startScheduledRound };
+    } else if (status === "paused") {
+      dock = { label: "Resume competition", icon: <Play size={18} />, onClick: resume };
+    } else if (status === "revealing") {
+      const n = live.final_ranking?.length || 0; const idx = event.reveal_index || 0;
+      dock = idx >= n - 1
+        ? { label: "Release results & leaderboard", icon: <Trophy size={18} />, onClick: releaseResults }
+        : { label: "Reveal next place", icon: <ChevronRight size={18} />, onClick: () => setReveal(idx + 1),
+            secondary: [{ label: "Jump to top 3", onClick: () => setReveal(Math.max(idx, n - 3)) }, { label: "Release now", onClick: releaseResults }] };
+    } else if (status === "completed") {
+      dock = { label: "End competition", hint: "Results are out. Close the live room.", icon: <Check size={18} />, onClick: () => navigate(hostBack),
+        secondary: [{ label: "Open leaderboard", onClick: () => navigate(`/student/musabaqah/general/${eventId}/leaderboard`) }] };
+    } else if (inCountdown) {
+      dock = { label: "Start now", hint: `${round.name} starts in ${mmss(cdLeft)}`, icon: <Play size={18} />, onClick: skipCountdown };
+    } else if (!onStage) {
+      if (roundComplete) {
+        dock = lastRound
+          ? { label: "Announce results", hint: "Everyone has finished.", icon: <Trophy size={18} />, onClick: announceResults }
+          : { label: advWhen ? `Publish result & schedule ${t.rounds[curRound + 1].name}` : `Send ${advSel.size} through to ${t.rounds[curRound + 1].name}`, hint: advWhen ? `${advSel.size} go through · the rest become spectators` : undefined, icon: <Flag size={18} />, onClick: confirmAdvance, disabled: advSel.size === 0 };
+      } else if (queue.length) {
+        dock = { label: `Call ${queue[0].participant_name}`, hint: `${queue.length} waiting · ${round.name}`, icon: <Users size={18} />, onClick: () => callContestant(queue[0]),
+          secondary: [{ label: "Choose someone else", onClick: () => setTab("queue") }] };
+      } else {
+        dock = { label: "Waiting for contestants", hint: "Nobody is left in this round.", icon: <Users size={18} />, onClick: () => setTab("queue"), disabled: true };
+      }
+    } else if (turnComplete && (!curQ || scored)) {
+      dock = { label: "Finish turn", hint: `${onStage.participant_name} has finished ${round.name}`, icon: <Check size={18} />, onClick: nextStep };
+    } else if (!curQ) {
+      dock = { label: "Pick for them (random)", hint: `Waiting for ${onStage.participant_name} to choose a number…`, icon: <Dices size={18} />, onClick: randomQuestion, disabled: freeTiles.length === 0,
+        secondary: [{ label: hostTiles ? "Hide numbers" : "Choose a number for them", onClick: () => setHostTiles(h => !h) }] };
+    } else if (scored) {
+      dock = { label: "Next", hint: "Score saved", icon: <ChevronRight size={18} />, onClick: nextStep };
+    } else if (tState === "idle") {
+      dock = { label: "Start timer", hint: "Read the question aloud first", icon: <Play size={18} />, onClick: startTimer,
+        secondary: [{ label: "Skip question", onClick: skipQuestion, danger: true }] };
+    } else {
+      dock = { label: "Save score", hint: `${scoreDraft.score || 0} / ${marks}`, icon: <Check size={18} />, onClick: saveScore };
+    }
+  }
+
+  const rankedStandings = standings
+    .map(s => ({ ...s, shown: scoreInRound(t, s.rounds, s.total, curRound) }))
+    .sort((a, b) => b.shown - a.shown);
+
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "live", label: "Live" },
+    ...(t.rounds.length > 1 ? [{ key: "road" as Tab, label: "Road to final" }] : []),
+    { key: "table", label: "Scores" },
+    ...(isHost ? [{ key: "queue" as Tab, label: "Contestants" }] : []),
+  ];
+
+  const myLine = (() => {
+    if (!mine) return null;
+    if (scheduled) {
+      const when = live.scheduled_at ? new Date(live.scheduled_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+      return field.includes(mine.id)
+        ? `You are through to the ${round.name}${when ? ` — ${when}` : ""}. Be ready.`
+        : `You did not go through to the ${round.name}. Stay and watch it live as a spectator.`;
+    }
+    if (live.final_ranking) { const pos = live.final_ranking.findIndex(r => r.id === mine.id) + 1; return pos ? `You finished ${pos}${["th", "st", "nd", "rd"][pos % 100 > 10 && pos % 100 < 14 ? 0 : pos % 10 < 4 ? pos % 10 : 0]}` : null; }
+    if (!started) return "You are registered. Stay on this page — the judge will start soon.";
+    if (meOnStage) return "You are on stage";
+    const inRound = field.includes(mine.id);
+    if (live.fields[String(curRound)] && !inRound) return `Your competition ended before ${round.name}. Thank you for taking part.`;
+    if (inRound && live.done[String(curRound)]?.includes(mine.id)) return round.name + " finished — wait for the result";
+    if (inRound) return `You are in ${round.name}. Wait to be called.`;
+    return null;
+  })();
+
+  /* ── render ───────────────────────────────────────────────────────── */
+  return (
+    <Screen>
+      {flash && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center" style={{ background: flash === "error" ? "rgba(239,68,68,.35)" : "rgba(251,191,36,.3)" }}>
+          <AlertTriangle size={96} color="#fff" />
+        </div>
+      )}
+      {inCountdown && <CountdownOverlay seconds={cdLeft} title={round.name} canSkip={isHost} onSkip={skipCountdown} />}
+
+      {/* header */}
+      <header className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
+        <div className="mx-auto flex max-w-3xl items-center gap-2">
+          <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-extrabold text-white">{event.title}</p>
+            <p className="truncate text-[11px] text-white/50">{[event.subject, started && t.rounds.length > 1 && status !== "completed" ? round.name : null].filter(Boolean).join(" · ")}</p>
+          </div>
+          <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wider"
+            style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>
+            {status === "in_progress" && <Radio size={10} />}
+            {status === "in_progress" ? "Live" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}
+          </span>
+          <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
+        </div>
+        {t.rounds.length > 1 && started && (
+          <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
+            {t.rounds.map((r, i) => {
+              const doneRound = i < curRound || status === "completed" || status === "revealing";
+              const cur = i === curRound && !doneRound;
+              return (
+                <div key={r.key} className="flex items-center gap-1">
+                  <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-extrabold"
+                    style={{ background: cur ? accent : doneRound ? "rgba(255,255,255,.14)" : "rgba(255,255,255,.06)", color: cur ? "#06131f" : doneRound ? "#fff" : "rgba(255,255,255,.45)" }}>
+                    {doneRound && !cur ? "✓ " : ""}{r.name}
+                  </span>
+                  {i < t.rounds.length - 1 && <span className="text-white/20">›</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <nav className="mx-auto mt-2 flex max-w-3xl gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist">
+          {tabs.map(x => (
+            <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)}
+              className="min-w-0 flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-extrabold"
+              style={{ background: tab === x.key ? accent : "transparent", color: tab === x.key ? "#06131f" : "rgba(255,255,255,.6)" }}>{x.label}</button>
+          ))}
+        </nav>
+      </header>
+
+      <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-40 pt-3">
+        {myLine && tab === "live" && (
+          <p className="mb-3 rounded-xl border px-3 py-2 text-center text-[12px] font-bold" style={{ borderColor: meOnStage ? GOLD : "rgba(255,255,255,.12)", background: meOnStage ? GOLD + "1f" : "rgba(255,255,255,.05)", color: meOnStage ? GOLD : "rgba(255,255,255,.8)" }}>{myLine}</p>
+        )}
+
+        {tab === "live" && (
+          <>
+            {/* not started */}
+            {!started && (
+              <Panel>
+                <Flag size={30} color={GOLD} className="mx-auto" />
+                <p className="mt-3 text-center text-lg font-extrabold text-white">The competition has not started</p>
+                {event.start_time && <p className="mt-1 text-center text-sm text-white/55">Planned for {new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>}
+                <p className="mt-3 text-center text-xs text-white/45">{isHost ? "Press Start when you are ready." : "You can stay on this page — it starts by itself when the judge begins."}</p>
+              </Panel>
+            )}
+
+            {/* results */}
+            {status === "revealing" && <Panel><Ceremony ranking={live.final_ranking || []} revealIndex={event.reveal_index || 0} /></Panel>}
+            {status === "completed" && (
+              <Panel>
+                <Trophy size={30} color={GOLD} className="mx-auto" />
+                <p className="mt-2 text-center text-lg font-extrabold text-white">Results are out</p>
+                <div className="mt-4">
+                  <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={mine?.id} roundNames={[]} />
+                </div>
+                <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-[#06131f]" style={{ background: GOLD }}>
+                  <Medal size={14} /> Open the full leaderboard
+                </button>
+              </Panel>
+            )}
+
+            {/* break between rounds */}
+            {started && scheduled && (
+              <BreakScreen roundName={round.name} prevRoundName={t.rounds[Math.max(0, curRound - 1)].name} scheduledAt={live.scheduled_at}
+                offsetMs={offsetRef.current} now={now} results={live.round_results[String(curRound - 1)]} meId={mine?.id} isHost={isHost} onReschedule={rescheduleRound} />
+            )}
+
+            {/* live */}
+            {started && !scheduled && ["in_progress", "paused"].includes(status) && (
+              <>
+                {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
+
+                {event.room_code && (
+                  <div className="mb-3">
+                    {videoOn ? (
+                      <div className="relative h-[230px] overflow-hidden rounded-2xl border border-white/10 bg-black">
+                        <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
+                        <button type="button" aria-label="Turn video off" onClick={() => setVideoOn(false)} className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white"><VideoOff size={15} /></button>
+                      </div>
+                    ) : (
+                      <button type="button" onClick={() => setVideoOn(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white/80"><Video size={15} /> Show video</button>
+                    )}
+                  </div>
+                )}
+
+                {/* on stage */}
+                {stageName ? (
+                  <Panel>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-white/45">On stage</p>
+                        <p className="truncate text-2xl font-black text-white">{stageName}</p>
+                        {(activeStage || ls.question) && <p className="mt-0.5 text-[11px] text-white/50">{round.name}{activeStage ? ` · ${activeStage.name}` : ""}</p>}
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-white/45">Score</p>
+                        <p className="text-3xl font-black tabular-nums" style={{ color: GOLD }}>{onStageStanding ? scoreInRound(t, onStageStanding.rounds, onStageStanding.total, curRound) : 0}</p>
+                      </div>
+                    </div>
+
+                    {liveQ ? (
+                      <div className="mt-4 grid gap-4">
+                        <QuestionCard q={liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                        <TimerBlock seconds={tLeft} total={duration} state={liveMarked ? "stopped" : tState} />
+                        {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
+                        {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
+                      </div>
+                    ) : (
+                      <p className="mt-6 text-center text-sm text-white/60">{meOnStage ? "Choose a question number below." : isHost ? `Waiting for ${stageName} to choose a number…` : `${stageName} is choosing a question…`}</p>
+                    )}
+                  </Panel>
+                ) : (
+                  !roundComplete && (
+                    <Panel>
+                      <Users size={28} color={GOLD} className="mx-auto" />
+                      <p className="mt-3 text-center text-base font-extrabold text-white">{inCountdown ? `${round.name} is about to start` : "Waiting for the next contestant"}</p>
+                      <p className="mt-1 text-center text-xs text-white/50">
+                        {(live.done[String(curRound)]?.length || 0)} of {field.length} finished in {round.name}
+                      </p>
+                    </Panel>
+                  )
+                )}
+
+                {/* contestant: choose your own number */}
+                {meOnStage && !liveQ && status === "in_progress" && !inCountdown && (
+                  <Panel>
+                    <p className="mb-1 text-center text-base font-extrabold text-white">Choose a number</p>
+                    <p className="mb-4 text-center text-[11px] text-white/50">Tap one number. Your question appears for everyone.</p>
+                    {!pickRows ? (
+                      <div className="flex justify-center py-6"><Loader2 className="animate-spin" color={GOLD} /></div>
+                    ) : myTiles.length === 0 ? (
+                      <p className="py-4 text-center text-sm text-white/55">No question numbers left — tell the judge.</p>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-3 sm:grid-cols-5">
+                        {myTiles.map((r: any, i: number) => {
+                          const used = r.already_asked || (ls.used_question_ids || []).includes(r.question_id);
+                          return (
+                            <button key={r.question_id} type="button" disabled={used || !!busy} onClick={() => pickMine(r, i + 1)}
+                              className="aspect-square rounded-2xl text-2xl font-black active:scale-95"
+                              style={{ background: used ? "rgba(255,255,255,.05)" : accent, color: used ? "rgba(255,255,255,.25)" : "#06131f", textDecoration: used ? "line-through" : "none" }}>{i + 1}</button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </Panel>
+                )}
+
+                {/* host: question tiles (only to choose for the contestant) */}
+                {isHost && onStage && !curQ && !turnComplete && hostTiles && (
+                  <Panel>
+                    <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/60">Pick a question · {activeStage?.name}</p>
+                    <div className="grid grid-cols-5 gap-2">
+                      {tiles.map((q, i) => {
+                        const used = usedSet.has(q.id);
+                        return (
+                          <button key={q.id} type="button" disabled={used || !!busy} onClick={() => pickQuestion(q)}
+                            className="aspect-square rounded-xl text-lg font-black"
+                            style={{ background: used ? "rgba(255,255,255,.05)" : accent, color: used ? "rgba(255,255,255,.25)" : "#06131f", textDecoration: used ? "line-through" : "none" }}>{i + 1}</button>
+                        );
+                      })}
+                    </div>
+                  </Panel>
+                )}
+
+                {/* host: scoring */}
+                {isHost && onStage && curQ && !scored && (
+                  <Panel>
+                    <div className="mb-3 flex flex-wrap gap-2">
+                      <button type="button" onClick={flagMistake} className="flex items-center gap-1.5 rounded-full bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-200"><AlertTriangle size={13} /> {isQuran ? "Major mistake" : "Wrong answer"} ({major})</button>
+                      {isQuran && <button type="button" onClick={() => setMinor(m => m + 1)} className="rounded-full bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200">Minor mistake ({minor})</button>}
+                      {minor > 0 && <button type="button" onClick={() => setMinor(m => Math.max(0, m - 1))} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white/70">−</button>}
+                      {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop</button>}
+                    </div>
+                    <div className="mb-3 flex items-center gap-2">
+                      <input type="number" inputMode="decimal" min={0} max={marks} value={scoreDraft.score} onChange={e => setScoreDraft(d => ({ ...d, score: e.target.value }))}
+                        className="w-24 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-center text-2xl font-black text-white outline-none" />
+                      <span className="text-sm font-bold text-white/55">/ {marks}</span>
+                      <div className="ml-auto flex gap-1.5">
+                        {([["Full", 1, "correct"], ["¾", 0.75, "partially_correct"], ["¼", 0.25, "partially_incorrect"], ["0", 0, "incorrect"]] as const).map(([l, f, c]) => (
+                          <button key={l} type="button" onClick={() => setScoreDraft({ score: String(Math.round(marks * f)), correctness: c })}
+                            className="rounded-lg px-2.5 py-1.5 text-xs font-extrabold" style={{ background: scoreDraft.correctness === c ? GOLD : "rgba(255,255,255,.1)", color: scoreDraft.correctness === c ? "#06131f" : "#fff" }}>{l}</button>
+                        ))}
+                      </div>
+                    </div>
+                    {curQ.expected_answer && (
+                      <div>
+                        <button type="button" onClick={() => setShowAnswer(s => !s)} className="text-[11px] font-bold" style={{ color: GOLD }}>{showAnswer ? "Hide" : "Show"} expected answer</button>
+                        {showAnswer && <p dir="auto" className="mt-2 whitespace-pre-wrap rounded-xl bg-white/[.06] p-3 text-sm text-white/90">{curQ.expected_answer}</p>}
+                      </div>
+                    )}
+                  </Panel>
+                )}
+
+                {/* host: round finished → who goes through */}
+                {roundComplete && (
+                  <Panel>
+                    <Flag size={26} color={GOLD} className="mx-auto" />
+                    <p className="mt-2 text-center text-lg font-extrabold text-white">{round.name} is finished</p>
+                    {lastRound ? (
+                      <p className="mt-1 text-center text-xs text-white/55">Everyone has answered. Announce the results when you are ready.</p>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-center text-xs text-white/55">Top {round.advance} go through to {t.rounds[curRound + 1].name}. Tap to change.</p>
+                        {advSuggestion.tie > 0 && <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-1.5 text-center text-[11px] font-bold text-amber-300">Tie at the cut-off — {advSuggestion.tie} extra selected. Untick anyone you want to leave out.</p>}
+                        <label className="mt-3 block">
+                          <span className="mb-1 block text-[11px] font-bold text-white/70">When is {t.rounds[curRound + 1].name}? (leave empty to continue now)</span>
+                          <input type="datetime-local" value={advWhen} onChange={e => setAdvWhen(e.target.value)}
+                            className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none" />
+                          {advWhen && <span className="mt-1 block text-[10px] text-white/45">The result is published, those who go through are scheduled, and everyone else becomes a spectator. Everyone sees the countdown.</span>}
+                        </label>
+                        <ul className="mt-3 grid gap-1.5">
+                          {advanceRanked.map((p, i) => {
+                            const on = advSel.has(p.id);
+                            return (
+                              <li key={p.id}>
+                                <button type="button" onClick={() => setAdvSel(s => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })}
+                                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left" style={{ background: on ? accent + "26" : "rgba(255,255,255,.05)", border: `1px solid ${on ? accent : "transparent"}` }}>
+                                  <span className="w-5 text-center text-xs font-black text-white/50">{i + 1}</span>
+                                  <span className="flex-1 truncate text-[14px] font-bold text-white">{p.name}</span>
+                                  <span className="font-black tabular-nums" style={{ color: GOLD }}>{scoreInRound(t, p.rounds, p.total, curRound)}</span>
+                                  <span className="flex h-5 w-5 items-center justify-center rounded-full" style={{ background: on ? accent : "rgba(255,255,255,.12)", color: "#06131f" }}>{on && <Check size={12} />}</span>
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </>
+                    )}
+                  </Panel>
+                )}
+              </>
+            )}
+          </>
+        )}
+
+        {tab === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} /></Panel>}
+
+        {tab === "table" && (
+          <Panel>
+            <StandingsList rows={rankedStandings} meId={mine?.id} roundNames={t.rounds.map(r => r.name)} carry={t.carry_scores} />
+          </Panel>
+        )}
+
+        {tab === "queue" && isHost && (
+          <Panel>
+            <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/60">Contestants · {round.name}</p>
+            {roster.length === 0 ? <p className="py-6 text-center text-sm text-white/50">Nobody has been admitted yet.</p> : (
+              <ul className="grid gap-1.5">
+                {roster.map(p => {
+                  const inField = field.includes(p.id);
+                  const done = inField && doneIn(p.id);
+                  const here = p.id === event.current_participant_id;
+                  return (
+                    <li key={p.id} className="flex items-center gap-2 rounded-xl bg-white/[.05] px-3 py-2.5">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-bold text-white">{p.participant_name}</span>
+                        <span className="block text-[10px] text-white/45">{here ? "On stage" : !started ? "Admitted" : !inField ? (curRound === 0 ? "Not in this round" : "Out") : done ? "Finished" : "Waiting"} · {Number(p.total_score || 0)} pts</span>
+                      </span>
+                      {started && inField && !done && !here && status === "in_progress" && (
+                        <button type="button" disabled={!!busy} onClick={() => callContestant(p)} className="rounded-full px-3 py-1.5 text-xs font-extrabold text-[#06131f]" style={{ background: accent }}>Call</button>
+                      )}
+                      {started && !inField && curRound === 0 && status === "in_progress" && (
+                        <button type="button" disabled={!!busy} onClick={() => addToRound(p)} className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><UserPlus size={12} /> Add</button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {started && status === "in_progress" && (
+              <button type="button" onClick={() => { if (window.confirm("End the competition now and announce the results?")) announceResults(); }}
+                className="mt-4 w-full rounded-xl border border-red-400/40 py-2.5 text-xs font-bold text-red-300">End now & announce results</button>
+            )}
+          </Panel>
+        )}
+      </main>
+
+      {/* host dock */}
+      {isHost && dock && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-3" style={{ background: "rgba(4,17,11,.96)", backdropFilter: "blur(8px)" }}>
+          <div className="mx-auto max-w-3xl">
+            {dock.hint && <p className="mb-2 text-center text-[11px] text-white/50">{dock.hint}</p>}
+            <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-black text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
+              {busy ? <Loader2 size={18} className="animate-spin" /> : dock.icon} {dock.label}
+            </button>
+            {dock.secondary && (
+              <div className="mt-2 flex justify-center gap-4">
+                {dock.secondary.map(s => (
+                  <button key={s.label} type="button" onClick={s.onClick} className="text-xs font-bold" style={{ color: s.danger ? "#fca5a5" : "rgba(255,255,255,.7)" }}>{s.label}</button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </Screen>
+  );
+}
+
+function Screen({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-h-[100dvh] flex-col text-white" style={{ background: "linear-gradient(180deg,#0a2417 0%,#04110b 55%)" }}>{children}</div>;
+}
+function Panel({ children }: { children: React.ReactNode }) {
+  return <section className="mb-3 rounded-2xl border border-white/10 p-4" style={{ background: "rgba(255,255,255,.04)" }}>{children}</section>;
+}
