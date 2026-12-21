@@ -526,12 +526,22 @@ function RoutePreloader() {
     if (!user || roles.length === 0) return;
     const g = roles.includes("admin") ? ["admin", "teacher"] : roles.includes("teacher") ? ["teacher"] : ["student"];
     preloadGroups(g);
-    // Warm the two high-traffic student destinations separately so they are
-    // ready before first tap, without downloading the entire app on mobile data.
-    if (roles.includes("student") || (!roles.includes("admin") && !roles.includes("teacher"))) {
-      const warm = () => preloadRoutes(["/student/majlis", "/student/courses"]);
-      if ("requestIdleCallback" in window) window.requestIdleCallback(warm, { timeout: 1800 });
-      else window.setTimeout(warm, 900);
+    // Warm Musabaqah screens before the user opens a competition. The loader
+    // skips this on Save-Data / 2G connections, and imports are cached by the browser.
+    const warmMusabaqah = () => preloadRoutes([
+      "/musabaqah/general", "/musabaqah/quran", "/musabaqah/live",
+      "/musabaqah/general/editor", "/student/musabaqah/general",
+      "/student/musabaqah/waiting", "/student/musabaqah/result",
+    ]);
+    const warmCommon = () => preloadRoutes(["/student/majlis", "/student/courses"]);
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(warmMusabaqah, { timeout: 2200 });
+      if (roles.includes("student") || (!roles.includes("admin") && !roles.includes("teacher"))) {
+        window.requestIdleCallback(warmCommon, { timeout: 2600 });
+      }
+    } else {
+      window.setTimeout(warmMusabaqah, 700);
+      if (roles.includes("student") || (!roles.includes("admin") && !roles.includes("teacher"))) window.setTimeout(warmCommon, 1100);
     }
   }, [user?.id, roles.join(",")]);
   return null;
