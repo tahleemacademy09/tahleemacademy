@@ -837,7 +837,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         </> : <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center md:flex" style={{ backgroundImage: STAR_CHAT, backgroundSize: "56px" }}>
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[30%] bg-primary text-primary-foreground shadow-premium-lg"><MessageCircle size={34}/></div>
           <h2 className="font-display text-2xl font-semibold">Welcome to Al-Majlis</h2>
-          <p lang="ar" dir="rtl" className="mt-1 font-arabic text-xl text-gold">أهلاً وسهلاً</p>
+          <p lang="ar" dir="rtl" className="mt-1 font-arabic text-xl text-gold">مَرْحَبًا</p>
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">Choose a conversation or start a new one. Keep discussions focused on learning and community.</p>
           <button onClick={openPeople} className="mt-6 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground shadow-premium hover:opacity-90">Start a conversation</button>
         </div>}
