@@ -499,7 +499,7 @@ export default function MusabaqahLive() {
       await log("round_scheduled", `${ids.length} contestants go through to ${t.rounds[next].name} on ${when.toISOString()}`);
       toast({ title: `${t.rounds[next].name} scheduled` });
     } else {
-      const cd = t.rounds[next].countdown_seconds;
+      const cd = t.rounds[next].countdown_seconds || 60;
       await refreshAndPublish({
         round: next, fields: { ...live.fields, [String(next)]: ids }, round_results,
         phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
@@ -955,7 +955,7 @@ export default function MusabaqahLive() {
           </>
         )}
 
-        {tab === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} /></Panel>}
+        {tab === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} countdown={inCountdown ? mmss(cdLeft) : null} /></Panel>}
 
         {tab === "table" && (
           <Panel>
