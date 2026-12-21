@@ -643,7 +643,7 @@ export default function MusabaqahLive() {
           <AlertTriangle size={96} color="#fff" />
         </div>
       )}
-      {inCountdown && <CountdownOverlay seconds={cdLeft} title={round.name} canSkip={isHost} onSkip={skipCountdown} />}
+      {inCountdown && !isHost && <CountdownOverlay seconds={cdLeft} title={round.name} canSkip={false} onSkip={skipCountdown} />}
 
       {/* header */}
       <header className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
@@ -658,7 +658,7 @@ export default function MusabaqahLive() {
             {status === "in_progress" && <Radio size={10} />}
             {status === "in_progress" ? "Live" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}
           </span>
-          <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
+          {isHost && <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>}
         </div>
         {t.rounds.length > 1 && started && (
           <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
@@ -732,7 +732,7 @@ export default function MusabaqahLive() {
                 {event.room_code && (
                   <div className="mb-2">
                     {videoOn ? (
-                      <div className={`relative w-full overflow-hidden rounded-xl border border-white/10 bg-black ${isHost ? "aspect-[4/3]" : "aspect-[3/4]"}`}>
+                      <div className={`relative w-full overflow-hidden rounded-xl border border-white/10 bg-black $aspect-[4/3]`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
                       </div>
                     ) : (
@@ -746,13 +746,13 @@ export default function MusabaqahLive() {
                   <Panel>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <p className="truncate text-base font-black text-white">{stageName}</p>
-                          {liveQ && <div className="flex shrink-0 items-center gap-2">
-                            <span className="rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>
-                            {isHost && <div className="flex items-center gap-2">
-                              <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-11 min-w-[76px] flex-1 rounded-lg border border-amber-300/40 bg-amber-500/20 px-3 text-sm font-black text-amber-100 shadow-sm active:scale-95">Minor {minor}</button>
-                              <button type="button" onClick={flagMistake} className="min-h-11 min-w-[76px] flex-1 rounded-lg border border-red-300/40 bg-red-500/20 px-3 text-sm font-black text-red-100 shadow-sm active:scale-95">Major {major}</button>
+                        <div className="flex min-w-0 flex-wrap items-center gap-3">
+                          <p className="min-w-0 truncate text-base font-black text-white">{stageName}</p>
+                          {liveQ && <div className="flex flex-wrap items-center gap-3">
+                            <span className="rounded-lg border border-amber-300/30 bg-white/10 px-3 py-2 text-base font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>
+                            {isHost && <div className="flex flex-wrap items-center gap-3">
+                              <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-12 min-w-[104px] rounded-xl border-2 border-amber-300/50 bg-amber-500/25 px-4 py-2 text-base font-black text-amber-100 shadow-md active:scale-95">Minor {minor}</button>
+                              <button type="button" onClick={flagMistake} className="min-h-12 min-w-[104px] rounded-xl border-2 border-red-300/50 bg-red-500/25 px-4 py-2 text-base font-black text-red-100 shadow-md active:scale-95">Major {major}</button>
                             </div>}
                           </div>}
                         </div>
