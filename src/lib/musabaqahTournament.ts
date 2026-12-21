@@ -95,7 +95,7 @@ export function applyPreset(preset: TournamentPreset, stageCount: number, prev?:
     rounds: names.map((name, i) => ({
       key: `r${i + 1}`, name, stage_count: counts[i],
       advance: i < k - 1 ? (prev?.rounds[i]?.advance ?? adv[i]) : null,
-      countdown_seconds: i === k - 1 ? 60 : 0,
+      countdown_seconds: i === 0 ? 0 : 60,
       starts_at: prev?.rounds[i]?.starts_at ?? null,
     })),
   };
