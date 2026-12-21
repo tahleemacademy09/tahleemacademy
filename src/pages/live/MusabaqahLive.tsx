@@ -613,7 +613,7 @@ export default function MusabaqahLive() {
   const tabs: { key: Tab; label: string }[] = [
     { key: "live", label: "Live" },
     ...(t.rounds.length > 1 ? [{ key: "road" as Tab, label: "Road to final" }] : []),
-    { key: "table", label: "Scores" },
+    ...(isHost ? [{ key: "table" as Tab, label: "Scores" }] : []),
     ...(isHost ? [{ key: "queue" as Tab, label: "Contestants" }] : []),
   ];
 
@@ -653,7 +653,7 @@ export default function MusabaqahLive() {
             <p className="truncate text-[15px] font-extrabold text-white">{event.title}</p>
             <p className="truncate text-[11px] text-white/50">{[event.subject, started && t.rounds.length > 1 && status !== "completed" ? round.name : null].filter(Boolean).join(" · ")}</p>
           </div>
-          <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wider"
+          {(isHost || status !== "in_progress") && <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wider"
             style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>
             {status === "in_progress" && <Radio size={10} />}
             {status === "in_progress" ? "Live" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}
@@ -732,7 +732,7 @@ export default function MusabaqahLive() {
                 {event.room_code && (
                   <div className="mb-2">
                     {videoOn ? (
-                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+                      <div className={`relative w-full overflow-hidden rounded-xl border border-white/10 bg-black ${isHost ? "aspect-[4/3]" : "aspect-[3/4]"}`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
                       </div>
                     ) : (
@@ -748,7 +748,13 @@ export default function MusabaqahLive() {
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-2">
                           <p className="truncate text-base font-black text-white">{stageName}</p>
-                          {liveQ && <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
+                          {liveQ && <div className="flex shrink-0 items-center gap-2">
+                            <span className="rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>
+                            {isHost && <div className="flex items-center gap-2">
+                              <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-10 rounded-lg border border-amber-300/40 bg-amber-500/20 px-3 text-xs font-black text-amber-100 active:scale-95">Minor {minor}</button>
+                              <button type="button" onClick={flagMistake} className="min-h-10 rounded-lg border border-red-300/40 bg-red-500/20 px-3 text-xs font-black text-red-100 active:scale-95">Major {major}</button>
+                            </div>}
+                          </div>}
                         </div>
                         {(activeStage || ls.question) && <p className="mt-0.5 text-[11px] text-white/50">{round.name}{activeStage ? ` · ${activeStage.name}` : ""}</p>}
                       </div>
@@ -761,8 +767,7 @@ export default function MusabaqahLive() {
                     {liveQ ? (
                       <div className="mt-2 grid gap-2">
                         <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Recite from the verse shown.", question_text_ar: null, options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
-                        {isHost && <TimerBlock seconds={tLeft} total={duration} state={liveMarked ? "stopped" : tState} />}
-                        {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
+                        {major > 0 && <p className="text-center text-[10px] font-bold text-red-300">{major} major mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
                     ) : (
@@ -826,9 +831,7 @@ export default function MusabaqahLive() {
                 {isHost && onStage && curQ && !scored && (
                   <Panel>
                     <div className="mb-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={flagMistake} className="flex items-center gap-1.5 rounded-full bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-200"><AlertTriangle size={13} /> {isQuran ? "Major mistake" : "Wrong answer"} ({major})</button>
-                      {isQuran && <button type="button" onClick={() => setMinor(m => m + 1)} className="rounded-full bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200">Minor mistake ({minor})</button>}
-                      {minor > 0 && <button type="button" onClick={() => setMinor(m => Math.max(0, m - 1))} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white/70">−</button>}
+                      {minor > 0 && <button type="button" onClick={() => setMinor(m => Math.max(0, m - 1))} className="min-h-10 rounded-lg bg-white/10 px-3 text-xs font-bold text-white/80">Undo minor −</button>}
                       {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop</button>}
                     </div>
                     <div className="mb-3 flex items-center gap-2">
