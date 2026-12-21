@@ -49,7 +49,7 @@ export const KIND_HELP: Record<SlideKind, { how: string; example: string }> = {
   },
   dialogue: {
     how: "One line per speaker turn:  Name: Arabic | English.  Start a line with > to put it on the other side.",
-    example: "النَّادِل: أَهْلًا وَسَهْلًا. | Welcome.\n> أَحْمَد: شُكْرًا. | Thank you.",
+    example: "النَّادِل: مَرْحَبًا. | Welcome.\n> أَحْمَد: شُكْرًا. | Thank you.",
   },
   qa: {
     how: "A question line:  Question | English.  An answer line starts with =  (it appears after its question).",
