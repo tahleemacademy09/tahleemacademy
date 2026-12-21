@@ -531,54 +531,50 @@ export default function MusabaqahLive() {
   });
 
   const announceResults = () => run("announce", async () => {
-    if (!eventId) throw new Error("The competition could not be identified. Please reopen the live room.");
-    const snap = await loadHost();
-    if (!snap) throw new Error("Could not load the contestants and scores.");
+    if (!eventId || !event) throw new Error("The competition could not be identified. Please reopen the live room.");
 
-    // Finalize any remaining turns first, and check every write. The former
-    // flow silently ignored these errors and then depended on a second
-    // refresh/publish cycle before changing the event status.
-    const open = snap.roster.filter(p => !["finalized", "completed", "disqualified", "no_show"].includes(p.status));
-    if (open.length) {
-      const { error } = await supabase.from("general_musabaqah_participants")
-        .update({ status: "finalized", current_question_id: null }).in("id", open.map(p => p.id));
-      if (error) throw error;
-      const registrationIds = open.map(p => p.registration_id).filter(Boolean);
-      if (registrationIds.length) {
-        const { error: registrationError } = await supabase.from("general_musabaqah_registrations")
-          .update({ status: "completed" }).in("id", registrationIds);
-        if (registrationError) throw registrationError;
-      }
-    }
-
+    // Use the live room's already-loaded, realtime-updated data. Do not make
+    // the judge wait for another roster/questions/answers fetch before ending.
     const qs: Record<string, string | null> = {};
-    snap.questions.forEach(q => { qs[q.id] = q.stage_id; });
-    const rsNow = roundScores(t, stageIds, qs, snap.answers);
+    questions.forEach(q => { qs[q.id] = q.stage_id; });
+    const rsNow = roundScores(t, stageIds, qs, answers);
+    const eligible = roster.filter(p => !["disqualified", "no_show"].includes(p.status));
     const ranking = buildFinalRanking(
-      t,
-      live.fields,
-      snap.roster.filter(p => !["disqualified", "no_show"].includes(p.status))
-        .map(p => ({ id: p.id, name: p.participant_name, total: Number(p.total_score || 0) })),
+      t, live.fields,
+      eligible.map(p => ({ id: p.id, name: p.participant_name, total: Number(p.total_score || 0) })),
       rsNow,
     );
     if (!ranking.length) throw new Error("There are no contestant results to announce.");
 
-    // Publish the ranking and enter the ceremony in ONE event update. This
-    // avoids a gap where the ranking is saved but the room never switches
-    // into its ceremonial results screen.
-    const { data: eventRow, error: eventReadError } = await supabase
-      .from("general_musabaqah_events").select("category_targets").eq("id", eventId).single();
-    if (eventReadError) throw eventReadError;
-    const categoryTargets = { ...((eventRow?.category_targets as any) || {}) };
+    const open = roster.filter(p => !["finalized", "completed", "disqualified", "no_show"].includes(p.status));
+    const categoryTargets = { ...((event.category_targets as any) || {}) };
     const liveState = { ...EMPTY_LIVE, ...(categoryTargets.live || {}), ...live, final_ranking: ranking, updated_at: new Date().toISOString() };
     categoryTargets.live = liveState;
-    const { data: updatedEvent, error } = await supabase.from("general_musabaqah_events")
+    const optimisticEvent = { ...event, category_targets: categoryTargets, status: "revealing", reveal_index: 0, current_participant_id: null };
+
+    // Switch the judge's screen immediately while the single persistence write
+    // runs. Other viewers switch as soon as the event update reaches realtime.
+    setEvent(optimisticEvent);
+    setRoster(roster.map(p => open.some(x => x.id === p.id) ? { ...p, status: "finalized", current_question_id: null } : p));
+    const { error } = await supabase.from("general_musabaqah_events")
       .update({ category_targets: categoryTargets, status: "revealing", reveal_index: 0, current_participant_id: null })
-      .eq("id", eventId).select("*").single();
-    if (error) throw error;
-    applyEvent(updatedEvent);
-    setRoster(snap.roster.map(p => open.some(x => x.id === p.id) ? { ...p, status: "finalized", current_question_id: null } : p));
-    await log("results_ceremony_started", "Results announcement started");
+      .eq("id", eventId);
+    if (error) {
+      setEvent(event);
+      throw error;
+    }
+
+    // These housekeeping updates must not delay the ceremony.
+    const openIds = open.map(p => p.id);
+    const registrationIds = open.map(p => p.registration_id).filter(Boolean);
+    void Promise.all([
+      openIds.length ? supabase.from("general_musabaqah_participants").update({ status: "finalized", current_question_id: null }).in("id", openIds) : Promise.resolve({ error: null }),
+      registrationIds.length ? supabase.from("general_musabaqah_registrations").update({ status: "completed" }).in("id", registrationIds) : Promise.resolve({ error: null }),
+    ]).then(results => {
+      const failed = results.find((result: any) => result.error);
+      if (failed?.error) toast({ title: "Ceremony started; some participant records need syncing", description: failed.error.message, variant: "destructive" });
+    });
+    void log("results_ceremony_started", "Results announcement started");
     toast({ title: "Results ceremony started", description: "The final positions will now be revealed from last place to first place." });
   });
 
