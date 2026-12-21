@@ -27,9 +27,11 @@ jobs:
       VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
       # Turns on in-app updates: the APK checks this address for new versions.
       VITE_OTA_BASE_URL: ${{ secrets.OTA_BASE_URL }}
-      VITE_OTA_VERSION: builtin
+
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp build time as the built-in version
+        run: echo "VITE_OTA_VERSION=$(date -u +%Y.%m.%d-%H%M)" >> $GITHUB_ENV
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,6 +39,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Build web app
@@ -58,7 +61,13 @@ jobs:
         run: npm run cap:android:sync
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Gradle attempt $i failed (often Maven 429 Too Many Requests). Retrying after a pause..."
+            sleep $((i * 60))
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: tahleem-debug-apk
