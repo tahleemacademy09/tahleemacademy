@@ -716,7 +716,7 @@ export default function MusabaqahLive() {
             style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>
             {status === "in_progress" && <Radio size={10} />}
             {status === "in_progress" ? "Live" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}
-          </span>
+          </span>}
           {isHost && <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>}
         </div>
         {t.rounds.length > 1 && started && (
