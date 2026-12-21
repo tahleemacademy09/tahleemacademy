@@ -58,7 +58,7 @@ export default function TournamentNextSteps({
             <div className="min-w-0 flex-1 pb-1">
               <p className="text-[12px] font-extrabold text-white">{round.name}</p>
               <p className="mt-0.5 text-[10px] text-white/50">{round.stage_count} stage{round.stage_count === 1 ? "" : "s"} · {round.advance ? `Top ${round.advance} advance` : "The final decides the champion"}</p>
-              {i > 0 && round.countdown_seconds > 0 && <p className="mt-1 text-[10px] font-semibold" style={{ color: accent }}>A {round.countdown_seconds}-second countdown starts before this round.</p>}
+              {i > 0 && <p className="mt-1 text-[10px] font-semibold" style={{ color: accent }}>A {round.countdown_seconds || 60}-second countdown starts before this round.</p>}
               {i === 0 ? (
                 <p className="mt-1 text-[10px] text-white/65">Next: start the competition and complete this round.</p>
               ) : (
