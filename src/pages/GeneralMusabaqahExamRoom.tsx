@@ -956,15 +956,36 @@ export default function GeneralMusabaqahExamRoom() {
   // answer, so the grid that appears is the NEXT stage's, in sequence.
   const advanceAfterMark = async () => {
     if (!participant) return;
-    await supabase.from("general_musabaqah_participants").update({ current_question_id: null }).eq("id", participant.id);
+    // Next always freezes the question clock before clearing the question.
+    // A new question stays idle until the judge explicitly presses Start.
+    if (timerStartedAtMs) {
+      const left = Math.max(0, questionDurationSeconds - Math.floor((Date.now() + clockOffsetRef.current - timerStartedAtMs) / 1000));
+      setStopped(true);
+      setQuestionTimerActive(false);
+      setQuestionTimeLeft(left);
+      if (questionTimerRef.current) clearInterval(questionTimerRef.current);
+      const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: participant.id });
+      if (error) { toast({ title: "Could not stop timer", description: error.message, variant: "destructive" }); return; }
+    }
+    await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null }).eq("id", participant.id);
     await logEvent("advanced", "Judge moved on after recording the score");
     reconcileRef.current();
   };
 
   const skipQuestion = async () => {
-    if (!currentAnswer) return;
+    if (!currentAnswer || !participant) return;
+    // Skipping also stops the clock; it must never carry into the next question.
+    if (timerStartedAtMs) {
+      const left = Math.max(0, questionDurationSeconds - Math.floor((Date.now() + clockOffsetRef.current - timerStartedAtMs) / 1000));
+      setStopped(true);
+      setQuestionTimerActive(false);
+      setQuestionTimeLeft(left);
+      if (questionTimerRef.current) clearInterval(questionTimerRef.current);
+      const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: participant.id });
+      if (error) { toast({ title: "Could not stop timer", description: error.message, variant: "destructive" }); return; }
+    }
     await supabase.from("general_musabaqah_answers").update({ status: "skipped" }).eq("id", currentAnswer.id);
-    await supabase.from("general_musabaqah_participants").update({ current_question_id: null }).eq("id", participant.id);
+    await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null }).eq("id", participant.id);
     reconcileRef.current();
   };
 
