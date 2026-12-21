@@ -1867,17 +1867,19 @@ export default function GeneralMusabaqahExamRoom() {
                   )}
                 </div>
                 {isQuran && ["recitation", "continuation"].includes(currentQuestion.question_type)
-                  ? <p style={{ color: "#fff", fontSize: 13, fontWeight: 700, lineHeight: 1.45, margin: "4px 0 8px" }}>Recite from the verse shown.</p>
+                  ? <p style={{ color: "#fff", fontSize: 13, fontWeight: 700, lineHeight: 1.45, margin: "4px 0 8px" }}>Continue reciting from the verse shown.</p>
                   : currentQuestion.question_text
                     ? <p style={{ color: "#fff", fontSize: 12, fontWeight: 600, lineHeight: 1.3, margin: "2px 0 4px" }}>{currentQuestion.question_text}</p>
-                    : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, margin: "2px 0 4px" }}><Loader2 size={12} className="animate-spin" style={{ display: "inline", marginRight: 4 }} />Loading…</p>}
-                {currentQuestion.question_text_ar && (
-                  ["recitation", "continuation"].includes(currentQuestion.question_type)
-                    // Qur'an format: large, centred Mushaf-style Arabic on a framed panel. Everything
-                    // else in the room (flow, timer, judging) is identical to every other subject.
-                    ? <p dir="rtl" style={{ color: "#fff", fontSize: "clamp(20px, 5vw, 30px)", lineHeight: 1.85, textAlign: "center", margin: "8px 0 12px", padding: "clamp(10px, 2.5vw, 16px) 8px", borderRadius: 12, background: "rgba(0,0,0,0.25)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
-                    : <p dir="rtl" style={{ color: "#fff", fontSize: 24, lineHeight: 1.9, margin: "0 0 12px", whiteSpace: "pre-wrap", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
-                )}
+                    : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, margin: "2px 0 4px" }><Loader2 size={12} className="animate-spin" style={{ display: "inline", marginRight: 4 }} />Loading…</p>}
+                {isQuran && ["recitation", "continuation"].includes(currentQuestion.question_type) ? (
+                  // Always reveal the opening words of the actual ayah, never its
+                  // surah/ayah reference. The student continues the recitation from here.
+                  <p dir="rtl" style={{ color: "#fff", fontSize: "clamp(20px, 5vw, 30px)", lineHeight: 1.85, textAlign: "center", margin: "8px 0 12px", padding: "clamp(10px, 2.5vw, 16px) 8px", borderRadius: 12, background: "rgba(0,0,0,0.25)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif" }}>
+                    {String(currentQuestion.expected_answer || currentQuestion.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ")} …
+                  </p>
+                ) : currentQuestion.question_text_ar ? (
+                  <p dir="rtl" style={{ color: "#fff", fontSize: 24, lineHeight: 1.9, margin: "0 0 12px", whiteSpace: "pre-wrap", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
+                ) : null}
                 {Array.isArray(currentQuestion.options) && currentQuestion.options.length > 0 && (
                   <div style={{ display: "grid", gap: 8, margin: "4px 0 12px" }}>
                     {currentQuestion.options.map((opt: any, i: number) => (
