@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
 import RoundsCard from "@/components/musabaqah/RoundsCard";
+import TournamentNextSteps from "@/components/musabaqah/TournamentNextSteps";
 import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, readTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   MusabaqahShell, MusabaqahHeader, MusabaqahButton, MusabaqahEmpty, MusabaqahListItem,
@@ -519,6 +520,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const isLive = ["in_progress", "paused"].includes(event.status);
   const isDone = ["completed", "archived"].includes(event.status);
   const regOpen = event.status === "registration_open";
+  const tournament = readTournament(event);
 
   const setStatus = async (status: string, note: string) => {
     setBusy("status");
@@ -642,6 +644,8 @@ function PreLive({ eventId }: { eventId: string }) {
             {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">Finish the items above to unlock Go live.</p>}
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted reciters are taken into the live room automatically.</p>}
           </Card>
+
+          <TournamentNextSteps tournament={tournament} accent={GREEN} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
 
           {/* 2 · registration */}
           {!isLive && (
