@@ -1256,7 +1256,7 @@ export default function GeneralMusabaqahExamRoom() {
   const phase: { step: string; text: string; color: string } = (() => {
     if (isPaused) return { step: "Paused", text: participant?.pause_reason ? `Paused — ${participant.pause_reason}` : "Paused", color: RED };
     if (!participant) return { step: "Next", text: isJudge ? "Call a student to the stage from the menu" : "Waiting for the judge to call the next participant", color: "rgba(255,255,255,0.6)" };
-    if (!currentQuestion) return { step: "1 · Pick", text: isOnStage ? "Your turn — choose a number" : `${onStageName} is choosing a number`, color: BLUE };
+    if (!currentQuestion) return { step: "1 · Pick", text: isOnStage ? "Choose a number" : `${onStageName} is choosing a number`, color: BLUE };
     if (!revealedQuestion) return { step: "1 · Pick", text: `Number ${currentQuestionNumber ?? ""} chosen`, color: GOLD };
     if (questionMarked) return { step: "5 · Done", text: isJudge ? "Score saved — press Next to continue" : "Score recorded — the judge will continue", color: GREEN };
     if (stopped) return { step: "4 · Stopped", text: isOnStage ? "The judge asked you to stop" : "Stopped — the judge is scoring", color: RED };
@@ -1474,7 +1474,7 @@ export default function GeneralMusabaqahExamRoom() {
               </span>
             )}
             <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 10.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {isJudge ? "Judge" : isOnStage ? "You're on stage" : "Watching"}
+              {isJudge ? "Judge" : isOnStage ? "Participant" : "Watching"}
             </span>
           </div>
         </div>
