@@ -1382,15 +1382,15 @@ export default function GeneralMusabaqahExamRoom() {
             border-radius: 10px !important;
           }
           .gm-question-panel .gm-reveal-question p {
-            font-size: 13px !important;
-            line-height: 1.35 !important;
-            margin-top: 3px !important;
-            margin-bottom: 5px !important;
+            font-size: 10px !important;
+            line-height: 1.2 !important;
+            margin-top: 2px !important;
+            margin-bottom: 3px !important;
           }
           .gm-question-panel .gm-reveal-question p[dir="rtl"] {
-            font-size: clamp(17px, 4.8vw, 22px) !important;
-            line-height: 1.55 !important;
-            padding: 6px 5px !important;
+            font-size: clamp(14px, 3.8vw, 16px) !important;
+            line-height: 1.25 !important;
+            padding: 4px 3px !important;
           }
           .gm-question-panel .gm-reveal-question > div { margin-bottom: 5px !important; }
           .gm-question-panel .gm-reveal-question > div[style*="grid"] { gap: 4px !important; }
@@ -1410,8 +1410,8 @@ export default function GeneralMusabaqahExamRoom() {
           .gm-video-pane { height: 36%; }
           .gm-content-pane { height: 64%; }
           .gm-question-panel .gm-reveal-question p[dir="rtl"] {
-            font-size: clamp(16px, 4.3vw, 19px) !important;
-            line-height: 1.4 !important;
+            font-size: 14px !important;
+            line-height: 1.2 !important;
           }
         }
       `}</style>
