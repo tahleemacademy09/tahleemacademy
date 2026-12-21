@@ -1837,7 +1837,7 @@ export default function GeneralMusabaqahExamRoom() {
                   ? <p style={{ color: "#fff", fontSize: 13, fontWeight: 700, lineHeight: 1.45, margin: "4px 0 8px" }}>Continue reciting from the verse shown.</p>
                   : currentQuestion.question_text
                     ? <p style={{ color: "#fff", fontSize: 12, fontWeight: 600, lineHeight: 1.3, margin: "2px 0 4px" }}>{currentQuestion.question_text}</p>
-                    : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, margin: "2px 0 4px" }><Loader2 size={12} className="animate-spin" style={{ display: "inline", marginRight: 4 }} />Loading…</p>}
+                    : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, margin: "2px 0 4px" }}><Loader2 size={12} className="animate-spin" style={{ display: "inline", marginRight: 4 }} />Loading…</p>}
                 {isQuran && ["recitation", "continuation"].includes(currentQuestion.question_type) ? (
                   // Always reveal the opening words of the actual ayah, never its
                   // surah/ayah reference. The student continues the recitation from here.
