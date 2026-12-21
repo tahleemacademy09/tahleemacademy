@@ -55,6 +55,7 @@ const STATUS_KEY = "ta_ota_status";
 function status(step: string, extra?: Record<string, unknown>) {
   logDiag(`ota:${step}`, extra);
   try { localStorage.setItem(STATUS_KEY, JSON.stringify({ step, at: new Date().toISOString(), base: BASE ?? null, ...extra })); } catch { /* ignore */ }
+  try { window.dispatchEvent(new Event("ta:ota-status")); } catch { /* ignore */ }
 }
 export function getOtaStatus(): Record<string, unknown> | null {
   try { return JSON.parse(localStorage.getItem(STATUS_KEY) || "null"); } catch { return null; }
@@ -65,12 +66,29 @@ async function currentVersion(): Promise<string> {
   return bundle.version === "builtin" ? BUILT_IN : bundle.version;
 }
 
-// Native HTTP: no CORS rules, so the manifest loads whatever host serves it.
+/** Rejects if a native/web call never answers, so one stuck call can't freeze the updater forever. */
+function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+// Native HTTP first (no CORS rules); if that fails or hangs, retry with the WebView's own fetch.
 async function fetchManifest(): Promise<Manifest> {
   const url = `${BASE}/ota/manifest.json?t=${Date.now()}`;
-  const res = await CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" }, responseType: "json", connectTimeout: 15000, readTimeout: 15000 });
-  if (res.status !== 200) throw new Error(`manifest HTTP ${res.status}`);
-  const m = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+  let m: any;
+  try {
+    const res = await withTimeout(CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" }, responseType: "json", connectTimeout: 15000, readTimeout: 15000 }), 20000, "native manifest request");
+    if (res.status !== 200) throw new Error(`manifest HTTP ${res.status}`);
+    m = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
+  } catch (nativeErr: any) {
+    const r = await withTimeout(fetch(url, { cache: "no-store" }), 20000, "web manifest request").catch((we: any) => {
+      throw new Error(`native: ${String(nativeErr?.message ?? nativeErr)} | web: ${String(we?.message ?? we)}`);
+    });
+    if (!r.ok) throw new Error(`manifest HTTP ${r.status} (native: ${String(nativeErr?.message ?? nativeErr)})`);
+    m = await r.json();
+  }
   if (!m?.version || !m?.url) throw new Error("manifest missing version/url");
   return m as Manifest;
 }
@@ -106,8 +124,13 @@ export async function checkForOta(force = false): Promise<void> {
   try {
     status("checking");
     const m = await fetchManifest();
-    const [cur, info] = await Promise.all([currentVersion(), App.getInfo()]);
+    status("reading-version", { server: m.version });
+    const [cur, info] = await withTimeout(Promise.all([currentVersion(), App.getInfo()]), 15000, "reading installed version");
     if (m.version === cur) { status("up-to-date", { cur }); return; }
+    // Versions look like 2026.12.20-1530 (UTC build time), so they sort by date. Never "update" to an
+    // older bundle than the one this app already has (e.g. a fresh APK newer than the last OTA publish).
+    const isStamp = (v: string) => /^\d{4}\.\d{2}\.\d{2}-\d{4}$/.test(v);
+    if (isStamp(cur) && isStamp(m.version) && m.version < cur) { status("up-to-date", { cur, server: m.version, note: "server bundle is older than this app" }); return; }
     if (ready?.version === m.version || available?.version === m.version) return;
     if (m.minNativeBuild && parseInt(info.build, 10) < m.minNativeBuild) {
       status("needs-new-apk", { need: m.minNativeBuild, have: info.build });
@@ -132,7 +155,10 @@ export async function checkForOta(force = false): Promise<void> {
     setAvailable({ version: m.version, notes: m.notes, totalBytes, url: m.url, checksum: m.checksum });
     status("available", { version: m.version, totalBytes });
   } catch (e: any) {
-    await recordFailure(e);
+    // Show the failure immediately. The extra network/native diagnostics must
+    // never leave the phone stuck displaying "checking".
+    status("failed", { error: String(e?.message ?? e) });
+    void recordFailure(e);
   } finally {
     busy = false;
   }
