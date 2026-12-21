@@ -74,6 +74,8 @@ export default function MusabaqahLive() {
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [minor, setMinor] = useState(0);
+  const [optimisticMajor, setOptimisticMajor] = useState<number | null>(null);
+  const majorRequestRef = useRef(false);
   const [scoreDraft, setScoreDraft] = useState({ score: "", correctness: "correct" });
   const [advSel, setAdvSel] = useState<Set<string>>(new Set());
   const [flash, setFlash] = useState<"error" | "stop" | null>(null);
@@ -232,7 +234,8 @@ export default function MusabaqahLive() {
     } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
   }
   const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
-  const major = Number(ls.mistakes || 0);
+  const major = optimisticMajor ?? Number(ls.mistakes || 0);
+  useEffect(() => { setOptimisticMajor(null); }, [liveQ?.id, ls.mistakes]);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
   const canPublish = isHost || meOnStage;
@@ -395,10 +398,21 @@ export default function MusabaqahLive() {
     const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: onStage.id });
     if (error) throw error;
   });
-  const flagMistake = () => run("mistake", async () => {
-    const { error } = await supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: Date.now() });
-    if (error) throw error;
-  });
+  // Update the judge's counter immediately; the server signal is persisted in
+  // the background and realtime will reconcile the optimistic value.
+  const flagMistake = () => {
+    if (majorRequestRef.current) return;
+    majorRequestRef.current = true;
+    setOptimisticMajor(major + 1);
+    supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: Date.now() })
+      .then(({ error }) => {
+        if (error) {
+          setOptimisticMajor(null);
+          toast({ title: "Could not record major mistake", description: error.message, variant: "destructive" });
+        }
+      })
+      .finally(() => { majorRequestRef.current = false; });
+  };
 
   const saveScore = () => run("score", async () => {
     if (!onStage || !curQ || !user) return;
