@@ -1374,8 +1374,8 @@ export default function GeneralMusabaqahExamRoom() {
         }
         .gm-question-panel::-webkit-scrollbar { display: none; }
         @media (max-width: 767px) {
-          .gm-video-pane { height: 42%; }
-          .gm-content-pane { height: 58%; }
+          .gm-video-pane { height: 40%; }
+          .gm-content-pane { height: 60%; }
           .gm-question-panel { padding: 0 8px 4px !important; }
           .gm-question-panel .gm-reveal-question {
             padding: 9px !important;
@@ -1400,15 +1400,15 @@ export default function GeneralMusabaqahExamRoom() {
           }
           .gm-question-panel .gm-reveal-number { min-height: 64px !important; }
           .gm-question-panel .gm-reveal-number span:last-child {
-            font-size: 34px !important;
+            font-size: 28px !important;
           }
           .gm-question-panel .gm-reveal-number span:first-child {
-            font-size: 9px !important;
+            font-size: 8px !important;
           }
         }
         @media (max-width: 767px) and (max-height: 740px) {
-          .gm-video-pane { height: 38%; }
-          .gm-content-pane { height: 62%; }
+          .gm-video-pane { height: 36%; }
+          .gm-content-pane { height: 64%; }
           .gm-question-panel .gm-reveal-question p[dir="rtl"] {
             font-size: clamp(16px, 4.3vw, 19px) !important;
             line-height: 1.4 !important;
@@ -1497,22 +1497,9 @@ export default function GeneralMusabaqahExamRoom() {
           </button>
         </div>
       </div>
-      {/* Info strip — who is up, question count, connection. Scrolls sideways if it must; the
-          buttons above never do. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 12px 8px", borderBottom: "1px solid rgba(255,255,255,0.08)", flexWrap: "nowrap", overflowX: "auto" }}>
-        {stages.length > 0 && stageProgress?.activeStage && (
-          <span style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, flexShrink: 0, whiteSpace: "nowrap" }}>{stageProgress.activeStage.name}</span>
-        )}
-        {participant?.participant_name && (
-          <Badge style={{ background: "rgba(96,165,250,0.15)", color: BLUE, border: "none", flexShrink: 0, whiteSpace: "nowrap" }}>{participant.participant_name}</Badge>
-        )}
-        <span style={{ display: "flex", alignItems: "center", gap: 5, color: "rgba(255,255,255,0.65)", fontSize: 12, flexShrink: 0, whiteSpace: "nowrap" }}>
-          <ScrollText size={13} />
-          {stages.length > 0 && stageProgress?.activeStage
-            ? `Q${stageProgress.markedByStage.get(stageProgress.activeStage.id) || 0}/${QUESTIONS_PER_STAGE}`
-            : `Q${answers.filter(a => a.status === "marked").length}/${event?.num_questions_per_student}`}
-        </span>
-        <span style={{ flexShrink: 0 }}><ConnectionBadge status={participant?.connection_status} /></span>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 10px 4px", minHeight: 26, borderBottom: "1px solid rgba(255,255,255,0.06)", overflow: "hidden" }}>
+        {participant?.participant_name && <span style={{ color: "#fff", fontSize: 11, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant.participant_name}</span>}
+        {questionTimeLeft !== null && <span style={{ marginLeft: "auto", color: questionTimeLeft <= 3 ? RED : GOLD, fontSize: 11, fontWeight: 800, fontFamily: "monospace", whiteSpace: "nowrap" }}>{questionTimeLeft}s</span>}
       </div>
       </div>
       </div>
@@ -1620,18 +1607,13 @@ export default function GeneralMusabaqahExamRoom() {
                   of a face/roster button it happens to land on. Starts
                   centered over the video like before; position is local to
                   this viewer only and resets on remount. */}
-              <DraggableClock mm={mm} ss={ss} low={questionTimerActive && clockSeconds <= 10} />
+              
             </div>
           </LiveKitRoom>
         ) : (
           <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: GM }}>
             <Loader2 className="animate-spin" color={GOLD} size={24} />
           </div>
-        )}
-        {isOnStage && !videoAllowedForMe && (
-          <p style={{ position: "absolute", left: 8, right: 8, bottom: 8, color: "#FBBF24", fontSize: 11, margin: 0, display: "flex", alignItems: "center", gap: 6, background: "rgba(0,0,0,0.55)", padding: "4px 8px", borderRadius: 6, zIndex: 6 }}>
-            <VideoOff size={13} /> Camera disabled by admin for this turn.
-          </p>
         )}
       </div>
 
@@ -1741,12 +1723,12 @@ export default function GeneralMusabaqahExamRoom() {
         {participant && !currentQuestion && (
           <div style={{ margin: "4px 0 12px" }}>
             <p style={{ color: "#fff", fontSize: 17, fontWeight: 800, margin: 0 }}>
-              {isOnStage ? "Your turn — choose a number" : `${onStageName} is choosing a number…`}
+              {isOnStage ? "Choose a number" : `${onStageName} is choosing a number…`}
             </p>
             <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 12.5, margin: "3px 0 0" }}>
               {isOnStage
-                ? "Tap any available number. Your question appears for you and the judge at the same moment."
-                : "The question appears here the instant the number is picked."}
+                ? "Select an available number to begin."
+                : "The question will appear here when selected."}
             </p>
           </div>
         )}
@@ -1861,9 +1843,11 @@ export default function GeneralMusabaqahExamRoom() {
                     </Badge>
                   )}
                 </div>
-                {currentQuestion.question_text
-                  ? <p style={{ color: "#fff", fontSize: 20, fontWeight: 600, lineHeight: 1.5, margin: "4px 0 10px" }}>{currentQuestion.question_text}</p>
-                  : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 14, margin: "4px 0 10px" }}><Loader2 size={14} className="animate-spin" style={{ display: "inline", marginRight: 6 }} />Loading the question…</p>}
+                {isQuran && ["recitation", "continuation"].includes(currentQuestion.question_type)
+                  ? <p style={{ color: "#fff", fontSize: 12, fontWeight: 600, lineHeight: 1.3, margin: "2px 0 4px" }}>Recite from the verse shown.</p>
+                  : currentQuestion.question_text
+                    ? <p style={{ color: "#fff", fontSize: 12, fontWeight: 600, lineHeight: 1.3, margin: "2px 0 4px" }}>{currentQuestion.question_text}</p>
+                    : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, margin: "2px 0 4px" }}><Loader2 size={12} className="animate-spin" style={{ display: "inline", marginRight: 4 }} />Loading…</p>}
                 {currentQuestion.question_text_ar && (
                   ["recitation", "continuation"].includes(currentQuestion.question_type)
                     // Qur'an format: large, centred Mushaf-style Arabic on a framed panel. Everything
@@ -2460,10 +2444,10 @@ function ParticipantTile({ participant, label, mirror, highlight }: { participan
              to chest) at its natural size; the gentler 3:4 capture ratio
              in LK_OPTIONS keeps any leftover letterboxing minimal since it
              already roughly matches the tile's shape. */
-          style={{ width: "100%", height: "100%", objectFit: "contain", background: "#000", transform: mirror ? "scaleX(-1)" : "none" }}
+          style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000", transform: mirror ? "scaleX(-1)" : "none" }}
         />
       ) : (
-        <div style={{ color: "rgba(255,255,255,0.3)", fontSize: 12 }}>Camera off</div>
+        <div aria-hidden="true" />
       )}
       <span style={{ position: "absolute", bottom: 6, left: 8, color: "#fff", fontSize: 11, background: "rgba(0,0,0,0.5)", padding: "2px 8px", borderRadius: 10 }}>{label}</span>
     </div>
