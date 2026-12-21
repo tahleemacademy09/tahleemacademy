@@ -687,7 +687,7 @@ function PreLive({ eventId }: { eventId: string }) {
 
           <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
             Need more judges or to edit questions by hand? Open the{" "}
-            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}/editor`)}>full event editor</button>.
+            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}>pre-live settings</button>.
           </MusabaqahNote>
         </>
       )}
