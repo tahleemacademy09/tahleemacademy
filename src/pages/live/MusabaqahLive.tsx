@@ -34,7 +34,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ACCENT } from "@/components/musabaqah/MusabaqahKit";
 import LiveVideo from "@/components/musabaqah/live/LiveVideo";
 import RoadToFinal from "@/components/musabaqah/live/RoadToFinal";
-import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, TimerBlock, mmss } from "@/components/musabaqah/live/liveParts";
+import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, mmss } from "@/components/musabaqah/live/liveParts";
 import { readQuranSettings, suggestQuranScore } from "@/lib/quranMusabaqah";
 import { readSubjectSettings, suggestSubjectScore } from "@/lib/subjectMusabaqah";
 import {
@@ -751,8 +751,8 @@ export default function MusabaqahLive() {
                           {liveQ && <div className="flex shrink-0 items-center gap-2">
                             <span className="rounded-md bg-white/10 px-2.5 py-1.5 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>
                             {isHost && <div className="flex items-center gap-2">
-                              <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-10 rounded-lg border border-amber-300/40 bg-amber-500/20 px-3 text-xs font-black text-amber-100 active:scale-95">Minor {minor}</button>
-                              <button type="button" onClick={flagMistake} className="min-h-10 rounded-lg border border-red-300/40 bg-red-500/20 px-3 text-xs font-black text-red-100 active:scale-95">Major {major}</button>
+                              <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-11 min-w-[76px] flex-1 rounded-lg border border-amber-300/40 bg-amber-500/20 px-3 text-sm font-black text-amber-100 shadow-sm active:scale-95">Minor {minor}</button>
+                              <button type="button" onClick={flagMistake} className="min-h-11 min-w-[76px] flex-1 rounded-lg border border-red-300/40 bg-red-500/20 px-3 text-sm font-black text-red-100 shadow-sm active:scale-95">Major {major}</button>
                             </div>}
                           </div>}
                         </div>
@@ -831,7 +831,7 @@ export default function MusabaqahLive() {
                 {isHost && onStage && curQ && !scored && (
                   <Panel>
                     <div className="mb-3 flex flex-wrap gap-2">
-                      {minor > 0 && <button type="button" onClick={() => setMinor(m => Math.max(0, m - 1))} className="min-h-10 rounded-lg bg-white/10 px-3 text-xs font-bold text-white/80">Undo minor −</button>}
+                      {minor > 0 && <button type="button" onClick={() => setMinor(m => Math.max(0, m - 1))} className="min-h-11 rounded-lg bg-white/10 px-3 text-sm font-bold text-white/80">Undo minor −</button>}
                       {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop</button>}
                     </div>
                     <div className="mb-3 flex items-center gap-2">
