@@ -107,7 +107,7 @@ export default function MusabaqahHub() {
           ) : (
             <div className="grid gap-2">
               {events.map(event => {
-                const isQuran = Boolean(event.category_targets?.quran) || /quran|qur’an|قرآن|قران/i.test(String(event.subject || ""));
+                const isQuran = Boolean((event.category_targets as any)?.quran) || /quran|qur’an|قرآن|قران/i.test(String(event.subject || ""));
                 const kind = isQuran ? "Qur’an" : "General Subject";
                 const tone = isQuran ? ACCENT.quran : ACCENT.subject;
                 const status = ({
