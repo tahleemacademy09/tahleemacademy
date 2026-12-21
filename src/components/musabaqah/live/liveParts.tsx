@@ -36,20 +36,20 @@ export function QuestionCard({ q, number, stageName }: { q: any; number?: number
   const options: string[] = Array.isArray(q?.options) ? q.options.map((o: any) => (typeof o === "string" ? o : o?.text || String(o))) : [];
   const ar = q?.question_text_ar && q.question_text_ar !== q.question_text;
   return (
-    <div className="rounded-2xl border p-4" style={{ background: "rgba(255,255,255,.06)", borderColor: GOLD + "55" }}>
-      <div className="mb-2 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wide text-white/55">
+    <div className="rounded-xl border p-2.5" style={{ background: "rgba(255,255,255,.06)", borderColor: GOLD + "55" }}>
+      <div className="mb-1 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-white/55">
         <span>{number ? `Question ${number}` : "Question"}{stageName ? ` · ${stageName}` : ""}</span>
         {q?.marks != null && <span style={{ color: GOLD }}>{Number(q.marks)} marks</span>}
       </div>
-      <p dir={hasArabic(q?.question_text) ? "rtl" : "auto"} className="whitespace-pre-wrap text-[19px] font-bold leading-relaxed text-white"
-        style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: 24, lineHeight: 2 } : undefined}>
+      <p dir={hasArabic(q?.question_text) ? "rtl" : "auto"} className="whitespace-pre-wrap text-[12px] font-bold leading-snug text-white"
+        style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: 16, lineHeight: 1.35 } : undefined}>
         {q?.question_text}
       </p>
-      {ar && <p dir="rtl" className="mt-2 text-[22px] leading-loose text-white/90" style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{q.question_text_ar}</p>}
+      {ar && <p dir="rtl" className="mt-1 text-[16px] leading-snug text-white/90" style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{q.question_text_ar}</p>}
       {options.length > 0 && (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-2 grid gap-1">
           {options.map((o, i) => (
-            <li key={i} className="flex items-center gap-3 rounded-xl bg-white/[.07] px-3 py-2 text-[15px] text-white">
+            <li key={i} className="flex items-center gap-2 rounded-lg bg-white/[.07] px-2 py-1.5 text-[12px] text-white">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-[#06131f]" style={{ background: GOLD }}>{String.fromCharCode(65 + i)}</span>
               <span dir="auto">{o}</span>
             </li>
