@@ -1364,6 +1364,56 @@ export default function GeneralMusabaqahExamRoom() {
             height: 100%;
           }
         }
+        /* Compact live-room mode: keep the whole question interface visible
+           on a phone without a vertical page scroll. The question panel is a
+           fixed flex region; typography and card spacing scale down on short
+           screens while remaining readable. */
+        .gm-question-panel {
+          overscroll-behavior: none;
+          scrollbar-width: none;
+        }
+        .gm-question-panel::-webkit-scrollbar { display: none; }
+        @media (max-width: 767px) {
+          .gm-video-pane { height: 42%; }
+          .gm-content-pane { height: 58%; }
+          .gm-question-panel { padding: 0 8px 4px !important; }
+          .gm-question-panel .gm-reveal-question {
+            padding: 9px !important;
+            border-radius: 10px !important;
+          }
+          .gm-question-panel .gm-reveal-question p {
+            font-size: 13px !important;
+            line-height: 1.35 !important;
+            margin-top: 3px !important;
+            margin-bottom: 5px !important;
+          }
+          .gm-question-panel .gm-reveal-question p[dir="rtl"] {
+            font-size: clamp(17px, 4.8vw, 22px) !important;
+            line-height: 1.55 !important;
+            padding: 6px 5px !important;
+          }
+          .gm-question-panel .gm-reveal-question > div { margin-bottom: 5px !important; }
+          .gm-question-panel .gm-reveal-question > div[style*="grid"] { gap: 4px !important; }
+          .gm-question-panel .gm-reveal-question > div[style*="grid"] > div {
+            padding: 5px 7px !important;
+            font-size: 11px !important;
+          }
+          .gm-question-panel .gm-reveal-number { min-height: 64px !important; }
+          .gm-question-panel .gm-reveal-number span:last-child {
+            font-size: 34px !important;
+          }
+          .gm-question-panel .gm-reveal-number span:first-child {
+            font-size: 9px !important;
+          }
+        }
+        @media (max-width: 767px) and (max-height: 740px) {
+          .gm-video-pane { height: 38%; }
+          .gm-content-pane { height: 62%; }
+          .gm-question-panel .gm-reveal-question p[dir="rtl"] {
+            font-size: clamp(16px, 4.3vw, 19px) !important;
+            line-height: 1.4 !important;
+          }
+        }
       `}</style>
       {timeUpFlash && (
         <div className="gm-timeup-flash" style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 60 }} />
@@ -1677,7 +1727,7 @@ export default function GeneralMusabaqahExamRoom() {
       )}
 
       {/* ── Question / judging panel (Section 10-12) ──────────────── */}
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 24px", maxWidth: 720, margin: "0 auto", width: "100%" }}>
+      <div className="gm-question-panel" style={{ flex: 1, minHeight: 0, overflow: "hidden", padding: "0 10px 6px", maxWidth: 720, margin: "0 auto", width: "100%" }}>
         {/* Navigator — only shows once a participant has actually been
             called onto stage, and only the CURRENTLY ACTIVE stage's tiles
             are shown. Earlier stages are done and hidden; later stages
