@@ -752,6 +752,7 @@ export default function MusabaqahLive() {
 
         {tab === "live" && (
           <>
+            {t.rounds.length > 1 && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} countdown={inCountdown ? mmss(cdLeft) : null} /></Panel>}
             {/* not started */}
             {!started && (
               <Panel>
