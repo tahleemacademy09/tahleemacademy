@@ -25,7 +25,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video,
+  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu,
   AlertTriangle, Radio, UserPlus, Medal,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -647,18 +647,17 @@ export default function MusabaqahLive() {
 
       {/* header */}
       <header className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
-        <div className="mx-auto flex max-w-3xl items-center gap-2">
+        <div className="mx-auto grid max-w-3xl grid-cols-[36px_minmax(0,1fr)_auto_36px] items-center gap-2">
           <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-extrabold text-white">{event.title}</p>
-            <p className="truncate text-[11px] text-white/50">{[event.subject, started && t.rounds.length > 1 && status !== "completed" ? round.name : null].filter(Boolean).join(" · ")}</p>
+          <div className="min-w-0">
+            <p className="truncate text-[13px] font-extrabold text-white">{stageName || onStage?.participant_name || (isHost ? "Waiting for contestant" : event.title)}</p>
+            <p className="truncate text-[10px] text-white/45">{event.title}</p>
           </div>
-          <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wider"
-            style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>
-            {status === "in_progress" && <Radio size={10} />}
-            {status === "in_progress" ? "Live" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}
-          </span>
-          <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-lg border px-2 py-1 font-mono text-[14px] font-black tabular-nums" style={{ borderColor: tState === "up" ? "#f87171" : GOLD + "77", color: tState === "up" ? "#f87171" : GOLD, background: "rgba(0,0,0,.22)" }}>{liveQ ? mmss(tLeft) : mmss(duration)}</span>
+            <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black uppercase tracking-wider" style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>{status === "in_progress" && <Radio size={9} />}{status === "in_progress" ? "LIVE" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}</span>
+          </div>
+          {isHost ? <button type="button" aria-label="Contestants and change" title="Contestants / change" onClick={() => setTab(tab === "queue" ? "live" : "queue")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white"><Menu size={19} /></button> : <span className="flex h-9 w-9 items-center justify-center text-white/50"><Eye size={14} />{viewers}</span>}
         </div>
         {t.rounds.length > 1 && started && (
           <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
@@ -686,7 +685,7 @@ export default function MusabaqahLive() {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-2 pb-40 pt-1">
+      <main className={`mx-auto w-full max-w-3xl flex-1 px-2 pt-1 ${isHost ? "overflow-hidden pb-2" : "pb-40"}`} style={isHost ? { minHeight: 0 } : undefined}>
         {myLine && tab === "live" && (
           <p className="mb-3 rounded-xl border px-3 py-2 text-center text-[12px] font-bold" style={{ borderColor: meOnStage ? GOLD : "rgba(255,255,255,.12)", background: meOnStage ? GOLD + "1f" : "rgba(255,255,255,.05)", color: meOnStage ? GOLD : "rgba(255,255,255,.8)" }}>{myLine}</p>
         )}
@@ -741,6 +740,16 @@ export default function MusabaqahLive() {
                   </div>
                 )}
 
+                {/* Compact judge mistake controls stay between the video and question. */}
+                {isHost && isQuran && onStage && curQ && !scored && (
+                  <div className="mb-2 flex items-center gap-2 rounded-xl border px-2 py-1.5" style={{ borderColor: GOLD + "44", background: "rgba(4,17,11,.96)" }}>
+                    <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-wide text-white/45">Mistakes</span>
+                    <button type="button" onClick={flagMistake} className="min-h-8 flex-1 rounded-lg border border-red-400/30 bg-red-500/15 px-2 text-[11px] font-extrabold text-red-200">Major · {major}</button>
+                    <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-8 flex-1 rounded-lg border border-amber-300/30 bg-amber-400/10 px-2 text-[11px] font-extrabold text-amber-100">Minor · {minor}</button>
+                    {minor > 0 && <button type="button" aria-label="Undo minor mistake" onClick={() => setMinor(m => Math.max(0, m - 1))} className="h-8 w-8 rounded-lg bg-white/10 text-xs font-black text-white">−</button>}
+                  </div>
+                )}
+
                 {/* on stage */}
                 {stageName ? (
                   <Panel>
@@ -752,16 +761,12 @@ export default function MusabaqahLive() {
                         </div>
                         {(activeStage || ls.question) && <p className="mt-0.5 text-[11px] text-white/50">{round.name}{activeStage ? ` · ${activeStage.name}` : ""}</p>}
                       </div>
-                      {isHost && <div className="text-right">
-                        <p className="text-[9px] font-bold uppercase text-white/45">Score</p>
-                        <p className="text-xl font-black tabular-nums" style={{ color: GOLD }}>{onStageStanding ? scoreInRound(t, onStageStanding.rounds, onStageStanding.total, curRound) : 0}</p>
-                      </div>}
+                      
                     </div>
 
                     {liveQ ? (
                       <div className="mt-2 grid gap-2">
-                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Recite from the verse shown.", question_text_ar: null, options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
-                        {isHost && <TimerBlock seconds={tLeft} total={duration} state={liveMarked ? "stopped" : tState} />}
+                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Continue reciting from the verse shown.", question_text_ar: String(liveQ.expected_answer || liveQ.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ") + " …", options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
@@ -826,10 +831,7 @@ export default function MusabaqahLive() {
                 {isHost && onStage && curQ && !scored && (
                   <Panel>
                     <div className="mb-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={flagMistake} className="flex items-center gap-1.5 rounded-full bg-red-500/20 px-3 py-1.5 text-xs font-bold text-red-200"><AlertTriangle size={13} /> {isQuran ? "Major mistake" : "Wrong answer"} ({major})</button>
-                      {isQuran && <button type="button" onClick={() => setMinor(m => m + 1)} className="rounded-full bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200">Minor mistake ({minor})</button>}
-                      {minor > 0 && <button type="button" onClick={() => setMinor(m => Math.max(0, m - 1))} className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white/70">−</button>}
-                      {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop</button>}
+                      {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop timer</button>}
                     </div>
                     <div className="mb-3 flex items-center gap-2">
                       <input type="number" inputMode="decimal" min={0} max={marks} value={scoreDraft.score} onChange={e => setScoreDraft(d => ({ ...d, score: e.target.value }))}
