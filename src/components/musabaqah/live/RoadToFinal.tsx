@@ -37,6 +37,7 @@ export default function RoadToFinal({ t, live, accent, meId, countdown }: {
             }
             const cut = r.advance;
             return (
+              <>
               <div key={r.key} className="w-[208px] shrink-0 rounded-xl border p-2.5"
                 style={{ borderColor: isCurrent ? accent : "rgba(255,255,255,.13)", background: isCurrent ? accent + "12" : "rgba(255,255,255,.035)" }}>
                 <div className="mb-2 flex items-center justify-between gap-1">
@@ -84,6 +85,7 @@ export default function RoadToFinal({ t, live, accent, meId, countdown }: {
                 {cut && ids && <p className="mt-2 flex items-center gap-1 text-[9px] text-white/45"><Flag size={10} /> Top {cut} qualify</p>}
               </div>
               {i < t.rounds.length - 1 && <div className="flex items-center text-lg font-black text-white/35">⟶</div>}
+              </>
             );
           })}
           <div className="flex w-[92px] shrink-0 flex-col items-center justify-center rounded-xl border p-2 text-center"
