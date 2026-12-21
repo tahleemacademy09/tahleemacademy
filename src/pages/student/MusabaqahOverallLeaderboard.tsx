@@ -65,7 +65,7 @@ export default function MusabaqahOverallLeaderboard() {
     (async () => {
       let evQuery = supabase
         .from("general_musabaqah_events")
-        .select("id, title, subject, competition_date, results_visibility, leaderboard_enabled")
+        .select("id, title, subject, competition_date, status, results_visibility, leaderboard_enabled")
         .order("competition_date", { ascending: false });
 
       if (!isJudge) evQuery = evQuery.eq("results_visibility", "published").eq("leaderboard_enabled", true);
@@ -87,7 +87,7 @@ export default function MusabaqahOverallLeaderboard() {
 
       // Event history rows, each with its own ranked top 3
       const evRows: EventRow[] = (evs || [])
-        .filter(e => isJudge || e.results_visibility === "published")
+        .filter(e => e.status === "completed" && (isJudge || (e.results_visibility === "published" && e.leaderboard_enabled)))
         .map(e => {
           const list = byEvent[e.id] || [];
           return {
@@ -100,7 +100,7 @@ export default function MusabaqahOverallLeaderboard() {
       setEvents(evRows);
 
       // All-time standings, only from fully published events
-      const publishedIds = new Set((evs || []).filter(e => e.results_visibility === "published").map(e => e.id));
+      const publishedIds = new Set((evs || []).filter(e => e.status === "completed" && e.results_visibility === "published" && e.leaderboard_enabled).map(e => e.id));
       const agg: Record<string, StandingRow> = {};
       Object.entries(byEvent).forEach(([evId, list]) => {
         if (!publishedIds.has(evId)) return;
