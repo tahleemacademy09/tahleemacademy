@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, GraduationCap, Mic, Plus, ChevronDown, Trophy } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { BookOpen, GraduationCap, Mic, Plus, ChevronDown, Trophy, CalendarClock, Loader2 } from "lucide-react";
 import MusabaqahCategoryHub from "@/components/musabaqah/MusabaqahCategoryHub";
 import { MusabaqahShell, MusabaqahHeader, MusabaqahButton, ACCENT } from "@/components/musabaqah/MusabaqahKit";
 
@@ -13,6 +14,32 @@ export default function MusabaqahHub() {
   const navigate = useNavigate();
   const isStaff = hasRole("admin") || hasRole("teacher");
   const [type, setType] = useState<CompetitionType>("quran");
+  const [events, setEvents] = useState<any[] | null>(null);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const [refreshEvents, setRefreshEvents] = useState(0);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    let active = true;
+    setEvents(null);
+    setEventsError(null);
+    const load = async () => {
+      const { data, error } = await supabase
+        .from("general_musabaqah_events")
+        .select("id,title,subject,topic,status,start_time,competition_date,category_targets,created_at")
+        .order("created_at", { ascending: false });
+      if (!active) return;
+      if (error) {
+        console.error("Could not load Musabaqah competitions:", error.message);
+        setEventsError(error.message);
+        setEvents([]);
+        return;
+      }
+      setEvents(data || []);
+    };
+    void load();
+    return () => { active = false; };
+  }, [isStaff, refreshEvents]);
 
   // Staff enter through one Create New screen. Quiz keeps its existing flow;
   // Qur'an and General Subject use their dedicated competition setup flows.
@@ -57,6 +84,61 @@ export default function MusabaqahHub() {
           <MusabaqahButton variant="primary" accent={selected.accent} onClick={() => navigate(destinations[type])}>
             <Plus size={17} /> Create New
           </MusabaqahButton>
+        </section>
+
+        <section className="mt-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-white">Created competitions</h2>
+              <p className="text-[11px] text-white/50">All Qur’an and General Subject competitions appear together here.</p>
+            </div>
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/70">{events?.length ?? "…"}</span>
+          </div>
+          {events === null ? (
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/60" size={20} /></div>
+          ) : eventsError ? (
+            <div className="rounded-xl border border-red-300/20 bg-red-400/[.06] px-4 py-4 text-center">
+              <p className="text-xs font-bold text-white">Could not load competitions</p>
+              <p className="mt-1 break-words text-[11px] text-white/55">{eventsError}</p>
+              <button type="button" onClick={() => setRefreshEvents(v => v + 1)} className="mt-3 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-bold text-white/80">Try again</button>
+            </div>
+          ) : events.length === 0 ? (
+            <div className="rounded-xl border border-white/10 bg-white/[.04] px-4 py-6 text-center text-xs text-white/50">No competitions created yet.</div>
+          ) : (
+            <div className="grid gap-2">
+              {events.map(event => {
+                const isQuran = Boolean(event.category_targets?.quran) || /quran|qur’an|قرآن|قران/i.test(String(event.subject || ""));
+                const kind = isQuran ? "Qur’an" : "General Subject";
+                const tone = isQuran ? ACCENT.quran : ACCENT.subject;
+                const status = ({
+                  draft: "Setting up",
+                  registration_open: "Registration open",
+                  registration_closed: "Registration closed",
+                  in_progress: "Live",
+                  paused: "Paused",
+                  revealing: "Revealing",
+                  completed: "Finished",
+                  archived: "Archived",
+                } as Record<string, string>)[event.status] || event.status || "Unknown";
+                return (
+                  <button key={event.id} type="button"
+                    onClick={() => navigate(isQuran ? "/musabaqah/quran/" + event.id : "/musabaqah/general/" + event.id)}
+                    className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-white/[.07]"
+                    style={{ borderColor: tone + "55", background: "rgba(255,255,255,.035)" }}>
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="min-w-0 flex-1 text-sm font-bold text-white">{event.title}</span>
+                      <span className="shrink-0 rounded-full px-2 py-1 text-[10px] font-extrabold" style={{ color: tone, background: tone + "20" }}>{kind}</span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/55">
+                      <span>{status}</span>
+                      {event.subject && !isQuran && <span>{event.subject}</span>}
+                      {event.start_time && <span className="inline-flex items-center gap-1"><CalendarClock size={11} />{new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </MusabaqahShell>
     );
