@@ -746,20 +746,22 @@ export default function MusabaqahLive() {
                   <Panel>
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-white/45">On stage</p>
-                        <p className="truncate text-2xl font-black text-white">{stageName}</p>
+                        <div className="flex min-w-0 items-center gap-2">
+                          <p className="truncate text-base font-black text-white">{stageName}</p>
+                          {liveQ && <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
+                        </div>
                         {(activeStage || ls.question) && <p className="mt-0.5 text-[11px] text-white/50">{round.name}{activeStage ? ` · ${activeStage.name}` : ""}</p>}
                       </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-extrabold uppercase tracking-[.2em] text-white/45">Score</p>
-                        <p className="text-3xl font-black tabular-nums" style={{ color: GOLD }}>{onStageStanding ? scoreInRound(t, onStageStanding.rounds, onStageStanding.total, curRound) : 0}</p>
-                      </div>
+                      {isHost && <div className="text-right">
+                        <p className="text-[9px] font-bold uppercase text-white/45">Score</p>
+                        <p className="text-xl font-black tabular-nums" style={{ color: GOLD }}>{onStageStanding ? scoreInRound(t, onStageStanding.rounds, onStageStanding.total, curRound) : 0}</p>
+                      </div>}
                     </div>
 
                     {liveQ ? (
                       <div className="mt-2 grid gap-2">
-                        <QuestionCard q={liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
-                        <TimerBlock seconds={tLeft} total={duration} state={liveMarked ? "stopped" : tState} />
+                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Recite from the verse shown.", question_text_ar: null, options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                        {isHost && <TimerBlock seconds={tLeft} total={duration} state={liveMarked ? "stopped" : tState} />}
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
