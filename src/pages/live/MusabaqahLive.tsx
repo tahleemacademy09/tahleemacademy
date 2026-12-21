@@ -653,7 +653,7 @@ export default function MusabaqahLive() {
             <p className="truncate text-[15px] font-extrabold text-white">{event.title}</p>
             <p className="truncate text-[11px] text-white/50">{[event.subject, started && t.rounds.length > 1 && status !== "completed" ? round.name : null].filter(Boolean).join(" · ")}</p>
           </div>
-          {(isHost || status !== "in_progress") && <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wider"
+          {isHost && <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-black uppercase tracking-wider"
             style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>
             {status === "in_progress" && <Radio size={10} />}
             {status === "in_progress" ? "Live" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}
