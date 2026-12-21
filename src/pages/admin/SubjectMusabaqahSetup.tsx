@@ -31,7 +31,8 @@ import {
 } from "@/components/musabaqah/MusabaqahKit";
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
 import RoundsCard from "@/components/musabaqah/RoundsCard";
-import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
+import TournamentNextSteps from "@/components/musabaqah/TournamentNextSteps";
+import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, readTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   DEFAULT_SUBJECT_SETTINGS, STAGE_TYPE_LABEL, SUBJECT_OPTIONS, assignToStages, buildSubjectQuestionRows,
   parseQuestionBank, readSubjectSettings,
@@ -570,6 +571,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const isLive = ["in_progress", "paused", "revealing"].includes(event.status);
   const isDone = ["completed", "archived"].includes(event.status);
   const regOpen = event.status === "registration_open";
+  const tournament = readTournament(event);
 
   const setStatus = async (status: string, note: string) => {
     setBusy("status");
@@ -698,6 +700,8 @@ function PreLive({ eventId }: { eventId: string }) {
             {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">Finish the items above to unlock Go live.</p>}
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted contestants are taken into the live room automatically.</p>}
           </Card>
+
+          <TournamentNextSteps tournament={tournament} accent={BLUE} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
 
           {/* 2 · questions (peculiar to this competition) */}
           {!isLive && (
