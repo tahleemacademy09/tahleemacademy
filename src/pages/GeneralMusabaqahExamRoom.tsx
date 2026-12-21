@@ -1485,7 +1485,7 @@ export default function GeneralMusabaqahExamRoom() {
           Settings · Chat · Menu buttons PINNED to the right (they no longer sit inside a
           scrolling strip, so they can't drift or get pushed off-screen). Everything else lives
           in the info strip underneath. */}
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "36px minmax(0,1fr) auto 36px", alignItems: "center", gap: 8, padding: "7px 12px", minHeight: 54, background: "rgba(4,12,6,0.98)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "32px minmax(0,1fr) auto 32px 32px 32px", alignItems: "center", gap: 8, padding: "7px 12px", minHeight: 54, background: "rgba(4,12,6,0.98)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
         <button onClick={() => navigate(isJudge ? judgeHome : studentHome)} aria-label="Back" style={HEADER_BTN}><ArrowLeft size={16} /></button>
         <div style={{ minWidth: 0 }}>
           <div style={{ color: "#fff", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{event?.title}</div>
@@ -1495,6 +1495,11 @@ export default function GeneralMusabaqahExamRoom() {
           <span style={{ color: "#fff", fontSize: 12, fontWeight: 800, maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant?.participant_name || (isJudge ? "Waiting" : "Qur'an")}</span>
           <span style={{ background: questionTimeLeft !== null && questionTimeLeft <= 3 ? "rgba(248,113,113,0.18)" : "rgba(201,168,76,0.13)", border: `1px solid ${questionTimeLeft !== null && questionTimeLeft <= 3 ? RED : "rgba(201,168,76,0.45)"}`, borderRadius: 8, padding: "4px 8px", color: questionTimeLeft !== null && questionTimeLeft <= 3 ? RED : GOLD, fontSize: 13, fontWeight: 900, fontFamily: "monospace", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{questionTimeLeft !== null ? `${Math.floor(questionTimeLeft / 60).toString().padStart(2,"0")}:${(questionTimeLeft % 60).toString().padStart(2,"0")}` : `${Math.floor(questionDurationSeconds / 60).toString().padStart(2,"0")}:${(questionDurationSeconds % 60).toString().padStart(2,"0")}`}</span>
         </div>
+        {isJudge && <button onClick={() => setSettingsOpen(true)} aria-label="Timer settings" title="Timer settings" style={HEADER_BTN}><Settings size={16} /></button>}
+        <button onClick={() => setChatOpen(true)} aria-label="Chat" title="Chat" style={HEADER_BTN}>
+          <MessageCircle size={16} />
+          {unreadChat > 0 && <span style={{ position: "absolute", top: -3, right: -3, minWidth: 14, height: 14, borderRadius: 8, background: GOLD, color: G, fontSize: 9, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>{unreadChat > 9 ? "9+" : unreadChat}</span>}
+        </button>
         <button onClick={() => setRosterOpen(true)} aria-label="Choose or change contestant" title="Choose / change contestant" style={HEADER_BTN}><Menu size={19} /></button>
         <span style={{ position: "absolute", left: "50%", bottom: -11, transform: "translateX(-50%)", zIndex: 2, fontSize: 9, fontWeight: 900, letterSpacing: 0.7, padding: "3px 10px", borderRadius: 20, background: competitionLive ? "#dc2626" : "rgba(201,168,76,0.2)", color: "#fff", border: `1px solid ${competitionLive ? "#ef4444" : GOLD}`, boxShadow: competitionLive ? "0 0 10px rgba(239,68,68,0.22)" : "none", whiteSpace: "nowrap" }}>{competitionLive ? "● LIVE" : String(event?.status || "").replace(/_/g, " ").toUpperCase()}</span>
       </div>
