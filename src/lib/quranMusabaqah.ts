@@ -181,7 +181,7 @@ export function buildQuranQuestionRows(opts: {
       question_text: cont
         ? `Continue the recitation — Surah ${a.surahEn}, ayah ${a.ayah}`
         : `Recite Surah ${a.surahEn}, ayah ${a.ayah}`,
-      question_text_ar: cont ? `${opening} …` : `سورة ${a.surahAr} — الآية ${a.ayah}`,
+      question_text_ar: cont ? `${opening} …` : a.text,
       expected_answer: a.text, source_reference: `${a.surah}:${a.ayah}`,
       marks, difficulty: "medium", status: "approved",
     };
