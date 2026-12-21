@@ -1409,9 +1409,9 @@ export default function GeneralMusabaqahExamRoom() {
             margin-bottom: 3px !important;
           }
           .gm-question-panel .gm-reveal-question p[dir="rtl"] {
-            font-size: clamp(14px, 3.8vw, 16px) !important;
-            line-height: 1.25 !important;
-            padding: 4px 3px !important;
+            font-size: clamp(18px, 4.8vw, 23px) !important;
+            line-height: 1.65 !important;
+            padding: 8px 6px !important;
           }
           .gm-question-panel .gm-reveal-question > div { margin-bottom: 5px !important; }
           .gm-question-panel .gm-reveal-question > div[style*="grid"] { gap: 4px !important; }
@@ -1431,8 +1431,8 @@ export default function GeneralMusabaqahExamRoom() {
           .gm-video-pane { height: 36%; }
           .gm-content-pane { height: 64%; }
           .gm-question-panel .gm-reveal-question p[dir="rtl"] {
-            font-size: 14px !important;
-            line-height: 1.2 !important;
+            font-size: 17px !important;
+            line-height: 1.55 !important;
           }
         }
       `}</style>
@@ -1485,9 +1485,10 @@ export default function GeneralMusabaqahExamRoom() {
           <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{event?.title}</div>
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 1, flexWrap: "nowrap", overflow: "hidden" }}>
             <span style={{
-              fontSize: 9, fontWeight: 700, padding: "1px 7px", borderRadius: 20, flexShrink: 0, letterSpacing: 0.5,
-              background: competitionLive ? "rgba(74,222,128,0.15)" : "rgba(201,168,76,0.15)",
-              color: competitionLive ? GREEN : GOLD, border: `1px solid ${competitionLive ? GREEN : GOLD}`,
+              fontSize: 9, fontWeight: 800, padding: "2px 8px", borderRadius: 20, flexShrink: 0, letterSpacing: 0.7,
+              background: competitionLive ? "rgba(220,38,38,0.22)" : "rgba(201,168,76,0.15)",
+              color: competitionLive ? "#ff6b6b" : GOLD, border: `1px solid ${competitionLive ? "#ef4444" : GOLD}`,
+              boxShadow: competitionLive ? "0 0 10px rgba(239,68,68,0.16)" : "none",
             }}>{competitionLive ? "● LIVE" : String(event?.status || "").replace(/_/g, " ").toUpperCase()}</span>
             {stages.length > 0 && stageProgress && (
               <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 10.5, whiteSpace: "nowrap", flexShrink: 0 }}>
@@ -1518,9 +1519,10 @@ export default function GeneralMusabaqahExamRoom() {
           </button>
         </div>
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 10px 4px", minHeight: 26, borderBottom: "1px solid rgba(255,255,255,0.06)", overflow: "hidden" }}>
-        {participant?.participant_name && <span style={{ color: "#fff", fontSize: 11, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant.participant_name}</span>}
-        {questionTimeLeft !== null && <span style={{ marginLeft: "auto", color: questionTimeLeft <= 3 ? RED : GOLD, fontSize: 11, fontWeight: 800, fontFamily: "monospace", whiteSpace: "nowrap" }}>{questionTimeLeft}s</span>}
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", alignItems: "center", gap: 8, padding: "5px 12px 7px", minHeight: 34, borderBottom: "1px solid rgba(255,255,255,0.08)", overflow: "hidden" }}>
+        <span style={{ gridColumn: "1", color: "#fff", fontSize: 12, fontWeight: 800, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant?.participant_name || (isJudge ? "Waiting for contestant" : "Qur'an Musābaqah")}</span>
+        {questionTimeLeft !== null && <span style={{ gridColumn: "2", justifySelf: "center", borderRadius: 9, border: `1px solid ${questionTimeLeft <= 3 ? RED : "rgba(201,168,76,0.45)"}`, background: questionTimeLeft <= 3 ? "rgba(248,113,113,0.14)" : "rgba(201,168,76,0.12)", padding: "3px 12px", color: questionTimeLeft <= 3 ? RED : GOLD, fontSize: 14, fontWeight: 900, fontFamily: "monospace", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{questionTimeLeft}s</span>}
+        <span style={{ gridColumn: "3" }} />
       </div>
       </div>
       </div>
@@ -1865,7 +1867,7 @@ export default function GeneralMusabaqahExamRoom() {
                   )}
                 </div>
                 {isQuran && ["recitation", "continuation"].includes(currentQuestion.question_type)
-                  ? <p style={{ color: "#fff", fontSize: 12, fontWeight: 600, lineHeight: 1.3, margin: "2px 0 4px" }}>Recite from the verse shown.</p>
+                  ? <p style={{ color: "#fff", fontSize: 13, fontWeight: 700, lineHeight: 1.45, margin: "4px 0 8px" }}>Recite from the verse shown.</p>
                   : currentQuestion.question_text
                     ? <p style={{ color: "#fff", fontSize: 12, fontWeight: 600, lineHeight: 1.3, margin: "2px 0 4px" }}>{currentQuestion.question_text}</p>
                     : <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 11, margin: "2px 0 4px" }}><Loader2 size={12} className="animate-spin" style={{ display: "inline", marginRight: 4 }} />Loading…</p>}
@@ -1873,7 +1875,7 @@ export default function GeneralMusabaqahExamRoom() {
                   ["recitation", "continuation"].includes(currentQuestion.question_type)
                     // Qur'an format: large, centred Mushaf-style Arabic on a framed panel. Everything
                     // else in the room (flow, timer, judging) is identical to every other subject.
-                    ? <p dir="rtl" style={{ color: "#fff", fontSize: 32, lineHeight: 2.2, textAlign: "center", margin: "6px 0 14px", padding: "14px 10px", borderRadius: 12, background: "rgba(0,0,0,0.25)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
+                    ? <p dir="rtl" style={{ color: "#fff", fontSize: "clamp(20px, 5vw, 30px)", lineHeight: 1.85, textAlign: "center", margin: "8px 0 12px", padding: "clamp(10px, 2.5vw, 16px) 8px", borderRadius: 12, background: "rgba(0,0,0,0.25)", border: "1px solid rgba(201,168,76,0.35)", fontFamily: "'Amiri Quran', 'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
                     : <p dir="rtl" style={{ color: "#fff", fontSize: 24, lineHeight: 1.9, margin: "0 0 12px", whiteSpace: "pre-wrap", fontFamily: "'Amiri', 'Noto Naskh Arabic', serif" }}>{currentQuestion.question_text_ar}</p>
                 )}
                 {Array.isArray(currentQuestion.options) && currentQuestion.options.length > 0 && (
