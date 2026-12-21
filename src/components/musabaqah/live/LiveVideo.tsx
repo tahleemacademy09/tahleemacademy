@@ -30,7 +30,7 @@ function Tile({ participant, label, mirror, highlight }: { participant: any; lab
       style={{ outline: highlight ? "2px solid #c9a84c" : "none", outlineOffset: -2 }}>
       {camPub?.track ? (
         <VideoTrack trackRef={{ participant, source: Track.Source.Camera, publication: camPub } as any}
-          style={{ width: "100%", height: "100%", objectFit: "contain", background: "#000", transform: mirror ? "scaleX(-1)" : "none" }} />
+          style={{ width: "100%", height: "100%", objectFit: "cover", background: "#000", transform: mirror ? "scaleX(-1)" : "none" }} />
       ) : (
         <span className="text-xs text-white/35">Camera off</span>
       )}
