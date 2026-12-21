@@ -111,16 +111,14 @@ export default function MusabaqahLive() {
 
   const loadBase = useCallback(async () => {
     if (!eventId) return;
-    const [{ data: ev }, { data: st }] = await Promise.all([
+    const [eventResult, stagesResult, judgeResult] = await Promise.all([
       supabase.from("general_musabaqah_events").select("*").eq("id", eventId).maybeSingle(),
       supabase.from("general_musabaqah_stages").select("*").eq("event_id", eventId).order("stage_order"),
+      user ? supabase.from("general_musabaqah_judges").select("id").eq("event_id", eventId).eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    applyEvent(ev);
-    setStages(st || []);
-    if (user) {
-      const { data: j } = await supabase.from("general_musabaqah_judges").select("id").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
-      setJudgeRow(!!j);
-    }
+    applyEvent(eventResult.data);
+    setStages(stagesResult.data || []);
+    setJudgeRow(!!judgeResult.data);
     setLoading(false);
   }, [eventId, user, applyEvent]);
 
@@ -452,10 +450,12 @@ export default function MusabaqahLive() {
 
   const pickMine = async (row: any, n: number) => {
     if (busy || !mine) return;
+    setMyPickNo(n);
     setBusy("pickmine");
     const { error } = await supabase.rpc("gm_self_ask_question", { p_participant_id: mine.id, p_question_id: row.question_id });
     setBusy(null);
     if (error) {
+      setMyPickNo(null);
       const friendly = /already asked|already been asked/i.test(error.message) ? "That number was already used — pick another."
         : /not your turn/i.test(error.message) ? "It is not your turn right now."
         : /not in progress/i.test(error.message) ? "Wait for the judge to start your turn."
@@ -464,8 +464,8 @@ export default function MusabaqahLive() {
       setPickRows(null); loadMine();
       return;
     }
-    setMyPickNo(n);
-    loadMine();
+    // The realtime event/answer updates refresh the participant and available
+    // numbers. Avoid a second serial round-trip immediately after the RPC.
   };
 
   /** Ends a round: publishes who went through, and either continues now or schedules the next round for later. */
@@ -766,7 +766,7 @@ export default function MusabaqahLive() {
 
                     {liveQ ? (
                       <div className="mt-2 grid gap-2">
-                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Recite from the verse shown.", question_text_ar: null, options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Recite from the verse shown.", question_text_ar: liveQ.expected_answer || liveQ.question_text_ar, options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-[10px] font-bold text-red-300">{major} major mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
