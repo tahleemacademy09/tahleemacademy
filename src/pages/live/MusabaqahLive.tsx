@@ -531,20 +531,55 @@ export default function MusabaqahLive() {
   });
 
   const announceResults = () => run("announce", async () => {
+    if (!eventId) throw new Error("The competition could not be identified. Please reopen the live room.");
     const snap = await loadHost();
-    if (!snap) return;
+    if (!snap) throw new Error("Could not load the contestants and scores.");
+
+    // Finalize any remaining turns first, and check every write. The former
+    // flow silently ignored these errors and then depended on a second
+    // refresh/publish cycle before changing the event status.
     const open = snap.roster.filter(p => !["finalized", "completed", "disqualified", "no_show"].includes(p.status));
     if (open.length) {
-      await supabase.from("general_musabaqah_participants").update({ status: "finalized", current_question_id: null }).in("id", open.map(p => p.id));
-      await supabase.from("general_musabaqah_registrations").update({ status: "completed" }).in("id", open.map(p => p.registration_id).filter(Boolean));
+      const { error } = await supabase.from("general_musabaqah_participants")
+        .update({ status: "finalized", current_question_id: null }).in("id", open.map(p => p.id));
+      if (error) throw error;
+      const registrationIds = open.map(p => p.registration_id).filter(Boolean);
+      if (registrationIds.length) {
+        const { error: registrationError } = await supabase.from("general_musabaqah_registrations")
+          .update({ status: "completed" }).in("id", registrationIds);
+        if (registrationError) throw registrationError;
+      }
     }
-    const qs: Record<string, string | null> = {}; snap.questions.forEach(q => { qs[q.id] = q.stage_id; });
+
+    const qs: Record<string, string | null> = {};
+    snap.questions.forEach(q => { qs[q.id] = q.stage_id; });
     const rsNow = roundScores(t, stageIds, qs, snap.answers);
-    const ranking = buildFinalRanking(t, live.fields, snap.roster.filter(p => !["disqualified", "no_show"].includes(p.status)).map(p => ({ id: p.id, name: p.participant_name, total: Number(p.total_score || 0) })), rsNow);
-    await refreshAndPublish({ final_ranking: ranking });
-    const { error } = await supabase.from("general_musabaqah_events").update({ status: "revealing", reveal_index: 0, current_participant_id: null }).eq("id", eventId);
+    const ranking = buildFinalRanking(
+      t,
+      live.fields,
+      snap.roster.filter(p => !["disqualified", "no_show"].includes(p.status))
+        .map(p => ({ id: p.id, name: p.participant_name, total: Number(p.total_score || 0) })),
+      rsNow,
+    );
+    if (!ranking.length) throw new Error("There are no contestant results to announce.");
+
+    // Publish the ranking and enter the ceremony in ONE event update. This
+    // avoids a gap where the ranking is saved but the room never switches
+    // into its ceremonial results screen.
+    const { data: eventRow, error: eventReadError } = await supabase
+      .from("general_musabaqah_events").select("category_targets").eq("id", eventId).single();
+    if (eventReadError) throw eventReadError;
+    const categoryTargets = { ...((eventRow?.category_targets as any) || {}) };
+    const liveState = { ...EMPTY_LIVE, ...(categoryTargets.live || {}), ...live, final_ranking: ranking, updated_at: new Date().toISOString() };
+    categoryTargets.live = liveState;
+    const { data: updatedEvent, error } = await supabase.from("general_musabaqah_events")
+      .update({ category_targets: categoryTargets, status: "revealing", reveal_index: 0, current_participant_id: null })
+      .eq("id", eventId).select("*").single();
     if (error) throw error;
+    applyEvent(updatedEvent);
+    setRoster(snap.roster.map(p => open.some(x => x.id === p.id) ? { ...p, status: "finalized", current_question_id: null } : p));
     await log("results_ceremony_started", "Results announcement started");
+    toast({ title: "Results ceremony started", description: "The final positions will now be revealed from last place to first place." });
   });
 
   const setReveal = (idx: number) => run("reveal", async () => {
