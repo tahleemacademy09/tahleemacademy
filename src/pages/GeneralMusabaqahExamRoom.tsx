@@ -1378,7 +1378,7 @@ export default function GeneralMusabaqahExamRoom() {
           .gm-content-pane { height: 60%; }
           .gm-question-panel { padding: 0 8px 4px !important; }
           .gm-question-panel .gm-reveal-question {
-            padding: 9px !important;
+            padding: 6px !important;
             border-radius: 10px !important;
           }
           .gm-question-panel .gm-reveal-question p {
@@ -1396,9 +1396,9 @@ export default function GeneralMusabaqahExamRoom() {
           .gm-question-panel .gm-reveal-question > div[style*="grid"] { gap: 4px !important; }
           .gm-question-panel .gm-reveal-question > div[style*="grid"] > div {
             padding: 5px 7px !important;
-            font-size: 11px !important;
+            font-size: 10px !important;
           }
-          .gm-question-panel .gm-reveal-number { min-height: 64px !important; }
+          .gm-question-panel .gm-reveal-number { min-height: 48px !important; }
           .gm-question-panel .gm-reveal-number span:last-child {
             font-size: 28px !important;
           }
