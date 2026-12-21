@@ -627,7 +627,7 @@ export default function MusabaqahLive() {
     }
     if (live.final_ranking) { const pos = live.final_ranking.findIndex(r => r.id === mine.id) + 1; return pos ? `You finished ${pos}${["th", "st", "nd", "rd"][pos % 100 > 10 && pos % 100 < 14 ? 0 : pos % 10 < 4 ? pos % 10 : 0]}` : null; }
     if (!started) return "You are registered. Stay on this page — the judge will start soon.";
-    if (meOnStage) return "You are on stage";
+    if (meOnStage) return null;
     const inRound = field.includes(mine.id);
     if (live.fields[String(curRound)] && !inRound) return `Your competition ended before ${round.name}. Thank you for taking part.`;
     if (inRound && live.done[String(curRound)]?.includes(mine.id)) return round.name + " finished — wait for the result";
@@ -686,7 +686,7 @@ export default function MusabaqahLive() {
         </nav>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-3 pb-40 pt-3">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-2 pb-40 pt-1">
         {myLine && tab === "live" && (
           <p className="mb-3 rounded-xl border px-3 py-2 text-center text-[12px] font-bold" style={{ borderColor: meOnStage ? GOLD : "rgba(255,255,255,.12)", background: meOnStage ? GOLD + "1f" : "rgba(255,255,255,.05)", color: meOnStage ? GOLD : "rgba(255,255,255,.8)" }}>{myLine}</p>
         )}
@@ -730,11 +730,10 @@ export default function MusabaqahLive() {
                 {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
 
                 {event.room_code && (
-                  <div className="mb-3">
+                  <div className="mb-2">
                     {videoOn ? (
-                      <div className="relative h-[230px] overflow-hidden rounded-2xl border border-white/10 bg-black">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-white/10 bg-black">
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
-                        <button type="button" aria-label="Turn video off" onClick={() => setVideoOn(false)} className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white"><VideoOff size={15} /></button>
                       </div>
                     ) : (
                       <button type="button" onClick={() => setVideoOn(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white/80"><Video size={15} /> Show video</button>
@@ -758,14 +757,14 @@ export default function MusabaqahLive() {
                     </div>
 
                     {liveQ ? (
-                      <div className="mt-4 grid gap-4">
+                      <div className="mt-2 grid gap-2">
                         <QuestionCard q={liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         <TimerBlock seconds={tLeft} total={duration} state={liveMarked ? "stopped" : tState} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
                     ) : (
-                      <p className="mt-6 text-center text-sm text-white/60">{meOnStage ? "Choose a question number below." : isHost ? `Waiting for ${stageName} to choose a number…` : `${stageName} is choosing a question…`}</p>
+                      <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? "Choose a question number below." : isHost ? `Waiting for ${stageName} to choose a number…` : `${stageName} is choosing a question…`}</p>
                     )}
                   </Panel>
                 ) : (
@@ -783,8 +782,8 @@ export default function MusabaqahLive() {
                 {/* contestant: choose your own number */}
                 {meOnStage && !liveQ && status === "in_progress" && !inCountdown && (
                   <Panel>
-                    <p className="mb-1 text-center text-base font-extrabold text-white">Choose a number</p>
-                    <p className="mb-4 text-center text-[11px] text-white/50">Tap one number. Your question appears for everyone.</p>
+                    <p className="mb-1 text-center text-sm font-extrabold text-white">Choose a number</p>
+                    <p className="mb-2 text-center text-[10px] text-white/50">Tap a number to begin.</p>
                     {!pickRows ? (
                       <div className="flex justify-center py-6"><Loader2 className="animate-spin" color={GOLD} /></div>
                     ) : myTiles.length === 0 ? (
@@ -795,7 +794,7 @@ export default function MusabaqahLive() {
                           const used = r.already_asked || (ls.used_question_ids || []).includes(r.question_id);
                           return (
                             <button key={r.question_id} type="button" disabled={used || !!busy} onClick={() => pickMine(r, i + 1)}
-                              className="aspect-square rounded-2xl text-2xl font-black active:scale-95"
+                              className="aspect-square rounded-xl text-lg font-black active:scale-95"
                               style={{ background: used ? "rgba(255,255,255,.05)" : accent, color: used ? "rgba(255,255,255,.25)" : "#06131f", textDecoration: used ? "line-through" : "none" }}>{i + 1}</button>
                           );
                         })}
