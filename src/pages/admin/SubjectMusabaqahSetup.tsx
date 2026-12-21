@@ -84,9 +84,9 @@ function Label({ children, hint }: { children: React.ReactNode; hint?: string })
   );
 }
 
-function Card({ children, title, icon }: { children: React.ReactNode; title?: string; icon?: React.ReactNode }) {
+function Card({ children, title, icon, id }: { children: React.ReactNode; title?: string; icon?: React.ReactNode; id?: string }) {
   return (
-    <section className="mb-4 rounded-2xl border p-4" style={{ background: "rgba(15,40,70,.5)", borderColor: "rgba(96,165,250,.25)" }}>
+    <section id={id} className="mb-4 rounded-2xl border p-4" style={{ background: "rgba(15,40,70,.5)", borderColor: "rgba(96,165,250,.25)" }}>
       {title && (
         <h2 className="mb-3 flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-wide text-white/85">
           <span style={{ color: BLUE }}>{icon}</span>{title}
@@ -750,7 +750,7 @@ function PreLive({ eventId }: { eventId: string }) {
 
           {/* 4 · settings */}
           {settings && edit && !isLive && (
-            <Card title="Settings" icon={<Settings2 size={15} />}>
+            <Card id="prelive-settings" title="Settings" icon={<Settings2 size={15} />}>
               <div className="grid gap-3">
                 <div><Label>Start time</Label><input type="datetime-local" className={FIELD} value={edit.startAt} onChange={e => setEdit({ ...edit, startAt: e.target.value })} /></div>
                 <div><Label>Registration opens</Label><input type="datetime-local" className={FIELD} value={edit.regOpens} onChange={e => setEdit({ ...edit, regOpens: e.target.value })} /></div>
@@ -766,7 +766,7 @@ function PreLive({ eventId }: { eventId: string }) {
 
           <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
             Need more judges, to edit a single question or manage stages by hand? Open the{" "}
-            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}`)}>pre-live settings</button>.
+            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}#prelive-settings`)}>pre-live settings</button>.
           </MusabaqahNote>
         </>
       )}
