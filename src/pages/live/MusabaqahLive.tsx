@@ -26,7 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu,
-  AlertTriangle, Radio, UserPlus, Medal,
+  AlertTriangle, Radio, UserPlus, Medal, ChevronDown, MessageCircle, Send, X, ListOrdered,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -83,6 +83,13 @@ export default function MusabaqahLive() {
   const [myPickNo, setMyPickNo] = useState<number | null>(null);
   const [hostTiles, setHostTiles] = useState(false);
   const [advWhen, setAdvWhen] = useState("");
+  const [showGrade, setShowGrade] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMsgs, setChatMsgs] = useState<any[]>([]);
+  const [chatText, setChatText] = useState("");
+  const [chatRead, setChatRead] = useState(0);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const offsetRef = useRef(0);
   const lastSeqRef = useRef<number | null>(null);
@@ -165,6 +172,43 @@ export default function MusabaqahLive() {
     return () => { if (hostReloadRef.current) clearTimeout(hostReloadRef.current); supabase.removeChannel(ch); };
   }, [eventId, user, isHost, applyEvent, loadHost, loadMine]);
 
+  /* ── host chat (admins, teachers and judges only) ────────────────── */
+  const chatKey = `gm-chat-read-${eventId}`;
+  useEffect(() => {
+    if (!isHost || !eventId || !user) return;
+    let alive = true;
+    try { setChatRead(Number(localStorage.getItem(chatKey)) || 0); } catch { /* storage unavailable */ }
+    const db: any = supabase;
+    db.from("general_musabaqah_chat_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: true }).limit(200)
+      .then(({ data }: any) => { if (alive && data) setChatMsgs(data); });
+    const ch = db.channel(`gm-chat-${eventId}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "general_musabaqah_chat_messages", filter: `event_id=eq.${eventId}` },
+        (payload: any) => setChatMsgs(m => (m.some(x => x.id === payload.new.id) ? m : [...m, payload.new])))
+      .subscribe();
+    return () => { alive = false; supabase.removeChannel(ch); };
+  }, [isHost, eventId, user?.id, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // While the chat is open everything counts as read.
+  useEffect(() => {
+    if (!chatOpen || !chatMsgs.length) return;
+    const last = new Date(chatMsgs[chatMsgs.length - 1].created_at).getTime();
+    if (last > chatRead) { setChatRead(last); try { localStorage.setItem(chatKey, String(last)); } catch { /* ignore */ } }
+    chatEndRef.current?.scrollIntoView({ block: "end" });
+  }, [chatOpen, chatMsgs, chatRead, chatKey]);
+
+  const unread = chatMsgs.filter(m => m.user_id !== user?.id && new Date(m.created_at).getTime() > chatRead).length;
+
+  const sendChat = async () => {
+    const body = chatText.trim();
+    if (!body || !user || !eventId) return;
+    setChatText("");
+    const name = (user.user_metadata as any)?.full_name || user.email || "Judge";
+    const { data, error } = await (supabase as any).from("general_musabaqah_chat_messages")
+      .insert({ event_id: eventId, user_id: user.id, sender_name: name, body }).select().single();
+    if (error) { setChatText(body); toast({ title: "Message not sent", description: error.message, variant: "destructive" }); return; }
+    if (data) setChatMsgs(m => (m.some(x => x.id === data.id) ? m : [...m, data]));
+  };
+
   /* ── derived state ────────────────────────────────────────────────── */
   const ls = event?.live_state || {};
   const isQuran = /quran/i.test(String(event?.subject || ""));
@@ -183,6 +227,9 @@ export default function MusabaqahLive() {
   const lastRound = curRound === t.rounds.length - 1;
   const status: string = event?.status || "draft";
   const started = !NOT_LIVE.includes(status);
+  // Students watch the live room without tabs while the competition is running.
+  const tabView: Tab = !isHost && status === "in_progress" ? "live" : tab;
+  const liveVisible = started && ["in_progress", "paused"].includes(status);
   const field: string[] = live.fields[String(curRound)] || [];
   const scheduled = status === "paused" && live.phase === "scheduled";
 
@@ -245,7 +292,7 @@ export default function MusabaqahLive() {
     ? (isQuran && quran ? suggestQuranScore(marks, major, minor, quran).score : subj ? suggestSubjectScore(marks, major, subj).score : marks)
     : null;
   useEffect(() => {
-    setMinor(0); setShowAnswer(false);
+    setMinor(0); setShowAnswer(false); setShowGrade(false);
   }, [curQ?.id]);
   useEffect(() => {
     if (suggestion === null) return;
@@ -547,7 +594,7 @@ export default function MusabaqahLive() {
   const resume = () => run("resume", async () => { await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId); });
 
   const hostBack = isQuran ? `/musabaqah/quran/${eventId}` : `/musabaqah/general/${eventId}`;
-  const leaveTo = () => (isHost ? navigate(hostBack) : navigate(-1));
+  const leaveTo = () => { if (tabView !== "live") { setTab("live"); return; } if (isHost) navigate(hostBack); else navigate(-1); };
 
   /* ── render guards ────────────────────────────────────────────────── */
   if (loading) return <Screen><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
@@ -614,7 +661,6 @@ export default function MusabaqahLive() {
     { key: "live", label: "Live" },
     ...(t.rounds.length > 1 ? [{ key: "road" as Tab, label: "Road to final" }] : []),
     { key: "table", label: "Scores" },
-    ...(isHost ? [{ key: "queue" as Tab, label: "Contestants" }] : []),
   ];
 
   const myLine = (() => {
@@ -647,17 +693,25 @@ export default function MusabaqahLive() {
 
       {/* header */}
       <header className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
-        <div className="mx-auto grid max-w-3xl grid-cols-[36px_minmax(0,1fr)_auto_36px] items-center gap-2">
-          <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
-          <div className="min-w-0">
-            <p className="truncate text-[13px] font-extrabold text-white">{stageName || onStage?.participant_name || (isHost ? "Waiting for contestant" : event.title)}</p>
+        <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+          <div className="flex justify-start">
+            <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
+          </div>
+          <div className="min-w-0 max-w-[48vw] text-center">
+            <p className="truncate text-[14px] font-extrabold text-white">{stageName || onStage?.participant_name || (isHost ? "Waiting for contestant" : event.title)}</p>
             <p className="truncate text-[10px] text-white/45">{event.title}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="rounded-lg border px-2 py-1 font-mono text-[14px] font-black tabular-nums" style={{ borderColor: tState === "up" ? "#f87171" : GOLD + "77", color: tState === "up" ? "#f87171" : GOLD, background: "rgba(0,0,0,.22)" }}>{liveQ ? mmss(tLeft) : mmss(duration)}</span>
+          <div className="flex items-center justify-end gap-3">
             <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black uppercase tracking-wider" style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>{status === "in_progress" && <Radio size={9} />}{status === "in_progress" ? "LIVE" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}</span>
+            {isHost ? (
+              <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white">
+                <Menu size={19} />
+                {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
+              </button>
+            ) : (
+              <span className="flex items-center gap-1 text-[13px] font-bold text-white/60"><Eye size={15} />{viewers}</span>
+            )}
           </div>
-          {isHost ? <button type="button" aria-label="Contestants and change" title="Contestants / change" onClick={() => setTab(tab === "queue" ? "live" : "queue")} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white"><Menu size={19} /></button> : <span className="flex h-9 w-9 items-center justify-center text-white/50"><Eye size={14} />{viewers}</span>}
         </div>
         {t.rounds.length > 1 && started && (
           <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
@@ -676,21 +730,21 @@ export default function MusabaqahLive() {
             })}
           </div>
         )}
-        <nav className="mx-auto mt-2 flex max-w-3xl gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist">
+        {!isHost && status !== "in_progress" && <nav className="mx-auto mt-2 flex max-w-3xl gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist">
           {tabs.map(x => (
-            <button key={x.key} type="button" role="tab" aria-selected={tab === x.key} onClick={() => setTab(x.key)}
+            <button key={x.key} type="button" role="tab" aria-selected={tabView === x.key} onClick={() => setTab(x.key)}
               className="min-w-0 flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-extrabold"
-              style={{ background: tab === x.key ? accent : "transparent", color: tab === x.key ? "#06131f" : "rgba(255,255,255,.6)" }}>{x.label}</button>
+              style={{ background: tabView === x.key ? accent : "transparent", color: tabView === x.key ? "#06131f" : "rgba(255,255,255,.6)" }}>{x.label}</button>
           ))}
-        </nav>
+        </nav>}
       </header>
 
-      <main className={`mx-auto w-full max-w-3xl flex-1 px-2 pt-1 ${isHost ? "overflow-hidden pb-2" : "pb-40"}`} style={isHost ? { minHeight: 0 } : undefined}>
-        {myLine && tab === "live" && (
+      <main className={`mx-auto w-full max-w-3xl flex-1 px-2 ${tabView === "live" && liveVisible ? "pt-0" : "pt-2"} ${isHost ? "pb-44" : "pb-40"}`}>
+        {myLine && tabView === "live" && !liveVisible && (
           <p className="mb-3 rounded-xl border px-3 py-2 text-center text-[12px] font-bold" style={{ borderColor: meOnStage ? GOLD : "rgba(255,255,255,.12)", background: meOnStage ? GOLD + "1f" : "rgba(255,255,255,.05)", color: meOnStage ? GOLD : "rgba(255,255,255,.8)" }}>{myLine}</p>
         )}
 
-        {tab === "live" && (
+        {tabView === "live" && (
           <>
             {/* not started */}
             {!started && (
@@ -726,19 +780,19 @@ export default function MusabaqahLive() {
             {/* live */}
             {started && !scheduled && ["in_progress", "paused"].includes(status) && (
               <>
-                {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
-
                 {event.room_code && (
-                  <div className="mb-2">
+                  <div className="-mx-2 mb-2">
                     {videoOn ? (
-                      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-black">
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
                       </div>
                     ) : (
-                      <button type="button" onClick={() => setVideoOn(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white/80"><Video size={15} /> Show video</button>
+                      <button type="button" onClick={() => setVideoOn(true)} className="mx-2 flex w-[calc(100%-1rem)] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white/80"><Video size={15} /> Show video</button>
                     )}
                   </div>
                 )}
+
+                {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
 
                 {/* Compact judge mistake controls stay between the video and question. */}
                 {isHost && isQuran && onStage && curQ && !scored && (
@@ -757,7 +811,7 @@ export default function MusabaqahLive() {
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-2">
                           <p className="truncate text-base font-black text-white">{stageName}</p>
-                          {liveQ && <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
+                          {isHost && liveQ && <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
                         </div>
                         {(activeStage || ls.question) && <p className="mt-0.5 text-[11px] text-white/50">{round.name}{activeStage ? ` · ${activeStage.name}` : ""}</p>}
                       </div>
@@ -769,6 +823,15 @@ export default function MusabaqahLive() {
                         <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Continue reciting from the verse shown.", question_text_ar: String(liveQ.expected_answer || liveQ.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ") + " …", options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
+                        {isHost && onStage && curQ && !scored && (
+                          <div className="flex items-center justify-center gap-2">
+                            {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop timer</button>}
+                            <button type="button" aria-label={showGrade ? "Hide grading panel" : "Show grading panel"} aria-expanded={showGrade} onClick={() => setShowGrade(v => !v)}
+                              className="flex h-8 items-center gap-1 rounded-full bg-white/10 px-4 text-[11px] font-bold text-white/80">
+                              Grading <ChevronDown size={16} className={`transition-transform ${showGrade ? "rotate-180" : ""}`} />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? "Choose a question number below." : isHost ? `Waiting for ${stageName} to choose a number…` : `${stageName} is choosing a question…`}</p>
@@ -828,11 +891,8 @@ export default function MusabaqahLive() {
                 )}
 
                 {/* host: scoring */}
-                {isHost && onStage && curQ && !scored && (
+                {isHost && onStage && curQ && !scored && showGrade && (
                   <Panel>
-                    <div className="mb-3 flex flex-wrap gap-2">
-                      {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop timer</button>}
-                    </div>
                     <div className="mb-3 flex items-center gap-2">
                       <input type="number" inputMode="decimal" min={0} max={marks} value={scoreDraft.score} onChange={e => setScoreDraft(d => ({ ...d, score: e.target.value }))}
                         className="w-24 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-center text-2xl font-black text-white outline-none" />
@@ -895,15 +955,15 @@ export default function MusabaqahLive() {
           </>
         )}
 
-        {tab === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} /></Panel>}
+        {tabView === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} /></Panel>}
 
-        {tab === "table" && (
+        {tabView === "table" && (
           <Panel>
             <StandingsList rows={rankedStandings} meId={mine?.id} roundNames={t.rounds.map(r => r.name)} carry={t.carry_scores} />
           </Panel>
         )}
 
-        {tab === "queue" && isHost && (
+        {tabView === "queue" && isHost && (
           <Panel>
             <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/60">Contestants · {round.name}</p>
             {roster.length === 0 ? <p className="py-6 text-center text-sm text-white/50">Nobody has been admitted yet.</p> : (
@@ -936,6 +996,63 @@ export default function MusabaqahLive() {
           </Panel>
         )}
       </main>
+
+      {/* hamburger menu (host) */}
+      {isHost && menuOpen && (
+        <div className="fixed inset-0 z-[60]" onClick={() => setMenuOpen(false)}>
+          <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),10px)+50px)] w-64 rounded-2xl border border-white/15 p-2 shadow-2xl shadow-black/60" style={{ background: "rgba(6,24,16,.98)" }} onClick={e => e.stopPropagation()}>
+            {([
+              { key: "live", label: "Live", icon: <Radio size={17} /> },
+              { key: "queue", label: "Contestants", icon: <Users size={17} /> },
+              { key: "table", label: "Scores", icon: <Trophy size={17} /> },
+              ...(t.rounds.length > 1 ? [{ key: "road", label: "Road to final", icon: <ListOrdered size={17} /> }] : []),
+            ] as { key: Tab; label: string; icon: React.ReactNode }[]).map(x => (
+              <button key={x.key} type="button" onClick={() => { setTab(x.key); setMenuOpen(false); }}
+                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold"
+                style={{ background: tabView === x.key ? accent + "26" : "transparent", color: tabView === x.key ? accent : "#fff" }}>
+                {x.icon}{x.label}
+              </button>
+            ))}
+            <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
+              <MessageCircle size={17} />Chat
+              {unread > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-black text-white">{unread > 99 ? "99+" : unread}</span>}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* host chat */}
+      {isHost && chatOpen && (
+        <div className="fixed inset-0 z-[70] flex flex-col justify-end bg-black/50" onClick={() => setChatOpen(false)}>
+          <div className="flex h-[78dvh] w-full flex-col rounded-t-2xl border-t border-white/15" style={{ background: "#071a11" }} onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+              <p className="text-sm font-extrabold text-white">Chat</p>
+              <button type="button" aria-label="Close chat" onClick={() => setChatOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white"><X size={16} /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-3 py-3">
+              {chatMsgs.length === 0 && <p className="py-10 text-center text-xs text-white/45">No messages yet. Only admins, teachers and judges of this competition can see this chat.</p>}
+              <ul className="grid gap-2">
+                {chatMsgs.map(m => {
+                  const mine = m.user_id === user?.id;
+                  return (
+                    <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                      {!mine && <span className="mb-0.5 px-1 text-[10px] font-bold text-white/50">{m.sender_name}</span>}
+                      <span dir="auto" className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px]" style={{ background: mine ? GOLD : "rgba(255,255,255,.09)", color: mine ? "#06131f" : "#fff" }}>{m.body}</span>
+                      <span className="mt-0.5 px-1 text-[9px] text-white/35">{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div ref={chatEndRef} />
+            </div>
+            <form onSubmit={e => { e.preventDefault(); sendChat(); }} className="flex items-center gap-2 border-t border-white/10 px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
+              <input value={chatText} onChange={e => setChatText(e.target.value)} maxLength={1000} placeholder="Type a message" dir="auto"
+                className="min-w-0 flex-1 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/35" />
+              <button type="submit" aria-label="Send" disabled={!chatText.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}><Send size={17} /></button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* host dock */}
       {isHost && dock && (
