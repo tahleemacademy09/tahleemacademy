@@ -29,8 +29,12 @@ export default function RoadToFinal({ t, live, accent, meId, countdown }: {
               const s = by.get(id);
               return { id, name: s?.name || "Qualified contestant", score: scoreInRound(t, s?.rounds, s?.total || 0, i) };
             }).sort((a, b) => b.score - a.score);
-            const fixtures = Array.from({ length: Math.ceil(rows.length / 2) }, (_, n) => [rows[n], rows[rows.length - 1 - n]] as const)
-              .filter(pair => pair[0]);
+            const fixtures: Array<{ a: typeof rows[number]; b?: typeof rows[number] }> = [];
+            for (let n = 0; n < Math.ceil(rows.length / 2); n++) {
+              const a = rows[n];
+              const candidate = rows[rows.length - 1 - n];
+              if (a) fixtures.push({ a, b: candidate?.id === a.id ? undefined : candidate });
+            }
             const cut = r.advance;
             return (
               <div key={r.key} className="w-[208px] shrink-0 rounded-xl border p-2.5"
@@ -46,7 +50,7 @@ export default function RoadToFinal({ t, live, accent, meId, countdown }: {
                 ) : fixtures.length ? (
                   <div className="grid gap-2">
                     {fixtures.map((pair, n) => {
-                      const a = pair[0], b = pair[1];
+                      const a = pair.a, b = pair.b;
                       const aThrough = decided && !!live.fields[String(i + 1)]?.includes(a.id);
                       const bThrough = b ? decided && !!live.fields[String(i + 1)]?.includes(b.id) : false;
                       return (
@@ -79,6 +83,7 @@ export default function RoadToFinal({ t, live, accent, meId, countdown }: {
                 )}
                 {cut && ids && <p className="mt-2 flex items-center gap-1 text-[9px] text-white/45"><Flag size={10} /> Top {cut} qualify</p>}
               </div>
+              {i < t.rounds.length - 1 && <div className="flex items-center text-lg font-black text-white/35">⟶</div>}
             );
           })}
           <div className="flex w-[92px] shrink-0 flex-col items-center justify-center rounded-xl border p-2 text-center"
