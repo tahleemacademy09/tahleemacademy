@@ -1831,17 +1831,7 @@ export default function GeneralMusabaqahExamRoom() {
                       Sits idle right after reveal — the judge reads the
                       question aloud, then taps Start Timer, which is the
                       participant's actual cue to begin answering. */}
-                  {questionTimeLeft !== null && (
-                    <Badge
-                      style={{
-                        marginLeft: "auto", fontFamily: "monospace", fontWeight: 800, fontSize: 14,
-                        background: questionTimeLeft <= 3 ? "rgba(248,113,113,0.2)" : questionTimerActive ? "rgba(74,222,128,0.16)" : "rgba(255,255,255,0.08)",
-                        color: questionTimeLeft <= 3 ? RED : questionTimerActive ? GREEN : "#fff", border: "none",
-                      }}
-                    >
-                      <Clock size={12} className="mr-1" /> {questionTimeLeft}s
-                    </Badge>
-                  )}
+
                 </div>
                 {isQuran && ["recitation", "continuation"].includes(currentQuestion.question_type)
                   ? <p style={{ color: "#fff", fontSize: 13, fontWeight: 700, lineHeight: 1.45, margin: "4px 0 8px" }}>Continue reciting from the verse shown.</p>
