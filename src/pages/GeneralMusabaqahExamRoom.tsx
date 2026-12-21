@@ -1392,6 +1392,14 @@ export default function GeneralMusabaqahExamRoom() {
         .gm-question-panel {
           overscroll-behavior: none;
           scrollbar-width: none;
+          overflow: hidden !important;
+        }
+        .gm-content-pane, .gm-live-split {
+          overscroll-behavior: none;
+        }
+        @media (max-width: 767px) {
+          .gm-video-pane { height: 37%; }
+          .gm-content-pane { height: 63%; }
         }
         .gm-question-panel::-webkit-scrollbar { display: none; }
         @media (max-width: 767px) {
@@ -1477,52 +1485,18 @@ export default function GeneralMusabaqahExamRoom() {
           Settings · Chat · Menu buttons PINNED to the right (they no longer sit inside a
           scrolling strip, so they can't drift or get pushed off-screen). Everything else lives
           in the info strip underneath. */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", background: "rgba(4,12,6,0.97)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
-        <button onClick={() => navigate(isJudge ? judgeHome : studentHome)} aria-label="Back" style={HEADER_BTN}>
-          <ArrowLeft size={16} />
-        </button>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ color: "#fff", fontWeight: 800, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{event?.title}</div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 1, flexWrap: "nowrap", overflow: "hidden" }}>
-            <span style={{
-              fontSize: 9, fontWeight: 800, padding: "2px 8px", borderRadius: 20, flexShrink: 0, letterSpacing: 0.7,
-              background: competitionLive ? "rgba(220,38,38,0.22)" : "rgba(201,168,76,0.15)",
-              color: competitionLive ? "#ff6b6b" : GOLD, border: `1px solid ${competitionLive ? "#ef4444" : GOLD}`,
-              boxShadow: competitionLive ? "0 0 10px rgba(239,68,68,0.16)" : "none",
-            }}>{competitionLive ? "● LIVE" : String(event?.status || "").replace(/_/g, " ").toUpperCase()}</span>
-            {stages.length > 0 && stageProgress && (
-              <span style={{ color: "rgba(255,255,255,0.55)", fontSize: 10.5, whiteSpace: "nowrap", flexShrink: 0 }}>
-                {stageProgress.activeStage ? `Stage ${stageProgress.activeIndex + 1}/${stages.length}` : "All stages complete"}
-              </span>
-            )}
-            <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 10.5, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {isJudge ? "Judge" : isOnStage ? "Participant" : "Watching"}
-            </span>
-          </div>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "36px minmax(0,1fr) auto 36px", alignItems: "center", gap: 8, padding: "7px 12px", minHeight: 54, background: "rgba(4,12,6,0.98)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
+        <button onClick={() => navigate(isJudge ? judgeHome : studentHome)} aria-label="Back" style={HEADER_BTN}><ArrowLeft size={16} /></button>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ color: "#fff", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{event?.title}</div>
+          <div style={{ color: "rgba(255,255,255,0.52)", fontSize: 10, marginTop: 1 }}>{stages.length > 0 && stageProgress?.activeStage ? `Stage ${stageProgress.activeIndex + 1}/${stages.length}` : (isJudge ? "Judge" : isOnStage ? "Participant" : "Watching")}</div>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0, marginLeft: "auto" }}>
-          {isJudge && (
-            <button onClick={() => setSettingsOpen(true)} aria-label="Timer settings" style={HEADER_BTN}>
-              <Settings size={17} />
-            </button>
-          )}
-          <button onClick={() => setChatOpen(true)} aria-label="Chat" style={HEADER_BTN}>
-            <MessageCircle size={17} />
-            {unreadChat > 0 && (
-              <span style={{ position: "absolute", top: -5, right: -5, minWidth: 15, height: 15, padding: "0 3px", borderRadius: 8, background: GOLD, color: G, fontSize: 9, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                {unreadChat > 9 ? "9+" : unreadChat}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setRosterOpen(true)} aria-label="Participants" style={HEADER_BTN}>
-            <Menu size={18} />
-          </button>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, minWidth: 0 }}>
+          <span style={{ color: "#fff", fontSize: 12, fontWeight: 800, maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant?.participant_name || (isJudge ? "Waiting" : "Qur'an")}</span>
+          <span style={{ background: questionTimeLeft !== null && questionTimeLeft <= 3 ? "rgba(248,113,113,0.18)" : "rgba(201,168,76,0.13)", border: `1px solid ${questionTimeLeft !== null && questionTimeLeft <= 3 ? RED : "rgba(201,168,76,0.45)"}`, borderRadius: 8, padding: "4px 8px", color: questionTimeLeft !== null && questionTimeLeft <= 3 ? RED : GOLD, fontSize: 13, fontWeight: 900, fontFamily: "monospace", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{questionTimeLeft !== null ? `${Math.floor(questionTimeLeft / 60).toString().padStart(2,"0")}:${(questionTimeLeft % 60).toString().padStart(2,"0")}` : `${Math.floor(questionDurationSeconds / 60).toString().padStart(2,"0")}:${(questionDurationSeconds % 60).toString().padStart(2,"0")}`}</span>
         </div>
-      </div>
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "minmax(0,1fr) auto minmax(0,1fr)", alignItems: "center", gap: 8, padding: "5px 12px 7px", minHeight: 34, borderBottom: "1px solid rgba(255,255,255,0.08)", overflow: "hidden" }}>
-        <span style={{ gridColumn: "1", color: "#fff", fontSize: 12, fontWeight: 800, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant?.participant_name || (isJudge ? "Waiting for contestant" : "Qur'an Musābaqah")}</span>
-        {questionTimeLeft !== null && <span style={{ gridColumn: "2", justifySelf: "center", borderRadius: 9, border: `1px solid ${questionTimeLeft <= 3 ? RED : "rgba(201,168,76,0.45)"}`, background: questionTimeLeft <= 3 ? "rgba(248,113,113,0.14)" : "rgba(201,168,76,0.12)", padding: "3px 12px", color: questionTimeLeft <= 3 ? RED : GOLD, fontSize: 14, fontWeight: 900, fontFamily: "monospace", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{questionTimeLeft}s</span>}
-        <span style={{ gridColumn: "3" }} />
+        <button onClick={() => setRosterOpen(true)} aria-label="Choose or change contestant" title="Choose / change contestant" style={HEADER_BTN}><Menu size={19} /></button>
+        <span style={{ position: "absolute", left: "50%", bottom: -11, transform: "translateX(-50%)", zIndex: 2, fontSize: 9, fontWeight: 900, letterSpacing: 0.7, padding: "3px 10px", borderRadius: 20, background: competitionLive ? "#dc2626" : "rgba(201,168,76,0.2)", color: "#fff", border: `1px solid ${competitionLive ? "#ef4444" : GOLD}`, boxShadow: competitionLive ? "0 0 10px rgba(239,68,68,0.22)" : "none", whiteSpace: "nowrap" }}>{competitionLive ? "● LIVE" : String(event?.status || "").replace(/_/g, " ").toUpperCase()}</span>
       </div>
       </div>
       </div>
@@ -1689,19 +1663,6 @@ export default function GeneralMusabaqahExamRoom() {
           Stop freezes it and tells the participant to stop. ─────────────────────────────── */}
       {isJudge && (
         <div style={{ display: "flex", gap: 8, padding: "10px 14px", flexWrap: "nowrap", overflowX: "auto", flexShrink: 0, alignItems: "center" }}>
-          <Button size="sm" variant="outline" disabled={!participant} onClick={() => sendSignal("error")}
-            style={{ flexShrink: 0, background: "rgba(251,191,36,0.1)", color: "#FBBF24", borderColor: "rgba(251,191,36,0.5)", fontWeight: 700 }}>
-            <AlertTriangle size={14} className="mr-1" /> {isQuran ? "Major" : "Mistake"}{mistakeCount > 0 && currentQuestion ? ` · ${mistakeCount}` : ""}
-          </Button>
-          {isQuran && (
-            // Minor mistake: counted for the judge only — the reciter and spectators are not interrupted.
-            <Button size="sm" variant="outline" disabled={!participant || !currentQuestion} onClick={() => setMinorCount(n => n + 1)}
-              onContextMenu={(e) => { e.preventDefault(); setMinorCount(n => Math.max(0, n - 1)); }}
-              title="Minor mistake — only you see it. Long-press / right-click to undo."
-              style={{ flexShrink: 0, background: "rgba(255,255,255,0.06)", color: "#FDE68A", borderColor: "rgba(253,230,138,0.4)", fontWeight: 700 }}>
-              Minor{minorCount > 0 ? ` · ${minorCount}` : ""}
-            </Button>
-          )}
           <button onClick={() => setErrorOpen(true)} aria-label="Add a note about the mistake" title="Add a note"
             style={{ ...HEADER_BTN, width: 32, height: 32, color: "#FBBF24" }}>
             <Flag size={14} />
@@ -1731,6 +1692,17 @@ export default function GeneralMusabaqahExamRoom() {
         </div>
       )}
 
+      {isJudge && isQuran && (
+        <div style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "5px 10px", margin: "0 10px 5px", borderRadius: 11, background: "rgba(9,25,17,0.96)", border: "1px solid rgba(201,168,76,0.22)" }}>
+          <Button size="sm" variant="outline" disabled={!participant || !currentQuestion} onClick={() => sendSignal("error")} style={{ flex: 1, minHeight: 34, background: "rgba(248,113,113,0.13)", color: "#ff9a9a", borderColor: "rgba(248,113,113,0.38)", fontWeight: 800 }}>
+            <AlertTriangle size={13} className="mr-1" /> Major ({mistakeCount})
+          </Button>
+          <Button size="sm" variant="outline" disabled={!participant || !currentQuestion} onClick={() => setMinorCount(n => n + 1)} onContextMenu={(e) => { e.preventDefault(); setMinorCount(n => Math.max(0, n - 1)); }} title="Tap to add a minor mistake; long-press/right-click to undo." style={{ flex: 1, minHeight: 34, background: "rgba(201,168,76,0.13)", color: "#FDE68A", borderColor: "rgba(201,168,76,0.38)", fontWeight: 800 }}>
+            Minor ({minorCount})
+          </Button>
+          <button onClick={() => setErrorOpen(true)} aria-label="Add mistake note" style={{ ...HEADER_BTN, width: 32, height: 32, color: GOLD }}><Flag size={14} /></button>
+        </div>
+      )}
       {/* ── Question / judging panel (Section 10-12) ──────────────── */}
       <div className="gm-question-panel" style={{ flex: 1, minHeight: 0, overflow: "hidden", padding: "0 10px 6px", maxWidth: 720, margin: "0 auto", width: "100%" }}>
         {/* Navigator — only shows once a participant has actually been
@@ -2135,7 +2107,7 @@ export default function GeneralMusabaqahExamRoom() {
                           display: "flex",
                         }}
                       >
-                        <PhoneCall size={15} />
+                        <span style={{ fontSize: 10, fontWeight: 800, whiteSpace: "nowrap" }}>{isCurrent ? "On stage" : "Change"}</span>
                       </button>
                     )}
                   </div>
