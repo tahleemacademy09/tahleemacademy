@@ -58,7 +58,8 @@ export default function MusabaqahLive() {
   const navigate = useNavigate();
   const { user, hasRole } = useAuth();
   const { toast } = useToast();
-  const isStaff = hasRole("admin") || hasRole("teacher");
+  const isAdmin = hasRole("admin");
+  const isStaff = isAdmin || hasRole("teacher");
 
   const [event, setEvent] = useState<any>(null);
   const [stages, setStages] = useState<any[]>([]);
@@ -602,6 +603,19 @@ export default function MusabaqahLive() {
       <button type="button" onClick={() => navigate(-1)} className="rounded-full border border-white/25 px-4 py-2 text-xs font-bold text-white">Go back</button>
     </div></Screen>
   );
+
+  // Once the ceremony has been released, non-admin users leave the live room
+  // permanently and can only view the published, read-only result history.
+  if (status === "completed" && !isAdmin) {
+    return (
+      <Screen><div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+        <Trophy size={34} color={GOLD} />
+        <p className="text-base font-extrabold text-white">This competition is closed</p>
+        <p className="max-w-xs text-xs text-white/60">The results are now in Musābaqah History. You can view the final leaderboard, but the live competition is no longer available.</p>
+        <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`, { replace: true })} className="rounded-full px-5 py-2.5 text-xs font-extrabold text-[#06131f]" style={{ background: GOLD }}>View published results</button>
+      </div></Screen>
+    );
+  }
 
   /* ── primary action for the host ──────────────────────────────────── */
   type Dock = { label: string; hint?: string; onClick: () => void; icon: React.ReactNode; disabled?: boolean; secondary?: { label: string; onClick: () => void; danger?: boolean }[] };
