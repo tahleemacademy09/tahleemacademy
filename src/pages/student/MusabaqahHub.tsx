@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCached } from "@/lib/useCached";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { BookOpen, GraduationCap, Mic, Plus, ChevronDown, Trophy, CalendarClock, Loader2 } from "lucide-react";
+import { BookOpen, GraduationCap, Mic, Plus, ChevronDown, Trophy, CalendarClock, Loader2, Trash2 } from "lucide-react";
 import MusabaqahCategoryHub from "@/components/musabaqah/MusabaqahCategoryHub";
 import { MusabaqahShell, MusabaqahHeader, MusabaqahButton, ACCENT } from "@/components/musabaqah/MusabaqahKit";
 
@@ -14,10 +14,28 @@ export default function MusabaqahHub() {
   const { hasRole } = useAuth();
   const navigate = useNavigate();
   const isStaff = hasRole("admin") || hasRole("teacher");
+  const isAdmin = hasRole("admin");
   const [type, setType] = useState<CompetitionType>("quran");
   const [events, setEvents] = useCached<any[] | null>(`hub:${isStaff}`, null);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [refreshEvents, setRefreshEvents] = useState(0);
+  const [swipedEventId, setSwipedEventId] = useState<string | null>(null);
+  const touchStartX = useRef<number | null>(null);
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
+
+  const deleteCompetition = async (event: any) => {
+    if (!window.confirm(`Delete “${event.title}”? This removes its competition data, including questions, registrations and results.`)) return;
+    setDeletingEventId(event.id);
+    const { error } = await supabase.from("general_musabaqah_events").delete().eq("id", event.id);
+    setDeletingEventId(null);
+    if (error) {
+      console.error("Could not delete competition:", error.message);
+      setEventsError(error.message);
+      return;
+    }
+    setEvents(current => (current || []).filter(item => item.id !== event.id));
+    setSwipedEventId(null);
+  };
 
   useEffect(() => {
     let active = true;
@@ -120,21 +138,41 @@ export default function MusabaqahHub() {
                   completed: "Finished",
                   archived: "Archived",
                 } as Record<string, string>)[event.status] || event.status || "Unknown";
+                const isSwiped = swipedEventId === event.id;
                 return (
-                  <button key={event.id} type="button"
-                    onClick={() => navigate(isQuran ? "/musabaqah/quran/" + event.id : "/musabaqah/general/" + event.id)}
-                    className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-white/[.07]"
-                    style={{ borderColor: tone + "55", background: "rgba(255,255,255,.035)" }}>
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="min-w-0 flex-1 text-sm font-bold text-white">{event.title}</span>
-                      <span className="shrink-0 rounded-full px-2 py-1 text-[10px] font-extrabold" style={{ color: tone, background: tone + "20" }}>{kind}</span>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/55">
-                      <span>{status}</span>
-                      {event.subject && !isQuran && <span>{event.subject}</span>}
-                      {event.start_time && <span className="inline-flex items-center gap-1"><CalendarClock size={11} />{new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
-                    </div>
-                  </button>
+                  <div key={event.id} className="relative overflow-hidden rounded-xl"
+                    onTouchStart={e => { touchStartX.current = e.touches[0]?.clientX ?? null; }}
+                    onTouchEnd={e => {
+                      const start = touchStartX.current;
+                      const end = e.changedTouches[0]?.clientX;
+                      touchStartX.current = null;
+                      if (start != null && end != null && start - end > 45) setSwipedEventId(event.id);
+                      else if (start != null && end != null && end - start > 45) setSwipedEventId(null);
+                    }}>
+                    {isAdmin && <button type="button" aria-label={`Delete ${event.title}`}
+                      disabled={deletingEventId === event.id}
+                      onClick={() => deleteCompetition(event)}
+                      className="absolute inset-y-0 right-0 flex w-[68px] items-center justify-center bg-red-600 text-white disabled:opacity-50">
+                      {deletingEventId === event.id ? <Loader2 size={18} className="animate-spin" /> : <Trash2 size={19} />}
+                    </button>}
+                    <button type="button"
+                      onClick={() => {
+                        if (isSwiped) { setSwipedEventId(null); return; }
+                        navigate(isQuran ? "/musabaqah/quran/" + event.id : "/musabaqah/general/" + event.id);
+                      }}
+                      className="relative z-[1] w-full rounded-xl border p-3 text-left transition-transform duration-200 hover:bg-white/[.07]"
+                      style={{ borderColor: tone + "55", background: "rgba(16,44,29,.98)", transform: isSwiped && isAdmin ? "translateX(-68px)" : "translateX(0)" }}>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 flex-1 text-sm font-bold text-white">{event.title}</span>
+                        <span className="shrink-0 rounded-full px-2 py-1 text-[10px] font-extrabold" style={{ color: tone, background: tone + "20" }}>{kind}</span>
+                      </div>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/55">
+                        <span>{status}</span>
+                        {event.subject && !isQuran && <span>{event.subject}</span>}
+                        {event.start_time && <span className="inline-flex items-center gap-1"><CalendarClock size={11} />{new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>
