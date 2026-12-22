@@ -23,6 +23,17 @@
   The previous room is kept at /musabaqah/general/:id/exam-classic as a fallback.
 */
 import { createPortal } from "react-dom";
+
+function playRoomAlertTone() {
+  try {
+    const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx(); const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.type = "sine"; osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + 0.02); gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.25); osc.onended = () => void ctx.close();
+  } catch { /* browsers may block sound until the user interacts */ }
+}
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -94,6 +105,8 @@ export default function MusabaqahLive() {
   const [chatMsgs, setChatMsgs] = useState<any[]>([]);
   const [chatText, setChatText] = useState("");
   const [chatRead, setChatRead] = useState(0);
+  const [roomNotice, setRoomNotice] = useState<any>(null);
+  const roomNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [mushafOpen, setMushafOpen] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const [mushafPage, setMushafPage] = useState<number | null>(null);
@@ -129,7 +142,7 @@ export default function MusabaqahLive() {
     if (sn) offsetRef.current = new Date(sn).getTime() - Date.now();
     const sig = row.live_state?.signal;
     if (sig && sig.seq !== lastSeqRef.current) {
-      if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 1300); }
+      if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 900); if (sig.kind === "error") playRoomAlertTone(); }
       lastSeqRef.current = sig.seq;
     }
     firstApplyRef.current = false;
@@ -204,9 +217,17 @@ export default function MusabaqahLive() {
       .then(({ data }: any) => { if (alive && data) setChatMsgs(data); });
     const ch = db.channel(`gm-chat-${eventId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "general_musabaqah_chat_messages", filter: `event_id=eq.${eventId}` },
-        (payload: any) => setChatMsgs(m => (m.some(x => x.id === payload.new.id) ? m : [...m, payload.new])))
+        (payload: any) => {
+          const message = payload.new;
+          setChatMsgs(m => (m.some(x => x.id === message.id) ? m : [...m, message]));
+          if (message.user_id !== user.id && message.audience === "room") {
+            setRoomNotice(message);
+            if (roomNoticeTimer.current) clearTimeout(roomNoticeTimer.current);
+            roomNoticeTimer.current = setTimeout(() => setRoomNotice(null), 2000);
+          }
+        })
       .subscribe();
-    return () => { alive = false; supabase.removeChannel(ch); };
+    return () => { alive = false; if (roomNoticeTimer.current) clearTimeout(roomNoticeTimer.current); supabase.removeChannel(ch); };
   }, [isHost, eventId, user?.id, chatKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // While the chat is open everything counts as read.
@@ -332,6 +353,8 @@ export default function MusabaqahLive() {
     } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
   }
   const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
+  const stageParticipantId = event?.current_participant_id || ls.participant_id;
+  const stageProgress = stages.slice(from, to).map((stage: any) => answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
   const major = Number(ls.mistakes || 0);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
@@ -615,10 +638,12 @@ export default function MusabaqahLive() {
     const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: onStage.id });
     if (error) throw error;
   });
-  const flagMistake = () => run("mistake", async () => {
-    const { error } = await supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: Date.now() });
-    if (error) throw error;
-  });
+  const flagMistake = () => {
+    setFlash("error"); window.setTimeout(() => setFlash(null), 900);
+    void supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: Date.now() }).then(({ error }) => {
+      if (error) toast({ title: "Mistake alert could not sync", description: error.message, variant: "destructive" });
+    });
+  };
 
   const saveScore = () => run("score", async () => {
     if (!onStage || !curQ || !user) return;
@@ -866,9 +891,9 @@ export default function MusabaqahLive() {
 
       {/* header */}
       <header ref={headerRef} className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
-        <div className="mx-auto grid w-full max-w-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <div className="mx-auto grid w-full max-w-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
           <div className="flex items-center justify-start gap-2">
-            <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
+            <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={15} /></button>
             {liveQ && <span role="timer" className="rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
           </div>
           <div className="min-w-0 max-w-[48vw] text-center">
@@ -878,20 +903,20 @@ export default function MusabaqahLive() {
             </div>
             <p className="truncate text-[10px] text-white/45">{event.title}</p>
           </div>
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex items-center justify-end gap-1.5">
             <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black uppercase tracking-wider" style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>{status === "in_progress" && <Radio size={9} />}{status === "in_progress" ? "LIVE" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}</span>
             {isHost ? (
-              <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white">
-                <Menu size={19} />
+              <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
+                <Menu size={16} />
                 {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
               </button>
             ) : (
-              <span className="flex items-center gap-1 text-[13px] font-bold text-white/60"><Eye size={15} />{viewers}</span>
+              <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
             )}
           </div>
         </div>
         {t.rounds.length > 1 && started && (
-          <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
+          <div className="mx-auto mt-1.5 flex max-w-3xl items-center gap-1 overflow-x-auto">
             {t.rounds.map((r, i) => {
               const doneRound = i < curRound || status === "completed" || status === "revealing";
               const cur = i === curRound && !doneRound;
@@ -972,8 +997,10 @@ export default function MusabaqahLive() {
                 {event.room_code && (
                   <div className="-mx-1 mb-1 shrink-0 touch-none overscroll-none">
                     {videoOn ? (
-                      <div className={`relative w-full overflow-hidden bg-black ${isHost ? "h-[34dvh]" : "h-[50dvh]"}`}>
+                      <div className={`relative w-full overflow-hidden bg-black ${isHost ? "h-[38dvh]" : "h-[50dvh]"}`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
+                        {t.rounds.length > 1 && <div className="pointer-events-none absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 backdrop-blur-sm" aria-label="Stage progress">{stageProgress.map((done, i) => <span key={stages[from + i]?.id || i} title={stages[from + i]?.name || `Stage ${i + 1}`} className={`h-2.5 w-2.5 rounded-full border ${done ? "border-emerald-300 bg-emerald-400" : i === stageProgress.findIndex(v => !v) ? "border-amber-200 bg-amber-200/30" : "border-white/45 bg-transparent"}`} />)}</div>}
+                        {roomNotice && <div className="pointer-events-none absolute left-3 right-3 top-10 z-30 mx-auto max-w-sm rounded-xl border border-white/15 bg-black/80 px-3 py-2 shadow-lg backdrop-blur"><p className="text-[9px] font-bold text-amber-200">{roomNotice.sender_name}</p><p className="truncate text-xs font-semibold text-white">{roomNotice.body}</p></div>}
                       </div>
                     ) : (
                       <button type="button" onClick={() => setVideoOn(true)} className="mx-2 flex w-[calc(100%-1rem)] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white/80"><Video size={15} /> Show video</button>
@@ -993,11 +1020,12 @@ export default function MusabaqahLive() {
 
                 {/* Compact judge mistake controls stay between the video and question. */}
                 {isHost && isQuran && onStage && curQ && !scored && (
-                  <div className="mb-2 flex items-center gap-2 rounded-xl border px-2 py-1.5" style={{ borderColor: GOLD + "44", background: "rgba(4,17,11,.96)" }}>
-                    <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-wide text-white/45">Mistakes</span>
-                    <button type="button" onClick={flagMistake} className="min-h-8 flex-1 rounded-lg border border-red-400/30 bg-red-500/15 px-2 text-[11px] font-extrabold text-red-200">Major · {major}</button>
-                    <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-8 flex-1 rounded-lg border border-amber-300/30 bg-amber-400/10 px-2 text-[11px] font-extrabold text-amber-100">Minor · {minor}</button>
-                    {minor > 0 && <button type="button" aria-label="Undo minor mistake" onClick={() => setMinor(m => Math.max(0, m - 1))} className="h-8 w-8 rounded-lg bg-white/10 text-xs font-black text-white">−</button>}
+                  <div className="mb-2 flex items-center gap-1 rounded-xl border px-1.5 py-1" style={{ borderColor: GOLD + "44", background: "rgba(4,17,11,.96)" }}>
+                    <span className="shrink-0 text-[8px] font-extrabold uppercase tracking-wide text-white/45">Mistakes</span>
+                    <button type="button" onClick={flagMistake} className="min-h-8 flex-1 rounded-lg border border-red-400/30 bg-red-500/15 px-1 text-[10px] font-extrabold text-red-200">Major · {major}</button>
+                    <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-8 flex-1 rounded-lg border border-amber-300/30 bg-amber-400/10 px-1 text-[10px] font-extrabold text-amber-100">Minor · {minor}</button>
+                    {tState === "running" && <button type="button" onClick={stopTimer} className="flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2 text-[10px] font-bold text-white"><Square size={10} />Stop</button>}
+                    {minor > 0 && <button type="button" aria-label="Undo minor mistake" onClick={() => setMinor(m => Math.max(0, m - 1))} className="h-8 w-7 rounded-lg bg-white/10 text-xs font-black text-white">−</button>}
                   </div>
                 )}
 
@@ -1014,7 +1042,6 @@ export default function MusabaqahLive() {
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                         {isHost && onStage && curQ && !scored && (
                           <div className="flex items-center justify-center gap-2">
-                            {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop timer</button>}
                             <button type="button" aria-label={showGrade ? "Hide grading panel" : "Show grading panel"} aria-expanded={showGrade} onClick={() => setShowGrade(v => !v)}
                               className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80">
                               <ChevronDown size={14} className={`transition-transform ${showGrade ? "rotate-180" : ""}`} />
