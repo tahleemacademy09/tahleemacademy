@@ -5698,7 +5698,6 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
             borderRadius:"50%",border:`1px solid ${GOLD}10`}}/>
 
           {!embedded && (
-          {/* Nav bar */}
           <div style={{padding:"14px 16px",display:"flex",alignItems:"center",gap:12,
             position:"relative",zIndex:1}}>
             {!embedded && <button onClick={()=>navigate(-1)}
