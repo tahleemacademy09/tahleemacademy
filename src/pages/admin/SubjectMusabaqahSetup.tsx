@@ -232,8 +232,7 @@ function SubjectList() {
                 {e.start_time ? new Date(e.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "No start time"}
               </MusabaqahMeta>
             </>}
-            actions={<MusabaqahIconAction title="Delete" color="#f87171" onClick={() => remove(e)}><Trash2 size={16} /></MusabaqahIconAction>}
-            onClick={() => navigate(`/musabaqah/general/${e.id}`)} />
+            onDelete={() => remove(e)} onClick={() => navigate(`/musabaqah/general/${e.id}`)} />
         );
       })}
     </MusabaqahShell>
