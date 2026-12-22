@@ -115,7 +115,6 @@ const MusabaqahHub   = lazyRoute("student", () => import("./pages/student/Musaba
 const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/QuizMusabaqahHub"));
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
 const ReadingClass = lazy(() => import("./pages/ReadingClass"));
-const MustabaqahPage = lazyRoute("student", () => import("./pages/student/MustabaqahPage"));
 function QuranMusabaqahRedirect() {
   const { hasRole } = useAuth();
   const staff = hasRole("admin") || hasRole("teacher");
@@ -292,9 +291,8 @@ const AppMain = () => (
                   <Route path="/live-quiz" element={<ProtectedRoute><LiveQuiz /></ProtectedRoute>} />
                   {/* New: Qur'an recitation competition — full-screen like /live-quiz */}
                   {/* The Qur'an Musabaqah now runs on the SAME live room, flow and screens as every other subject
-                      (only the question format differs). The old arena stays reachable at -legacy. */}
+                      (only the question format differs). The retired legacy arena is no longer routed. */}
                   <Route path="/musabaqah/recitation" element={<ProtectedRoute><QuranMusabaqahRedirect /></ProtectedRoute>} />
-                  <Route path="/musabaqah/recitation-legacy" element={<ProtectedRoute><MustabaqahPage /></ProtectedRoute>} />
                   <Route path="/musabaqah/quiz" element={<ProtectedRoute><QuizMusabaqahHub /></ProtectedRoute>} />
                   <Route path="/musabaqah/quran"     element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
                   <Route path="/musabaqah/quran/:id" element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
