@@ -167,8 +167,8 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
     const kickoffMs = latestEvent ? getCompetitionKickoffMs(latestEvent) : null;
     const openMs = latestEvent ? getRegistrationOpenMs(latestEvent) : null;
     const closeMs = latestEvent ? getRegistrationCloseMs(latestEvent) : null;
-    const stillOpen = !eventCheckError && !!latestEvent && latestEvent.status === "registration_open"
-      && (kickoffMs === null || kickoffMs > now)
+    const stillOpen = !eventCheckError && !!latestEvent
+      && ["registration_open", "in_progress", "paused"].includes(latestEvent.status)
       && (openMs === null || openMs <= now)
       && (closeMs === null || closeMs > now);
     if (!stillOpen) {
@@ -253,7 +253,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                     {ev.target_level && (
                       <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, margin: "0 0 10px" }}>Level: {ev.target_level}</p>
                     )}
-                    {(ev.status === "registration_open" || ev.status === "registration_closed") && (
+                    {(["registration_open", "registration_closed", "in_progress", "paused"].includes(ev.status)) && (
                       <div style={{ margin: "0 0 10px" }}>
                         {reg ? (
                           <EventCountdown targetMs={getCompetitionKickoffMs(ev)} prefix="Competition starts in" color={GOLD} />
@@ -268,8 +268,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                       const kickoffMs = getCompetitionKickoffMs(ev);
                       const openMs = getRegistrationOpenMs(ev);
                       const closeMs = getRegistrationCloseMs(ev);
-                      const canRegister = ev.status === "registration_open"
-                        && (kickoffMs === null || kickoffMs > now)
+                      const canRegister = ["registration_open", "in_progress", "paused"].includes(ev.status)
                         && (openMs === null || openMs <= now)
                         && (closeMs === null || closeMs > now);
                       return canRegister ? (
