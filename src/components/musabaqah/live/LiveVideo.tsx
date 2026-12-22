@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 const LK_OPTIONS = {
   dynacast: true,
+  disconnectOnPageLeave: false,
   adaptiveStream: true,
   publishDefaults: { dtx: true, red: true },
   videoCaptureDefaults: { resolution: { width: 480, height: 640, frameRate: 24 }, facingMode: "user" as const },
