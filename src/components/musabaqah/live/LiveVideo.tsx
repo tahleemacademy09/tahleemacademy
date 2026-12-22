@@ -77,12 +77,12 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
       <div className="absolute right-2 top-2 flex gap-1.5">
         <button type="button" aria-label={canPublish ? "Microphone" : "Microphone unavailable to viewers"}
           disabled={!canPublish} onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-          className={`flex h-8 w-8 items-center justify-center rounded-full ${canPublish ? "bg-black/60 text-white" : "bg-slate-700/90 text-slate-400 cursor-not-allowed"}`}>
+          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : isMicrophoneEnabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
           {canPublish && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
         </button>
         <button type="button" aria-label={canPublish ? "Camera" : "Camera unavailable to viewers"}
           disabled={!canPublish} onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
-          className={`flex h-8 w-8 items-center justify-center rounded-full ${canPublish ? "bg-black/60 text-white" : "bg-slate-700/90 text-slate-400 cursor-not-allowed"}`}>
+          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : isCameraEnabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
           {canPublish && isCameraEnabled ? <Camera size={15} /> : <CameraOff size={15} />}
         </button>
       </div>
@@ -116,7 +116,7 @@ export default function LiveVideo({ roomCode, canPublish, onStageUserId }: { roo
   if (!conn) return <div className="flex h-full items-center justify-center bg-black"><Loader2 className="animate-spin text-[#c9a84c]" size={22} /></div>;
 
   return (
-    <LiveKitRoom serverUrl={conn.url} token={conn.token} connect audio={canPublish} video={canPublish} options={LK_OPTIONS}
+    <LiveKitRoom serverUrl={conn.url} token={conn.token} connect audio={false} video={false} options={LK_OPTIONS}
       onMediaDeviceFailure={() => setError("Camera or microphone is blocked — allow access in your browser settings.")}>
       <RoomAudioRenderer />
       <Stage canPublish={canPublish} onStageUserId={onStageUserId} />
