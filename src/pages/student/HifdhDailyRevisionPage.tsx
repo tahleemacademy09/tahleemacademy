@@ -980,7 +980,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
         const k = normalizeArabic(tafsir[keyOf(a)].ar).slice(0, 30);
         if (seen.has(k)) return false; seen.add(k); return true;
       });
-    if (aiFacts.length < 3 && todayPool.length >= 3) {
+    if (todayPool.length >= 3) {
       const withPrev = prevPool.length > 0;
       const picks: { a: Ayah; prev: boolean }[] = [
         ...shuffle(todayPool).slice(0, 3).map(a => ({ a, prev: false })),
@@ -5842,8 +5842,8 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                     </div>
                     <div style={{marginTop:4,display:"flex",justifyContent:"space-between",
                       fontSize:10,color:todayDone?"rgba(255,255,255,.8)":"rgba(255,255,255,.35)",fontWeight:600}}>
-                      <span>{doneDays.length} days done</span>
-                      <span>{totalDays-doneDays.length} remaining</span>
+                      <span>{doneCount} days done</span>
+                      <span>{totalDays-doneCount} remaining</span>
                     </div>
                   </div>
 
@@ -5933,9 +5933,9 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                   <p style={{margin:0,fontSize:10,fontWeight:800,color:G3,
                     textTransform:"uppercase",letterSpacing:.5}}>Daily History — Tap to view</p>
                   <div style={{display:"flex",gap:10,fontSize:9,fontWeight:700}}>
-                    <span style={{color:PASS}}>✓ {doneDays.length}</span>
+                    <span style={{color:PASS}}>✓ {doneCount}</span>
                     <span style={{color:FAIL}}>✗ {missedDays.length}</span>
-                    <span style={{color:"#9CA3AF"}}>• {totalDays-doneDays.length-missedDays.length}</span>
+                    <span style={{color:"#9CA3AF"}}>• {totalDays-doneCount-missedDays.length}</span>
                   </div>
                 </div>
                 <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:8,
@@ -6255,7 +6255,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
         <DayDetailModal
           day={selectedDay}
           totalPagesInProg={totalDays*(assignment?.daily_pages??1)}
-          pagesReadSoFar={doneDays.length*(assignment?.daily_pages??1)}
+          pagesReadSoFar={doneCount*(assignment?.daily_pages??1)}
           onClose={()=>setSelectedDay(null)}
         />
       )}
