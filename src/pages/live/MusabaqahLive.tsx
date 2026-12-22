@@ -114,7 +114,8 @@ export default function MusabaqahLive() {
   const speechRef = useRef<any>(null);
   const publishedVerseRef = useRef<string>("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
-  const [toRoom, setToRoom] = useState(false);
+  const [toRoom, setToRoom] = useState(true);
+  const signalChannelRef = useRef<any>(null);
   const [mushafH, setMushafH] = useState(0);
   const mushafBox = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
@@ -209,9 +210,15 @@ export default function MusabaqahLive() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "general_musabaqah_events", filter: `id=eq.${eventId}` }, (payload: any) => applyEvent(payload.new))
       .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_participants", filter: `event_id=eq.${eventId}` }, scheduleHost)
       .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_answers", filter: `event_id=eq.${eventId}` }, scheduleHost)
+      .on("broadcast", { event: "gm_signal" }, ({ payload }: any) => {
+        if (payload?.kind !== "error" && payload?.kind !== "stop") return;
+        setFlash(payload.kind);
+        window.setTimeout(() => setFlash(null), 1000);
+        if (payload.kind === "error") playRoomAlertTone();
+      })
       .on("presence", { event: "sync" }, () => setViewers(Object.keys(ch.presenceState()).length))
-      .subscribe(async (status: string) => { if (status === "SUBSCRIBED") await ch.track({ at: Date.now() }); });
-    return () => { if (hostReloadRef.current) clearTimeout(hostReloadRef.current); supabase.removeChannel(ch); };
+      .subscribe(async (status: string) => { if (status === "SUBSCRIBED") { signalChannelRef.current = ch; await ch.track({ at: Date.now() }); } });
+    return () => { if (hostReloadRef.current) clearTimeout(hostReloadRef.current); if (signalChannelRef.current === ch) signalChannelRef.current = null; supabase.removeChannel(ch); };
   }, [eventId, user, isHost, applyEvent, loadHost, loadMine]);
 
   /* ── host chat (admins, teachers and judges only) ────────────────── */
@@ -322,7 +329,7 @@ export default function MusabaqahLive() {
 
   // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
   const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
-  const liveQ = stageName && ls.question_timer_started_at ? ls.question : null;
+  const liveQ = stageName && ls.question ? ls.question : null;
   const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
 
@@ -364,7 +371,7 @@ export default function MusabaqahLive() {
   }
   const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
   const stageParticipantId = event?.current_participant_id || ls.participant_id;
-  const stageProgress = stages.slice(from, to).map((stage: any) => answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
+  const stageProgress = stages.map((stage: any) => answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
   const major = Number(ls.mistakes || 0);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
@@ -381,7 +388,7 @@ export default function MusabaqahLive() {
     .replace(/[\u06D6-\u06ED]/g, "").replace(/[^\u0621-\u064A\s]/g, " ")
     .replace(/\s+/g, " ").trim();
   useEffect(() => {
-    if (!isQuran || !meOnStage || !calledVerse || !eventId || !user?.id || status !== "in_progress") {
+    if (!isQuran || !meOnStage || !calledVerse || !ls.question_timer_started_at || !eventId || !user?.id || status !== "in_progress") {
       setSpeechTracking("off");
       if (speechRef.current) { try { speechRef.current.stop(); } catch {} speechRef.current = null; }
       return;
@@ -649,8 +656,10 @@ export default function MusabaqahLive() {
     if (error) throw error;
   });
   const flagMistake = () => {
-    setFlash("error"); window.setTimeout(() => setFlash(null), 900);
-    void supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: Date.now() }).then(({ error }) => {
+    const seq = Date.now();
+    setFlash("error"); window.setTimeout(() => setFlash(null), 1000);
+    void signalChannelRef.current?.send({ type: "broadcast", event: "gm_signal", payload: { kind: "error", seq } });
+    void supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "error", p_seq: seq }).then(({ error }) => {
       if (error) toast({ title: "Mistake alert could not sync", description: error.message, variant: "destructive" });
     });
   };
@@ -951,6 +960,16 @@ export default function MusabaqahLive() {
         </nav>}
       </header>
 
+      {started && liveVisible && stages.length > 0 && (
+        <div className="relative z-20 flex h-6 shrink-0 items-center justify-center gap-1.5 border-b border-white/5 bg-[#06170f]/95 px-2" aria-label="Competition stages">
+          {stages.map((stage: any, i: number) => {
+            const current = !stageProgress[i] && stageParticipantId && stage.id === stages.find((s: any, n: number) => !stageProgress[n])?.id;
+            return <span key={stage.id} title={stage.name || `Stage ${i + 1}`} aria-label={`${stage.name || `Stage ${i + 1}`}: ${stageProgress[i] ? "completed" : current ? "current" : "upcoming"}`} className={`h-2 w-2 rounded-full border ${stageProgress[i] ? "border-emerald-300 bg-emerald-400" : current ? "border-amber-200 bg-amber-200/50" : "border-white/35 bg-transparent"}`} />;
+          })}
+          <span className="ml-1 text-[8px] font-semibold text-white/45">{stages.length} stages</span>
+        </div>
+      )}
+
         {mushafOpen && displayedVerse && !meOnStage && createPortal(
           <div className="fixed inset-x-0 bottom-0 z-[100] flex flex-col bg-[#efe3c6]" style={{ top: Math.max(0, headerRef.current?.getBoundingClientRect().bottom ?? 0) }} role="dialog" aria-label="Live Qur’an Mushaf">
             <div className="flex items-center justify-between gap-3 bg-[#09291b] px-3 py-1">
@@ -1009,7 +1028,7 @@ export default function MusabaqahLive() {
                     {videoOn ? (
                       <div className={`relative w-full overflow-hidden bg-black ${isHost ? "h-[38dvh]" : "h-[50dvh]"}`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
-                        {t.rounds.length > 1 && <div className="pointer-events-none absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black/55 px-3 py-1.5 backdrop-blur-sm" aria-label="Stage progress">{stageProgress.map((done, i) => <span key={stages[from + i]?.id || i} title={stages[from + i]?.name || `Stage ${i + 1}`} className={`h-2.5 w-2.5 rounded-full border ${done ? "border-emerald-300 bg-emerald-400" : i === stageProgress.findIndex(v => !v) ? "border-amber-200 bg-amber-200/30" : "border-white/45 bg-transparent"}`} />)}</div>}
+                        
                         {roomNotice && <div className="pointer-events-none absolute left-3 right-3 top-10 z-30 mx-auto max-w-sm rounded-xl border border-white/15 bg-black/80 px-3 py-2 shadow-lg backdrop-blur"><p className="text-[9px] font-bold text-amber-200">{roomNotice.sender_name}</p><p className="truncate text-xs font-semibold text-white">{roomNotice.body}</p></div>}
                       </div>
                     ) : (
