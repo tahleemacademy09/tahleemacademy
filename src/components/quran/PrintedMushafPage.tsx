@@ -13,6 +13,8 @@ type PrintedMushafPageProps = {
   surahNames?: string[];
   /** Draw the printed ornamental frame + header + page number (default true). */
   frame?: boolean;
+  /** Stretch the printed page to the full available width in live-room views. */
+  fillWidth?: boolean;
   /** Softly tint every ayah of a surah between from…to (e.g. the verses about to be recited). */
   rangeHighlight?: { surah: number; from: number; to: number } | null;
 };
@@ -187,6 +189,7 @@ export default function PrintedMushafPage({
   height,
   surahNames = [],
   frame = true,
+  fillWidth = false,
   rangeHighlight = null,
 }: PrintedMushafPageProps) {
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -337,7 +340,7 @@ export default function PrintedMushafPage({
     if (!boxW) return null;
     const pageH = height && height > 0 ? height : boxW / PAGE_ASPECT;
     // wide screens: keep a page-shaped sheet in the middle instead of a giant stretched one
-    const pageW = Math.min(boxW, pageH * PAGE_ASPECT * MAX_STRETCH);
+    const pageW = fillWidth ? boxW : Math.min(boxW, pageH * PAGE_ASPECT * MAX_STRETCH);
     const left = (boxW - pageW) / 2;
 
     const selfFramed = !!ink?.selfFramed || !frame;
@@ -356,7 +359,7 @@ export default function PrintedMushafPage({
     const x = t + pad;
     const y = top + pad;
     return { pageW, pageH, left, t, top, bottom, host: { x, y, w, h }, drawFrame: true };
-  }, [boxW, height, ink, frame]);
+  }, [boxW, height, ink, frame, fillWidth]);
 
   const juzLabel = `الجزء ${JUZ_AR[juzOfPage(page) - 1]}`;
   const names = (pageSurahs.length ? pageSurahs : surahNames).map((n) => (n.startsWith("سورة") ? n : `سورة ${n}`)).join("  ");
