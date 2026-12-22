@@ -1033,13 +1033,11 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     };
     const today = shuffle(unique(todayPool)).slice(0, 3);
     const previous = shuffle(unique(prevPool).filter(a => !today.some(x => keyOf(x)===keyOf(a)))).slice(0, 2);
-    // On a student's first revision day there may not yet be earlier pages. Never invent earlier material;
-    // use additional distinct verses from today's pages only to keep the five-question test usable.
-    const fillToday = shuffle(unique(todayPool).filter(a => !today.some(x => keyOf(x)===keyOf(a))));
+    // Keep the source balance honest: exactly three from today's assigned pages and up to
+    // two only from previously revised pages. On a first day, do not mislabel today's verses as previous.
     const picks: {a:Ayah; prev:boolean}[] = [
       ...today.map(a=>({a,prev:false})),
       ...previous.map(a=>({a,prev:true})),
-      ...fillToday.slice(0, Math.max(0, 5-today.length-previous.length)).map(a=>({a,prev:false})),
     ];
     picks.forEach(({a,prev}, n) => {
       const t = tafsir[keyOf(a)];
