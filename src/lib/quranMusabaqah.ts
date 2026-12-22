@@ -172,8 +172,6 @@ export function buildQuranQuestionRows(opts: {
   const picked = candidates.slice(0, tiles);
   picked.forEach((a) => used.add(`${a.surah}:${a.ayah}`));
   return picked.map((a) => {
-    const words = a.text.split(" ");
-    const opening = words.slice(0, Math.min(4, Math.max(1, words.length - 1))).join(" ");
     const cont = type === "continuation";
     return {
       event_id: eventId, stage_id: stageId, category: "memorization",
@@ -181,7 +179,7 @@ export function buildQuranQuestionRows(opts: {
       question_text: cont
         ? `Continue the recitation — Surah ${a.surahEn}, ayah ${a.ayah}`
         : `Recite Surah ${a.surahEn}, ayah ${a.ayah}`,
-      question_text_ar: cont ? `${opening} …` : a.text,
+      question_text_ar: a.text,
       expected_answer: a.text, source_reference: `${a.surah}:${a.ayah}`,
       marks, difficulty: "medium", status: "approved",
     };
