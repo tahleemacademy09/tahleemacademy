@@ -1026,7 +1026,7 @@ export default function MusabaqahLive() {
                 {event.room_code && (
                   <div className="-mx-1 mb-1 flex min-h-0 flex-1 flex-col justify-center touch-none overscroll-none">
                     {videoOn ? (
-                      <div className={`relative w-full shrink-0 overflow-hidden bg-black ${isHost ? "h-[38dvh]" : "h-[50dvh]"}`}>
+                      <div className={`relative w-full shrink-0 overflow-hidden bg-black h-[50dvh]`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
                         
                         {roomNotice && <div className="pointer-events-none absolute left-3 right-3 top-10 z-30 mx-auto max-w-sm rounded-xl border border-white/15 bg-black/80 px-3 py-2 shadow-lg backdrop-blur"><p className="text-[9px] font-bold text-amber-200">{roomNotice.sender_name}</p><p className="truncate text-xs font-semibold text-white">{roomNotice.body}</p></div>}
