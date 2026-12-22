@@ -425,6 +425,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
               <select value={form.level_class} onChange={e => setForm({ ...form, level_class: e.target.value })}
                 className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
                 <option value="">Select level / class</option>
+                <option value="Foundation">Foundation</option>
                 <option value="Beginner">Beginner</option>
                 <option value="Intermediate">Intermediate</option>
                 <option value="Advanced">Advanced</option>
