@@ -930,13 +930,7 @@ export default function MusabaqahLive() {
                 {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
               </button>
             ) : (
-              <>
-                <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
-                <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
-                  <MessageCircle size={16} />
-                  {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4">{unread > 9 ? "9+" : unread}</span>}
-                </button>
-              </>
+              <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
             )}
           </div>
         </div>
@@ -1043,7 +1037,16 @@ export default function MusabaqahLive() {
                   </div>
                 )}
 
-                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+                {!isHost && (
+                  <div className="relative z-40 h-0">
+                    <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="absolute -top-5 left-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#12291d] text-white shadow-lg shadow-black/60">
+                      <MessageCircle size={16} />
+                      {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4">{unread > 9 ? "9+" : unread}</span>}
+                    </button>
+                  </div>
+                )}
+
+                <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain ${isHost ? "" : "pt-3"}`}>
                 {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
 
                 {/* Compact judge mistake controls stay between the video and question. */}
