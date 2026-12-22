@@ -283,6 +283,22 @@ export default function MusabaqahLive() {
   const displayedVerse = ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
     ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
     : calledVerse;
+
+
+  const duration = Number(event?.question_time_seconds) || 60;
+  let tState: "idle" | "running" | "stopped" | "up" = "idle";
+  let tLeft = duration;
+  if (liveQ) {
+    if (ls.question_timer_started_at) {
+      tLeft = Math.max(0, duration - Math.floor((now + offsetRef.current - new Date(ls.question_timer_started_at).getTime()) / 1000));
+      tState = tLeft <= 0 ? "up" : "running";
+    } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
+  }
+  const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
+  const major = Number(ls.mistakes || 0);
+  const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
+  const meOnStage = !!mine && event?.current_participant_id === mine.id;
+  const canPublish = isHost || meOnStage;
   const normalizeLiveArabic = (value: string) => value
     .replace(/[\u064B-\u065F\u0670\u0610-\u061A]/g, "")
     .replace(/[\u0671\u0622\u0623\u0625]/g, "ا")
@@ -388,20 +404,6 @@ export default function MusabaqahLive() {
     return () => { cancelled = true; };
   }, [liveQ?.id, displayedVerse?.surah, displayedVerse?.ayah, isQuran]);
 
-  const duration = Number(event?.question_time_seconds) || 60;
-  let tState: "idle" | "running" | "stopped" | "up" = "idle";
-  let tLeft = duration;
-  if (liveQ) {
-    if (ls.question_timer_started_at) {
-      tLeft = Math.max(0, duration - Math.floor((now + offsetRef.current - new Date(ls.question_timer_started_at).getTime()) / 1000));
-      tState = tLeft <= 0 ? "up" : "running";
-    } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
-  }
-  const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
-  const major = Number(ls.mistakes || 0);
-  const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
-  const meOnStage = !!mine && event?.current_participant_id === mine.id;
-  const canPublish = isHost || meOnStage;
   const contestantGender = String(ls.gender || onStage?.gender || mine?.gender || "").toLowerCase();
   const femaleContestant = ["female", "f", "woman", "girl"].includes(contestantGender);
   const marks = Number(curQ?.marks) || 0;
