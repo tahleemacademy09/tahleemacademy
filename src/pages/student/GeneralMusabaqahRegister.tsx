@@ -31,7 +31,7 @@ import { getCompetitionKickoffMs, getRegistrationCloseMs, getRegistrationOpenMs 
 import BigCountdown from "@/components/musabaqah/BigCountdown";
 import {
   BookOpen, Calendar, Loader2, CheckCircle2, Clock3, XCircle,
-  KeyRound, Copy, ArrowRight, ArrowLeft, Trophy,
+  KeyRound, Copy, ArrowRight, Trophy,
 } from "lucide-react";
 
 const G    = "#0f2d1f";
@@ -238,7 +238,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
         </div>
 
         {events.length === 0 ? (
-          <Card style={{ background: GM, border: `1px solid rgba(96,165,250,0.2)` }}>
+          <Card style={{ background: GM, border: `1px solid rgba(201,168,76,0.2)` }}>
             <CardContent className="pt-6 pb-6 text-center">
               <BookOpen size={28} color={BLUE} style={{ margin: "0 auto 10px" }} />
               <p style={{ color: "rgba(255,255,255,0.65)" }}>No Musabaqah events open right now. Check back soon.</p>
@@ -250,7 +250,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
               const reg = regs[ev.id];
               const code = codes[ev.id];
               return (
-                <Card key={ev.id} style={{ background: GM, border: `1px solid rgba(96,165,250,0.2)` }}>
+                <Card key={ev.id} style={{ background: GM, border: `1px solid rgba(201,168,76,0.2)` }}>
                   <CardContent className="pt-5 pb-5">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, marginBottom: 8 }}>
                       <div>
@@ -348,7 +348,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                         <Badge style={{ background: "rgba(74,222,128,0.15)", color: "#4ADE80", border: "none", width: "fit-content" }}>
                           <CheckCircle2 size={11} className="mr-1" /> Your turn is done
                         </Badge>
-                        <Button onClick={() => navigate(`/musabaqah/general/${ev.id}/exam`)} variant="outline" style={{ borderColor: "rgba(96,165,250,0.35)", color: BLUE, background: "transparent" }}>
+                        <Button onClick={() => navigate(`/musabaqah/general/${ev.id}/exam`)} variant="outline" style={{ borderColor: "rgba(201,168,76,0.35)", color: BLUE, background: "transparent" }}>
                           Watch Live Class <ArrowRight size={15} className="ml-1" />
                         </Button>
                       </div>
@@ -359,7 +359,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                           <CheckCircle2 size={11} className="mr-1" /> Admitted
                         </Badge>
                         {code && (
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(96,165,250,0.25)", borderRadius: 10, padding: "8px 12px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: 10, padding: "8px 12px" }}>
                             <KeyRound size={15} color={BLUE} />
                             <span style={{ color: "#fff", fontWeight: 700, letterSpacing: 1, fontFamily: "monospace", fontSize: 14 }}>{code}</span>
                             <Button variant="ghost" size="icon" onClick={() => copyCode(code)} style={{ color: "rgba(255,255,255,0.5)", marginLeft: "auto" }}>
@@ -384,7 +384,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                       <Button
                         variant="outline"
                         onClick={() => navigate(`/student/musabaqah/general/${ev.id}/leaderboard`)}
-                        style={{ borderColor: "rgba(96,165,250,0.35)", color: BLUE, background: "transparent", width: "100%" }}
+                        style={{ borderColor: "rgba(201,168,76,0.35)", color: BLUE, background: "transparent", width: "100%" }}
                       >
                         View Competition Leaderboard
                       </Button>
@@ -397,7 +397,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
         )}
       </div>
 
-        <button type="button" onClick={() => navigate("/student/musabaqah/general/leaderboard")}
+        <button type="button" onClick={() => navigate("/musabaqah/general/leaderboard")}
           style={{ marginTop: 18, width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", border: "1px solid rgba(201,168,76,0.25)", borderRadius: 14, background: "rgba(255,255,255,0.03)", padding: "13px 16px", color: "rgba(255,255,255,0.8)", fontSize: 14 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Trophy size={17} color={GOLD}/> Hall of Fame</span>
           <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 12 }}>Past results ›</span>
