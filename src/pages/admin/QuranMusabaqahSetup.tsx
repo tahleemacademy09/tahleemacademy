@@ -12,6 +12,7 @@
   (verse questions, minor/major mistake deductions) lives in
   src/lib/quranMusabaqah.ts and is stored on the event itself.
 */
+import QuickManage, { type QuickSection } from "@/components/musabaqah/QuickManage";
 import { useCached, hasCached } from "@/lib/useCached";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -513,6 +514,7 @@ function PreLive({ eventId }: { eventId: string }) {
   }, [fresh, event, settings, edit]);
 
   // Simple settings: always shown before the live; while live, opened on demand.
+  const [section, setSection] = useState<QuickSection | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [jump, setJump] = useState(0);
   const openSettings = () => { setShowSettings(true); setJump((n) => n + 1); };
@@ -612,9 +614,9 @@ function PreLive({ eventId }: { eventId: string }) {
   };
 
   const checks = [
-    { ok: counts.questions > 0, label: "Questions ready", detail: `${counts.questions} approved question${counts.questions === 1 ? "" : "s"}` },
-    { ok: counts.judges > 0, label: "Judge assigned", detail: `${counts.judges} judge${counts.judges === 1 ? "" : "s"}` },
-    { ok: counts.admitted > 0, label: "Reciters admitted", detail: `${counts.admitted} admitted${counts.pending ? ` · ${counts.pending} waiting for approval` : ""}` },
+    { ok: counts.questions > 0, key: "questions" as QuickSection, label: "Questions ready", detail: `${counts.questions} approved question${counts.questions === 1 ? "" : "s"}` },
+    { ok: counts.judges > 0, key: "judges" as QuickSection, label: "Judge assigned", detail: `${counts.judges} judge${counts.judges === 1 ? "" : "s"}` },
+    { ok: counts.admitted > 0, key: "reciters" as QuickSection, label: "Reciters admitted", detail: `${counts.admitted} admitted${counts.pending ? ` · ${counts.pending} waiting for approval` : ""}` },
   ];
   const ready = checks.every((c) => c.ok);
 
@@ -651,7 +653,7 @@ function PreLive({ eventId }: { eventId: string }) {
             <ul className="mb-4 grid gap-2">
               {checks.map((c) => (
                 <li key={c.label}>
-                  <button type="button" onClick={openSettings}
+                  <button type="button" onClick={() => setSection(section === c.key ? null : c.key)} aria-expanded={section === c.key}
                     aria-label={`Manage ${c.label.toLowerCase()}`}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]"
                     style={{ background: "rgba(255,255,255,.05)" }}>
@@ -663,8 +665,9 @@ function PreLive({ eventId }: { eventId: string }) {
                       <span className="block text-[13px] font-bold text-white">{c.label}</span>
                       <span className="block text-[11px] text-white/50">{c.detail}</span>
                     </span>
-                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-300"><span className="hidden sm:inline">Edit</span><ChevronRight size={15} /></span>
+                    <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-300"><span className="hidden sm:inline">Edit</span><ChevronRight size={15} className={section === c.key ? "rotate-90" : ""} /></span>
                   </button>
+                  {section === c.key && <QuickManage eventId={eventId} section={c.key} isLive={isLive} onChange={load} />}
                 </li>
               ))}
             </ul>
@@ -718,19 +721,10 @@ function PreLive({ eventId }: { eventId: string }) {
                     </MusabaqahButton>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold" style={{ color: GREEN }}>
-                  <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}/registrations`)}>Manage reciters</button>
-                  <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=judges`)}>Manage judges</button>
-                  <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=questions`)}>Edit single questions</button>
-                </div>
               </div>
             </Card>
           )}
 
-          <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
-            Need more judges or to edit questions by hand? Open the{" "}
-            <button type="button" className="font-bold underline" onClick={openSettings}>pre-live settings</button>.
-          </MusabaqahNote>
         </>
       )}
     </MusabaqahShell>
