@@ -32,20 +32,20 @@ export function TimerBlock({ seconds, total, state }: { seconds: number; total: 
 }
 
 /* ── Question ──────────────────────────────────────────────────────── */
-export function QuestionCard({ q, number, stageName }: { q: any; number?: number | null; stageName?: string | null }) {
+export function QuestionCard({ q, number, stageName, large }: { q: any; number?: number | null; stageName?: string | null; large?: boolean }) {
   const options: string[] = Array.isArray(q?.options) ? q.options.map((o: any) => (typeof o === "string" ? o : o?.text || String(o))) : [];
   const ar = q?.question_text_ar && q.question_text_ar !== q.question_text;
   return (
-    <div className="rounded-xl border p-2.5" style={{ background: "rgba(255,255,255,.06)", borderColor: GOLD + "55" }}>
+    <div className={`rounded-xl border p-2.5 ${large ? "flex min-h-[45vh] flex-col justify-center text-center" : ""}`} style={{ background: "rgba(255,255,255,.06)", borderColor: GOLD + "55" }}>
       <div className="mb-1 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-white/55">
         <span>{number ? `Question ${number}` : "Question"}{stageName ? ` · ${stageName}` : ""}</span>
         {q?.marks != null && <span style={{ color: GOLD }}>{Number(q.marks)} marks</span>}
       </div>
       <p dir={hasArabic(q?.question_text) ? "rtl" : "auto"} className="whitespace-pre-wrap text-[12px] font-bold leading-snug text-white"
-        style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: 16, lineHeight: 1.35 } : undefined}>
+        style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: large ? 32 : 16, lineHeight: large ? 1.8 : 1.35 } : undefined}>
         {q?.question_text}
       </p>
-      {ar && <p dir="rtl" className="mt-1 text-[16px] leading-snug text-white/90" style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{q.question_text_ar}</p>}
+      {ar && <p dir="rtl" className={`mt-1 text-white/90 ${large ? "text-[32px] leading-[1.8]" : "text-[16px] leading-snug"}`} style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{q.question_text_ar}</p>}
       {options.length > 0 && (
         <ul className="mt-2 grid gap-1">
           {options.map((o, i) => (
