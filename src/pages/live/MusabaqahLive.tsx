@@ -93,6 +93,7 @@ export default function MusabaqahLive() {
   const [chatText, setChatText] = useState("");
   const [chatRead, setChatRead] = useState(0);
   const [mushafOpen, setMushafOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
   const [mushafPage, setMushafPage] = useState<number | null>(null);
   const [speechTracking, setSpeechTracking] = useState<"off" | "listening" | "unsupported" | "error">("off");
   const speechRef = useRef<any>(null);
@@ -814,10 +815,11 @@ export default function MusabaqahLive() {
       {inCountdown && <CountdownOverlay seconds={cdLeft} title={round.name} canSkip={isHost} onSkip={skipCountdown} />}
 
       {/* header */}
-      <header className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
+      <header ref={headerRef} className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
         <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-          <div className="flex justify-start">
+          <div className="flex items-center justify-start gap-2">
             <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
+            {liveQ && <span role="timer" className="rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
           </div>
           <div className="min-w-0 max-w-[48vw] text-center">
             <div className="flex items-center justify-center gap-2">
@@ -865,15 +867,14 @@ export default function MusabaqahLive() {
       </header>
 
         {mushafOpen && displayedVerse && !meOnStage && createPortal(
-          <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Live Qur’an Mushaf">
-            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl border border-amber-300/20 bg-[#09291b] px-3 py-2">
-              <div className="min-w-0"><p className="text-sm font-extrabold text-white">Live Qur’an Mushaf</p><p className="text-[11px] text-white/60">Following recitation · {displayedVerse.surah}:{displayedVerse.ayah}</p></div>
-              <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={18}/></button>
+          <div className="fixed inset-x-0 bottom-0 z-[100] flex flex-col bg-[#efe3c6]" style={{ top: Math.max(0, headerRef.current?.getBoundingClientRect().bottom ?? 0) }} role="dialog" aria-label="Live Qur’an Mushaf">
+            <div className="flex items-center justify-between gap-3 bg-[#09291b] px-3 py-1">
+              <p className="text-[11px] font-bold text-white/75">Mushaf · {displayedVerse.surah}:{displayedVerse.ayah}</p>
+              <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={15}/></button>
             </div>
-            <div className="mx-auto mt-2 flex min-h-0 w-full max-w-3xl flex-1 justify-center overflow-auto rounded-xl bg-[#efe3c6]">
-              {mushafPage ? <div className="relative my-auto w-full max-w-[520px]"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame /></div> : <div className="text-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</div>}
+            <div className="flex min-h-0 flex-1 justify-center overflow-auto" style={{ containerType: "size" }}>
+              {mushafPage ? <div className="relative my-auto w-full" style={{ maxWidth: "min(100cqw, 70cqh)" }}><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame /></div> : <p className="self-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</p>}
             </div>
-            <p className="mx-auto mt-2 w-full max-w-3xl text-center text-[10px] text-white/45">The contestant on stage does not see this viewer Mushaf. The highlight follows the live recitation when Arabic speech recognition is available.</p>
           </div>
         , document.body)}
 
@@ -945,7 +946,6 @@ export default function MusabaqahLive() {
                 {/* on stage */}
                 {stageName ? (
                   <Panel>
-                    {isHost && liveQ && <div className="mb-2 flex justify-end"><span className="rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span></div>}
                     {liveQ ? (
                       <div className="mt-2 grid gap-2">
                         <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? {
@@ -953,15 +953,15 @@ export default function MusabaqahLive() {
                           question_text: "",
                           question_text_ar: `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى: ${String(liveQ.expected_answer || liveQ.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ")}`,
                           options: [],
-                        } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                        } : liveQ} large number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                         {isHost && onStage && curQ && !scored && (
                           <div className="flex items-center justify-center gap-2">
                             {tState === "running" && <button type="button" onClick={stopTimer} className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold text-white"><Square size={12} /> Stop timer</button>}
                             <button type="button" aria-label={showGrade ? "Hide grading panel" : "Show grading panel"} aria-expanded={showGrade} onClick={() => setShowGrade(v => !v)}
-                              className="flex h-8 items-center gap-1 rounded-full bg-white/10 px-4 text-[11px] font-bold text-white/80">
-                              Grading <ChevronDown size={16} className={`transition-transform ${showGrade ? "rotate-180" : ""}`} />
+                              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80">
+                              <ChevronDown size={14} className={`transition-transform ${showGrade ? "rotate-180" : ""}`} />
                             </button>
                           </div>
                         )}
