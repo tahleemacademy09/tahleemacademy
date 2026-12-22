@@ -217,7 +217,11 @@ export default function MusabaqahHub() {
               const status = ({registration_open:"Registration open",registration_closed:"Registration closed",in_progress:"Live now",paused:"Paused",revealing:"Results announcement",completed:"Completed"} as Record<string,string>)[event.status] || event.status;
               return (
                 <button key={event.id} type="button"
-                  onClick={() => navigate(isQuiz ? "/live-quiz" : isQuran ? "/student/musabaqah/quran" : "/student/musabaqah/general")}
+                  onClick={() => navigate(isQuiz
+                    ? "/live-quiz"
+                    : isQuran
+                      ? `/student/musabaqah/quran?event=${encodeURIComponent(event.id)}`
+                      : `/student/musabaqah/general?event=${encodeURIComponent(event.id)}`)}
                   className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-white/[.07]"
                   style={{borderColor:tone+"66",background:"rgba(255,255,255,.045)"}}>
                   <div className="flex items-start justify-between gap-3">
