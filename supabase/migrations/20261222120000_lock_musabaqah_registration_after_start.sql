@@ -3,7 +3,7 @@
 create or replace function public.prevent_musabaqah_registration_after_start()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $$
 declare
