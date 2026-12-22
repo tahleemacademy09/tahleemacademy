@@ -114,6 +114,14 @@ function QuranList() {
   const { toast } = useToast();
   const [events, setEvents] = useCached<any[] | null>("quran:list", null);
 
+  const remove = async (e: any) => {
+    if (!window.confirm(`Delete “${e.title}”? This removes its questions, registrations and results.`)) return;
+    const { error } = await supabase.from("general_musabaqah_events").delete().eq("id", e.id);
+    if (error) { toast({ title: "Delete failed", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Competition deleted" });
+    setEvents((current) => (current || []).filter((item) => item.id !== e.id));
+  };
+
   useEffect(() => {
     supabase.from("general_musabaqah_events")
       .select("id,title,status,start_time,competition_date,category_targets,created_at")
@@ -153,7 +161,7 @@ function QuranList() {
               </MusabaqahMeta>
               {qs && <MusabaqahMeta icon={<Trophy size={12} />}>{qs.stage_types.length} stages</MusabaqahMeta>}
             </>}
-            onClick={() => navigate(`/musabaqah/quran/${e.id}`)} />
+            onDelete={() => remove(e)} onClick={() => navigate(`/musabaqah/quran/${e.id}`)} />
         );
       })}
     </MusabaqahShell>
