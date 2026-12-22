@@ -596,7 +596,7 @@ export default function HifdhProgramHome() {
 
       {/* ───────── DAILY REVISION · full screen ───────── */}
       {view === "daily" && !suspended && (
-        <HhScreen bg={pageBg} title="Daily revision" onBack={() => setView(null)}>
+        <HhScreen bg={pageBg} title="Daily revision" onBack={() => setView(null)} right={<span style={{fontFamily:"\'Amiri\',serif",color:HH_GOLD,fontSize:22,lineHeight:1}}>﷽</span>}>
           <div style={{ flex: 1, overflowY: "auto", background: "#fff" }}>
             <Suspense fallback={<div style={{ display: "flex", justifyContent: "center", padding: 40 }}><Loader2 className="animate-spin" color={HH_GOLD} /></div>}>
               <div style={{ minWidth: 0, maxWidth: "100vw", overflowX: "clip" }}><DailyRevision embedded /></div>
