@@ -17,7 +17,7 @@
 */
 import { useCached, hasCached } from "@/lib/useCached";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,6 +69,9 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
   const isQuranList = variant === "quran";
   const { user, profile, hasRole } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const selectedEventId = searchParams.get("event");
+  const autoOpenedEvent = useRef<string | null>(null);
   const { toast } = useToast();
   const isStaff = hasRole("admin") || hasRole("teacher");
 
@@ -148,6 +151,22 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
     });
     setDialogEvent(ev);
   };
+
+  // When the student taps a specific competition on the Musabaqah hub,
+  // open that exact competition directly instead of making them select it again.
+  useEffect(() => {
+    if (!selectedEventId || loading || autoOpenedEvent.current === selectedEventId) return;
+    const selected = events.find(ev => ev.id === selectedEventId);
+    if (!selected) return;
+    autoOpenedEvent.current = selectedEventId;
+    const now = Date.now();
+    const openMs = getRegistrationOpenMs(selected);
+    const closeMs = getRegistrationCloseMs(selected);
+    const canRegister = ["registration_open", "in_progress", "paused"].includes(selected.status)
+      && (openMs === null || openMs <= now)
+      && (closeMs === null || closeMs > now);
+    if (canRegister && !regs[selected.id]) openRegister(selected);
+  }, [selectedEventId, loading, events, regs]);
 
   const submitRegistration = async () => {
     if (!dialogEvent || !user) return;
