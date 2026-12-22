@@ -12,6 +12,7 @@
   Registrations/waiting-room/live judging room are separate pages
   added in later chunks; this page links out to them once available.
 */
+import { useCached, hasCached } from "@/lib/useCached";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -114,8 +115,8 @@ export default function GeneralMusabaqahEventDetail() {
   const { hasRole, user } = useAuth();
   const isStaff = hasRole("admin") || hasRole("teacher");
 
-  const [event, setEvent]     = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [event, setEvent]     = useCached<any>(`detail:ev:${id}`, null);
+  const [loading, setLoading] = useState(() => !hasCached(`detail:ev:${id}`));
   const [saving, setSaving]   = useState(false);
 
   useEffect(() => { if (!isStaff) navigate("/student/musabaqah"); }, [isStaff]);
@@ -176,7 +177,7 @@ export default function GeneralMusabaqahEventDetail() {
 
   const loadEvent = async () => {
     if (!id) return;
-    setLoading(true);
+    if (!hasCached(`detail:ev:${id}`)) setLoading(true);
     const { data, error } = await supabase.from("general_musabaqah_events").select("*").eq("id", id).single();
     if (error) {
       toast({ title: "Failed to load Musabaqah", description: error.message, variant: "destructive" });
