@@ -557,8 +557,9 @@ export default function GeneralMusabaqahEventDetail() {
   const saveEvent = async (patch: Record<string, any>) => {
     if (!id) return;
     setSaving(true);
-    // Once the event is live/started, date edits must never reopen registration.
-    // Read the persisted status before applying date changes and preserve the lock.
+    // Registration can be extended after its original deadline, but only
+    // before the competition starts. Reopen the event status when an admin
+    // moves the closing time into the future; never do this for a live event.
     const dateOnlyPatch = Object.keys(patch).every(k =>
       ["registration_opens_at", "registration_closes_at", "competition_date", "start_time"].includes(k)
     );
@@ -566,6 +567,16 @@ export default function GeneralMusabaqahEventDetail() {
     if (dateOnlyPatch && event && ["in_progress", "paused", "completed"].includes(event.status)) {
       safePatch.registration_opens_at = event.registration_opens_at ?? null;
       safePatch.registration_closes_at = event.registration_closes_at ?? null;
+    } else if (
+      dateOnlyPatch &&
+      event?.status === "registration_closed" &&
+      Object.prototype.hasOwnProperty.call(patch, "registration_closes_at") &&
+      patch.registration_closes_at &&
+      new Date(patch.registration_closes_at).getTime() > Date.now() &&
+      (getCompetitionKickoffMs({ ...event, ...patch }) === null || getCompetitionKickoffMs({ ...event, ...patch })! > Date.now()) &&
+      (patch.registration_opens_at == null || new Date(patch.registration_opens_at).getTime() <= Date.now())
+    ) {
+      safePatch.status = "registration_open";
     }
     const { error } = await supabase.from("general_musabaqah_events").update(safePatch).eq("id", id);
     setSaving(false);
