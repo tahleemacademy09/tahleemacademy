@@ -1194,7 +1194,7 @@ function questionTimeLimit(q: Question): number {
     case "quiz_fact":         return 35;                     // short English options
     case "tafsir_verse":
     case "tafsir_meaning":   return 45;                     // read Arabic + English options
-    case "record_continue":  { const words = normalizeArabic(q.correctText || "").split(/\\s+/).filter(Boolean).length; return Math.min(240, Math.max(55, 35 + Math.ceil(words * 0.55))); }
+    case "record_continue":  { const words = normalizeArabic(q.correctText || "").split(/\s+/).filter(Boolean).length; return Math.min(240, Math.max(55, 35 + Math.ceil(words * 0.55))); }
     case "record_complete":  return 75;                     // multi-verse recall + recite
     default:                 return 30;
   }
