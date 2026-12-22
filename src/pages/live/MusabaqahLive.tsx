@@ -285,6 +285,8 @@ export default function MusabaqahLive() {
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
   const canPublish = isHost || meOnStage;
+  const contestantGender = String(ls.gender || onStage?.gender || mine?.gender || "").toLowerCase();
+  const femaleContestant = ["female", "f", "woman", "girl"].includes(contestantGender);
   const marks = Number(curQ?.marks) || 0;
   const qNumber = curQ && activeStage ? tiles.findIndex(q => q.id === curQ.id) + 1 : null;
 
@@ -807,20 +809,15 @@ export default function MusabaqahLive() {
                 {/* on stage */}
                 {stageName ? (
                   <Panel>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <p className="truncate text-base font-black text-white">{stageName}</p>
-                          {isHost && liveQ && <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
-                        </div>
-                        {(activeStage || ls.question) && <p className="mt-0.5 text-[11px] text-white/50">{round.name}{activeStage ? ` · ${activeStage.name}` : ""}</p>}
-                      </div>
-                      
-                    </div>
-
+                    {isHost && liveQ && <div className="mb-2 flex justify-end"><span className="rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span></div>}
                     {liveQ ? (
                       <div className="mt-2 grid gap-2">
-                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? { ...liveQ, question_text: "Continue reciting from the verse shown.", question_text_ar: String(liveQ.expected_answer || liveQ.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ") + " …", options: [] } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? {
+                          ...liveQ,
+                          question_text: "",
+                          question_text_ar: `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى: ${String(liveQ.expected_answer || liveQ.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ")}`,
+                          options: [],
+                        } : liveQ} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                         {isHost && onStage && curQ && !scored && (
