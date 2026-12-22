@@ -27,7 +27,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import { getCompetitionKickoffMs, getRegistrationCloseMs } from "@/lib/musabaqahTiming";
+import { getCompetitionKickoffMs, getRegistrationCloseMs, getRegistrationOpenMs } from "@/lib/musabaqahTiming";
 import BigCountdown from "@/components/musabaqah/BigCountdown";
 import {
   BookOpen, Calendar, Loader2, CheckCircle2, Clock3, XCircle,
@@ -58,7 +58,7 @@ function EventCountdown({ targetMs, prefix, color }: { targetMs: number | null; 
 type GMEvent = {
   id: string; title: string; subject: string; topic: string | null;
   status: string; competition_date: string | null; start_time: string | null; target_level: string | null;
-  instructions: string | null; registration_closes_at: string | null;
+  instructions: string | null; registration_opens_at: string | null; registration_closes_at: string | null;
 };
 type GMRegistration = {
   id: string; event_id: string; status: string; full_name: string;
@@ -90,7 +90,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
 
     const evQuery = supabase
       .from("general_musabaqah_events")
-      .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_closes_at")
+      .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_opens_at,registration_closes_at")
       .in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"]);
     const { data: ev } = await (isQuranList ? evQuery.ilike("subject", "%quran%") : evQuery.not("subject", "ilike", "%quran%"))
       .order("competition_date", { ascending: true });
@@ -156,6 +156,28 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
       return;
     }
     setSubmitting(true);
+    // Re-check the live event immediately before inserting. The list/dialog may
+    // have been opened before the admin started the competition or changed dates.
+    const { data: latestEvent, error: eventCheckError } = await supabase
+      .from("general_musabaqah_events")
+      .select("status,start_time,competition_date,registration_opens_at,registration_closes_at")
+      .eq("id", dialogEvent.id)
+      .maybeSingle();
+    const now = Date.now();
+    const kickoffMs = latestEvent ? getCompetitionKickoffMs(latestEvent) : null;
+    const openMs = latestEvent ? getRegistrationOpenMs(latestEvent) : null;
+    const closeMs = latestEvent ? getRegistrationCloseMs(latestEvent) : null;
+    const stillOpen = !eventCheckError && !!latestEvent && latestEvent.status === "registration_open"
+      && (kickoffMs === null || kickoffMs > now)
+      && (openMs === null || openMs <= now)
+      && (closeMs === null || closeMs > now);
+    if (!stillOpen) {
+      setSubmitting(false);
+      setDialogEvent(null);
+      await load(true);
+      toast({ title: "Registration is closed", description: "This competition has started or its registration window has ended.", variant: "destructive" });
+      return;
+    }
     const { error } = await supabase.from("general_musabaqah_registrations").insert({
       event_id: dialogEvent.id,
       user_id: user.id,
@@ -241,14 +263,23 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
                       </div>
                     )}
 
-                    {!reg && ev.status === "registration_open" && (
-                      <Button onClick={() => openRegister(ev)} style={{ background: BLUE, color: "#06131f", fontWeight: 700 }}>
-                        Register
-                      </Button>
-                    )}
-                    {!reg && ev.status !== "registration_open" && (
-                      <Badge style={{ background: "rgba(148,163,184,0.15)", color: "#94A3B8", border: "none" }}>Registration closed</Badge>
-                    )}
+                    {!reg && (() => {
+                      const now = Date.now();
+                      const kickoffMs = getCompetitionKickoffMs(ev);
+                      const openMs = getRegistrationOpenMs(ev);
+                      const closeMs = getRegistrationCloseMs(ev);
+                      const canRegister = ev.status === "registration_open"
+                        && (kickoffMs === null || kickoffMs > now)
+                        && (openMs === null || openMs <= now)
+                        && (closeMs === null || closeMs > now);
+                      return canRegister ? (
+                        <Button onClick={() => openRegister(ev)} style={{ background: BLUE, color: "#06131f", fontWeight: 700 }}>
+                          Register
+                        </Button>
+                      ) : (
+                        <Badge style={{ background: "rgba(148,163,184,0.15)", color: "#94A3B8", border: "none" }}>Registration closed</Badge>
+                      );
+                    })()}
 
                     {reg?.status === "pending" && (
                       <Badge style={{ background: "rgba(251,191,36,0.15)", color: "#FBBF24", border: "none" }}>
