@@ -154,6 +154,8 @@ interface Question {
   revealAyahs?: Ayah[];
   /** Printed Mushaf pages containing the requested passage; non-current review uses text fallback. */
   revealPageNumbers?: number[];
+  /** Longer structured recall task, prioritised when the test is assembled. */
+  passageType?: "page_completion" | "cross_page" | "continuation";
   // For LISTEN questions: a fragment of an ayah to play (TTS via Web Speech or stored text)
   listenText?: string;
   // Global ayah number (1-6236) — used as fallback CDN key when surah+verse CDN fails.
@@ -756,7 +758,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const curFull = fullVerse(cur);
     if (used.has(key("rec", curFull))) return null;
     const candidates: Ayah[] = [];
-    for (let j = i + 1; j < pool.length && candidates.length < 3; j++) {
+    for (let j = i + 1; j < pool.length && candidates.length < 5; j++) {
       if (pool[j].surah.number !== cur.surah.number) break;
       candidates.push(pool[j]);
     }
@@ -765,7 +767,7 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     const passage = candidates.slice(0, count);
     const expected = passage.map(fullVerse).join(" ");
     used.add(key("rec", curFull));
-    return { id:id++, type:"record_continue", section:sec, isErrorFocused:isErr, snippet:false,
+    return { id:id++, type:"record_continue", section:sec, isErrorFocused:isErr, snippet:false, passageType:"continuation",
       listenText: curFull, listenGlobalNum: cur.number, listenAyahNum: cur.numberInSurah, listenSurahNum: cur.surah.number,
       prompt: curFull,
       promptLabel: `${sec==="A"?"§A Today":"§B Previous memorisation"} · ${cur.surah.englishName} ${cur.numberInSurah} — Continue for ${count} verse${count===1?"":"s"}`,
@@ -950,104 +952,71 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     }
   }
 
-  // ── TAFSEER — 5 questions: 3 about TODAY's pages + 2 about EARLIER pages the student revised before.
-  //    English-first wording (Arabic shown too) so the meaning is easy to follow. If no earlier pages are
-  //    available (day 1, or the data didn't load) all 5 come from today's pages, as before. ──
+  // ── TAFSEER — exactly 5 questions when material exists: 3 from today's pages, 2 from prior revised pages.
+  // Arabic is the primary language for the question, tafseer text and answer choices; English is supporting translation.
   const tafQs: Question[] = [];
   {
     const keyOf = (a: Ayah) => `${a.surah.number}:${a.numberInSurah}`;
     const clip = (t: string, max: number) => {
-      const x = t.replace(/\s+/g, " ").trim();
+      const x = t.replace(/\\s+/g, " ").trim();
       if (x.length <= max) return x;
       const cut = x.slice(0, max); const sp = cut.lastIndexOf(" ");
       return cut.slice(0, sp > 40 ? sp : max).trim() + "…";
     };
-    const seen = new Set<string>();
     const usable = (t?: TafsirEntry) => !!t && t.ar.length >= 25 && t.en.length >= 15;
-    const todayPool = allAyahs.filter(a => {
-      const t = tafsir[keyOf(a)];
-      if (!usable(t) || t!.prev) return false;
-      const k = normalizeArabic(t!.ar).slice(0, 30);
-      if (seen.has(k)) return false; seen.add(k); return true;
-    });
-    const todayKeys = new Set(todayPool.map(keyOf));
+    const todayPool = allAyahs.filter(a => usable(tafsir[keyOf(a)]) && !tafsir[keyOf(a)]?.prev);
     const prevPool: Ayah[] = Object.values(tafsir)
       .filter(t => t.prev && usable(t) && t.text && t.surahNum && t.verse)
-      .map(t => ({ number: 0, numberInSurah: t.verse!, text: t.text!,
-                   surah: { number: t.surahNum!, name: "", englishName: t.surahName || `Surah ${t.surahNum}` } } as Ayah))
-      .filter(a => {
-        if (todayKeys.has(keyOf(a))) return false;
-        const k = normalizeArabic(tafsir[keyOf(a)].ar).slice(0, 30);
-        if (seen.has(k)) return false; seen.add(k); return true;
-      });
-    if (todayPool.length >= 3) {
-      const withPrev = prevPool.length > 0;
-      const picks: { a: Ayah; prev: boolean }[] = [
-        ...shuffle(todayPool).slice(0, 3).map(a => ({ a, prev: false })),
-        ...(withPrev ? shuffle(prevPool).slice(0, 1).map(a => ({ a, prev: true })) : []),
-      ];
-      const kinds = ["verse", "meaning", "verse", "meaning"];
-      picks.forEach(({ a, prev }, n) => {
-        const t = tafsir[keyOf(a)];
-        const group = prev ? prevPool : todayPool;
-        let others = shuffle(group.filter(x => x !== a)).slice(0, 3);
-        if (others.length < 3) others = [...others, ...shuffle([...todayPool, ...prevPool].filter(x => x !== a && !others.includes(x)))].slice(0, 3);
-        if (others.length < 2) return;
-        const label = `${prev ? "§B" : "§A"} Tafseer · ${a.surah.englishName} ${a.numberInSurah} · ${prev ? "earlier page" : "today's page"}`;
-        if (kinds[n] === "verse") {
-          // verse → which tafseer explains it?
-          const correctTxt = clip(t.ar, 170);
-          const opts = shuffle([{ ar: correctTxt, en: clip(t.en, 150) },
-            ...others.map(o => ({ ar: clip(tafsir[keyOf(o)].ar, 170), en: clip(tafsir[keyOf(o)].en, 150) }))]);
-          tafQs.push({ id: id++, type: "tafsir_verse", section: prev ? "B" : "A", snippet: false,
-            prompt: fullVerse(a), promptLabel: label,
-            promptAr: "ما تفسير هذه الآية؟", promptEn: "What is the tafseer (meaning) of this verse?",
-            options: opts.map(o => o.ar), optionsEn: opts.map(o => o.en),
-            correct: opts.findIndex(o => o.ar === correctTxt), correctText: correctTxt });
-        } else {
-          // tafseer → which verse does it explain?
-          const correctTxt = fullVerse(a);
-          const opts = shuffle([{ ar: correctTxt, en: clip(t.en, 150) },
-            ...others.map(o => ({ ar: fullVerse(o), en: clip(tafsir[keyOf(o)].en, 150) }))]);
-          tafQs.push({ id: id++, type: "tafsir_meaning", section: prev ? "B" : "A", snippet: false,
-            prompt: clip(t.ar, 220), promptSubEn: clip(t.en, 200), promptLabel: label,
-            promptAr: "أيُّ آية يوافق هذا التفسير؟", promptEn: "Which verse does this tafseer explain?",
-            options: opts.map(o => o.ar), optionsEn: opts.map(o => o.en),
-            correct: opts.findIndex(o => o.ar === correctTxt), correctText: correctTxt });
-        }
-      });
-    }
-  }
-
-  // When current-page Ibn Kathir facts are available, reserve one bilingual tafseer
-  // question for previously memorised material as well.
-  const earlierTafsirPool: Ayah[] = Object.values(tafsir)
-    .filter(t => t.prev && t.text && t.surahNum && t.verse && t.ar.length >= 25 && t.en.length >= 15)
-    .map(t => ({ number:0, numberInSurah:t.verse!, text:t.text!,
-      surah:{ number:t.surahNum!, name:"", englishName:t.surahName || `Surah ${t.surahNum}` } }));
-  if (aiFacts.length >= 3 && earlierTafsirPool.length > 0) {
-    const a = shuffle(earlierTafsirPool)[0];
-    const t = tafsir[`${a.surah.number}:${a.numberInSurah}`];
-    const alternatives = shuffle([...earlierTafsirPool, ...allAyahs].filter(x => {
-      const other = tafsir[`${x.surah.number}:${x.numberInSurah}`];
-      return (x.surah.number !== a.surah.number || x.numberInSurah !== a.numberInSurah) &&
-        !!other && other.ar.length >= 25 && other.en.length >= 15;
-    })).slice(0, 3);
-    if (t && alternatives.length >= 2) {
-      const correctText = t.ar.replace(/\s+/g, " ").trim().slice(0, 170);
-      const opts = shuffle([
-        { ar: correctText, en: t.en.replace(/\s+/g, " ").trim().slice(0, 150) },
-        ...alternatives.map(x => {
-          const other = tafsir[`${x.surah.number}:${x.numberInSurah}`];
-          return { ar: other.ar.replace(/\s+/g, " ").trim().slice(0, 170), en: other.en.replace(/\s+/g, " ").trim().slice(0, 150) };
-        }),
-      ]);
-      tafQs.push({ id:id++, type:"tafsir_verse", section:"B", snippet:false,
-        prompt:fullVerse(a), promptLabel:`§B Previous memorisation · Tafseer · ${a.surah.englishName} ${a.numberInSurah}`,
-        promptAr:"ما تفسير هذه الآية؟", promptEn:"What is the tafseer (meaning) of this verse?",
-        options:opts.map(o=>o.ar), optionsEn:opts.map(o=>o.en),
-        correct:opts.findIndex(o=>o.ar===correctText), correctText });
-    }
+      .map(t => ({ number:0, numberInSurah:t.verse!, text:t.text!,
+        surah:{ number:t.surahNum!, name:"", englishName:t.surahName || `Surah ${t.surahNum}` } }));
+    const unique = (pool: Ayah[]) => {
+      const seen = new Set<string>();
+      return pool.filter(a => { const k=keyOf(a); if(seen.has(k)) return false; seen.add(k); return true; });
+    };
+    const today = shuffle(unique(todayPool)).slice(0, 3);
+    const previous = shuffle(unique(prevPool).filter(a => !today.some(x => keyOf(x)===keyOf(a)))).slice(0, 2);
+    // On a student's first revision day there may not yet be earlier pages. Never invent earlier material;
+    // use additional distinct verses from today's pages only to keep the five-question test usable.
+    const fillToday = shuffle(unique(todayPool).filter(a => !today.some(x => keyOf(x)===keyOf(a))));
+    const picks: {a:Ayah; prev:boolean}[] = [
+      ...today.map(a=>({a,prev:false})),
+      ...previous.map(a=>({a,prev:true})),
+      ...fillToday.slice(0, Math.max(0, 5-today.length-previous.length)).map(a=>({a,prev:false})),
+    ];
+    picks.forEach(({a,prev}, n) => {
+      const t = tafsir[keyOf(a)];
+      if (!usable(t)) return;
+      const source = prev ? prevPool : todayPool;
+      let distractors = shuffle(unique(source).filter(x=>keyOf(x)!==keyOf(a))).slice(0,3);
+      if (distractors.length < 3) {
+        const all = unique([...todayPool,...prevPool]).filter(x=>keyOf(x)!==keyOf(a) && !distractors.some(d=>keyOf(d)===keyOf(x)));
+        distractors = [...distractors,...shuffle(all)].slice(0,3);
+      }
+      if (distractors.length < 2) return;
+      const askAboutVerse = n % 2 === 0;
+      const label = `${prev ? "§B Previous pages" : "§A Today's pages"} · Tafseer · ${a.surah.englishName} ${a.numberInSurah}`;
+      if (askAboutVerse) {
+        const correctText = clip(t.ar,170);
+        const opts = shuffle([{ar:correctText,en:clip(t.en,150)},...distractors.map(o=>{
+          const x=tafsir[keyOf(o)]!; return {ar:clip(x.ar,170),en:clip(x.en,150)};
+        })]);
+        tafQs.push({id:id++,type:"tafsir_verse",section:prev?"B":"A",snippet:false,
+          prompt:fullVerse(a),promptLabel:label,
+          promptAr:"مَا تَفْسِيرُ هَذِهِ الْآيَةِ؟",promptEn:"What is the tafseer of this verse?",
+          options:opts.map(o=>o.ar),optionsEn:opts.map(o=>o.en),
+          correct:opts.findIndex(o=>o.ar===correctText),correctText});
+      } else {
+        const correctText = fullVerse(a);
+        const opts = shuffle([{ar:correctText,en:clip(t.en,150)},...distractors.map(o=>{
+          const x=tafsir[keyOf(o)]!; return {ar:fullVerse(o),en:clip(x.en,150)};
+        })]);
+        tafQs.push({id:id++,type:"tafsir_meaning",section:prev?"B":"A",snippet:false,
+          prompt:clip(t.ar,220),promptSubEn:clip(t.en,200),promptLabel:label,
+          promptAr:"أَيُّ آيَةٍ يُوَضِّحُهَا هَذَا التَّفْسِيرُ؟",promptEn:"Which verse does this tafseer explain?",
+          options:opts.map(o=>o.ar),optionsEn:opts.map(o=>o.en),
+          correct:opts.findIndex(o=>o.ar===correctText),correctText});
+      }
+    });
   }
 
   // ── KNOWLEDGE: reason of revelation / major events / tafseer facts, and meanings of words ──
@@ -1107,7 +1076,6 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
   }
 
   factQs.splice(3);   // never more than 3 knowledge questions
-  if (!aiFacts.length || aiFacts.length < 3) tafQs.splice(Math.max(0, 3 - factQs.length));   // fallback pools share the 3 slots
   const sA = shuffle(qs.filter(q=>q.section==="A"));
   const sB = shuffle(qs.filter(q=>q.section==="B"));
   const recitationQs = shuffle([...sA, ...sB].filter(q => isRecType(q)));
@@ -1140,9 +1108,12 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     }
   };
 
-  // Include tafseer in the actual test; its prompt and options are Arabic with English translations below.
-  take(shuffle(tafQs), 2);
-  take(recitationQs, 8);
+  // The test has a fixed learning balance: five tafseer questions, then five spoken recitation tasks.
+  // Prioritise the page-completion and page-transition exercises before shorter continuation prompts.
+  take(shuffle(tafQs), 5);
+  take(recitationQs.filter(q=>q.passageType==="page_completion"), 1);
+  take(recitationQs.filter(q=>q.passageType==="cross_page"), 1);
+  take(shuffle(recitationQs.filter(q=>!q.passageType || q.passageType==="continuation")), 3);
   if (selected.length < 10) take(recognitionQs, 10 - selected.length);
   if (selected.length < 10) take(shuffle(factQs), 10 - selected.length);
   return selected.slice(0, 10).map((q, i) => ({ ...q, id: i + 1 }));
@@ -2029,7 +2000,7 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog, pro
     if (phase !== "pre_test_review" && phase !== "proctor_intro") return;
     let cancelled = false;
     (async () => {
-      const earlierPages = assignment && !program ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
+      const earlierPages = program ? (program.previous.length ? await rangePages(program.previous) : []) : assignment ? earlierPagesForTafsir(assignment, todayPages, 5) : [];
       const [todayMap, earlierParts] = await Promise.all([
         fetchTafsirForPages(todayPages),
         fetchTafsirForPages(earlierPages),
