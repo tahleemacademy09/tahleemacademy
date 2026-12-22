@@ -291,7 +291,7 @@ export default function MusabaqahLive() {
 
   // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
   const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
-  const liveQ = stageName ? ls.question : null;
+  const liveQ = stageName && ls.question_timer_started_at ? ls.question : null;
   const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
 
@@ -472,7 +472,7 @@ export default function MusabaqahLive() {
   // and stay fixed while they choose.
   const myMarkedCount = myAnswers.filter(a => a.status === "marked").length;
   useEffect(() => {
-    if (!mine || !meOnStage || status !== "in_progress" || liveQ || inCountdown) return;
+    if (!mine || !meOnStage || status !== "in_progress" || !mine.session_state?.pick_open || mine.current_question_id || liveQ || inCountdown) return;
     const key = `${mine.id}:${myMarkedCount}`;
     if (pickRows?.key === key) return;
     let cancelled = false;
@@ -482,7 +482,7 @@ export default function MusabaqahLive() {
       setPickRows({ key, rows: (data as any[]) || [] });
     });
     return () => { cancelled = true; };
-  }, [mine?.id, meOnStage, status, !!liveQ, inCountdown, myMarkedCount]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mine?.id, meOnStage, status, mine?.session_state?.pick_open, mine?.current_question_id, !!liveQ, inCountdown, myMarkedCount]); // eslint-disable-line react-hooks/exhaustive-deps
   const myActiveStageId = useMemo(() => {
     if (!pickRows) return null;
     const qs: Record<string, string | null> = {};
@@ -570,7 +570,17 @@ export default function MusabaqahLive() {
     const { error } = await supabase.rpc("gm_call_participant", { p_event_id: eventId, p_participant_id: p.id });
     if (error) throw error;
     setTab("live");
+    const { error: phaseError } = await supabase.from("general_musabaqah_participants").update({ session_state: { ...(p.session_state || {}), pick_open: false } }).eq("id", p.id);
+    if (phaseError) throw phaseError;
     await loadHost();
+  });
+
+  const openPickNumbers = () => run("openpick", async () => {
+    if (!onStage) return;
+    const { error } = await supabase.from("general_musabaqah_participants").update({ session_state: { ...(onStage.session_state || {}), pick_open: true } }).eq("id", onStage.id);
+    if (error) throw error;
+    await loadHost();
+    await loadMine();
   });
 
   const pickQuestion = (q: any) => run("pick", async () => {
@@ -649,11 +659,11 @@ export default function MusabaqahLive() {
     const snap = await loadHost();
     const done = stagesDoneInRound(t, curRound, stageIds, qStage, snap?.answers || answers, onStage.id) >= round.stage_count;
     if (done) {
-      await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null }).eq("id", onStage.id);
+      await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: false } }).eq("id", onStage.id);
       await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
       await log("turn_finished", `${onStage.participant_name} finished ${round.name}`, onStage.id);
     } else {
-      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null }).eq("id", onStage.id);
+      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: false } }).eq("id", onStage.id);
     }
     await refreshAndPublish();
   });
@@ -801,8 +811,10 @@ export default function MusabaqahLive() {
       }
     } else if (turnComplete && (!curQ || scored)) {
       dock = { label: "Finish turn", hint: `${onStage.participant_name} has finished ${round.name}`, icon: <Check size={18} />, onClick: nextStep };
+    } else if (!curQ && !onStage.session_state?.pick_open) {
+      dock = { label: "Start · open number tiles", hint: `Let ${onStage.participant_name} choose a question number`, icon: <Play size={18} />, onClick: openPickNumbers };
     } else if (!curQ) {
-      dock = { label: "Pick for them (random)", hint: `Waiting for ${onStage.participant_name} to choose a number…`, icon: <Dices size={18} />, onClick: randomQuestion, disabled: freeTiles.length === 0,
+      dock = { label: "Waiting for number pick", hint: `${onStage.participant_name} is choosing`, icon: <Dices size={18} />, onClick: randomQuestion, disabled: freeTiles.length === 0,
         secondary: [{ label: hostTiles ? "Hide numbers" : "Choose a number for them", onClick: () => setHostTiles(h => !h) }] };
     } else if (scored) {
       dock = { label: "Next", hint: "Score saved", icon: <ChevronRight size={18} />, onClick: nextStep };
@@ -1011,7 +1023,7 @@ export default function MusabaqahLive() {
                         )}
                       </div>
                     ) : (
-                      <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? "Choose a question number below." : isHost ? `Waiting for ${stageName} to choose a number…` : `${stageName} is choosing a question…`}</p>
+                      <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? (mine?.current_question_id ? "Number selected. Waiting for the admin to start the question." : "Choose a number below.") : isHost ? (onStage?.current_question_id ? "Number selected. Press Start to reveal the question and begin the countdown." : `Waiting for ${stageName} to choose a number…`) : `${stageName} is choosing a question…`}</p>
                     )}
                   </div>
                 ) : (
@@ -1027,7 +1039,7 @@ export default function MusabaqahLive() {
                 )}
 
                 {/* contestant: choose your own number */}
-                {meOnStage && !liveQ && status === "in_progress" && !inCountdown && (
+                {meOnStage && !liveQ && !mine?.current_question_id && mine?.session_state?.pick_open && status === "in_progress" && !inCountdown && (
                   <Panel>
                     <p className="mb-1 text-center text-sm font-extrabold text-white">Choose a number</p>
                     <p className="mb-2 text-center text-[10px] text-white/50">Tap a number to begin.</p>
@@ -1051,7 +1063,7 @@ export default function MusabaqahLive() {
                 )}
 
                 {/* host: question tiles (only to choose for the contestant) */}
-                {isHost && onStage && !curQ && !turnComplete && hostTiles && (
+                {isHost && onStage && !curQ && !turnComplete && onStage.session_state?.pick_open && hostTiles && (
                   <Panel>
                     <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/60">Pick a question · {activeStage?.name}</p>
                     <div className="grid grid-cols-5 gap-2">
