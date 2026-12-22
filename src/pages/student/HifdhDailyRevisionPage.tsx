@@ -174,7 +174,7 @@ interface Question {
   optionsEn?: string[];    // English text matching each entry of `options`
 }
 type Phase = "intro"|"pre_test_review"|"reading"|"page_result"|"proctor_intro"|"testing"|"test_result"|"complete";
-type MainTab = "today"|"schedule"|"live"|"history";
+type MainTab = "today"|"schedule"|"history";
 
 /** every question the student answers by speaking */
 const isRecType = (q?: { type: string } | null): boolean => !!q && (q.type === "record_continue" || q.type === "record_complete" || q.type === "listen_record");
@@ -1140,9 +1140,11 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     }
   };
 
-  // Every Quran test item is answered aloud. Never insert MCQ, tafsir-choice, or fact-choice items.
-  // Keep adding unique spoken-answer questions until the pool is exhausted or 10 are selected.
-  take(recitationQs, 10);
+  // Include tafseer in the actual test; its prompt and options are Arabic with English translations below.
+  take(shuffle(tafQs), 2);
+  take(recitationQs, 8);
+  if (selected.length < 10) take(recognitionQs, 10 - selected.length);
+  if (selected.length < 10) take(shuffle(factQs), 10 - selected.length);
   return selected.slice(0, 10).map((q, i) => ({ ...q, id: i + 1 }));
 }
 
@@ -5566,7 +5568,9 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const doneDays     = programDays.filter(d=>d.status==="done");
   const missedDays   = programDays.filter(d=>d.status==="missed");
   const totalDays    = assignment?.program_days ?? 0;
-  const pct          = totalDays>0 ? Math.round((doneDays.length/totalDays)*100) : 0;
+  const completedLogDates = new Set(logs.filter(l => l.completed || l.session_data?.teacher_override).map(l => l.log_date));
+  const doneCount = new Set([...doneDays.map(d => d.date), ...completedLogDates]).size;
+  const pct          = totalDays>0 ? Math.min(100, Math.round((doneCount/totalDays)*100)) : 0;
 
   // Streak: consecutive completed days back from yesterday
   const sortedLogs = [...logs].filter(l=>l.completed).sort((a,b)=>b.log_date.localeCompare(a.log_date));
@@ -5697,6 +5701,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
           <div style={{position:"absolute",bottom:-30,left:-30,width:140,height:140,
             borderRadius:"50%",border:`1px solid ${GOLD}10`}}/>
 
+          {!embedded && (
           {/* Nav bar */}
           <div style={{padding:"14px 16px",display:"flex",alignItems:"center",gap:12,
             position:"relative",zIndex:1}}>
@@ -5717,12 +5722,14 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
             <div style={{fontFamily:"'Amiri',serif",color:GOLD,fontSize:"1.3em"}}>﷽</div>
           </div>
 
+          )}
+
           {/* Stats strip */}
           <div style={{padding:"0 16px",position:"relative",zIndex:1,
             display:"grid",gridTemplateColumns:"1fr 1fr 1fr 1fr",gap:8}}>
             {[
               {icon:<Flame size={14} color={GOLD}/>,   label:"Streak",  value:`${streak}d`,  sub:"days"},
-              {icon:<CheckCircle2 size={14} color="#86EFAC"/>, label:"Done", value:String(doneDays.length), sub:`of ${totalDays}`},
+              {icon:<CheckCircle2 size={14} color="#86EFAC"/>, label:"Done", value:String(doneCount), sub:`of ${totalDays}`},
               {icon:<AlertCircle size={14} color="#FCA5A5"/>,  label:"Missed",value:String(missedDays.length),sub:"days"},
               {icon:<BarChart2 size={14} color="#93C5FD"/>, label:"Avg",   value:avgScore!=null?`${avgScore}%`:"—",sub:"score"},
             ].map(s=>(
@@ -5740,7 +5747,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
         {/* ── Tabs ─────────────────────────────────────────────── */}
         <div style={{flexShrink:0,background:W,borderBottom:`1px solid ${BRD}`,
           display:"flex",padding:"0 4px"}}>
-          {([["today","Today","📅"],["schedule","Schedule","📋"],["live","Live","🔴"],["history","History","📊"]] as const).map(([t,label,emoji])=>(
+          {([["today","Today","📅"],["schedule","Schedule","📋"],["history","History","📊"]] as const).map(([t,label,emoji])=>(
             <button key={t} onClick={()=>setTab(t)}
               style={{flex:1,padding:"12px 6px",border:"none",cursor:"pointer",background:"transparent",
                 fontFamily:"inherit",fontWeight:tab===t?800:600,fontSize:12,
@@ -6041,9 +6048,9 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 </div>
                 <div style={{marginTop:8,display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:6}}>
                   {[
-                    {label:"Done",   value:doneDays.length,  color:"#86EFAC"},
+                    {label:"Done",   value:doneCount,  color:"#86EFAC"},
                     {label:"Missed", value:missedDays.length, color:"#FCA5A5"},
-                    {label:"Left",   value:totalDays-doneDays.length-missedDays.length, color:"rgba(255,255,255,.4)"},
+                    {label:"Left",   value:Math.max(0,totalDays-doneCount-missedDays.length), color:"rgba(255,255,255,.4)"},
                   ].map(s=>(
                     <div key={s.label} style={{background:"rgba(255,255,255,.07)",borderRadius:8,
                       padding:"6px",textAlign:"center"}}>
@@ -6119,13 +6126,6 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 )}
               </div>
             </>
-          )}
-
-          {/* ════ TAB: LIVE ════ */}
-          {tab==="live"&&userId&&(
-            <div style={{flex:1,display:"flex",flexDirection:"column",minHeight:0,margin:"-14px -14px -32px",background:"#1a1a14"}}>
-              <HifdhLiveClass userId={userId} studentName={studentName} isTeacher={false} />
-            </div>
           )}
 
           {/* ════ TAB: HISTORY ════ */}
