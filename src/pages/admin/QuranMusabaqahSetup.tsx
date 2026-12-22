@@ -611,13 +611,13 @@ function PreLive({ eventId }: { eventId: string }) {
         subtitle={settings ? `${describeScope(settings.scope)} · ${settings.stage_types.length} stages` : undefined}
         onBack={() => navigate("/musabaqah/quran")} backLabel="Qur’an competitions" />
       <div className="-mt-3 mb-2 flex justify-center">
-        <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=overview`)}
+        <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}
           className="rounded-full border border-white/15 bg-white/[.04] px-3 py-1.5 text-[11px] font-bold text-white/75 hover:bg-white/10">
           Edit competition name & details <ChevronRight size={12} className="ml-1 inline" />
         </button>
       </div>
       <div className="mb-4 flex justify-center">
-        <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=overview`)}
+        <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}
           aria-label="Edit competition status and details" className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]">
           <MusabaqahPill label={st.label} tone={st.tone} />
         </button>
@@ -638,7 +638,7 @@ function PreLive({ eventId }: { eventId: string }) {
             <ul className="mb-4 grid gap-2">
               {checks.map((c) => (
                 <li key={c.label}>
-                  <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=${c.label === "Questions ready" ? "questions" : c.label === "Judge assigned" ? "judges" : "queue"}`)}
+                  <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}
                     aria-label={`Manage ${c.label.toLowerCase()}`}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]"
                     style={{ background: "rgba(255,255,255,.05)" }}>
