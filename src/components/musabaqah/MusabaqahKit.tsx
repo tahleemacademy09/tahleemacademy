@@ -12,7 +12,8 @@
     ACCENT.quiz    gold   – Quiz hub / general
     ACCENT.subject blue   – Subject competitions
 */
-import { useEffect, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { Trash2 } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Trophy } from "lucide-react";
 
@@ -178,34 +179,53 @@ export function MusabaqahPill({ label, tone = "draft", children }: { label?: str
 
 /* ── List item (competitions / events / saved quizzes) ─────────────────── */
 export function MusabaqahListItem({
-  icon, title, pills, subtitle, meta, actions, onClick, accent = MK_GOLD, highlight = false, dot = false,
+  icon, title, pills, subtitle, meta, actions, onClick, onDelete, accent = MK_GOLD, highlight = false, dot = false,
 }: {
   icon: ReactNode; title: string; pills?: ReactNode; subtitle?: ReactNode; meta?: ReactNode;
-  actions?: ReactNode; onClick?: () => void; accent?: string; highlight?: boolean; dot?: boolean;
+  actions?: ReactNode; onClick?: () => void; onDelete?: () => void; accent?: string; highlight?: boolean; dot?: boolean;
 }) {
+  const [revealed, setRevealed] = useState(false);
+  const touchStart = useRef<number | null>(null);
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => { touchStart.current = e.touches[0]?.clientX ?? null; };
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (touchStart.current === null) return;
+    const dx = e.changedTouches[0].clientX - touchStart.current;
+    if (dx < -45) setRevealed(true);
+    if (dx > 45) setRevealed(false);
+    touchStart.current = null;
+  };
   return (
-    <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick}
-      className="mb-3 rounded-2xl border p-4 transition active:scale-[.99] hover:bg-white/[.07]"
-      style={{
-        background: "rgba(22,61,40,.55)", borderColor: highlight ? accent + "99" : accent + "33",
-        boxShadow: highlight ? `0 0 28px ${accent}22` : "none", cursor: onClick ? "pointer" : "default",
-      }}>
-      <div dir="rtl" style={{display:"flex",alignItems:"center",justifyContent:"flex-start",gap:8,minWidth:0,width:"100%",whiteSpace:"nowrap",overflow:"hidden",marginBottom:10}}>
-        <span className="text-[15px] font-extrabold text-white" style={{direction:"rtl",unicodeBidi:"plaintext",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"right",lineHeight:1.5}}>{title}</span>
-        {pills}
-      </div>
-      <div className="flex items-center gap-3 min-w-0">
-        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
-          style={{ background: accent + "1c", color: accent, border: `1.5px solid ${accent}44` }}>
-          {icon}
-          {dot && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2" style={{ background: "#ef4444", borderColor: MK_BG_DEEP }} />}
-        </span>
-        <span className="min-w-0 flex-1">
-          {subtitle && <span className="block text-[13px] font-semibold" style={{ color: accent }}>{subtitle}</span>}
-          {meta && <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55">{meta}</span>}
-        </span>
-        {actions}
-        {onClick && <ChevronRight size={18} className="shrink-0 text-white/40" />}
+    <div className="relative mb-3 overflow-hidden rounded-2xl" onTouchStart={onDelete ? handleTouchStart : undefined} onTouchEnd={onDelete ? handleTouchEnd : undefined}>
+      {onDelete && <button type="button" aria-label={`Delete ${title}`} title="Delete competition"
+        onClick={(e) => { e.stopPropagation(); setRevealed(false); onDelete(); }}
+        className="absolute inset-y-0 right-0 flex w-[76px] items-center justify-center bg-red-600 text-white transition-opacity"
+        style={{ opacity: revealed ? 1 : 0, pointerEvents: revealed ? "auto" : "none" }}>
+        <Trash2 size={20} />
+      </button>}
+      <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={() => { if (revealed) { setRevealed(false); return; } onClick?.(); }}
+        className="relative rounded-2xl border p-4 transition-transform duration-200 active:scale-[.99] hover:bg-white/[.07]"
+        style={{
+          transform: revealed ? "translateX(-76px)" : "translateX(0)",
+          background: "rgba(22,61,40,.55)", borderColor: highlight ? accent + "99" : accent + "33",
+          boxShadow: highlight ? `0 0 28px ${accent}22` : "none", cursor: onClick ? "pointer" : "default",
+        }}>
+        <div dir="rtl" style={{display:"flex",alignItems:"center",justifyContent:"flex-start",gap:8,minWidth:0,width:"100%",whiteSpace:"nowrap",overflow:"hidden",marginBottom:10}}>
+          <span className="text-[15px] font-extrabold text-white" style={{direction:"rtl",unicodeBidi:"plaintext",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",textAlign:"right",lineHeight:1.5}}>{title}</span>
+          {pills}
+        </div>
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl"
+            style={{ background: accent + "1c", color: accent, border: `1.5px solid ${accent}44` }}>
+            {icon}
+            {dot && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2" style={{ background: "#ef4444", borderColor: MK_BG_DEEP }} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            {subtitle && <span className="block text-[13px] font-semibold" style={{ color: accent }}>{subtitle}</span>}
+            {meta && <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-white/55">{meta}</span>}
+          </span>
+          {actions}
+          {onClick && <ChevronRight size={18} className="shrink-0 text-white/40" />}
+        </div>
       </div>
     </div>
   );
