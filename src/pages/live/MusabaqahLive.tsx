@@ -197,7 +197,13 @@ export default function MusabaqahLive() {
     if (!eventId || !user) return;
     const scheduleHost = () => {
       if (hostReloadRef.current) clearTimeout(hostReloadRef.current);
-      hostReloadRef.current = setTimeout(() => { if (isHost) loadHost(); else loadMine(); }, 250);
+      hostReloadRef.current = setTimeout(() => {
+        if (isHost) loadHost();
+        else {
+          loadMine();
+          supabase.from("general_musabaqah_answers").select("id,participant_id,question_id,status").eq("event_id", eventId).then(({ data }) => setAnswers(data || []));
+        }
+      }, 250);
     };
     const ch = supabase.channel(`gm-live-${eventId}`, { config: { presence: { key: user.id } } })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "general_musabaqah_events", filter: `id=eq.${eventId}` }, (payload: any) => applyEvent(payload.new))
