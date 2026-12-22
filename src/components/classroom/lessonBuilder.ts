@@ -256,7 +256,7 @@ body.hen .en,body.hen .vc.hasen i{display:none!important}body.hen .item.hasen::a
 /* The page's own script. Plain strings only (no template literals) because it is embedded in a TS string. */
 const RUNTIME = [
 "var DATA=JSON.parse(document.getElementById('tl-data').textContent);",
-"var PH=DATA.phases,S=DATA.slides,si=0,ii=0,EM={};/* English visibility is remembered independently for each page */",
+"var PH=DATA.phases,S=DATA.slides,si=0,ii=0,EM={};/* Arabic is primary; English follows it by default and the bottom EN control hides/shows it */S.forEach(function(_,i){EM[i]=true});",
 "function $(id){return document.getElementById(id)}",
 "var stage=$('stage');",
 "function col(p){return p<0?'#0f6b4f':(PH[p]?PH[p].c:'#0f6b4f')}",
