@@ -12,6 +12,7 @@
   (verse questions, minor/major mistake deductions) lives in
   src/lib/quranMusabaqah.ts and is stored on the event itself.
 */
+import { useCached, hasCached } from "@/lib/useCached";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -110,7 +111,7 @@ export default function QuranMusabaqahSetup({ view }: { view?: "registrations" }
 function QuranList() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [events, setEvents] = useState<any[] | null>(null);
+  const [events, setEvents] = useCached<any[] | null>("quran:list", null);
 
   useEffect(() => {
     supabase.from("general_musabaqah_events")
@@ -474,9 +475,10 @@ function Wizard() {
 function PreLive({ eventId }: { eventId: string }) {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [event, setEvent] = useState<any>(null);
-  const [counts, setCounts] = useState({ questions: 0, pending: 0, admitted: 0, judges: 0 });
-  const [loading, setLoading] = useState(true);
+  const [event, setEvent] = useCached<any>(`quran:ev:${eventId}`, null);
+  const [fresh, setFresh] = useState(false);
+  const [counts, setCounts] = useCached(`quran:counts:${eventId}`, { questions: 0, pending: 0, admitted: 0, judges: 0 });
+  const [loading, setLoading] = useState(() => !hasCached(`quran:ev:${eventId}`));
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ title: string; startAt: string; regOpens: string; regCloses: string; seconds: number; major: number; minor: number } | null>(null);
 
@@ -491,6 +493,7 @@ function PreLive({ eventId }: { eventId: string }) {
     setEvent(ev);
     setCounts({ questions: q.count || 0, pending: pend.count || 0, admitted: adm.count || 0, judges: j.count || 0 });
     setLoading(false);
+    setFresh(true);
   }, [eventId]);
 
   useEffect(() => { load(); }, [load]);
@@ -504,10 +507,10 @@ function PreLive({ eventId }: { eventId: string }) {
 
   const settings = useMemo(() => readQuranSettings(event), [event]);
   useEffect(() => {
-    if (event && settings && !edit) {
+    if (fresh && event && settings && !edit) {
       setEdit({ title: event.title || "", startAt: toLocalInput(event.start_time), regOpens: toLocalInput(event.registration_opens_at), regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, major: settings.major_penalty, minor: settings.minor_penalty });
     }
-  }, [event, settings, edit]);
+  }, [fresh, event, settings, edit]);
 
   // Simple settings: always shown before the live; while live, opened on demand.
   const [showSettings, setShowSettings] = useState(false);
@@ -551,7 +554,7 @@ function PreLive({ eventId }: { eventId: string }) {
     }).eq("id", eventId);
     setBusy(null);
     if (error) { toast({ title: "Could not save", description: error.message, variant: "destructive" }); return; }
-    toast({ title: "Settings saved" }); setEdit(null); load();
+    toast({ title: "Settings saved" }); setFresh(false); setEdit(null); load();
   };
 
   const admitAll = async () => {

@@ -16,6 +16,7 @@
   The full editor (stages, judges, results by hand) is still available at
   /musabaqah/general/:id/editor for anything not covered here.
 */
+import { useCached, hasCached } from "@/lib/useCached";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -174,7 +175,7 @@ export default function SubjectMusabaqahSetup({ view }: { view?: "registrations"
 function SubjectList() {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [events, setEvents] = useState<any[] | null>(null);
+  const [events, setEvents] = useCached<any[] | null>("subject:list", null);
   const [pending, setPending] = useState<Record<string, number>>({});
 
   const load = useCallback(async () => {
@@ -505,11 +506,12 @@ function Wizard() {
 function PreLive({ eventId }: { eventId: string }) {
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [event, setEvent] = useState<any>(null);
-  const [stages, setStages] = useState<{ id: string; name: string; stage_order: number }[]>([]);
-  const [perStage, setPerStage] = useState<Record<string, number>>({});
-  const [counts, setCounts] = useState({ questions: 0, pending: 0, admitted: 0, judges: 0 });
-  const [loading, setLoading] = useState(true);
+  const [event, setEvent] = useCached<any>(`subject:ev:${eventId}`, null);
+  const [fresh, setFresh] = useState(false);
+  const [stages, setStages] = useCached<{ id: string; name: string; stage_order: number }[]>(`subject:stages:${eventId}`, []);
+  const [perStage, setPerStage] = useCached<Record<string, number>>(`subject:per:${eventId}`, {});
+  const [counts, setCounts] = useCached(`subject:counts:${eventId}`, { questions: 0, pending: 0, admitted: 0, judges: 0 });
+  const [loading, setLoading] = useState(() => !hasCached(`subject:ev:${eventId}`));
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; wrong: number } | null>(null);
   const [addText, setAddText] = useState("");
@@ -528,6 +530,7 @@ function PreLive({ eventId }: { eventId: string }) {
     setEvent(ev); setStages((st.data as any) || []); setPerStage(per);
     setCounts({ questions: qs.data?.length || 0, pending: pend.count || 0, admitted: adm.count || 0, judges: j.count || 0 });
     setLoading(false);
+    setFresh(true);
   }, [eventId]);
 
   useEffect(() => { load(); }, [load]);
@@ -550,13 +553,13 @@ function PreLive({ eventId }: { eventId: string }) {
   }, [event]);
 
   useEffect(() => {
-    if (event && settings && !edit) {
+    if (fresh && event && settings && !edit) {
       setEdit({
         startAt: toLocalInput(event.start_time), regOpens: toLocalInput(event.registration_opens_at),
         regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, wrong: settings.wrong_penalty,
       });
     }
-  }, [event, settings, edit]);
+  }, [fresh, event, settings, edit]);
 
   if (loading) return <MusabaqahShell><div className="flex justify-center py-20"><Loader2 className="animate-spin" color={BLUE} /></div></MusabaqahShell>;
   if (!event) return (
@@ -593,7 +596,7 @@ function PreLive({ eventId }: { eventId: string }) {
     }).eq("id", eventId);
     setBusy(null);
     if (error) { toast({ title: "Could not save", description: error.message, variant: "destructive" }); return; }
-    toast({ title: "Settings saved" }); setEdit(null); load();
+    toast({ title: "Settings saved" }); setFresh(false); setEdit(null); load();
   };
 
   const admitAll = async () => {
