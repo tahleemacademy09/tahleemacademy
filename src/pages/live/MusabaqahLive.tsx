@@ -280,7 +280,7 @@ export default function MusabaqahLive() {
   const liveQ = stageName ? ls.question : null;
   const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
-  const displayedVerse = ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
+  const displayedVerse = ls.mushaf_question_id === liveQ?.id && ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
     ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
     : calledVerse;
 
@@ -328,7 +328,7 @@ export default function MusabaqahLive() {
         const { data, error } = await supabase.from("general_musabaqah_events").select("category_targets").eq("id", eventId).single();
         if (error) throw error;
         const targets = { ...((data as any)?.category_targets || {}) };
-        targets.live = { ...EMPTY_LIVE, ...(targets.live || {}), mushaf_verse: next, mushaf_updated_at: new Date().toISOString() };
+        targets.live = { ...EMPTY_LIVE, ...(targets.live || {}), mushaf_verse: next, mushaf_question_id: liveQ?.id, mushaf_updated_at: new Date().toISOString() };
         const { error: updateError } = await supabase.from("general_musabaqah_events").update({ category_targets: targets }).eq("id", eventId);
         if (updateError) throw updateError;
       } catch (error) {
