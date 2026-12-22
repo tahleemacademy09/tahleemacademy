@@ -478,7 +478,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const [counts, setCounts] = useState({ questions: 0, pending: 0, admitted: 0, judges: 0 });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; major: number; minor: number } | null>(null);
+  const [edit, setEdit] = useState<{ title: string; startAt: string; regOpens: string; regCloses: string; seconds: number; major: number; minor: number } | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: ev }, q, pend, adm, j] = await Promise.all([
@@ -505,9 +505,17 @@ function PreLive({ eventId }: { eventId: string }) {
   const settings = useMemo(() => readQuranSettings(event), [event]);
   useEffect(() => {
     if (event && settings && !edit) {
-      setEdit({ startAt: toLocalInput(event.start_time), regOpens: toLocalInput(event.registration_opens_at), regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, major: settings.major_penalty, minor: settings.minor_penalty });
+      setEdit({ title: event.title || "", startAt: toLocalInput(event.start_time), regOpens: toLocalInput(event.registration_opens_at), regCloses: toLocalInput(event.registration_closes_at), seconds: settings.seconds_per_question, major: settings.major_penalty, minor: settings.minor_penalty });
     }
   }, [event, settings, edit]);
+
+  // Simple settings: always shown before the live; while live, opened on demand.
+  const [showSettings, setShowSettings] = useState(false);
+  const [jump, setJump] = useState(0);
+  const openSettings = () => { setShowSettings(true); setJump((n) => n + 1); };
+  useEffect(() => {
+    if (jump) document.getElementById("prelive-settings")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [jump]);
 
   if (loading) return <MusabaqahShell><div className="flex justify-center py-20"><Loader2 className="animate-spin" color={GREEN} /></div></MusabaqahShell>;
   if (!event) return (
@@ -532,9 +540,11 @@ function PreLive({ eventId }: { eventId: string }) {
 
   const saveSettings = async () => {
     if (!edit || !settings) return;
+    if (!edit.title.trim()) { toast({ title: "Give the competition a name.", variant: "destructive" }); return; }
     setBusy("save");
     const next: QuranSettings = { ...settings, seconds_per_question: edit.seconds, major_penalty: edit.major, minor_penalty: edit.minor };
     const { error } = await supabase.from("general_musabaqah_events").update({
+      title: edit.title.trim(),
       start_time: fromLocalInput(edit.startAt), competition_date: edit.startAt ? edit.startAt.slice(0, 10) : null,
       registration_opens_at: fromLocalInput(edit.regOpens), registration_closes_at: fromLocalInput(edit.regCloses), question_time_seconds: edit.seconds,
       category_targets: { ...(event.category_targets || {}), quran: next },
@@ -611,13 +621,13 @@ function PreLive({ eventId }: { eventId: string }) {
         subtitle={settings ? `${describeScope(settings.scope)} · ${settings.stage_types.length} stages` : undefined}
         onBack={() => navigate("/musabaqah/quran")} backLabel="Qur’an competitions" />
       <div className="-mt-3 mb-2 flex justify-center">
-        <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}
+        <button type="button" onClick={openSettings}
           className="rounded-full border border-white/15 bg-white/[.04] px-3 py-1.5 text-[11px] font-bold text-white/75 hover:bg-white/10">
           Edit competition name & details <ChevronRight size={12} className="ml-1 inline" />
         </button>
       </div>
       <div className="mb-4 flex justify-center">
-        <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}
+        <button type="button" onClick={openSettings}
           aria-label="Edit competition status and details" className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]">
           <MusabaqahPill label={st.label} tone={st.tone} />
         </button>
@@ -638,7 +648,7 @@ function PreLive({ eventId }: { eventId: string }) {
             <ul className="mb-4 grid gap-2">
               {checks.map((c) => (
                 <li key={c.label}>
-                  <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}`)}
+                  <button type="button" onClick={openSettings}
                     aria-label={`Manage ${c.label.toLowerCase()}`}
                     className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4ade80]"
                     style={{ background: "rgba(255,255,255,.05)" }}>
@@ -685,9 +695,10 @@ function PreLive({ eventId }: { eventId: string }) {
           )}
 
           {/* 3 · settings */}
-          {settings && edit && !isLive && (
+          {settings && edit && (!isLive || showSettings) && (
             <Card id="prelive-settings" title="Settings" icon={<Settings2 size={15} />}>
               <div className="grid gap-3">
+                <div><Label>Competition name</Label><input className={FIELD} value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></div>
                 <div><Label>Start time</Label><input type="datetime-local" className={FIELD} value={edit.startAt} onChange={(e) => setEdit({ ...edit, startAt: e.target.value })} /></div>
                 <div><Label>Registration opens</Label><input type="datetime-local" className={FIELD} value={edit.regOpens} onChange={(e) => setEdit({ ...edit, regOpens: e.target.value })} /></div>
                 <div><Label>Registration closes</Label><input type="datetime-local" className={FIELD} value={edit.regCloses} onChange={(e) => setEdit({ ...edit, regCloses: e.target.value })} /></div>
@@ -698,9 +709,16 @@ function PreLive({ eventId }: { eventId: string }) {
                 </div>
                 <div className="flex gap-2">
                   <MusabaqahButton variant="primary" accent={GREEN} disabled={busy === "save"} onClick={saveSettings}>Save settings</MusabaqahButton>
-                  <MusabaqahButton variant="secondary" accent={GREEN} disabled={busy === "regen"} onClick={regenerate}>
-                    {busy === "regen" ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} New questions
-                  </MusabaqahButton>
+                  {!isLive && (
+                    <MusabaqahButton variant="secondary" accent={GREEN} disabled={busy === "regen"} onClick={regenerate}>
+                      {busy === "regen" ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />} New questions
+                    </MusabaqahButton>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-bold" style={{ color: GREEN }}>
+                  <button type="button" onClick={() => navigate(`/musabaqah/quran/${eventId}/registrations`)}>Manage reciters</button>
+                  <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=judges`)}>Manage judges</button>
+                  <button type="button" onClick={() => navigate(`/musabaqah/general/${eventId}/editor?tab=questions`)}>Edit single questions</button>
                 </div>
               </div>
             </Card>
@@ -708,7 +726,7 @@ function PreLive({ eventId }: { eventId: string }) {
 
           <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
             Need more judges or to edit questions by hand? Open the{" "}
-            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/quran/${eventId}#prelive-settings`)}>pre-live settings</button>.
+            <button type="button" className="font-bold underline" onClick={openSettings}>pre-live settings</button>.
           </MusabaqahNote>
         </>
       )}
