@@ -324,17 +324,15 @@ export default function MusabaqahLive() {
     let lastWrite = "";
     const publish = async (next: {surah:number;ayah:number}) => {
       const key = `${next.surah}:${next.ayah}`;
-      if (!alive || key === lastWrite) return;
+      if (!alive || key === lastWrite || !liveQ?.id) return;
       lastWrite = key;
-      try {
-        const { data, error } = await supabase.from("general_musabaqah_events").select("category_targets").eq("id", eventId).single();
-        if (error) throw error;
-        const targets = { ...((data as any)?.category_targets || {}) };
-        targets.live = { ...EMPTY_LIVE, ...(targets.live || {}), mushaf_verse: next, mushaf_question_id: liveQ?.id, mushaf_updated_at: new Date().toISOString() };
-        const { error: updateError } = await supabase.from("general_musabaqah_events").update({ category_targets: targets }).eq("id", eventId);
-        if (updateError) throw updateError;
-      } catch (error) {
-        console.warn("[musabaqah] live Mushaf sync could not publish verse", error);
+      // Students cannot update the event row, so the verse goes through a checked RPC.
+      const { error } = await supabase.rpc("gm_publish_mushaf_verse" as any, {
+        p_event_id: eventId, p_question_id: liveQ.id, p_surah: next.surah, p_ayah: next.ayah,
+      } as any);
+      if (error) {
+        lastWrite = "";
+        console.warn("[musabaqah] live Mushaf sync could not publish verse", error.message);
       }
     };
     const loadVerses = async () => {
