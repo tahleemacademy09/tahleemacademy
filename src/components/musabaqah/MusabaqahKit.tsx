@@ -186,11 +186,18 @@ export function MusabaqahListItem({
 }) {
   const [revealed, setRevealed] = useState(false);
   const touchStart = useRef<number | null>(null);
-  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => { touchStart.current = e.touches[0]?.clientX ?? null; };
+  const suppressSwipeClick = useRef(false);
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    touchStart.current = e.touches[0]?.clientX ?? null;
+  };
   const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
     if (touchStart.current === null) return;
     const dx = e.changedTouches[0].clientX - touchStart.current;
-    if (dx < -45) setRevealed(true);
+    if (dx < -45) {
+      suppressSwipeClick.current = true;
+      setRevealed(true);
+      window.setTimeout(() => { suppressSwipeClick.current = false; }, 450);
+    }
     if (dx > 45) setRevealed(false);
     touchStart.current = null;
   };
@@ -198,11 +205,11 @@ export function MusabaqahListItem({
     <div className="relative mb-3 overflow-hidden rounded-2xl" onTouchStart={onDelete ? handleTouchStart : undefined} onTouchEnd={onDelete ? handleTouchEnd : undefined}>
       {onDelete && <button type="button" aria-label={`Delete ${title}`} title="Delete competition"
         onClick={(e) => { e.stopPropagation(); setRevealed(false); onDelete(); }}
-        className="absolute inset-y-0 right-0 flex w-[76px] items-center justify-center bg-red-600 text-white transition-opacity"
+        className="absolute inset-y-0 right-0 z-20 flex w-[76px] items-center justify-center bg-red-600 text-white transition-opacity"
         style={{ opacity: revealed ? 1 : 0, pointerEvents: revealed ? "auto" : "none" }}>
         <Trash2 size={20} />
       </button>}
-      <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={() => { if (revealed) { setRevealed(false); return; } onClick?.(); }}
+      <div role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onClick={(e) => { if (suppressSwipeClick.current) { e.preventDefault(); e.stopPropagation(); suppressSwipeClick.current = false; return; } if (revealed) { setRevealed(false); return; } onClick?.(); }}
         className="relative rounded-2xl border p-4 transition-transform duration-200 active:scale-[.99] hover:bg-white/[.07]"
         style={{
           transform: revealed ? "translateX(-76px)" : "translateX(0)",
