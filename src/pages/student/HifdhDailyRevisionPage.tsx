@@ -930,6 +930,64 @@ function buildQuestions(results: PageResult[], juzAyahs: Ayah[] = [], tafsir: Re
     if (boundaryQ) qs.push(boundaryQ);
   }
 
+  // Long-form recall: complete the remainder of a printed page from a named starting ayah.
+  // The previous ayah is played as the cue; the hidden target begins at the requested ayah.
+  const pageRows = results.filter(r => (r.ayahs ?? []).length >= 4).slice().sort((a,b)=>a.pageNum-b.pageNum);
+  const makePageTask = (rowIndex:number, crossPage:boolean): Question | null => {
+    const row = pageRows[rowIndex];
+    const pageAyahs = (row?.ayahs ?? []).filter(a=>a?.text);
+    if (!row || pageAyahs.length < 5) return null;
+    const startMin = 1;
+    const startMax = Math.min(4, pageAyahs.length - 2);
+    const startAt = startMin + Math.floor(Math.random() * (startMax - startMin + 1));
+    const cue = pageAyahs[startAt - 1];
+    let passage = pageAyahs.slice(startAt);
+    let nextPageNum: number | null = null;
+    let nextCount = 0;
+    if (crossPage) {
+      const nextRow = pageRows[rowIndex + 1];
+      if (!nextRow || nextRow.pageNum !== row.pageNum + 1) return null;
+      const nextAyahs = (nextRow.ayahs ?? []).filter(a=>a?.text);
+      if (!nextAyahs.length) return null;
+      nextCount = Math.min(nextAyahs.length, 1 + Math.floor(Math.random() * Math.min(5, nextAyahs.length)));
+      passage = [...passage, ...nextAyahs.slice(0,nextCount)];
+      nextPageNum = nextRow.pageNum;
+    }
+    if (!passage.length || !cue) return null;
+    const first = passage[0];
+    const pageLabel = crossPage
+      ? `Complete page ${row.pageNum}, then continue with the first ${nextCount} verse${nextCount===1?"":"s"} of page ${nextPageNum}`
+      : `Complete the remainder of page ${row.pageNum}`;
+    const prompt = crossPage
+      ? `After the cue, begin at ${first.surah.englishName} ${first.numberInSurah}; complete page ${row.pageNum}, then recite the next ${nextCount} verse${nextCount===1?"":"s"} on page ${nextPageNum}.`
+      : `After the cue, begin at ${first.surah.englishName} ${first.numberInSurah} and complete the rest of page ${row.pageNum}.`;
+    return {
+      id:id++, type:"record_continue", section:"A", snippet:false,
+      passageType:crossPage?"cross_page":"page_completion",
+      listenText:fullVerse(cue), listenGlobalNum:cue.number,
+      listenAyahNum:cue.numberInSurah, listenSurahNum:cue.surah.number,
+      prompt:fullVerse(cue),
+      promptLabel:`§A ${crossPage?"Page transition":"Full-page recall"} · ${pageLabel}`,
+      options:[], correct:-1, correctText:passage.map(fullVerse).join(" "),
+      revealAyahs:passage, revealPageNumbers:pagesForPassage(passage),
+      recordPrompt:prompt,
+    };
+  };
+
+  if (pageRows.length) {
+    // Use separate pages where possible so the two longer exercises do not test the same passage twice.
+    const crossCandidates = pageRows.slice(0,-1).map((row,i)=>({row,i}))
+      .filter(({row,i})=>pageRows[i+1]?.pageNum===row.pageNum+1);
+    if (crossCandidates.length) {
+      const chosen = crossCandidates[Math.floor(Math.random()*crossCandidates.length)];
+      const q = makePageTask(chosen.i,true);
+      if (q) qs.push(q);
+    }
+    const completionIndex = pageRows.length > 1 ? pageRows.length - 1 : 0;
+    const completion = makePageTask(completionIndex,false);
+    if (completion) qs.push(completion);
+  }
+
   // 2) FILL IN THE GAP ×2 (error areas first)
   const blankSrc = errorAyahs.length ? [...shuffle(errorAyahs), ...shuffle(allAyahs)] : shuffle(allAyahs);
   for (const a of blankSrc) {
@@ -1136,7 +1194,7 @@ function questionTimeLimit(q: Question): number {
     case "quiz_fact":         return 35;                     // short English options
     case "tafsir_verse":
     case "tafsir_meaning":   return 45;                     // read Arabic + English options
-    case "record_continue":  return Math.min(100, (q.isErrorFocused ? 35 : 30) + (q.revealAyahs?.length ?? 1) * 20);
+    case "record_continue":  { const words = normalizeArabic(q.correctText || "").split(/\\s+/).filter(Boolean).length; return Math.min(240, Math.max(55, 35 + Math.ceil(words * 0.55))); }
     case "record_complete":  return 75;                     // multi-verse recall + recite
     default:                 return 30;
   }
