@@ -15,6 +15,7 @@
   Admin/teacher who land here (e.g. via a shared link) are bounced
   to the admin management page instead.
 */
+import { useCached, hasCached } from "@/lib/useCached";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -71,10 +72,11 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
   const { toast } = useToast();
   const isStaff = hasRole("admin") || hasRole("teacher");
 
-  const [events, setEvents]   = useState<GMEvent[]>([]);
-  const [regs, setRegs]       = useState<Record<string, GMRegistration>>({});
-  const [codes, setCodes]     = useState<Record<string, string>>({}); // event_id -> code
-  const [loading, setLoading] = useState(true);
+  const listKey = `register:${isQuranList}`;
+  const [events, setEvents]   = useCached<GMEvent[]>(`${listKey}:events`, []);
+  const [regs, setRegs]       = useCached<Record<string, GMRegistration>>(`${listKey}:regs`, {});
+  const [codes, setCodes]     = useCached<Record<string, string>>(`${listKey}:codes`, {}); // event_id -> code
+  const [loading, setLoading] = useState(() => !hasCached(`${listKey}:events`));
 
   const [dialogEvent, setDialogEvent] = useState<GMEvent | null>(null);
   const [form, setForm] = useState({ full_name: "", level_class: "", phone: "" });
@@ -84,7 +86,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
 
   const load = async (silent = false) => {
     if (!user) return;
-    if (!silent) setLoading(true);
+    if (!silent && !hasCached(`${listKey}:events`)) setLoading(true);
 
     const evQuery = supabase
       .from("general_musabaqah_events")

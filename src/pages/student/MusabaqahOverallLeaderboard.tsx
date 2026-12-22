@@ -15,6 +15,7 @@
 
   Route: /musabaqah/general/leaderboard
 */
+import { useCached, hasCached } from "@/lib/useCached";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -56,9 +57,9 @@ export default function MusabaqahOverallLeaderboard() {
   const { hasRole } = useAuth();
   const isJudge = hasRole("admin") || hasRole("teacher");
 
-  const [standings, setStandings] = useState<StandingRow[]>([]);
-  const [events, setEvents]       = useState<EventRow[]>([]);
-  const [loading, setLoading]     = useState(true);
+  const [standings, setStandings] = useCached<StandingRow[]>("overall:standings", []);
+  const [events, setEvents]       = useCached<EventRow[]>("overall:events", []);
+  const [loading, setLoading]     = useState(() => !hasCached("overall:standings"));
   const [view, setView]           = useState<"standings" | "events">("standings");
 
   useEffect(() => {

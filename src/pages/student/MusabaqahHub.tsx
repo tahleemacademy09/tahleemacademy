@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useCached } from "@/lib/useCached";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,13 +15,12 @@ export default function MusabaqahHub() {
   const navigate = useNavigate();
   const isStaff = hasRole("admin") || hasRole("teacher");
   const [type, setType] = useState<CompetitionType>("quran");
-  const [events, setEvents] = useState<any[] | null>(null);
+  const [events, setEvents] = useCached<any[] | null>(`hub:${isStaff}`, null);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [refreshEvents, setRefreshEvents] = useState(0);
 
   useEffect(() => {
     let active = true;
-    setEvents(null);
     setEventsError(null);
     const load = async () => {
       let query = supabase

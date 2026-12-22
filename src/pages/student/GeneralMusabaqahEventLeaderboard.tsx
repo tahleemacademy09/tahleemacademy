@@ -12,6 +12,7 @@
 
   Route: /student/musabaqah/general/:id/leaderboard
 */
+import { useCached, hasCached } from "@/lib/useCached";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -33,10 +34,10 @@ export default function GeneralMusabaqahEventLeaderboard() {
   const { user, hasRole } = useAuth();
   const isJudge = hasRole("admin") || hasRole("teacher");
 
-  const [event, setEvent]         = useState<any>(null);
-  const [rows, setRows]           = useState<any[]>([]);
-  const [myParticipantId, setMyParticipantId] = useState<string | null>(null);
-  const [loading, setLoading]     = useState(true);
+  const [event, setEvent]         = useCached<any>(`board:ev:${eventId}`, null);
+  const [rows, setRows]           = useCached<any[]>(`board:rows:${eventId}`, []);
+  const [myParticipantId, setMyParticipantId] = useCached<string | null>(`board:mine:${eventId}`, null);
+  const [loading, setLoading]     = useState(() => !hasCached(`board:ev:${eventId}`));
 
   useEffect(() => {
     (async () => {
