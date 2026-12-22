@@ -9,6 +9,7 @@
     /musabaqah/quran/:id/registrations
     /musabaqah/general/:id/registrations
 */
+import { useCached } from "@/lib/useCached";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CircleAlert, Loader2, Phone, UserCheck, UserX, Users, Clock3 } from "lucide-react";
@@ -48,8 +49,8 @@ export default function RegistrationsReview({
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [event, setEvent] = useState<any>(null);
-  const [regs, setRegs] = useState<Reg[] | null>(null);
+  const [event, setEvent] = useCached<any>(`review:ev:${eventId}`, null);
+  const [regs, setRegs] = useCached<Reg[] | null>(`review:regs:${eventId}`, null);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("pending");
   const [acting, setActing] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
