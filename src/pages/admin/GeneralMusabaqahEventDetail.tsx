@@ -557,12 +557,22 @@ export default function GeneralMusabaqahEventDetail() {
   const saveEvent = async (patch: Record<string, any>) => {
     if (!id) return;
     setSaving(true);
-    const { error } = await supabase.from("general_musabaqah_events").update(patch).eq("id", id);
+    // Once the event is live/started, date edits must never reopen registration.
+    // Read the persisted status before applying date changes and preserve the lock.
+    const dateOnlyPatch = Object.keys(patch).every(k =>
+      ["registration_opens_at", "registration_closes_at", "competition_date", "start_time"].includes(k)
+    );
+    let safePatch = { ...patch };
+    if (dateOnlyPatch && event && ["in_progress", "paused", "completed"].includes(event.status)) {
+      safePatch.registration_opens_at = event.registration_opens_at ?? null;
+      safePatch.registration_closes_at = event.registration_closes_at ?? null;
+    }
+    const { error } = await supabase.from("general_musabaqah_events").update(safePatch).eq("id", id);
     setSaving(false);
     if (error) {
       toast({ title: "Save failed", description: error.message, variant: "destructive" });
     } else {
-      setEvent((prev: any) => ({ ...prev, ...patch }));
+      setEvent((prev: any) => ({ ...prev, ...safePatch }));
       toast({ title: "Saved" });
     }
   };
