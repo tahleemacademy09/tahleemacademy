@@ -35,7 +35,7 @@ function Tile({ participant, label, mirror, highlight, small }: { participant: a
       ) : (
         <span className={small ? "text-[9px] text-white/35" : "text-xs text-white/35"}>Camera off</span>
       )}
-      <span className={`absolute rounded-full bg-black/55 text-white ${small ? "bottom-1 left-1 px-1.5 py-px text-[9px]" : "bottom-1.5 left-2 px-2 py-0.5 text-[11px]"}`}>{label}</span>
+      <span className={`absolute rounded-full bg-black/55 text-white ${small ? "bottom-1 left-1 px-1.5 py-px text-[9px]" : "left-2 top-2 px-2 py-0.5 text-[11px]"}`}>{label}</span>
     </div>
   );
 }
