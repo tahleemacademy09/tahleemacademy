@@ -36,7 +36,7 @@ import LiveVideo from "@/components/musabaqah/live/LiveVideo";
 import RoadToFinal from "@/components/musabaqah/live/RoadToFinal";
 import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, TimerBlock, mmss } from "@/components/musabaqah/live/liveParts";
 import { readQuranSettings, suggestQuranScore } from "@/lib/quranMusabaqah";
-import { getAyahPage } from "@/lib/quranTextApi";
+import { getAyahPage, getSurahText } from "@/lib/quranTextApi";
 import PrintedMushafPage from "@/components/quran/PrintedMushafPage";
 import { readSubjectSettings, suggestSubjectScore } from "@/lib/subjectMusabaqah";
 import {
@@ -93,6 +93,9 @@ export default function MusabaqahLive() {
   const [chatRead, setChatRead] = useState(0);
   const [mushafOpen, setMushafOpen] = useState(false);
   const [mushafPage, setMushafPage] = useState<number | null>(null);
+  const [speechTracking, setSpeechTracking] = useState<"off" | "listening" | "unsupported" | "error">("off");
+  const speechRef = useRef<any>(null);
+  const publishedVerseRef = useRef<string>("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const offsetRef = useRef(0);
@@ -277,13 +280,113 @@ export default function MusabaqahLive() {
   const liveQ = stageName ? ls.question : null;
   const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
+  const displayedVerse = ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
+    ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
+    : calledVerse;
+  const normalizeLiveArabic = (value: string) => value
+    .replace(/[\u064B-\u065F\u0670\u0610-\u061A]/g, "")
+    .replace(/[\u0671\u0622\u0623\u0625]/g, "ا")
+    .replace(/[\u0649]/g, "ي").replace(/[\u0629]/g, "ه")
+    .replace(/[\u06D6-\u06ED]/g, "").replace(/[^\u0621-\u064A\s]/g, " ")
+    .replace(/\s+/g, " ").trim();
+  useEffect(() => {
+    if (!isQuran || !meOnStage || !calledVerse || !eventId || !user?.id || status !== "in_progress") {
+      setSpeechTracking("off");
+      if (speechRef.current) { try { speechRef.current.stop(); } catch {} speechRef.current = null; }
+      return;
+    }
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) { setSpeechTracking("unsupported"); return; }
+    let alive = true;
+    let recognition: any;
+    let restartTimer: ReturnType<typeof setTimeout> | null = null;
+    let busy = false;
+    let current = { ...calledVerse };
+    let verses: any[] = [];
+    let lastWrite = "";
+    const publish = async (next: {surah:number;ayah:number}) => {
+      const key = `${next.surah}:${next.ayah}`;
+      if (!alive || key === lastWrite) return;
+      lastWrite = key;
+      try {
+        const { data, error } = await supabase.from("general_musabaqah_events").select("category_targets").eq("id", eventId).single();
+        if (error) throw error;
+        const targets = { ...((data as any)?.category_targets || {}) };
+        targets.live = { ...EMPTY_LIVE, ...(targets.live || {}), mushaf_verse: next, mushaf_updated_at: new Date().toISOString() };
+        const { error: updateError } = await supabase.from("general_musabaqah_events").update({ category_targets: targets }).eq("id", eventId);
+        if (updateError) throw updateError;
+      } catch (error) {
+        console.warn("[musabaqah] live Mushaf sync could not publish verse", error);
+      }
+    };
+    const loadVerses = async () => {
+      try {
+        const all = await getSurahText(current.surah, false);
+        if (alive) verses = all;
+      } catch { /* keep recognition alive; no false progress */ }
+    };
+    const matchTranscript = async (transcript: string) => {
+      if (busy || !alive) return;
+      const words = normalizeLiveArabic(transcript).split(" ").filter(Boolean).slice(-38);
+      if (words.length < 3) return;
+      if (!verses.length) await loadVerses();
+      if (!verses.length) return;
+      const candidates = verses.filter(v => v.ayah >= current.ayah && v.ayah <= current.ayah + 5);
+      let best: any = null, bestScore = 0;
+      for (const verse of candidates) {
+        const expected = normalizeLiveArabic(verse.text).split(" ").filter(Boolean);
+        if (!expected.length) continue;
+        const matched = expected.filter((w: string) => words.some(g => g === w || (w.length >= 4 && g.length >= 4 && (w.startsWith(g.slice(0, 4)) || g.startsWith(w.slice(0, 4)))))).length;
+        const score = matched / expected.length;
+        if (score > bestScore) { bestScore = score; best = verse; }
+      }
+      if (best && best.ayah > current.ayah && bestScore >= 0.42) {
+        busy = true;
+        current = { surah: best.surah, ayah: best.ayah };
+        await publish(current);
+        busy = false;
+      }
+    };
+    const start = () => {
+      if (!alive) return;
+      try {
+        recognition = new SpeechRecognition();
+        recognition.lang = "ar-SA";
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        recognition.onresult = (event: any) => {
+          const transcript = Array.from({ length: event.results.length }, (_, i) => event.results[i]?.[0]?.transcript || "").join(" ");
+          void matchTranscript(transcript);
+        };
+        recognition.onerror = (event: any) => {
+          if (event?.error === "not-allowed" || event?.error === "service-not-allowed") setSpeechTracking("error");
+        };
+        recognition.onend = () => {
+          if (!alive) return;
+          restartTimer = setTimeout(start, 450);
+        };
+        recognition.start();
+        speechRef.current = recognition;
+        setSpeechTracking("listening");
+      } catch { setSpeechTracking("error"); }
+    };
+    void loadVerses().then(() => { if (alive) start(); });
+    return () => {
+      alive = false;
+      if (restartTimer) clearTimeout(restartTimer);
+      try { recognition?.stop(); } catch {}
+      if (speechRef.current === recognition) speechRef.current = null;
+    };
+  }, [isQuran, meOnStage, calledVerse?.surah, calledVerse?.ayah, eventId, user?.id, status]);
+
   useEffect(() => {
     let cancelled = false;
     setMushafPage(null);
     if (!calledVerse || !isQuran) return;
-    getAyahPage(calledVerse.surah, calledVerse.ayah).then(page => { if (!cancelled) setMushafPage(page); });
+    getAyahPage(displayedVerse.surah, displayedVerse.ayah).then(page => { if (!cancelled) setMushafPage(page); });
     return () => { cancelled = true; };
-  }, [liveQ?.id, calledVerse?.surah, calledVerse?.ayah, isQuran]);
+  }, [liveQ?.id, displayedVerse?.surah, displayedVerse?.ayah, isQuran]);
 
   const duration = Number(event?.question_time_seconds) || 60;
   let tState: "idle" | "running" | "stopped" | "up" = "idle";
@@ -732,16 +835,16 @@ export default function MusabaqahLive() {
             )}
           </div>
         </div>
-        {mushafOpen && calledVerse && !meOnStage && (
+        {mushafOpen && displayedVerse && !meOnStage && (
           <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Live Qur’an Mushaf">
             <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl border border-amber-300/20 bg-[#09291b] px-3 py-2">
-              <div className="min-w-0"><p className="text-sm font-extrabold text-white">Live Qur’an Mushaf</p><p className="text-[11px] text-white/60">Called verse · {calledVerse.surah}:{calledVerse.ayah}</p></div>
+              <div className="min-w-0"><p className="text-sm font-extrabold text-white">Live Qur’an Mushaf</p><p className="text-[11px] text-white/60">Following recitation · {displayedVerse.surah}:{displayedVerse.ayah}</p></div>
               <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={18}/></button>
             </div>
             <div className="mx-auto mt-2 flex min-h-0 w-full max-w-3xl flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#efe3c6]">
-              {mushafPage ? <div className="relative h-full w-full max-w-[min(100%,520px)]"><PrintedMushafPage page={mushafPage} highlight={calledVerse} frame /></div> : <div className="text-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</div>}
+              {mushafPage ? <div className="relative h-full w-full max-w-[min(100%,520px)]"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame /></div> : <div className="text-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</div>}
             </div>
-            <p className="mx-auto mt-2 w-full max-w-3xl text-center text-[10px] text-white/45">The contestant on stage does not see this viewer Mushaf.</p>
+            <p className="mx-auto mt-2 w-full max-w-3xl text-center text-[10px] text-white/45">The contestant on stage does not see this viewer Mushaf. The highlight follows the live recitation when Arabic speech recognition is available.</p>
           </div>
         )}
         {t.rounds.length > 1 && started && (
