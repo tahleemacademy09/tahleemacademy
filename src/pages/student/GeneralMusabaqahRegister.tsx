@@ -37,7 +37,7 @@ import {
 const G    = "#0f2d1f";
 const GM   = "#163d28";
 const GOLD = "#c9a84c";
-const BLUE = "#60A5FA";
+const BLUE = GOLD;
 
 // Registered students count down to kickoff (the same target used on the
 // Waiting Room and admin Event Detail pages — see src/lib/musabaqahTiming.ts
@@ -229,9 +229,6 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
   return (
     <div style={{ minHeight: "100%", background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, padding: "20px 16px 56px", fontFamily: "'Cairo', sans-serif" }}>
       <div style={{ maxWidth: 720, margin: "0 auto" }}>
-        <button onClick={() => navigate("/student/musabaqah")} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", display: "flex", alignItems: "center", gap: 6, marginBottom: 12, cursor: "pointer", fontSize: 13 }}>
-          <ArrowLeft size={14} /> Al-Musābaqah
-        </button>
 
         <div style={{ marginBottom: 20 }}>
           <h1 style={{ color: "#fff", fontSize: 22, fontWeight: 800, margin: 0 }}>{isQuranList ? "Qur’an Musabaqah" : "General Subject Musabaqah"}</h1>
@@ -400,6 +397,13 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
         )}
       </div>
 
+        <button type="button" onClick={() => navigate("/student/musabaqah/general/leaderboard")}
+          style={{ marginTop: 18, width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", border: "1px solid rgba(201,168,76,0.25)", borderRadius: 14, background: "rgba(255,255,255,0.03)", padding: "13px 16px", color: "rgba(255,255,255,0.8)", fontSize: 14 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Trophy size={17} color={GOLD}/> Hall of Fame</span>
+          <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 12 }}>Past results ›</span>
+        </button>
+      </div>
+
       {/* ── Registration dialog ───────────────────────────────────────── */}
       <Dialog open={!!dialogEvent} onOpenChange={(o) => !o && setDialogEvent(null)}>
         <DialogContent className="max-w-md">
@@ -418,7 +422,13 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
             </div>
             <div>
               <Label style={{ fontSize: 12, marginBottom: 4, display: "block" }}>Level / Class</Label>
-              <Input value={form.level_class} onChange={e => setForm({ ...form, level_class: e.target.value })} />
+              <select value={form.level_class} onChange={e => setForm({ ...form, level_class: e.target.value })}
+                className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring">
+                <option value="">Select level / class</option>
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+              </select>
             </div>
             <div>
               <Label style={{ fontSize: 12, marginBottom: 4, display: "block" }}>Phone (optional)</Label>
