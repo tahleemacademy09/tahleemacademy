@@ -360,7 +360,7 @@ const AppMain = () => (
                     <Route path="/student/app"                 element={<StudentApp />} />
                     <Route path="/student/enrollment-payment"  element={<EnrollmentPayment />} />
                     {/* Hub: choose between Quiz Arena or Recitation Competition */}
-                    <Route path="/student/musabaqah"           element={<MusabaqahHub />} />
+                    <Route path="/student/musabaqah"           element={<StudentQuranMusabaqahList />} />
                     <Route path="/student/ramadan"             element={<RamadanPrograms />} />
                     <Route path="/student/musabaqah/general"   element={<GeneralMusabaqahRegister />} />
                     <Route path="/student/musabaqah/quran"     element={<StudentQuranMusabaqahList />} />
