@@ -280,9 +280,6 @@ export default function MusabaqahLive() {
   const liveQ = stageName ? ls.question : null;
   const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
-  const displayedVerse = ls.mushaf_question_id === liveQ?.id && ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
-    ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
-    : calledVerse;
 
 
   const duration = Number(event?.question_time_seconds) || 60;
@@ -299,6 +296,11 @@ export default function MusabaqahLive() {
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
   const canPublish = isHost || meOnStage;
+  const displayedVerse = ls.mushaf_question_id === liveQ?.id && ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
+    ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
+    : calledVerse;
+
+
   const normalizeLiveArabic = (value: string) => value
     .replace(/[\u064B-\u065F\u0670\u0610-\u061A]/g, "")
     .replace(/[\u0671\u0622\u0623\u0625]/g, "ا")
