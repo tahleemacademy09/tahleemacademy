@@ -411,7 +411,6 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
           <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Trophy size={17} color={GOLD}/> Hall of Fame</span>
           <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 12 }}>Past results ›</span>
         </button>
-      </div>
 
       {/* ── Registration dialog ───────────────────────────────────────── */}
       <Dialog open={!!dialogEvent} onOpenChange={(o) => !o && setDialogEvent(null)}>
