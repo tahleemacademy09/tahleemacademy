@@ -720,7 +720,7 @@ export default function MusabaqahLive() {
   const leaveTo = () => { if (tabView !== "live") { setTab("live"); return; } if (isHost) navigate(hostBack); else navigate(-1); };
 
   /* ── render guards ────────────────────────────────────────────────── */
-  if (loading) return <Screen><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
+  if (loading) return <Screen staticLive={isHost && tabView === "live" && liveVisible}><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
   if (!event) return (
     <Screen><div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-white/70">
       <p>This competition could not be found.</p>
@@ -816,7 +816,7 @@ export default function MusabaqahLive() {
 
       {/* header */}
       <header ref={headerRef} className="sticky top-0 z-30 border-b border-white/10 px-3 pb-2 pt-[max(env(safe-area-inset-top),10px)]" style={{ background: "rgba(4,17,11,.92)", backdropFilter: "blur(8px)" }}>
-        <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+        <div className="mx-auto grid w-full max-w-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <div className="flex items-center justify-start gap-2">
             <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
             {liveQ && <span role="timer" className="rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
@@ -920,9 +920,9 @@ export default function MusabaqahLive() {
             {started && !scheduled && ["in_progress", "paused"].includes(status) && (
               <>
                 {event.room_code && (
-                  <div className="-mx-2 mb-2">
+                  <div className="-mx-1 mb-1">
                     {videoOn ? (
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-black">
+                      <div className="relative aspect-video w-full overflow-hidden bg-black">
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
                       </div>
                     ) : (
@@ -945,9 +945,9 @@ export default function MusabaqahLive() {
 
                 {/* on stage */}
                 {stageName ? (
-                  <Panel>
+                  <div className="w-full min-w-0">
                     {liveQ ? (
-                      <div className="mt-2 grid gap-2">
+                      <div className="mt-1 grid min-w-0 gap-1">
                         <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? {
                           ...liveQ,
                           question_text: "",
@@ -969,7 +969,7 @@ export default function MusabaqahLive() {
                     ) : (
                       <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? "Choose a question number below." : isHost ? `Waiting for ${stageName} to choose a number…` : `${stageName} is choosing a question…`}</p>
                     )}
-                  </Panel>
+                  </div>
                 ) : (
                   !roundComplete && (
                     <Panel>
@@ -1189,15 +1189,15 @@ export default function MusabaqahLive() {
 
       {/* host dock */}
       {isHost && dock && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-3" style={{ background: "rgba(4,17,11,.96)", backdropFilter: "blur(8px)" }}>
-          <div className="mx-auto max-w-3xl">
-            {dock.hint && <p className="mb-2 text-center text-[11px] text-white/50">{dock.hint}</p>}
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),5px)] pt-1.5" style={{ background: "rgba(4,17,11,.96)", backdropFilter: "blur(8px)" }}>
+          <div className="mx-auto w-full max-w-none">
+            {dock.hint && <p className="mb-1 text-center text-[9px] leading-tight text-white/45">{dock.hint}</p>}
             <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[15px] font-black text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[12px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
               {busy ? <Loader2 size={18} className="animate-spin" /> : dock.icon} {dock.label}
             </button>
             {dock.secondary && (
-              <div className="mt-2 flex justify-center gap-4">
+              <div className="mt-1 flex justify-center gap-4">
                 {dock.secondary.map(s => (
                   <button key={s.label} type="button" onClick={s.onClick} className="text-xs font-bold" style={{ color: s.danger ? "#fca5a5" : "rgba(255,255,255,.7)" }}>{s.label}</button>
                 ))}
@@ -1210,8 +1210,8 @@ export default function MusabaqahLive() {
   );
 }
 
-function Screen({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-[100dvh] flex-col text-white" style={{ background: "linear-gradient(180deg,#0a2417 0%,#04110b 55%)" }}>{children}</div>;
+function Screen({ children, staticLive = false }: { children: React.ReactNode; staticLive?: boolean }) {
+  return <div className={`flex ${staticLive ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"} flex-col text-white`} style={{ background: "linear-gradient(180deg,#0a2417 0%,#04110b 55%)" }}>{children}</div>;
 }
 function Panel({ children }: { children: React.ReactNode }) {
   return <section className="mb-3 rounded-2xl border border-white/10 p-4" style={{ background: "rgba(255,255,255,.04)" }}>{children}</section>;
