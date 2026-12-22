@@ -38,6 +38,8 @@ import RoadToFinal from "@/components/musabaqah/live/RoadToFinal";
 import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, TimerBlock, mmss } from "@/components/musabaqah/live/liveParts";
 import { readQuranSettings, suggestQuranScore } from "@/lib/quranMusabaqah";
 import { getAyahPage, getSurahText } from "@/lib/quranTextApi";
+import { startBackgroundAudio, stopBackgroundAudio, setWakeLockActive } from "@/hooks/useBackgroundAudio";
+import { startForegroundService, stopForegroundService } from "@/hooks/useForegroundService";
 import PrintedMushafPage from "@/components/quran/PrintedMushafPage";
 import { readSubjectSettings, suggestSubjectScore } from "@/lib/subjectMusabaqah";
 import {
@@ -99,6 +101,14 @@ export default function MusabaqahLive() {
   const speechRef = useRef<any>(null);
   const publishedVerseRef = useRef<string>("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const [toRoom, setToRoom] = useState(false);
+  const [mushafH, setMushafH] = useState(0);
+  const mushafBox = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    setMushafH(el.clientHeight);
+    new ResizeObserver(() => setMushafH(el.clientHeight)).observe(el);
+  }, []);
+  const [verse, setVerse] = useState<{ id: string; text: string } | null>(null);
 
   const offsetRef = useRef(0);
   const lastSeqRef = useRef<number | null>(null);
@@ -184,11 +194,13 @@ export default function MusabaqahLive() {
   /* ── host chat (admins, teachers and judges only) ────────────────── */
   const chatKey = `gm-chat-read-${eventId}`;
   useEffect(() => {
-    if (!isHost || !eventId || !user) return;
+    if (!eventId || !user) return;
     let alive = true;
     try { setChatRead(Number(localStorage.getItem(chatKey)) || 0); } catch { /* storage unavailable */ }
     const db: any = supabase;
-    db.from("general_musabaqah_chat_messages").select("*").eq("event_id", eventId).order("created_at", { ascending: true }).limit(200)
+    let query = db.from("general_musabaqah_chat_messages").select("*").eq("event_id", eventId);
+    if (!isHost) query = query.eq("audience", "room");
+    query.order("created_at", { ascending: true }).limit(200)
       .then(({ data }: any) => { if (alive && data) setChatMsgs(data); });
     const ch = db.channel(`gm-chat-${eventId}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "general_musabaqah_chat_messages", filter: `event_id=eq.${eventId}` },
@@ -211,9 +223,9 @@ export default function MusabaqahLive() {
     const body = chatText.trim();
     if (!body || !user || !eventId) return;
     setChatText("");
-    const name = (user.user_metadata as any)?.full_name || user.email || "Judge";
+    const name = (user.user_metadata as any)?.full_name || user.email || (isHost ? "Judge" : "Student");
     const { data, error } = await (supabase as any).from("general_musabaqah_chat_messages")
-      .insert({ event_id: eventId, user_id: user.id, sender_name: name, body }).select().single();
+      .insert({ event_id: eventId, user_id: user.id, sender_name: name, body, ...(!isHost || toRoom ? { audience: "room" } : {}) }).select().single();
     if (error) { setChatText(body); toast({ title: "Message not sent", description: error.message, variant: "destructive" }); return; }
     if (data) setChatMsgs(m => (m.some(x => x.id === data.id) ? m : [...m, data]));
   };
@@ -283,6 +295,32 @@ export default function MusabaqahLive() {
   const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
 
+
+  const isVerseQ = isQuran && ["recitation", "continuation"].includes(liveQ?.question_type);
+  useEffect(() => {
+    if (!isVerseQ || !calledVerse || !liveQ?.id) return;
+    let off = false;
+    const id = liveQ.id, { surah, ayah } = calledVerse;
+    const fallback = String(liveQ.question_text_ar || "").replace(/…/g, "").trim();
+    getSurahText(surah, false).then(all => {
+      let text = all[ayah - 1]?.text || fallback;
+      // The API puts the basmalah in front of ayah 1.
+      if (ayah === 1 && surah !== 1 && surah !== 9) text = text.split(" ").slice(4).join(" ");
+      if (!off) setVerse({ id, text });
+    }).catch(() => { if (!off) setVerse({ id, text: fallback }); });
+    return () => { off = true; };
+  }, [liveQ?.id, isVerseQ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Keeps the room audio playing when the phone is minimised or locked (same as the live classroom).
+  const audioOn = videoOn && !!event?.room_code && ["in_progress", "paused"].includes(event?.status);
+  useEffect(() => {
+    if (!audioOn) return;
+    const title = event?.title || "Musabaqah";
+    startBackgroundAudio(title);
+    startForegroundService({ title: `🔴 ${title}`, body: "Tap to return to the competition" });
+    setWakeLockActive(true);
+    return () => { stopBackgroundAudio(); stopForegroundService(); };
+  }, [audioOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const duration = Number(event?.question_time_seconds) || 60;
   let tState: "idle" | "running" | "stopped" | "up" = "idle";
@@ -720,7 +758,7 @@ export default function MusabaqahLive() {
   const leaveTo = () => { if (tabView !== "live") { setTab("live"); return; } if (isHost) navigate(hostBack); else navigate(-1); };
 
   /* ── render guards ────────────────────────────────────────────────── */
-  if (loading) return <Screen staticLive={isHost && tabView === "live" && liveVisible}><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
+  if (loading) return <Screen staticLive={isHost && tabView === "live" && liveVisible && !scheduled}><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
   if (!event) return (
     <Screen><div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-white/70">
       <p>This competition could not be found.</p>
@@ -806,7 +844,7 @@ export default function MusabaqahLive() {
 
   /* ── render ───────────────────────────────────────────────────────── */
   return (
-    <Screen staticLive={isHost && tabView === "live" && liveVisible}>
+    <Screen staticLive={tabView === "live" && liveVisible && !scheduled}>
       {flash && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center" style={{ background: flash === "error" ? "rgba(239,68,68,.35)" : "rgba(251,191,36,.3)" }}>
           <AlertTriangle size={96} color="#fff" />
@@ -872,13 +910,13 @@ export default function MusabaqahLive() {
               <p className="text-[11px] font-bold text-white/75">Mushaf · {displayedVerse.surah}:{displayedVerse.ayah}</p>
               <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={15}/></button>
             </div>
-            <div className="flex min-h-0 flex-1 justify-center overflow-auto" style={{ containerType: "size" }}>
-              {mushafPage ? <div className="relative my-auto w-full min-w-0"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame fillWidth /></div> : <p className="self-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</p>}
+            <div ref={mushafBox} className="flex min-h-0 flex-1 justify-center overflow-hidden">
+              {mushafPage ? <div className="relative h-full w-full min-w-0"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} height={mushafH} frame fillWidth /></div> : <p className="self-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</p>}
             </div>
           </div>
         , document.body)}
 
-      <main className={`mx-auto w-full max-w-none min-h-0 flex-1 px-1 ${tabView === "live" && liveVisible ? "pt-0" : "pt-2"} ${isHost ? "pb-28" : "pb-40"} ${isHost && tabView === "live" && liveVisible ? "overflow-hidden" : "overflow-y-auto"}`}>
+      <main className={`mx-auto flex w-full min-h-0 flex-1 flex-col px-1 ${tabView === "live" && liveVisible && !scheduled ? "overflow-hidden" : "overflow-y-auto pt-2 pb-4"}`}>
         {myLine && tabView === "live" && !liveVisible && (
           <p className="mb-3 rounded-xl border px-3 py-2 text-center text-[12px] font-bold" style={{ borderColor: meOnStage ? GOLD : "rgba(255,255,255,.12)", background: meOnStage ? GOLD + "1f" : "rgba(255,255,255,.05)", color: meOnStage ? GOLD : "rgba(255,255,255,.8)" }}>{myLine}</p>
         )}
@@ -920,9 +958,9 @@ export default function MusabaqahLive() {
             {started && !scheduled && ["in_progress", "paused"].includes(status) && (
               <>
                 {event.room_code && (
-                  <div className="-mx-1 mb-1">
+                  <div className="-mx-1 mb-1 shrink-0 touch-none overscroll-none">
                     {videoOn ? (
-                      <div className="relative aspect-video w-full overflow-hidden bg-black">
+                      <div className={`relative w-full overflow-hidden bg-black ${isHost ? "h-[34dvh]" : "h-[50dvh]"}`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
                       </div>
                     ) : (
@@ -931,6 +969,14 @@ export default function MusabaqahLive() {
                   </div>
                 )}
 
+                {!isHost && (
+                  <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="relative mb-1 ml-1 flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full bg-white/10 text-white">
+                    <MessageCircle size={16} />
+                    {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4">{unread > 9 ? "9+" : unread}</span>}
+                  </button>
+                )}
+
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                 {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
 
                 {/* Compact judge mistake controls stay between the video and question. */}
@@ -945,15 +991,13 @@ export default function MusabaqahLive() {
 
                 {/* on stage */}
                 {stageName ? (
-                  <div className="w-full min-w-0">
+                  <div className={`flex w-full min-w-0 flex-col ${isHost ? "shrink-0" : "flex-1"}`}>
                     {liveQ ? (
-                      <div className="mt-1 grid min-w-0 gap-1">
-                        <QuestionCard q={isQuran && ["recitation", "continuation"].includes(liveQ.question_type) ? {
-                          ...liveQ,
-                          question_text: "",
-                          question_text_ar: `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى: ${String(liveQ.expected_answer || liveQ.question_text_ar || "").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ")}`,
-                          options: [],
-                        } : liveQ} large number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                      <div className="mt-1 flex min-w-0 flex-1 flex-col gap-1">
+                        <QuestionCard q={isVerseQ ? { ...liveQ, question_text: "", question_text_ar: "", options: [] } : liveQ}
+                          intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
+                          verse={isVerseQ ? (verse?.id === liveQ.id ? verse.text : "…") : undefined}
+                          large={!isHost} fill={!isHost} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                         {isHost && onStage && curQ && !scored && (
@@ -1083,6 +1127,7 @@ export default function MusabaqahLive() {
                     )}
                   </Panel>
                 )}
+                </div>
               </>
             )}
           </>
@@ -1155,7 +1200,7 @@ export default function MusabaqahLive() {
       )}
 
       {/* host chat */}
-      {isHost && chatOpen && (
+      {chatOpen && (
         <div className="fixed inset-0 z-[70] flex flex-col justify-end bg-black/50" onClick={() => setChatOpen(false)}>
           <div className="flex h-[78dvh] w-full flex-col rounded-t-2xl border-t border-white/15" style={{ background: "#071a11" }} onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
@@ -1163,13 +1208,13 @@ export default function MusabaqahLive() {
               <button type="button" aria-label="Close chat" onClick={() => setChatOpen(false)} className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white"><X size={16} /></button>
             </div>
             <div className="flex-1 overflow-y-auto px-3 py-3">
-              {chatMsgs.length === 0 && <p className="py-10 text-center text-xs text-white/45">No messages yet. Only admins, teachers and judges of this competition can see this chat.</p>}
+              {chatMsgs.length === 0 && <p className="py-10 text-center text-xs text-white/45">No messages yet.</p>}
               <ul className="grid gap-2">
                 {chatMsgs.map(m => {
                   const mine = m.user_id === user?.id;
                   return (
                     <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-                      {!mine && <span className="mb-0.5 px-1 text-[10px] font-bold text-white/50">{m.sender_name}</span>}
+                      {!mine && <span className="mb-0.5 px-1 text-[10px] font-bold text-white/50">{m.sender_name}{isHost && m.audience === "room" ? " · Room" : ""}</span>}
                       <span dir="auto" className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px]" style={{ background: mine ? GOLD : "rgba(255,255,255,.09)", color: mine ? "#06131f" : "#fff" }}>{m.body}</span>
                       <span className="mt-0.5 px-1 text-[9px] text-white/35">{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     </li>
@@ -1179,6 +1224,7 @@ export default function MusabaqahLive() {
               <div ref={chatEndRef} />
             </div>
             <form onSubmit={e => { e.preventDefault(); sendChat(); }} className="flex items-center gap-2 border-t border-white/10 px-3 pb-[max(env(safe-area-inset-bottom),12px)] pt-3">
+              {isHost && <button type="button" onClick={() => setToRoom(v => !v)} className="shrink-0 rounded-full bg-white/10 px-2.5 py-2 text-[10px] font-bold text-white">To: {toRoom ? "Room" : "Judges"}</button>}
               <input value={chatText} onChange={e => setChatText(e.target.value)} maxLength={1000} placeholder="Type a message" dir="auto"
                 className="min-w-0 flex-1 rounded-full border border-white/15 bg-white/10 px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/35" />
               <button type="submit" aria-label="Send" disabled={!chatText.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}><Send size={17} /></button>
@@ -1189,17 +1235,17 @@ export default function MusabaqahLive() {
 
       {/* host dock */}
       {isHost && dock && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),5px)] pt-1.5" style={{ background: "rgba(4,17,11,.96)", backdropFilter: "blur(8px)" }}>
-          <div className="mx-auto w-full max-w-none">
-            {dock.hint && <p className="mb-1 text-center text-[9px] leading-tight text-white/45">{dock.hint}</p>}
+        <div className="sticky bottom-0 z-30 shrink-0 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),3px)] pt-1" style={{ background: "rgba(4,17,11,.96)" }}>
+          <div className="mx-auto w-full">
             <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-[12px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
-              {busy ? <Loader2 size={18} className="animate-spin" /> : dock.icon} {dock.label}
+              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
+              {busy ? <Loader2 size={14} className="animate-spin" /> : dock.icon} <span className="truncate">{dock.label}</span>
+              {dock.hint && <span className="max-w-[45%] truncate text-[8px] font-bold opacity-60">{dock.hint}</span>}
             </button>
             {dock.secondary && (
-              <div className="mt-1 flex justify-center gap-4">
+              <div className="flex justify-center gap-4 leading-none">
                 {dock.secondary.map(s => (
-                  <button key={s.label} type="button" onClick={s.onClick} className="text-xs font-bold" style={{ color: s.danger ? "#fca5a5" : "rgba(255,255,255,.7)" }}>{s.label}</button>
+                  <button key={s.label} type="button" onClick={s.onClick} className="py-1 text-[10px] font-bold" style={{ color: s.danger ? "#fca5a5" : "rgba(255,255,255,.7)" }}>{s.label}</button>
                 ))}
               </div>
             )}
@@ -1211,7 +1257,7 @@ export default function MusabaqahLive() {
 }
 
 function Screen({ children, staticLive = false }: { children: React.ReactNode; staticLive?: boolean }) {
-  return <div className={`flex ${staticLive ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"} flex-col text-white`} style={{ background: "linear-gradient(180deg,#0a2417 0%,#04110b 55%)" }}>{children}</div>;
+  return <div className={`flex ${staticLive ? "fixed inset-0 overflow-hidden overscroll-none" : "min-h-[100dvh]"} flex-col text-white`} style={{ background: "linear-gradient(180deg,#0a2417 0%,#04110b 55%)" }}>{children}</div>;
 }
 function Panel({ children }: { children: React.ReactNode }) {
   return <section className="mb-3 rounded-2xl border border-white/10 p-4" style={{ background: "rgba(255,255,255,.04)" }}>{children}</section>;
