@@ -745,11 +745,11 @@ export default function AdminSettings() {
 
           <Sec title="Maintenance Bypass (Testing)">
             <p style={{ fontSize: 11, color: "#6B7280", margin: "0 0 10px", lineHeight: 1.5 }}>
-              These student user IDs can still log in and use the platform normally even while status is <strong>Maintenance</strong> — useful for testing before you announce it. Comma-separate multiple IDs.
+              These student accounts can bypass platform and Musābaqah restrictions. Enter user IDs or email addresses, separated by commas. Changes are stored in Supabase.
             </p>
-            <Fld label="Allowed User IDs">
+            <Fld label="Allowed User IDs or Emails">
               <textarea style={{ ...inp, resize: "vertical", minHeight: 50, fontFamily: "monospace", fontSize: 12 }}
-                placeholder="e.g. c08dbeb5-51ac-4cf6-a51d-ab868ef26a65"
+                placeholder="e.g. student@example.com, user-uuid"
                 value={academy.maintenance_bypass_user_ids}
                 onChange={e => setAcademy(a => ({ ...a, maintenance_bypass_user_ids: e.target.value }))} />
             </Fld>
