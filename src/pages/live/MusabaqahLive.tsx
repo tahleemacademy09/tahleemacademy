@@ -22,6 +22,7 @@
 
   The previous room is kept at /musabaqah/general/:id/exam-classic as a fallback.
 */
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -837,18 +838,6 @@ export default function MusabaqahLive() {
             )}
           </div>
         </div>
-        {mushafOpen && displayedVerse && !meOnStage && (
-          <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Live Qur’an Mushaf">
-            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl border border-amber-300/20 bg-[#09291b] px-3 py-2">
-              <div className="min-w-0"><p className="text-sm font-extrabold text-white">Live Qur’an Mushaf</p><p className="text-[11px] text-white/60">Following recitation · {displayedVerse.surah}:{displayedVerse.ayah}</p></div>
-              <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={18}/></button>
-            </div>
-            <div className="mx-auto mt-2 flex min-h-0 w-full max-w-3xl flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#efe3c6]">
-              {mushafPage ? <div className="relative h-full w-full max-w-[min(100%,520px)]"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame /></div> : <div className="text-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</div>}
-            </div>
-            <p className="mx-auto mt-2 w-full max-w-3xl text-center text-[10px] text-white/45">The contestant on stage does not see this viewer Mushaf. The highlight follows the live recitation when Arabic speech recognition is available.</p>
-          </div>
-        )}
         {t.rounds.length > 1 && started && (
           <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
             {t.rounds.map((r, i) => {
@@ -874,6 +863,19 @@ export default function MusabaqahLive() {
           ))}
         </nav>}
       </header>
+
+        {mushafOpen && displayedVerse && !meOnStage && createPortal(
+          <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Live Qur’an Mushaf">
+            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl border border-amber-300/20 bg-[#09291b] px-3 py-2">
+              <div className="min-w-0"><p className="text-sm font-extrabold text-white">Live Qur’an Mushaf</p><p className="text-[11px] text-white/60">Following recitation · {displayedVerse.surah}:{displayedVerse.ayah}</p></div>
+              <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={18}/></button>
+            </div>
+            <div className="mx-auto mt-2 flex min-h-0 w-full max-w-3xl flex-1 justify-center overflow-auto rounded-xl bg-[#efe3c6]">
+              {mushafPage ? <div className="relative my-auto w-full max-w-[520px]"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame /></div> : <div className="text-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</div>}
+            </div>
+            <p className="mx-auto mt-2 w-full max-w-3xl text-center text-[10px] text-white/45">The contestant on stage does not see this viewer Mushaf. The highlight follows the live recitation when Arabic speech recognition is available.</p>
+          </div>
+        , document.body)}
 
       <main className={`mx-auto w-full max-w-3xl flex-1 px-2 ${tabView === "live" && liveVisible ? "pt-0" : "pt-2"} ${isHost ? "pb-44" : "pb-40"}`}>
         {myLine && tabView === "live" && !liveVisible && (
