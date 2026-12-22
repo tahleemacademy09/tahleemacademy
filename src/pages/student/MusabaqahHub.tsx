@@ -19,15 +19,15 @@ export default function MusabaqahHub() {
   const [refreshEvents, setRefreshEvents] = useState(0);
 
   useEffect(() => {
-    if (!isStaff) return;
     let active = true;
     setEvents(null);
     setEventsError(null);
     const load = async () => {
-      const { data, error } = await supabase
+      let query = supabase
         .from("general_musabaqah_events")
-        .select("id,title,subject,topic,status,start_time,competition_date,category_targets,created_at")
-        .order("created_at", { ascending: false });
+        .select("id,title,subject,topic,status,start_time,competition_date,category_targets,created_at");
+      if (!isStaff) query = query.in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"]);
+      const { data, error } = await query.order("created_at", { ascending: false });
       if (!active) return;
       if (error) {
         console.error("Could not load Musabaqah competitions:", error.message);
@@ -144,16 +144,68 @@ export default function MusabaqahHub() {
     );
   }
 
+
+  const publishedEvents = (events || []).filter(event =>
+    ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"].includes(event.status)
+  );
+
   return (
-    <MusabaqahCategoryHub
-      title="Al-Musābaqah" arabic="المسابقة الإسلامية"
-      description="Choose a competition to take part in." showHallOfFame
-      options={[
-        { id: "quiz", icon: <BookOpen size={25} />, title: "Quiz Musābaqah", arabic: "مسابقة الأسئلة", description: "Quizzes covering Qur’an and all Islamic and academic subjects.", action: "Join or play a quiz", path: "/live-quiz", accent: GOLD },
-        { id: "quran", icon: <Mic size={25} />, title: "Qur’an Musābaqah", arabic: "مسابقة القرآن الكريم", description: "Qur’an recitation, memorisation and Qur’anic performance only.", action: "Enter Qur’an competition", path: "/student/musabaqah/quran", accent: ACCENT.quran },
-        { id: "general-subject", icon: <GraduationCap size={25} />, title: "General Subject Musābaqah", arabic: "مسابقة المواد الشرعية", description: "Hadith, Fiqh, Tawheed, Seerah, Nahw and other subjects — excluding Qur’an.", action: "View subject competitions", path: "/student/musabaqah/general", accent: ACCENT.subject },
-      ]}
-    />
+    <MusabaqahShell>
+      <MusabaqahHeader title="Al-Musābaqah" arabic="المسابقة الإسلامية"
+        subtitle="Choose an available competition created by the academy." icon={<Trophy size={30}/>} accent={GOLD}/>
+      <section className="mb-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-extrabold text-white">Available competitions</h2>
+          <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/70">{publishedEvents.length}</span>
+        </div>
+        {events === null ? (
+          <div className="flex justify-center py-7"><Loader2 className="animate-spin text-white/60" size={20}/></div>
+        ) : eventsError ? (
+          <div className="rounded-xl border border-red-300/20 bg-red-400/[.06] p-4 text-center text-xs text-white/70">
+            Competitions could not be loaded. <button className="ml-1 underline" onClick={() => setRefreshEvents(v => v + 1)}>Try again</button>
+          </div>
+        ) : publishedEvents.length === 0 ? (
+          <div className="rounded-xl border border-white/10 bg-white/[.04] p-5 text-center text-xs text-white/55">
+            No competitions are currently available. Please check again later.
+          </div>
+        ) : (
+          <div className="grid gap-2">
+            {publishedEvents.map(event => {
+              const targets = (event.category_targets || {}) as any;
+              const isQuran = Boolean(targets.quran) || /quran|qur’an|قرآن|قران/i.test(String(event.subject || ""));
+              const kind = isQuran ? "Qur’an Musābaqah" : "General Subject Musābaqah";
+              const tone = isQuran ? ACCENT.quran : ACCENT.subject;
+              const status = ({registration_open:"Registration open",registration_closed:"Registration closed",in_progress:"Live now",paused:"Paused",revealing:"Results announcement",completed:"Completed"} as Record<string,string>)[event.status] || event.status;
+              return (
+                <button key={event.id} type="button"
+                  onClick={() => navigate(isQuran ? "/student/musabaqah/quran" : "/student/musabaqah/general")}
+                  className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-white/[.07]"
+                  style={{borderColor:tone+"66",background:"rgba(255,255,255,.045)"}}>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0 flex-1 text-sm font-bold text-white">{event.title}</span>
+                    <span className="shrink-0 rounded-full px-2 py-1 text-[10px] font-extrabold" style={{color:tone,background:tone+"20"}}>{kind}</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/55">
+                    <span>{status}</span>
+                    {event.subject && !isQuran && <span>{event.subject}</span>}
+                    {event.start_time && <span>{new Date(event.start_time).toLocaleString([], {dateStyle:"medium",timeStyle:"short"})}</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+      <MusabaqahCategoryHub
+        title="Competition categories" arabic="أنواع المسابقات"
+        description="Browse competitions by category." showHallOfFame
+        options={[
+          { id:"quiz",icon:<BookOpen size={25}/>,title:"Quiz Musābaqah",arabic:"مسابقة الأسئلة",description:"Quizzes covering Qur’an and Islamic and academic subjects.",action:"Open quizzes",path:"/live-quiz",accent:GOLD },
+          { id:"quran",icon:<Mic size={25}/>,title:"Qur’an Musābaqah",arabic:"مسابقة القرآن الكريم",description:"Qur’an recitation, memorisation and Qur’anic performance.",action:"View Qur’an competitions",path:"/student/musabaqah/quran",accent:ACCENT.quran },
+          { id:"general-subject",icon:<GraduationCap size={25}/>,title:"General Subject Musābaqah",arabic:"مسابقة المواد الشرعية",description:"Hadith, Fiqh, Tawheed, Seerah, Nahw and other subjects.",action:"View subject competitions",path:"/student/musabaqah/general",accent:ACCENT.subject },
+        ]}
+      />
+    </MusabaqahShell>
   );
 }
 
