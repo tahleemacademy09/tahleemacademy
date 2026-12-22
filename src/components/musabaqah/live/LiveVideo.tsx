@@ -74,18 +74,18 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
           <Tile key={small.id} participant={small.p} label={small.label} mirror={small.mirror} highlight={small.stage} small />
         </button>
       )}
-      {canPublish && (
-        <div className="absolute right-2 top-2 flex gap-1.5">
-          <button type="button" aria-label="Microphone" onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white">
-            {isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} color="#f87171" />}
-          </button>
-          <button type="button" aria-label="Camera" onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white">
-            {isCameraEnabled ? <Camera size={15} /> : <CameraOff size={15} color="#f87171" />}
-          </button>
-        </div>
-      )}
+      <div className="absolute right-2 top-2 flex gap-1.5">
+        <button type="button" aria-label={canPublish ? "Microphone" : "Microphone unavailable to viewers"}
+          disabled={!canPublish} onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+          className={`flex h-8 w-8 items-center justify-center rounded-full ${canPublish ? "bg-black/60 text-white" : "bg-slate-700/90 text-slate-400 cursor-not-allowed"}`}>
+          {canPublish && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
+        </button>
+        <button type="button" aria-label={canPublish ? "Camera" : "Camera unavailable to viewers"}
+          disabled={!canPublish} onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
+          className={`flex h-8 w-8 items-center justify-center rounded-full ${canPublish ? "bg-black/60 text-white" : "bg-slate-700/90 text-slate-400 cursor-not-allowed"}`}>
+          {canPublish && isCameraEnabled ? <Camera size={15} /> : <CameraOff size={15} />}
+        </button>
+      </div>
     </div>
   );
 }
