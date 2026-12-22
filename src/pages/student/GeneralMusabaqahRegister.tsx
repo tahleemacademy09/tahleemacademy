@@ -164,8 +164,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
       .eq("id", dialogEvent.id)
       .maybeSingle();
     const now = Date.now();
-    const kickoffMs = latestEvent ? getCompetitionKickoffMs(latestEvent) : null;
-    const openMs = latestEvent ? getRegistrationOpenMs(latestEvent) : null;
+     const openMs = latestEvent ? getRegistrationOpenMs(latestEvent) : null;
     const closeMs = latestEvent ? getRegistrationCloseMs(latestEvent) : null;
     const stillOpen = !eventCheckError && !!latestEvent
       && ["registration_open", "in_progress", "paused"].includes(latestEvent.status)
