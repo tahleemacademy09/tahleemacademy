@@ -4607,8 +4607,8 @@ try{
                       {/* Prompt */}
                       {isTafsir&&(
                         <div style={{margin:"0 0 10px",padding:"10px 12px",borderRadius:12,background:`${G1}0d`,border:`1px solid ${BRD}`}}>
-                          <p style={{margin:0,fontSize:15,fontWeight:800,color:G1,textAlign:"left",direction:"ltr"}}>{q.promptEn}</p>
-                          <p style={{...arProse(16,1.8),margin:"2px 0 0",fontWeight:600,color:"#4B5563"}}>{q.promptAr}</p>
+                          <p style={{...arProse(18,1.9),margin:0,fontWeight:700,color:G1}}>{q.promptAr}</p>
+                          <p style={{margin:"5px 0 0",fontSize:13,fontWeight:600,color:"#4B5563",textAlign:"left",direction:"ltr"}}>{q.promptEn}</p>
                         </div>
                       )}
                       {isFact&&(
@@ -4661,8 +4661,8 @@ try{
                         )
                       ):q.type==="tafsir_meaning"?(
                         <div>
-                          {q.promptSubEn&&<p style={{margin:"0 0 6px",fontSize:15,lineHeight:1.6,fontWeight:600,color:"#111827",textAlign:"left",direction:"ltr"}}>{q.promptSubEn}</p>}
-                          <p style={{...arProse(18,2.0),margin:0,color:"#4B5563"}}>{q.prompt}</p>
+                          <p style={{...arProse(19,2.0),margin:0,color:"#4B5563"}}>{q.prompt}</p>
+                          {q.promptSubEn&&<p style={{margin:"6px 0 0",fontSize:13,lineHeight:1.6,fontWeight:600,color:"#111827",textAlign:"left",direction:"ltr"}}>{q.promptSubEn}</p>}
                         </div>
                       ):isFact?null:(
                         <p style={{...arQuran(q.snippet?26:24,q.snippet?2.4:2.5),margin:0}}>
@@ -4685,14 +4685,10 @@ try{
                             }}>
                             {/* Tafseer explanations: English first (easier to follow), Arabic underneath.
                                 Tafseer→verse questions keep the Arabic verse first, English meaning under it. */}
-                            {isTafsir&&q.type==="tafsir_verse"&&q.optionsEn?.[oi]&&(
-                              <span style={{display:"block",marginBottom:4,fontSize:14,lineHeight:1.55,fontWeight:ans===oi?700:500,color:"#111827",textAlign:"left",direction:"ltr"}}>
-                                {q.optionsEn[oi]}
-                              </span>
-                            )}
+
                             <span style={{display:"block",...(isFact?{fontSize:14.5,lineHeight:1.55,color:"#111827"}:isTafsir&&q.type==="tafsir_verse"?{...arProse(16,1.9),color:"#4B5563"}:arQuran(isTafsir?22:22,2.4)),
                               fontWeight:ans===oi?700:400}}>{opt}</span>
-                            {isTafsir&&q.type!=="tafsir_verse"&&q.optionsEn?.[oi]&&(
+                            {isTafsir&&q.optionsEn?.[oi]&&(
                               <span style={{display:"block",marginTop:4,fontSize:12.5,lineHeight:1.5,color:"#4B5563",textAlign:"left",direction:"ltr"}}>
                                 {q.optionsEn[oi]}
                               </span>
