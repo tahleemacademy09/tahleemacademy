@@ -32,15 +32,17 @@ export function TimerBlock({ seconds, total, state }: { seconds: number; total: 
 }
 
 /* ── Question ──────────────────────────────────────────────────────── */
-export function QuestionCard({ q, number, stageName, large }: { q: any; number?: number | null; stageName?: string | null; large?: boolean }) {
+export function QuestionCard({ q, number, stageName, large, fill, intro, verse }: { q: any; number?: number | null; stageName?: string | null; large?: boolean; fill?: boolean; intro?: string; verse?: string }) {
   const options: string[] = Array.isArray(q?.options) ? q.options.map((o: any) => (typeof o === "string" ? o : o?.text || String(o))) : [];
   const ar = q?.question_text_ar && q.question_text_ar !== q.question_text;
   return (
-    <div className={`w-full min-w-0 rounded-xl border px-2.5 py-2 ${large ? "text-center" : ""}`} style={{ background: "rgba(255,255,255,.06)", borderColor: GOLD + "55" }}>
+    <div className={`w-full min-w-0 rounded-xl border px-2.5 py-2 ${large || verse ? "text-center" : ""} ${fill ? "flex flex-1 flex-col justify-center" : ""}`} style={{ background: "rgba(255,255,255,.06)", borderColor: GOLD + "55" }}>
       <div className="mb-1 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wide text-white/55">
         <span>{number ? `Question ${number}` : "Question"}{stageName ? ` · ${stageName}` : ""}</span>
         {q?.marks != null && <span style={{ color: GOLD }}>{Number(q.marks)} marks</span>}
       </div>
+      {intro && <p dir="rtl" className={`mb-2 text-white/60 ${large ? "text-[15px]" : "text-[12px]"}`} style={{ fontFamily: "'Amiri',serif" }}>{intro}</p>}
+      {verse && <p dir="rtl" className={`text-white ${large ? "text-[24px] leading-[1.9]" : "text-[17px] leading-[1.8]"}`} style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{verse}</p>}
       <p dir={hasArabic(q?.question_text) ? "rtl" : "auto"} className="whitespace-pre-wrap text-[12px] font-bold leading-snug text-white"
         style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: large ? 24 : 15, lineHeight: large ? 1.55 : 1.35 } : undefined}>
         {q?.question_text}
