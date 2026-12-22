@@ -150,12 +150,16 @@ export default function MusabaqahLive() {
 
   const loadBase = useCallback(async () => {
     if (!eventId) return;
-    const [{ data: ev }, { data: st }] = await Promise.all([
+    const [{ data: ev }, { data: st }, { data: q }, { data: ans }] = await Promise.all([
       supabase.from("general_musabaqah_events").select("*").eq("id", eventId).maybeSingle(),
       supabase.from("general_musabaqah_stages").select("*").eq("event_id", eventId).order("stage_order"),
+      supabase.from("general_musabaqah_questions").select("id,stage_id").eq("event_id", eventId).eq("status", "approved"),
+      supabase.from("general_musabaqah_answers").select("id,participant_id,question_id,status").eq("event_id", eventId),
     ]);
     applyEvent(ev);
     setStages(st || []);
+    setQuestions(q || []);
+    setAnswers(ans || []);
     if (user) {
       const { data: j } = await supabase.from("general_musabaqah_judges").select("id").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
       setJudgeRow(!!j);
