@@ -16,6 +16,7 @@
   The full editor (stages, judges, results by hand) is still available at
   /musabaqah/general/:id/editor for anything not covered here.
 */
+import QuickManage, { type QuickSection } from "@/components/musabaqah/QuickManage";
 import { useCached, hasCached } from "@/lib/useCached";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -515,6 +516,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; wrong: number } | null>(null);
   const [addText, setAddText] = useState("");
+  const [manageSection, setManageSection] = useState<QuickSection | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: ev }, qs, st, pend, adm, j] = await Promise.all([
@@ -684,18 +686,28 @@ function PreLive({ eventId }: { eventId: string }) {
           {/* 1 · readiness */}
           <Card title="Ready to go live?" icon={<Check size={15} />}>
             <ul className="mb-4 grid gap-2">
-              {checks.map(c => (
-                <li key={c.label} className="flex items-center gap-3 rounded-xl px-3 py-2.5" style={{ background: "rgba(255,255,255,.05)" }}>
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                    style={{ background: c.ok ? BLUE : "rgba(251,191,36,.18)", color: c.ok ? "#06131f" : "#fbbf24" }}>
-                    {c.ok ? <Check size={14} /> : <CircleAlert size={14} />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-bold text-white">{c.label}</span>
-                    <span className="block text-[11px] text-white/50">{c.detail}</span>
-                  </span>
-                </li>
-              ))}
+              {checks.map((c, index) => {
+                const key: QuickSection = index === 0 ? "questions" : index === 1 ? "judges" : "reciters";
+                return (
+                  <li key={c.label}>
+                    <button type="button" onClick={() => setManageSection(manageSection === key ? null : key)}
+                      aria-expanded={manageSection === key}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/10"
+                      style={{ background: "rgba(255,255,255,.05)" }}>
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                        style={{ background: c.ok ? BLUE : "rgba(251,191,36,.18)", color: c.ok ? "#06131f" : "#fbbf24" }}>
+                        {c.ok ? <Check size={14} /> : <CircleAlert size={14} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-bold text-white">{c.label}</span>
+                        <span className="block text-[11px] text-white/50">{c.detail}</span>
+                      </span>
+                      <span className="flex items-center gap-1 text-[10px] font-bold text-sky-300"><span className="hidden sm:inline">Manage</span><ChevronRight size={15} className={manageSection === key ? "rotate-90" : ""} /></span>
+                    </button>
+                    {manageSection === key && <QuickManage eventId={eventId} section={key} isLive={isLive} onChange={load} />}
+                  </li>
+                );
+              })}
             </ul>
             <MusabaqahButton variant="primary" accent={BLUE} disabled={!ready && !isLive} onClick={goLive}>
               <Mic size={17} /> {isLive ? "Return to the live room" : "Go live"} <ChevronRight size={16} />
@@ -772,8 +784,7 @@ function PreLive({ eventId }: { eventId: string }) {
           )}
 
           <MusabaqahNote icon={<Gavel size={14} className="mt-0.5 shrink-0" style={{ color: MK_GOLD }} />}>
-            Need more judges, to edit a single question or manage stages by hand? Open the{" "}
-            <button type="button" className="font-bold underline" onClick={() => navigate(`/musabaqah/general/${eventId}#prelive-settings`)}>pre-live settings</button>.
+            Manage questions and judges directly from the checklist above. These controls stay in the simple pre-live setup.
           </MusabaqahNote>
         </>
       )}
