@@ -172,13 +172,14 @@ export default function MusabaqahHub() {
           <div className="grid gap-2">
             {publishedEvents.map(event => {
               const targets = (event.category_targets || {}) as any;
-              const isQuran = Boolean(targets.quran) || /quran|qur’an|قرآن|قران/i.test(String(event.subject || ""));
-              const kind = isQuran ? "Qur’an Musābaqah" : "General Subject Musābaqah";
-              const tone = isQuran ? ACCENT.quran : ACCENT.subject;
+              const isQuiz = Boolean(targets.quiz) || /quiz/i.test(String(event.subject || ""));
+              const isQuran = !isQuiz && (Boolean(targets.quran) || /quran|qur’an|قرآن|قران/i.test(String(event.subject || "")));
+              const kind = isQuiz ? "Quiz Musābaqah" : isQuran ? "Qur’an Musābaqah" : "General Subject Musābaqah";
+              const tone = isQuiz ? GOLD : isQuran ? ACCENT.quran : ACCENT.subject;
               const status = ({registration_open:"Registration open",registration_closed:"Registration closed",in_progress:"Live now",paused:"Paused",revealing:"Results announcement",completed:"Completed"} as Record<string,string>)[event.status] || event.status;
               return (
                 <button key={event.id} type="button"
-                  onClick={() => navigate(isQuran ? "/student/musabaqah/quran" : "/student/musabaqah/general")}
+                  onClick={() => navigate(isQuiz ? "/live-quiz" : isQuran ? "/student/musabaqah/quran" : "/student/musabaqah/general")}
                   className="w-full rounded-xl border p-3 text-left transition-colors hover:bg-white/[.07]"
                   style={{borderColor:tone+"66",background:"rgba(255,255,255,.045)"}}>
                   <div className="flex items-start justify-between gap-3">
@@ -196,16 +197,12 @@ export default function MusabaqahHub() {
           </div>
         )}
       </section>
-      <MusabaqahCategoryHub
-        title="Competition categories" arabic="أنواع المسابقات"
-        description="Browse competitions by category." showHallOfFame
-        options={[
-          { id:"quiz",icon:<BookOpen size={25}/>,title:"Quiz Musābaqah",arabic:"مسابقة الأسئلة",description:"Quizzes covering Qur’an and Islamic and academic subjects.",action:"Open quizzes",path:"/live-quiz",accent:GOLD },
-          { id:"quran",icon:<Mic size={25}/>,title:"Qur’an Musābaqah",arabic:"مسابقة القرآن الكريم",description:"Qur’an recitation, memorisation and Qur’anic performance.",action:"View Qur’an competitions",path:"/student/musabaqah/quran",accent:ACCENT.quran },
-          { id:"general-subject",icon:<GraduationCap size={25}/>,title:"General Subject Musābaqah",arabic:"مسابقة المواد الشرعية",description:"Hadith, Fiqh, Tawheed, Seerah, Nahw and other subjects.",action:"View subject competitions",path:"/student/musabaqah/general",accent:ACCENT.subject },
-        ]}
-      />
-    </MusabaqahShell>
+      <button type="button" onClick={() => navigate("/musabaqah/general/leaderboard")}
+        className="mt-4 flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[.03] px-4 py-3 text-left text-sm text-white/75">
+        <span className="flex items-center gap-2"><Trophy size={17} style={{color:GOLD}}/> Hall of Fame</span>
+        <span className="text-xs text-white/45">Past results <span aria-hidden="true">›</span></span>
+      </button>
+      </MusabaqahShell>
   );
 }
 
