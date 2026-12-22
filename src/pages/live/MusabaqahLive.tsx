@@ -930,7 +930,13 @@ export default function MusabaqahLive() {
                 {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
               </button>
             ) : (
-              <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
+              <>
+                <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
+                <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+                  <MessageCircle size={16} />
+                  {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4">{unread > 9 ? "9+" : unread}</span>}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -1024,7 +1030,7 @@ export default function MusabaqahLive() {
             {started && !scheduled && ["in_progress", "paused"].includes(status) && (
               <>
                 {event.room_code && (
-                  <div className="-mx-1 mb-1 flex min-h-0 flex-1 flex-col justify-center touch-none overscroll-none">
+                  <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
                     {videoOn ? (
                       <div className={`relative w-full shrink-0 overflow-hidden bg-black h-[50dvh]`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
@@ -1035,13 +1041,6 @@ export default function MusabaqahLive() {
                       <button type="button" onClick={() => setVideoOn(true)} className="mx-2 flex w-[calc(100%-1rem)] items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 py-3 text-xs font-bold text-white/80"><Video size={15} /> Show video</button>
                     )}
                   </div>
-                )}
-
-                {!isHost && (
-                  <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="relative mb-1 ml-1 flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full bg-white/10 text-white">
-                    <MessageCircle size={16} />
-                    {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4">{unread > 9 ? "9+" : unread}</span>}
-                  </button>
                 )}
 
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
