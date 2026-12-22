@@ -1235,7 +1235,7 @@ export default function MusabaqahLive() {
               </button>
             ))}
             <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
-              <MessageCircle size={17} />Chat
+              <MessageCircle size={17} />Chat{unread > 0 ? ` (${unread > 99 ? "99+" : unread})` : ""}
               {unread > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-black text-white">{unread > 99 ? "99+" : unread}</span>}
             </button>
           </div>
