@@ -806,7 +806,7 @@ export default function MusabaqahLive() {
 
   /* ── render ───────────────────────────────────────────────────────── */
   return (
-    <Screen>
+    <Screen staticLive={isHost && tabView === "live" && liveVisible}>
       {flash && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center" style={{ background: flash === "error" ? "rgba(239,68,68,.35)" : "rgba(251,191,36,.3)" }}>
           <AlertTriangle size={96} color="#fff" />
@@ -878,7 +878,7 @@ export default function MusabaqahLive() {
           </div>
         , document.body)}
 
-      <main className={`mx-auto w-full max-w-3xl flex-1 px-2 ${tabView === "live" && liveVisible ? "pt-0" : "pt-2"} ${isHost ? "pb-44" : "pb-40"}`}>
+      <main className={`mx-auto w-full max-w-none min-h-0 flex-1 px-1 ${tabView === "live" && liveVisible ? "pt-0" : "pt-2"} ${isHost ? "pb-28" : "pb-40"} ${isHost && tabView === "live" && liveVisible ? "overflow-hidden" : "overflow-y-auto"}`}>
         {myLine && tabView === "live" && !liveVisible && (
           <p className="mb-3 rounded-xl border px-3 py-2 text-center text-[12px] font-bold" style={{ borderColor: meOnStage ? GOLD : "rgba(255,255,255,.12)", background: meOnStage ? GOLD + "1f" : "rgba(255,255,255,.05)", color: meOnStage ? GOLD : "rgba(255,255,255,.8)" }}>{myLine}</p>
         )}
