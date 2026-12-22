@@ -62,7 +62,7 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
   const small = tiles.length > 1 ? (swapped ? stageTile : otherTile) : null;
 
   return (
-    <div className="relative h-full w-full bg-black">
+    <div className="relative z-[35] h-full w-full bg-black">
       {!big ? (
         <div className="flex h-full items-center justify-center text-xs text-white/35">Waiting for video…</div>
       ) : (
@@ -75,7 +75,7 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
           <Tile key={small.id} participant={small.p} label={small.label} mirror={small.mirror} highlight={small.stage} small />
         </button>
       )}
-      <div className="absolute right-2 top-12 z-40 flex gap-1.5">
+      <div className="absolute right-2 top-2 z-[90] flex gap-1.5">
         <button type="button" aria-label={canPublish ? "Microphone" : "Microphone unavailable to viewers"}
           disabled={!canPublish} onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
           className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : isMicrophoneEnabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
