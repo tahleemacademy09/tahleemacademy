@@ -873,7 +873,7 @@ export default function MusabaqahLive() {
               <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={15}/></button>
             </div>
             <div className="flex min-h-0 flex-1 justify-center overflow-auto" style={{ containerType: "size" }}>
-              {mushafPage ? <div className="relative my-auto w-full" style={{ maxWidth: "min(100cqw, 70cqh)" }}><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame /></div> : <p className="self-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</p>}
+              {mushafPage ? <div className="relative my-auto w-full min-w-0"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} frame fillWidth /></div> : <p className="self-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</p>}
             </div>
           </div>
         , document.body)}
