@@ -25,7 +25,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu,
+  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu, BookOpen, X as CloseIcon,
   AlertTriangle, Radio, UserPlus, Medal, ChevronDown, MessageCircle, Send, X, ListOrdered,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +36,8 @@ import LiveVideo from "@/components/musabaqah/live/LiveVideo";
 import RoadToFinal from "@/components/musabaqah/live/RoadToFinal";
 import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, TimerBlock, mmss } from "@/components/musabaqah/live/liveParts";
 import { readQuranSettings, suggestQuranScore } from "@/lib/quranMusabaqah";
+import { getAyahPage } from "@/lib/quranTextApi";
+import PrintedMushafPage from "@/components/quran/PrintedMushafPage";
 import { readSubjectSettings, suggestSubjectScore } from "@/lib/subjectMusabaqah";
 import {
   EMPTY_LIVE, buildFinalRanking, rankIds, readLive, remainingSeconds, roundScores, scoreInRound,
@@ -89,6 +91,8 @@ export default function MusabaqahLive() {
   const [chatMsgs, setChatMsgs] = useState<any[]>([]);
   const [chatText, setChatText] = useState("");
   const [chatRead, setChatRead] = useState(0);
+  const [mushafOpen, setMushafOpen] = useState(false);
+  const [mushafPage, setMushafPage] = useState<number | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   const offsetRef = useRef(0);
@@ -271,6 +275,16 @@ export default function MusabaqahLive() {
   // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
   const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
   const liveQ = stageName ? ls.question : null;
+  const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
+  const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
+  useEffect(() => {
+    let cancelled = false;
+    setMushafPage(null);
+    if (!calledVerse || !isQuran) return;
+    getAyahPage(calledVerse.surah, calledVerse.ayah).then(page => { if (!cancelled) setMushafPage(page); });
+    return () => { cancelled = true; };
+  }, [liveQ?.id, calledVerse?.surah, calledVerse?.ayah, isQuran]);
+
   const duration = Number(event?.question_time_seconds) || 60;
   let tState: "idle" | "running" | "stopped" | "up" = "idle";
   let tLeft = duration;
@@ -700,7 +714,10 @@ export default function MusabaqahLive() {
             <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={18} /></button>
           </div>
           <div className="min-w-0 max-w-[48vw] text-center">
-            <p className="truncate text-[14px] font-extrabold text-white">{stageName || onStage?.participant_name || (isHost ? "Waiting for contestant" : event.title)}</p>
+            <div className="flex items-center justify-center gap-2">
+              <p className="truncate text-[14px] font-extrabold text-white">{stageName || onStage?.participant_name || (isHost ? "Waiting for contestant" : event.title)}</p>
+              {isQuran && calledVerse && !meOnStage && <button type="button" aria-label="Open Qur’an Mushaf page" title="Follow the recitation in the Mushaf" onClick={() => setMushafOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/40 bg-amber-300/10 text-amber-200"><BookOpen size={17}/></button>}
+            </div>
             <p className="truncate text-[10px] text-white/45">{event.title}</p>
           </div>
           <div className="flex items-center justify-end gap-3">
@@ -715,6 +732,18 @@ export default function MusabaqahLive() {
             )}
           </div>
         </div>
+        {mushafOpen && calledVerse && !meOnStage && (
+          <div className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-2 sm:p-5" role="dialog" aria-modal="true" aria-label="Live Qur’an Mushaf">
+            <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 rounded-xl border border-amber-300/20 bg-[#09291b] px-3 py-2">
+              <div className="min-w-0"><p className="text-sm font-extrabold text-white">Live Qur’an Mushaf</p><p className="text-[11px] text-white/60">Called verse · {calledVerse.surah}:{calledVerse.ayah}</p></div>
+              <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={18}/></button>
+            </div>
+            <div className="mx-auto mt-2 flex min-h-0 w-full max-w-3xl flex-1 items-center justify-center overflow-hidden rounded-xl bg-[#efe3c6]">
+              {mushafPage ? <div className="relative h-full w-full max-w-[min(100%,520px)]"><PrintedMushafPage page={mushafPage} highlight={calledVerse} frame /></div> : <div className="text-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</div>}
+            </div>
+            <p className="mx-auto mt-2 w-full max-w-3xl text-center text-[10px] text-white/45">The contestant on stage does not see this viewer Mushaf.</p>
+          </div>
+        )}
         {t.rounds.length > 1 && started && (
           <div className="mx-auto mt-2 flex max-w-3xl items-center gap-1 overflow-x-auto">
             {t.rounds.map((r, i) => {
