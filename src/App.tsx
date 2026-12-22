@@ -532,6 +532,7 @@ function RoutePreloader() {
       "/musabaqah/general", "/musabaqah/quran", "/musabaqah/live",
       "/musabaqah/general/editor", "/student/musabaqah/general",
       "/student/musabaqah/waiting", "/student/musabaqah/result",
+      "/student/musabaqah", "/musabaqah/general/leaderboard",
     ]);
     const warmCommon = () => preloadRoutes(["/student/majlis", "/student/courses"]);
     if ("requestIdleCallback" in window) {
