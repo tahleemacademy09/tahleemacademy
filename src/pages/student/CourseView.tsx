@@ -48,11 +48,21 @@ function openInlineLesson(content?:string|null){
   window.open(URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"})),"_blank");
 }
 
-async function openMaterial(fileUrl:string) {
+function openMaterial(fileUrl:string, resolvedUrl?:string) {
   if (!fileUrl) return;
-  if (fileUrl.startsWith("http")) { window.open(fileUrl,"_blank"); return; }
-  const {data} = await storageSupabase.storage.from("subject-files").createSignedUrl(fileUrl,3600);
-  if (data?.signedUrl) window.open(data.signedUrl,"_blank");
+  // Open synchronously so mobile browsers do not block the tab while a signed URL is fetched.
+  const target = window.open("about:blank", "_blank");
+  if (!target) return;
+  if (resolvedUrl || fileUrl.startsWith("http")) {
+    target.location.replace(resolvedUrl || fileUrl);
+    return;
+  }
+  storageSupabase.storage.from("subject-files").createSignedUrl(fileUrl, 3600)
+    .then(({ data, error }) => {
+      if (data?.signedUrl) target.location.replace(data.signedUrl);
+      else target.close();
+    })
+    .catch(() => target.close());
 }
 
 const lvlColors: Record<string,string> = {
@@ -93,9 +103,19 @@ export default function CourseView() {
   const {data:materials=[], isLoading:matLoad} = useQuery({
     queryKey:["student-materials",subjectId],
     enabled:!!subjectId,
+    // Keep material rows and their signed links warm when students switch tabs or revisit the course.
+    staleTime: 50 * 60 * 1000,
+    gcTime: 60 * 60 * 1000,
     queryFn:async()=>{
-      const {data}=await supabase.from("subject_materials").select("*").eq("subject_id",subjectId!).order("sort_order").order("created_at",{ascending:false});
-      return data||[];
+      const {data,error}=await supabase.from("subject_materials").select("*").eq("subject_id",subjectId!).order("sort_order").order("created_at",{ascending:false});
+      if(error) throw error;
+      const rows=data||[];
+      // Resolve storage links in parallel before the student taps a material.
+      return Promise.all(rows.map(async (mat:any)=>{
+        if(!mat.file_url || mat.file_url.startsWith("http")) return {...mat,resolved_url:mat.file_url||null};
+        const {data:link}=await storageSupabase.storage.from("subject-files").createSignedUrl(mat.file_url,3600);
+        return {...mat,resolved_url:link?.signedUrl||null};
+      }));
     },
   });
 
@@ -266,7 +286,7 @@ export default function CourseView() {
                   const canOpen=!!mat.file_url||!!mat.content;
                   return(
                     <div key={mat.id} style={{display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderRadius:14,border:`1.5px solid ${c.border}`,background:c.bg,cursor:canOpen?"pointer":"default"}}
-                      onClick={()=>canOpen&&(isInlineLessonRow(mat)?openInlineLesson(mat.content):mat.content?alert(mat.content):openMaterial(mat.file_url))}>
+                      onClick={()=>canOpen&&(isInlineLessonRow(mat)?openInlineLesson(mat.content):mat.content?alert(mat.content):openMaterial(mat.file_url,mat.resolved_url))}>
                       <div style={{width:44,height:44,borderRadius:12,background:`${c.text}18`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Icon size={20} style={{color:c.text}}/></div>
                       <div style={{flex:1,minWidth:0}}>
                         <p style={{fontWeight:700,fontSize:13,color:"#111",margin:"0 0 4px",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{mat.title}</p>
