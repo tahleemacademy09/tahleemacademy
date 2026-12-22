@@ -113,7 +113,8 @@ const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
 
   // Temporary Musābaqah maintenance; MUH remains available as the student test account.
   const MUSABAQAH_TEST_BYPASS_USER_ID = "c08dbeb5-51ac-4cf6-a51d-ab868ef26a65";
-  if (isPureStudent && !isImpersonating && location.pathname.includes("/musabaqah") && user.id !== MUSABAQAH_TEST_BYPASS_USER_ID) {
+  const isMusabaqahAccessAllowed = user.id === MUSABAQAH_TEST_BYPASS_USER_ID || user.email?.trim().toLowerCase() === "isahabdulsalam77@gmail.com";
+  if (isPureStudent && !isImpersonating && location.pathname.includes("/musabaqah") && !isMusabaqahAccessAllowed) {
     return <MusabaqahMaintenanceGate />;
   }
 
