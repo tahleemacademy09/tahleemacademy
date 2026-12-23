@@ -197,6 +197,29 @@ export default function MusabaqahLive() {
   useEffect(() => { loadBase(); }, [loadBase]);
   useEffect(() => { if (isHost) loadHost(); else loadMine(); }, [isHost, loadHost, loadMine]);
 
+  // Android/iOS can suspend the WebView and drop realtime while backgrounded.
+  // Re-fetch the persisted room + participant snapshot on every return so the
+  // displayed question, stage and absolute timer timestamp are never stale.
+  useEffect(() => {
+    const resync = () => {
+      if (document.visibilityState === "hidden") return;
+      setNow(Date.now());
+      void loadBase();
+      if (isHost) void loadHost();
+      else void loadMine();
+    };
+    document.addEventListener("visibilitychange", resync);
+    window.addEventListener("focus", resync);
+    window.addEventListener("pageshow", resync);
+    window.addEventListener("online", resync);
+    return () => {
+      document.removeEventListener("visibilitychange", resync);
+      window.removeEventListener("focus", resync);
+      window.removeEventListener("pageshow", resync);
+      window.removeEventListener("online", resync);
+    };
+  }, [loadBase, loadHost, loadMine, isHost]);
+
   /* ── realtime + presence ──────────────────────────────────────────── */
   useEffect(() => {
     if (!eventId || !user) return;
@@ -698,7 +721,7 @@ export default function MusabaqahLive() {
     await supabase.from("general_musabaqah_questions").update({ times_used: (q.times_used || 0) + 1, last_used_at: new Date().toISOString() }).eq("id", q.id);
     const asked = Array.isArray(onStage.questions_asked) ? onStage.questions_asked : [];
     const { error: pErr } = await supabase.from("general_musabaqah_participants").update({
-      status: "in_progress", current_question_id: q.id, question_timer_started_at: null, questions_asked: [...asked, q.id],
+      status: "in_progress", current_question_id: q.id, question_timer_started_at: null, timer_remaining_seconds: null, questions_asked: [...asked, q.id],
       session_state: { ...(onStage.session_state || {}), stopped: false },
     }).eq("id", pid);
     if (pErr) throw pErr;
