@@ -369,10 +369,10 @@ export const isInlineLessonRow = (m: any): boolean =>
   !!m && (
     m.inline_lesson === true ||
     !!parseInlineLesson(m.content) ||
-    /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(String(m.content || ""))
+    /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(String(m.content || ""))
   );
 export function inlineLessonHtml(content?: string | null): string | null {
-  if (typeof content === "string" && /^\\s*(?:<!doctype\\s+html|<html[\\s>])/i.test(content)) return content;
+  if (typeof content === "string" && /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(content)) return content;
   const d = parseInlineLesson(content);
   if (!d) return null;
   const logo = typeof window !== "undefined" ? `${window.location.origin}/brand-logo.png` : null;
