@@ -6480,7 +6480,7 @@ export const ParticipantTile=({participant,isLocal,size="normal",pip=false}:{par
   // that as the fallback instead of the generic "User" — it's available on
   // the very first render, not a few seconds later.
   const {user,profile}=useAuth();
-  const localKnownName=user?.user_metadata?.full_name||(profile as any)?.full_name;
+  const localKnownName=(profile as any)?.full_name||user?.user_metadata?.full_name;
   const name=participant.name||(isLocal?localKnownName:undefined)||participant.identity||"User";
 
   // FIX ("show my profile pic in the live class"): camera-off used to always
