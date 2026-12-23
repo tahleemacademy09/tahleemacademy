@@ -5534,7 +5534,10 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const today = todayISO();
 
   // Derived: current active assignment (the one student is viewing/doing session for)
-  const assignment = assignments[activeAssignIdx] ?? null;
+  const assignment = assignments[activeAssignIdx] ?? (selfAssignOpen
+    ? ({ id:"self-draft", student_id:userId||"", mode:"juz", selected_items:[1], daily_pages:1,
+         program_start:today, starts_on:today, program_days:1, notes:"" } as Assignment)
+    : null);
 
   /* ── Load data ──
      • getSession() reads the signed-in user from the device (getUser() made a network round-trip to the auth server first).
