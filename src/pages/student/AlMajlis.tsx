@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply,
-  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, Settings, Mic, Square, Radio,
+  UserRound, Check, CheckCheck, FileText, ArrowDown, MessageSquarePlus, Loader2, MoreVertical, Mic, Square, Radio,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -148,6 +148,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [loading, setLoading] = useState(() => channels.length === 0);
   const [sending, setSending] = useState(false);
   const [newDialog, setNewDialog] = useState(false);
+  const [newConversationOpen, setNewConversationOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const [mobileChat, setMobileChat] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
@@ -688,7 +689,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
 
       {/* ───────── Conversation list ───────── */}
       <aside className={`${mobileChat ? "hidden" : "flex"} w-full shrink-0 flex-col bg-transparent md:flex md:w-[360px] md:border-r lg:w-[396px]`}>
-        <header className="relative overflow-hidden bg-sidebar px-3 py-3 text-sidebar-foreground sm:px-4" style={{ backgroundImage: STAR_GOLD, backgroundSize: "48px" }}>
+        <header className="relative overflow-hidden bg-sidebar px-3 py-3 text-sidebar-foreground sm:px-4" style={{ backgroundImage: "radial-gradient(ellipse at 12% 0%, rgba(200,169,81,.22), transparent 42%), linear-gradient(135deg, rgba(255,255,255,.045) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.035) 50%, rgba(255,255,255,.035) 75%, transparent 75%)", backgroundSize: "auto, 34px 34px" }}>
           <div className="pointer-events-none absolute -right-12 -top-16 h-36 w-36 rounded-full bg-gold/15 blur-3xl"/>
           <div className="relative flex min-w-0 items-center gap-2">
             <div className="flex shrink-0 items-center gap-1.5">
@@ -698,9 +699,8 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
             <button type="button" onClick={() => setShowMajlisLive(true)} aria-label="Open Majlis Live" title="Majlis Live" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-3 text-[11px] font-bold text-amber-100 ring-1 ring-white/10 transition hover:bg-amber-400/25"><Radio size={14}/> <span>Live</span></button>
             <button type="button" onClick={openPeople} aria-label="Search registered members" title="Search members" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Search size={17}/></button>
             <div className="flex shrink-0 items-center gap-1.5">
-              <button onClick={() => setSettingsOpen(true)} aria-label="Messenger settings" title="Messenger settings" className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"><Settings size={15}/></button>
-              <button onClick={openPeople} aria-label="New conversation" title="New conversation" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"><MessageSquarePlus size={16}/></button>
-              <button onClick={() => setNewDialog(true)} aria-label="Create group" title="Create group" className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><Plus size={18} strokeWidth={2.4}/></button>
+              <button onClick={() => setNewConversationOpen(true)} aria-label="New chat or group" title="New chat or create group" className="flex h-9 w-9 items-center justify-center rounded-full bg-gold text-gold-foreground shadow-gold transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"><MessageSquarePlus size={17}/></button>
+              <button onClick={() => setSettingsOpen(true)} aria-label="More options and settings" title="More options and settings" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 backdrop-blur transition hover:bg-white/20"><MoreVertical size={19}/></button>
             </div>
           </div>
         </header>
@@ -737,8 +737,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                 <p className="font-medium">No conversations yet</p>
                 <p className="mt-1 text-sm text-muted-foreground">Message a classmate or teacher, or start a study group.</p>
                 <div className="mt-5 flex justify-center gap-2">
-                  <button onClick={openPeople} className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">New message</button>
-                  <button onClick={() => setNewDialog(true)} className="rounded-full bg-muted px-4 py-2 text-sm font-medium hover:bg-accent">New group</button>
+                  <button onClick={() => setNewConversationOpen(true)} className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90">Start a conversation</button>
                 </div>
               </>}
             </div>}
@@ -759,7 +758,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
             {!activeIsDm && <button type="button" onClick={() => setGroupInfoOpen(true)} aria-label="Group information" title="Group information" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Users size={19}/></button>}
           </header>
 
-          <section ref={scrollRef} onScroll={onScroll} onClick={() => setSelectedMsg(null)} className="relative flex-1 overflow-y-auto bg-[#efeae2] px-3 py-4 sm:px-6" style={{ backgroundImage: STAR_CHAT, backgroundSize: "64px" }}>
+          <section ref={scrollRef} onScroll={onScroll} onClick={() => setSelectedMsg(null)} className="relative flex-1 overflow-y-auto bg-[#efeae2] px-3 py-4 sm:px-6" style={{ backgroundImage: "radial-gradient(ellipse at 15% 10%, rgba(200,169,81,.10), transparent 38%), radial-gradient(ellipse at 85% 80%, rgba(21,94,69,.09), transparent 42%), repeating-linear-gradient(45deg, rgba(21,94,69,.035) 0 1px, transparent 1px 18px), repeating-linear-gradient(-45deg, rgba(200,169,81,.035) 0 1px, transparent 1px 18px)" }}>
             {messages.length === 0 && <div className="mx-auto mt-16 max-w-xs rounded-3xl bg-card/90 p-6 text-center shadow-premium">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[30%] bg-primary/10 text-primary"><MessageCircle size={24}/></div>
               <p className="font-display text-lg font-semibold">Begin the conversation</p>
@@ -849,7 +848,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
             </div>
             {recording && <p className="mt-2 px-3 text-xs font-medium text-destructive">Recording voice note · {recordSeconds}s · Tap stop to send</p>}{fileBusy && <p className="mt-2 px-3 text-xs text-muted-foreground">Uploading attachment…</p>}
           </form>
-        </> : <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center md:flex" style={{ backgroundImage: STAR_CHAT, backgroundSize: "56px" }}>
+        </> : <div className="hidden flex-1 flex-col items-center justify-center px-6 text-center md:flex" style={{ backgroundImage: "radial-gradient(ellipse at 20% 15%, rgba(200,169,81,.12), transparent 40%), radial-gradient(ellipse at 80% 85%, rgba(21,94,69,.08), transparent 42%), repeating-linear-gradient(45deg, rgba(21,94,69,.03) 0 1px, transparent 1px 20px), repeating-linear-gradient(-45deg, rgba(200,169,81,.03) 0 1px, transparent 1px 20px)" }}>
           <div className="mb-5 flex h-20 w-20 items-center justify-center rounded-[30%] bg-primary text-primary-foreground shadow-premium-lg"><MessageCircle size={34}/></div>
           <h2 className="font-display text-2xl font-semibold">Welcome to Al-Majlis</h2>
           <p lang="ar" dir="rtl" className="mt-1 font-arabic text-xl text-gold">مَرْحَبًا</p>
@@ -860,6 +859,14 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     </div>
 
     <CreateChannelDialog open={newDialog} onOpenChange={setNewDialog} mode="group" onCreated={async id => { setNewDialog(false); await loadChannels(); setActiveId(id); setMobileChat(true); }}/>
+
+    {newConversationOpen && <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setNewConversationOpen(false)}>
+      <section role="dialog" aria-modal="true" aria-label="Start a new conversation" className="w-full max-w-sm rounded-[26px] bg-background p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between"><div><h3 className="font-display text-lg font-semibold">New conversation</h3><p className="text-xs text-muted-foreground">Choose how you want to start</p></div><button onClick={() => setNewConversationOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent" aria-label="Close"><X size={18}/></button></div>
+        <button onClick={() => { setNewConversationOpen(false); void openPeople(); }} className="flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition hover:bg-accent"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><MessageCircle size={21}/></span><span><span className="block text-sm font-semibold">New chat</span><span className="block text-xs text-muted-foreground">Start a private conversation with a member</span></span></button>
+        <button onClick={() => { setNewConversationOpen(false); setNewDialog(true); }} className="mt-3 flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition hover:bg-accent"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gold/15 text-gold"><Users size={21}/></span><span><span className="block text-sm font-semibold">Create group</span><span className="block text-xs text-muted-foreground">Bring members together in a group</span></span></button>
+      </section>
+    </div>}
 
     {/* ───────── New conversation sheet ───────── */}
     {settingsOpen && <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={() => setSettingsOpen(false)}>
