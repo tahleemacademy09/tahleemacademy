@@ -37,7 +37,7 @@ function playRoomAlertTone() {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu, BookOpen, X as CloseIcon,
+  ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu, BookOpen,
   AlertTriangle, Radio, UserPlus, Medal, ChevronDown, MessageCircle, Send, X, ListOrdered,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -976,7 +976,7 @@ export default function MusabaqahLive() {
           <div className="min-w-0 max-w-[48vw] text-center">
             <div className="flex items-center justify-center gap-2">
               <p className="truncate text-[14px] font-extrabold text-white">{stageName || onStage?.participant_name || (isHost ? "Waiting for contestant" : event.title)}</p>
-              {isQuran && calledVerse && !meOnStage && <button type="button" aria-label="Open Qur’an Mushaf page" title="Follow the recitation in the Mushaf" onClick={() => setMushafOpen(true)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/40 bg-amber-300/10 text-amber-200"><BookOpen size={17}/></button>}
+              {isQuran && calledVerse && !meOnStage && <button type="button" aria-label={mushafOpen ? "Close Qur’an Mushaf page" : "Open Qur’an Mushaf page"} title={mushafOpen ? "Close the Mushaf" : "Follow the recitation in the Mushaf"} onClick={() => setMushafOpen(open => !open)} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-300/40 bg-amber-300/10 text-amber-200"><BookOpen size={17}/></button>}
             </div>
             <p className="truncate text-[10px] text-white/45">{event.title}</p>
           </div>
@@ -1030,10 +1030,6 @@ export default function MusabaqahLive() {
 
         {mushafOpen && displayedVerse && !meOnStage && createPortal(
           <div className="fixed inset-x-0 bottom-0 z-[100] flex flex-col bg-[#efe3c6]" style={{ top: Math.max(0, headerRef.current?.getBoundingClientRect().bottom ?? 0) }} role="dialog" aria-label="Live Qur’an Mushaf">
-            <div className="flex items-center justify-between gap-3 bg-[#09291b] px-3 py-1">
-              <p className="text-[11px] font-bold text-white/75">Mushaf · {displayedVerse.surah}:{displayedVerse.ayah}</p>
-              <button type="button" aria-label="Close Mushaf" onClick={() => setMushafOpen(false)} className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white"><CloseIcon size={15}/></button>
-            </div>
             <div ref={mushafBox} className="flex min-h-0 flex-1 justify-center overflow-hidden">
               {mushafPage ? <div className="relative h-full w-full min-w-0"><PrintedMushafPage page={mushafPage} highlight={displayedVerse} height={mushafH} frame fillWidth /></div> : <p className="self-center text-sm text-[#5b4932]">Loading the Madinah Mushaf page…</p>}
             </div>
