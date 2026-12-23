@@ -38,7 +38,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu, BookOpen,
-  AlertTriangle, Radio, UserPlus, Medal, ChevronDown, MessageCircle, Send, X, ListOrdered,
+  AlertTriangle, Radio, UserPlus, Medal, MessageCircle, Send, X, ListOrdered,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -931,7 +931,8 @@ export default function MusabaqahLive() {
       dock = { label: "Start timer", hint: "Read the question aloud first", icon: <Play size={18} />, onClick: startTimer,
         secondary: [{ label: "Skip question", onClick: skipQuestion, danger: true }] };
     } else {
-      dock = { label: "Save score", hint: `${scoreDraft.score || 0} / ${marks}`, icon: <Check size={18} />, onClick: saveScore };
+      dock = { label: "Save score", hint: `${scoreDraft.score || 0} / ${marks}`, icon: <Check size={18} />, onClick: saveScore,
+        secondary: [{ label: "Skip question", onClick: () => { if (window.confirm("Skip this question without a score?")) skipQuestion(); }, danger: true }] };
     }
   }
 
@@ -1139,20 +1140,22 @@ export default function MusabaqahLive() {
                   <div className={`flex w-full min-w-0 flex-col ${isHost || (videoOn && liveQ) ? "shrink-0" : "flex-1"}`}>
                     {liveQ ? (
                       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-1">
+                        {isHost && onStage && curQ && !scored && (
+                          <div role="tablist" className="flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
+                            {([[false, "Question"], [true, `Marks · ${scoreDraft.score || 0}/${marks}`]] as const).map(([grade, label]) => (
+                              <button key={String(grade)} type="button" role="tab" aria-selected={showGrade === grade} onClick={() => setShowGrade(grade)}
+                                className="h-8 flex-1 rounded-lg text-[12px] font-extrabold" style={{ background: showGrade === grade ? GOLD : "transparent", color: showGrade === grade ? "#06131f" : "rgba(255,255,255,.65)" }}>{label}</button>
+                            ))}
+                          </div>
+                        )}
+                        {!(isHost && curQ && !scored && showGrade) && (
                         <QuestionCard q={isVerseQ ? { ...liveQ, question_text: "", question_text_ar: "", options: [] } : liveQ}
                           intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
                           verse={isVerseQ ? (verse?.id === liveQ.id ? verse.text : "…") : undefined}
                           large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                        )}
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
-                        {isHost && onStage && curQ && !scored && (
-                          <div className="flex items-center justify-center gap-2">
-                            <button type="button" aria-label={showGrade ? "Hide grading panel" : "Show grading panel"} aria-expanded={showGrade} onClick={() => setShowGrade(v => !v)}
-                              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white/80">
-                              <ChevronDown size={14} className={`transition-transform ${showGrade ? "rotate-180" : ""}`} />
-                            </button>
-                          </div>
-                        )}
                       </div>
                     ) : (
                       <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? (mine?.current_question_id ? "Number selected. Waiting for the admin to start the question." : "Choose a number below.") : isHost ? (onStage?.current_question_id ? "Number selected. Press Start to reveal the question and begin the countdown." : `Waiting for ${stageName} to choose a number…`) : `${stageName} is choosing a question…`}</p>
