@@ -5734,7 +5734,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   );
 
   /* ── No assignment ── */
-  if(assignments.length === 0) return(
+  if(assignments.length === 0 && !selfAssignOpen) return(
     <div style={{minHeight:embedded?undefined:"100dvh",background:WARM,fontFamily:"'Cairo',sans-serif",
       display:"flex",flexDirection:"column"}}>
       <div style={{background:`linear-gradient(160deg,${G1},${G2})`,padding:"14px 16px",
