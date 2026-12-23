@@ -9,16 +9,11 @@ import android.content.IntentFilter;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.media.AudioAttributes;
-import android.media.Ringtone;
-import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.view.Gravity;
 import android.view.Window;
 import android.view.WindowManager;
@@ -33,10 +28,7 @@ public class IncomingClassRingActivity extends AppCompatActivity {
     public static final String ACTION_STOP_RING = "com.tahleemacademy.app.STOP_RING";
     private static final long RING_TIMEOUT_MS = 60_000L;
 
-    private Ringtone ringtone;
-    private Vibrator vibrator;
     private final Handler ringHandler = new Handler(Looper.getMainLooper());
-    private boolean ringing = false;
     private boolean receiverRegistered = false;
     private int notificationId = -1;
 
@@ -52,13 +44,30 @@ public class IncomingClassRingActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         prepareLockScreen();
         notificationId = getIntent().getIntExtra("notification_id", -1);
+        if (getIntent().getBooleanExtra("accept", false)) {
+            acceptCall();
+            return;
+        }
         ContextCompat.registerReceiver(
             this, stopReceiver, new IntentFilter(ACTION_STOP_RING),
             ContextCompat.RECEIVER_NOT_EXPORTED
         );
         receiverRegistered = true;
         setContentView(buildLayout());
-        startRinging();
+        ringHandler.postDelayed(timeoutRunnable, RING_TIMEOUT_MS);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        notificationId = intent.getIntExtra("notification_id", -1);
+        if (intent.getBooleanExtra("accept", false)) {
+            acceptCall();
+            return;
+        }
+        setContentView(buildLayout());
+        ringHandler.removeCallbacks(timeoutRunnable);
         ringHandler.postDelayed(timeoutRunnable, RING_TIMEOUT_MS);
     }
 
@@ -223,50 +232,11 @@ public class IncomingClassRingActivity extends AppCompatActivity {
         finish();
     }
 
-    private void startRinging() {
-        ringing = true;
-        try {
-            Uri ringUri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE);
-            if (ringUri == null) ringUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-            ringtone = RingtoneManager.getRingtone(this, ringUri);
-            if (ringtone != null) {
-                ringtone.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build());
-            }
-        } catch (Exception ignored) {}
-
-        vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-        long[] pattern = {0, 500, 250, 500, 1200};
-        if (vibrator != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
-            } else {
-                vibrator.vibrate(pattern, 0);
-            }
-        }
-        ringHandler.post(ringLoopRunnable);
-    }
-
-    private final Runnable ringLoopRunnable = new Runnable() {
-        @Override public void run() {
-            if (!ringing || ringtone == null) return;
-            if (!ringtone.isPlaying()) ringtone.play();
-            ringHandler.postDelayed(this, 2600);
-        }
-    };
-
     private final Runnable timeoutRunnable = () -> closeCall();
 
+    // Sound and vibration belong to the notification; cancelling it silences them.
     private void stopRinging() {
-        ringing = false;
-        ringHandler.removeCallbacks(ringLoopRunnable);
         ringHandler.removeCallbacks(timeoutRunnable);
-        if (ringtone != null) {
-            try { ringtone.stop(); } catch (Exception ignored) {}
-        }
-        if (vibrator != null) vibrator.cancel();
     }
 
     @Override

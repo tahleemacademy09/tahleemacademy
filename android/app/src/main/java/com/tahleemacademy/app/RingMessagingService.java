@@ -11,6 +11,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
@@ -23,7 +24,7 @@ import java.util.Map;
 
 public class RingMessagingService extends FirebaseMessagingService {
 
-        private static final String RING_CHANNEL_ID    = "tahleem_ring_v3"; // Silent notification channel; activity owns ring audio
+        private static final String RING_CHANNEL_ID    = "tahleem_ring_v4"; // The notification itself rings and vibrates
     private static final String LEGACY_RING_CHANNEL = "tahleem_ring";
     private static final String GENERAL_CHANNEL_ID = "tahleem_general";
     private static final String GROUP_KEY           = "com.tahleemacademy.app.NOTIFICATIONS";
@@ -106,11 +107,16 @@ public class RingMessagingService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm != null) {
             nm.deleteNotificationChannel(LEGACY_RING_CHANNEL);
             nm.deleteNotificationChannel("tahleem_ring_v2");
+            nm.deleteNotificationChannel("tahleem_ring_v3");
             NotificationChannel channel = new NotificationChannel(
                 RING_CHANNEL_ID, "Class Ring", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Rings when a live class starts");
-            channel.enableVibration(false);
-            channel.setSound(null, null);
+            channel.enableVibration(true);
+            channel.setVibrationPattern(vibrationPattern);
+            channel.setSound(ringUri, new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
             channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
 
 
@@ -134,8 +140,15 @@ public class RingMessagingService extends FirebaseMessagingService {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        PendingIntent tapPendingIntent = buildJoinPendingIntent(path, requestCode + 1);
-        PendingIntent joinActionPendingIntent = buildJoinPendingIntent(path, requestCode + 2);
+        // Tap and "Join Now" go through the call screen so the ringing is cancelled first.
+        Intent acceptIntent = new Intent(fullScreenIntent);
+        acceptIntent.putExtra("accept", true);
+        PendingIntent tapPendingIntent = PendingIntent.getActivity(
+            this, requestCode + 1, acceptIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent joinActionPendingIntent = PendingIntent.getActivity(
+            this, requestCode + 2, acceptIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent dismissActionPendingIntent = buildDismissPendingIntent(requestCode, requestCode + 3);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, RING_CHANNEL_ID)
@@ -146,15 +159,17 @@ public class RingMessagingService extends FirebaseMessagingService {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .setContentIntent(tapPendingIntent)
-            .setSound(null)
-            .setVibrate(null)
+            .setSound(ringUri, android.media.AudioManager.STREAM_RING)
+            .setVibrate(vibrationPattern)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .addAction(0, "\ud83d\udcf9 Join Now", joinActionPendingIntent)
             .addAction(0, "Dismiss", dismissActionPendingIntent)
             .setTimeoutAfter(60_000)
             .setAutoCancel(true);
 
         Notification ringNotification = builder.build();
-        // Full-screen activity exclusively owns ringtone and vibration.
+        // Keep repeating sound + vibration until answered, dismissed or timed out.
+        ringNotification.flags |= Notification.FLAG_INSISTENT;
         if (nm != null) nm.notify(requestCode, ringNotification);
     }
 
