@@ -67,6 +67,18 @@ const Index = () => {
   const [activeReflection, setActiveReflection] = useState<"verse"|"hadith"|"seerah">("verse");
   const [upcomingEvent, setUpcomingEvent] = useState<{ event: typeof ISLAMIC_EVENTS[0]; daysAway: number } | null>(null);
 
+  // First-install welcome: localStorage is cleared when the app is uninstalled.
+  // Returning visitors skip this screen and keep the existing public homepage.
+  const [showWelcome, setShowWelcome] = useState(() => {
+    try { return localStorage.getItem("tahleem_first_install_welcome_v1") !== "seen"; }
+    catch { return false; }
+  });
+  const dismissWelcome = (path: string) => {
+    try { localStorage.setItem("tahleem_first_install_welcome_v1", "seen"); } catch {}
+    setShowWelcome(false);
+    navigate(path);
+  };
+
   // ── Skip the marketing page entirely for an already-logged-in user ────────
   // This is what makes the PWA "always land on the dashboard": start_url is
   // "/", which renders this component. Without this check, a signed-in user
@@ -428,6 +440,42 @@ const Index = () => {
         <div style={{ width: 32, height: 32, borderRadius: "50%", border: "3px solid #C9973A", borderTopColor: "transparent", animation: "spin .7s linear infinite" }} />
         <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
       </div>
+    );
+  }
+
+  if (!authLoading && !user && showWelcome) {
+    return (
+      <main style={{ minHeight: "100svh", display: "flex", flexDirection: "column", background: "#fbf8f1", color: "#064e3b", fontFamily: "'Mulish', system-ui, sans-serif", overflow: "hidden" }}>
+        <section style={{ minHeight: "36svh", position: "relative", display: "flex", alignItems: "center", justifyContent: "center", backgroundImage: `linear-gradient(180deg,rgba(4,46,34,.12),rgba(4,46,34,.34)),url(${heroBg})`, backgroundSize: "cover", backgroundPosition: "center 42%", padding: "28px 20px 52px" }}>
+          <img src="/brand-logo.png" alt="Tahleem Academy logo" style={{ position: "relative", zIndex: 1, width: "min(46vw,176px)", height: "min(46vw,176px)", objectFit: "contain", borderRadius: "50%", background: "rgba(255,255,255,.94)", padding: 10, boxShadow: "0 12px 38px rgba(0,0,0,.22)" }} />
+        </section>
+        <section style={{ flex: 1, marginTop: -28, position: "relative", borderRadius: "30px 30px 0 0", background: "#fbf8f1", padding: "30px 22px max(24px,env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", alignItems: "center", boxShadow: "0 -10px 36px rgba(0,0,0,.08)" }}>
+          <div style={{ width: 42, height: 4, borderRadius: 8, background: "#e7dcc8", marginBottom: 22 }} />
+          <div style={{ color: "#b8872c", fontSize: 12, fontWeight: 800, letterSpacing: 2, textTransform: "uppercase", marginBottom: 10 }}>أهلاً وسهلاً</div>
+          <h1 style={{ margin: 0, textAlign: "center", fontSize: "clamp(27px,7vw,36px)", lineHeight: 1.14, fontWeight: 900, letterSpacing: "-.8px", color: "#064e3b" }}>Welcome to<br />Tahleem Academy</h1>
+          <p style={{ margin: "12px 0 24px", maxWidth: 360, textAlign: "center", color: "#68645d", fontSize: 15, lineHeight: 1.55 }}>Your journey towards beneficial Islamic knowledge starts here.</p>
+          <div style={{ width: "100%", maxWidth: 460, display: "grid", gap: 11 }}>
+            {[
+              { icon: "📖", title: "Qur’an Learning", desc: "Read, revise and memorise the Qur’an" },
+              { icon: "✦", title: "Islamic Courses", desc: "Study Arabic, Aqeedah, Fiqh and more" },
+              { icon: "🏆", title: "Competitions", desc: "Challenge yourself and track your progress" },
+            ].map(item => (
+              <div key={item.title} style={{ display: "flex", alignItems: "center", gap: 15, padding: "13px 15px", borderRadius: 18, border: "1px solid #eee4d3", background: "#fffdf8", boxShadow: "0 3px 12px rgba(70,50,20,.035)" }}>
+                <div style={{ width: 48, height: 48, flexShrink: 0, borderRadius: 15, display: "grid", placeItems: "center", background: item.title === "Competitions" ? "#fbefcf" : "#e8f1e7", color: "#075e45", fontSize: 24 }}>{item.icon}</div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 800, fontSize: 15, color: "#064e3b" }}>{item.title}</div>
+                  <div style={{ marginTop: 3, fontSize: 12.5, lineHeight: 1.4, color: "#777168" }}>{item.desc}</div>
+                </div>
+                <span style={{ marginLeft: "auto", color: "#0b634a", fontSize: 23 }}>›</span>
+              </div>
+            ))}
+          </div>
+          <div style={{ width: "100%", maxWidth: 460, marginTop: "auto", paddingTop: 26 }}>
+            <button onClick={() => dismissWelcome("/register")} style={{ width: "100%", minHeight: 58, border: 0, borderRadius: 18, background: "linear-gradient(135deg,#064e3b,#08735a)", color: "#fff", fontSize: 16, fontWeight: 800, boxShadow: "0 8px 22px rgba(6,78,59,.22)", cursor: "pointer" }}>Let’s Get Started <span style={{ marginLeft: 10 }}>→</span></button>
+            <button onClick={() => dismissWelcome("/login")} style={{ display: "block", margin: "17px auto 0", padding: "8px 12px", border: 0, background: "transparent", color: "#075e45", fontSize: 14, cursor: "pointer" }}>Already have an account? <strong style={{ textDecoration: "underline", marginLeft: 4 }}>Log In</strong></button>
+          </div>
+        </section>
+      </main>
     );
   }
 
