@@ -90,6 +90,7 @@ export default function MusabaqahLive() {
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState<string | null>(null);
   const [minor, setMinor] = useState(0);
+  const [majorLocal, setMajorLocal] = useState(0);
   const [scoreDraft, setScoreDraft] = useState({ score: "", correctness: "correct" });
   const [advSel, setAdvSel] = useState<Set<string>>(new Set());
   const [flash, setFlash] = useState<"error" | "stop" | null>(null);
@@ -464,7 +465,7 @@ export default function MusabaqahLive() {
     ? onStage?.session_state?.skipped_stage_ids
     : (mine && event?.current_participant_id === mine.id ? mine.session_state?.skipped_stage_ids : ls.skipped_stage_ids)) || []) as string[]);
   const stageProgress = stages.map((stage: any) => stageSkippedForCurrent.has(stage.id) || answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
-  const major = Number(ls.mistakes || 0);
+  const major = Math.max(Number(ls.mistakes || 0), majorLocal);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
   const canPublish = isHost || meOnStage;
@@ -585,7 +586,7 @@ export default function MusabaqahLive() {
     ? (isQuran && quran ? suggestQuranScore(marks, major, minor, quran).score : subj ? suggestSubjectScore(marks, major, subj).score : marks)
     : null;
   useEffect(() => {
-    setMinor(0); setShowAnswer(false); setShowGrade(false);
+    setMinor(0); setMajorLocal(0); setShowAnswer(false); setShowGrade(false);
   }, [curQ?.id]);
   useEffect(() => {
     if (suggestion === null) return;
@@ -758,6 +759,7 @@ export default function MusabaqahLive() {
     if (error) throw error;
   });
   const flagMistake = () => {
+    setMajorLocal(m => m + 1);
     const seq = Date.now();
     setFlash("error"); window.setTimeout(() => setFlash(null), 1000);
     void signalChannelRef.current?.send({ type: "broadcast", event: "gm_signal", payload: { kind: "error", seq } });
