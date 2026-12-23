@@ -5520,6 +5520,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const [showSession,  setShowSession]  = useState(false);
   const [selfAssignOpen, setSelfAssignOpen] = useState(false);
   const [selfSegments, setSelfSegments] = useState<Segment[]>([]);
+  const [selfDailyPages, setSelfDailyPages] = useState<number>(1);
   const [segmentKind, setSegmentKind] = useState<"surah"|"juz"|"hizb"|"pages"|"verses">("surah");
   const [verseSurah, setVerseSurah] = useState(1);
   const [verseFrom, setVerseFrom] = useState(1);
@@ -5628,9 +5629,9 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
       const { data, error } = await (supabase as any).from("hifdh_daily_assignments")
         .insert({
           student_id:userId, assigned_by:userId, ...legacy,
-          daily_pages:1, reciter_id:"Alafasy_128kbps", active:true,
+          daily_pages:selfDailyPages, reciter_id:"Alafasy_128kbps", active:true,
           starts_on:today, notes, weekend_off:false, rest_days:[],
-          program_days:Math.max(1,pages.length), program_start_date:today,
+          program_days:Math.max(1,Math.ceil(pages.length / selfDailyPages)), program_start_date:today,
           teacher_locked:false, auto_progress:true,
         }).select("*").single();
       if (error) throw error;
@@ -5891,6 +5892,13 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 <input type="number" min="1" max={segmentKind==="surah"?114:segmentKind==="hizb"?60:30} value={segmentValue} onChange={e=>setSegmentValue(Number(e.target.value))} style={{display:"block",width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`,marginTop:5}}/>
               </label>}
               <button onClick={addSelfSegment} style={{marginTop:10,width:"100%",padding:11,borderRadius:10,border:`1px solid ${G2}`,background:G2+"12",color:G2,fontWeight:900}}>＋ Add portion</button>
+              <div style={{marginTop:14}}>
+                <label style={{fontSize:11,fontWeight:800,color:G2,display:"block",marginBottom:7}}>Pages to revise per day</label>
+                <div style={{display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:6}}>
+                  {[0.5,1,2,3,5].map(n=><button key={n} type="button" onClick={()=>setSelfDailyPages(n)} style={{padding:"10px 3px",borderRadius:9,border:`1.5px solid ${selfDailyPages===n?G2:BRD}`,background:selfDailyPages===n?G2:W,color:selfDailyPages===n?W:G1,fontWeight:800,fontSize:12}}>{n===0.5?"½":n}</button>)}
+                </div>
+                <p style={{fontSize:10,color:"#777",margin:"6px 0 0"}}>Your daily schedule will use this amount until the selected portion is completed.</p>
+              </div>
               {selfSegments.length>0 && <div style={{marginTop:14,background:W,borderRadius:12,padding:12}}>
                 <b style={{fontSize:11,color:G1}}>Selected portions ({selfSegments.length})</b>
                 {selfSegments.map((s,i)=><div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:`1px solid ${BRD}`,fontSize:12}}>
