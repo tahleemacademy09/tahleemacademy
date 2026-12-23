@@ -1828,7 +1828,8 @@ interface SessionProps {
 
 function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog, program }: SessionProps) {
   // program sessions keep their own saved progress, apart from the daily revision
-  const sid = program ? `${program.key}_${userId}` : userId;
+  // Keep every self-assigned/teacher-assigned portion's local session and recording state independent.
+  const sid = program ? `${program.key}_${userId}` : `${assignment.id}_${userId}`;
   // Admin-configured Hifdh settings (pass mark + "Hifdh Proctoring" on/off).
   // Falls back to the module defaults (55%) until loaded.
   const { settings: hifdhSettings } = useHifdhSettings();
@@ -2623,7 +2624,7 @@ const MAX_LOOKBACK = 20;
   // → IndexedDB. A result that was still being analysed when the page reloaded is re-analysed from the
   // saved recording, and an upload that had not finished is retried.
   recPageRef.current = todayPages[isGroup ? 0 : pageIdx] ?? null;
-  const SESSION_PREFIX = program ? `hifdh_program_${program.key}_` : "hifdh_session_v2_";
+  const SESSION_PREFIX = program ? `hifdh_program_${program.key}_` : `hifdh_session_v2_${assignment.id}_`;
   const SESSION_KEY = `${SESSION_PREFIX}${userId}_${todayISO()}`;
   const FINAL_BLOB_KEY = `${sid}_${todayISO()}_final`;
   const [hydrated, setHydrated] = useState(false);
