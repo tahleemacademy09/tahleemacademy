@@ -5875,12 +5875,20 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
           {tab==="today" && <div style={{background:W,borderRadius:16,border:`1px solid ${BRD}`,padding:14}}>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
               <div><p style={{margin:0,fontWeight:900,fontSize:13,color:G1}}>My Revision Portions</p><p style={{margin:"3px 0 0",fontSize:10,color:"#777"}}>Create a mix of Surahs, Hizbs, Juz and page ranges.</p></div>
-              <button onClick={()=>setSelfAssignOpen(true)} style={{border:0,borderRadius:10,padding:"10px 12px",background:G2,color:W,fontWeight:800,fontSize:11}}>＋ Create</button>
+              <button onClick={()=>{setSelfEditingId(null);setSelfSegments([]);setSelfDailyPages(1);setSelfAssignError("");setSelfAssignOpen(true);}} style={{border:0,borderRadius:10,padding:"10px 12px",background:G2,color:W,fontWeight:800,fontSize:11}}>＋ Create</button>
             </div>
+            {assignments.filter(a=>{try{return JSON.parse(a.notes||"{}").selfAssigned===true;}catch{return false;}}).map(a=><div key={a.id} style={{marginTop:10,padding:10,borderRadius:11,border:"1px solid "+BRD,background:W}}>
+              <div style={{fontSize:11,fontWeight:800,color:G1}}>{parseSegments(a.notes).map(segmentLabel).join(" · ")||a.mode+" "+(a.selected_items||[]).join(", ")}</div>
+              <div style={{fontSize:10,color:"#777",marginTop:3}}>{a.daily_pages} pages per day</div>
+              <div style={{display:"flex",gap:8,marginTop:8}}>
+                <button onClick={()=>openEditSelfAssignment(a)} style={{border:"1px solid "+G2,background:G2+"10",color:G2,borderRadius:8,padding:"6px 12px",fontSize:10,fontWeight:800}}>Edit</button>
+                <button onClick={()=>deleteSelfAssignment(a)} style={{border:"1px solid "+FAIL+"55",background:FAIL+"0d",color:FAIL,borderRadius:8,padding:"6px 12px",fontSize:10,fontWeight:800}}>Delete</button>
+              </div>
+            </div>)}
           </div>}
           {selfAssignOpen && <div onClick={()=>setSelfAssignOpen(false)} style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(0,0,0,.62)",display:"flex",alignItems:"flex-end",justifyContent:"center",padding:10}}>
             <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:560,maxHeight:"88dvh",overflowY:"auto",background:WARM,borderRadius:20,padding:16,fontFamily:"'Cairo',sans-serif"}}>
-              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{color:G1}}>Build your revision portion</b><button onClick={()=>setSelfAssignOpen(false)} style={{border:0,background:"transparent",fontSize:22}}>×</button></div>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{color:G1}}>{selfEditingId?"Edit your revision portion":"Build your revision portion"}</b><button onClick={()=>setSelfAssignOpen(false)} style={{border:0,background:"transparent",fontSize:22}}>×</button></div>
               <p style={{fontSize:11,color:"#777",margin:"4px 0 12px"}}>Add multiple formats to one assignment. Overlapping pages are combined automatically.</p>
               <label style={{fontSize:11,fontWeight:800,color:G2}}>Selection format</label>
               <select value={segmentKind} onChange={e=>setSegmentKind(e.target.value as any)} style={{width:"100%",padding:12,borderRadius:10,border:`1px solid ${BRD}`,margin:"5px 0 10px",background:W,fontFamily:"inherit"}}>
@@ -5911,7 +5919,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 <p style={{fontSize:10,color:"#777",margin:"8px 0 0"}}>{segmentsToPages(selfSegments).length} unique Mushaf pages.</p>
               </div>}
               {selfAssignError&&<p style={{fontSize:11,color:FAIL,margin:"8px 0"}}>{selfAssignError}</p>}
-        <button disabled={!selfSegments.length||selfAssignSaving} onClick={saveSelfAssignment} style={{marginTop:14,width:"100%",padding:14,border:0,borderRadius:12,background:selfSegments.length&&!selfAssignSaving?GOLD:"#ccc",color:G0,fontWeight:900}}>{selfAssignSaving?"Saving to your account…":"Save my revision portion"}</button>
+        <button disabled={!selfSegments.length||selfAssignSaving} onClick={saveSelfAssignment} style={{marginTop:14,width:"100%",padding:14,border:0,borderRadius:12,background:selfSegments.length&&!selfAssignSaving?GOLD:"#ccc",color:G0,fontWeight:900}}>{selfAssignSaving?"Saving to your account…":selfEditingId?"Update revision portion":"Save my revision portion"}</button>
             </div>
           </div>}
           {/* ════ TAB: TODAY ════ */}
