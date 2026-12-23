@@ -143,7 +143,12 @@ export default function MusabaqahLive() {
     if (!row) return;
     setEvent(row);
     const sn = row.live_state?.server_now;
-    if (sn) offsetRef.current = new Date(sn).getTime() - Date.now();
+    if (sn) {
+      const serverMs = new Date(sn).getTime();
+      // server_now is a snapshot, not a live clock. Only use it to calibrate
+      // when it was written recently; an old snapshot would rewind timers on resume.
+      offsetRef.current = Number.isFinite(serverMs) && Math.abs(Date.now() - serverMs) < 15000 ? serverMs - Date.now() : 0;
+    }
     const sig = row.live_state?.signal;
     if (sig && sig.seq !== lastSeqRef.current) {
       if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 900); if (sig.kind === "error") playRoomAlertTone(); }
@@ -804,7 +809,7 @@ export default function MusabaqahLive() {
     const snap = await loadHost();
     const done = stagesDoneInRound(t, curRound, stageIds, qStage, snap?.answers || answers, onStage.id, onStage.session_state?.skipped_stage_ids || []) >= round.stage_count;
     if (done) {
-      await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: false } }).eq("id", onStage.id);
+      await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null, session_state: { ...(onStage.session_state || {}), pick_open: false, stopped: false } }).eq("id", onStage.id);
       await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
       await log("turn_finished", `${onStage.participant_name} finished ${round.name}`, onStage.id);
     } else {
@@ -818,6 +823,14 @@ export default function MusabaqahLive() {
     const skipped = Array.isArray(onStage.session_state?.skipped_stage_ids) ? onStage.session_state.skipped_stage_ids : [];
     if (skipped.includes(activeStage.id)) return;
     const nextSkipped = [...skipped, activeStage.id];
+    if (onStage.current_question_id) {
+      const { data: activeAnswer, error: answerReadError } = await supabase.from("general_musabaqah_answers").select("id").eq("participant_id", onStage.id).eq("question_id", onStage.current_question_id).maybeSingle();
+      if (answerReadError) throw answerReadError;
+      if (activeAnswer?.id) {
+        const { error: answerError } = await supabase.from("general_musabaqah_answers").update({ status: "skipped" }).eq("id", activeAnswer.id);
+        if (answerError) throw answerError;
+      }
+    }
     const { error } = await supabase.from("general_musabaqah_participants").update({
       current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null,
       session_state: { ...(onStage.session_state || {}), skipped_stage_ids: nextSkipped, pick_open: true, stopped: false },
