@@ -384,16 +384,18 @@ export default function MusabaqahLive() {
   // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
   const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
   const liveQ = stageName && ls.question ? ls.question : null;
-  const liveQuranRef = String(liveQ?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
+  const studentPickedQuestion = meOnStage && mine?.current_question_id === myPickedQuestion?.id ? myPickedQuestion : null;
+  const shownQuestion = liveQ || studentPickedQuestion;
+  const liveQuranRef = String(shownQuestion?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
 
 
-  const isVerseQ = isQuran && ["recitation", "continuation"].includes(liveQ?.question_type);
+  const isVerseQ = isQuran && ["recitation", "continuation"].includes(shownQuestion?.question_type);
   useEffect(() => {
-    if (!isVerseQ || !calledVerse || !liveQ?.id) return;
+    if (!isVerseQ || !calledVerse || !shownQuestion?.id) return;
     let off = false;
-    const id = liveQ.id, { surah, ayah } = calledVerse;
-    const fallback = String(liveQ.question_text_ar || "").replace(/…/g, "").trim();
+    const id = shownQuestion.id, { surah, ayah } = calledVerse;
+    const fallback = String(shownQuestion.question_text_ar || "").replace(/…/g, "").trim();
     getSurahText(surah, false).then(all => {
       let text = all[ayah - 1]?.text || fallback;
       // The API puts the basmalah in front of ayah 1.
@@ -401,7 +403,7 @@ export default function MusabaqahLive() {
       if (!off) setVerse({ id, text });
     }).catch(() => { if (!off) setVerse({ id, text: fallback }); });
     return () => { off = true; };
-  }, [liveQ?.id, isVerseQ]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shownQuestion?.id, isVerseQ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keeps the room audio playing when the phone is minimised or locked (same as the live classroom).
   const audioOn = videoOn && !!event?.room_code && ["in_progress", "paused"].includes(event?.status);
@@ -1141,7 +1143,7 @@ export default function MusabaqahLive() {
                 {/* on stage */}
                 {stageName ? (
                   <div className={`flex w-full min-w-0 flex-col ${isHost || (videoOn && liveQ) ? "shrink-0" : "flex-1"}`}>
-                    {(liveQ || (meOnStage && myPickedQuestion)) ? (
+                    {shownQuestion ? (
                       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-1">
                         {isHost && onStage && curQ && !scored && (
                           <div role="tablist" className="flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
@@ -1152,9 +1154,9 @@ export default function MusabaqahLive() {
                           </div>
                         )}
                         {!(isHost && curQ && !scored && showGrade) && (
-                        <QuestionCard q={isVerseQ ? { ...(liveQ || myPickedQuestion), question_text: "", question_text_ar: "", options: [] } : (liveQ || myPickedQuestion)}
+                        <QuestionCard q={isVerseQ ? { ...shownQuestion, question_text: "", question_text_ar: "", options: [] } : shownQuestion}
                           intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
-                          verse={isVerseQ ? (verse?.id === liveQ?.id ? verse.text : String((liveQ || myPickedQuestion)?.question_text_ar || "").replace(/…/g, "")) : undefined}
+                          verse={isVerseQ ? (verse?.id === shownQuestion.id ? verse.text : String(shownQuestion?.question_text_ar || "").replace(/…/g, "")) : undefined}
                           large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         )}
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
