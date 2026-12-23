@@ -190,7 +190,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const titleFor = useCallback((ch: ChatChannel) => {
     const partner = (ch as any).dm_partner_id;
     return isDm(ch)
-      ? profiles[partner]?.full_name || (ch as any).dm_partner_name || ch.name || "Private conversation"
+      ? profiles[partner]?.full_name || (ch as any).dm_partner_name || "Private conversation"
       : ch.name || ch.name_ar || "Group conversation";
   }, [profiles]);
   const avatarFor = useCallback((ch: ChatChannel) => isDm(ch) ? profiles[(ch as any).dm_partner_id]?.avatar_url : ch.avatar, [profiles]);
@@ -233,7 +233,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     // Paint the channel list as soon as its two essential queries finish.
     // Direct-message profile enrichment is deliberately secondary and runs
     // after the list is visible, instead of delaying the whole screen.
-    setChannels(rows);
+    setChannels(prev => rows.map(r => {
+      const old = prev.find(c => c.id === r.id) as any;
+      return old ? { ...r, dm_partner_id: old.dm_partner_id, dm_partner_name: old.dm_partner_name } as any : r;
+    }));
     if (!activeIdRef.current && rows.length) setActiveId(rows[0].id);
     setLoading(false);
     const direct = rows.filter(isDm);
@@ -249,7 +252,10 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       (ps || []).forEach((p: UserProfile) => { map[p.user_id] = p; });
     }
     setProfiles(p => ({ ...p, ...map }));
-    const merged = rows.map(c => enriched.find(e => e.id === c.id) || c);
+    const merged = rows.map(c => {
+      const e = enriched.find(x => x.id === c.id);
+      return e ? { ...e, dm_partner_name: map[e.dm_partner_id]?.full_name } : c;
+    });
 
     // Enrich visible channels with direct-message partner names and photos.
     setChannels(merged as ChatChannel[]);
@@ -257,16 +263,17 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
     // Rebuild each preview from the actual newest message, rather than trusting
     // stale chat_channels.last_message values left by older message writes.
     void Promise.all(merged.map(async ch => {
-      const { data: latest } = await supabase.from("chat_messages").select("text,content_type,created_at")
+      const { data: latest, error: latestError } = await supabase.from("chat_messages").select("text,content_type,created_at")
         .eq("channel_id", ch.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (!latest) return null;
+      if (latestError) return null;
+      if (!latest) return { id: ch.id, preview: null, at: null };
       const preview = latest.content_type === "image" ? "Photo"
         : latest.content_type === "audio" ? "Voice message"
         : latest.content_type === "file" ? (latest.text || "File")
         : (latest.text || "").slice(0, 120);
       return { id: ch.id, preview, at: latest.created_at };
     })).then(previews => {
-      const valid = previews.filter(Boolean) as Array<{id:string;preview:string;at:string}>;
+      const valid = previews.filter(Boolean) as Array<{id:string;preview:string|null;at:string|null}>;
       if (valid.length) setChannels(prev => prev.map(ch => {
         const p = valid.find(x => x.id === ch.id);
         return p ? { ...ch, last_message: p.preview, last_message_at: p.at } : ch;
@@ -367,7 +374,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       if (!cancelled) {
         if (error && !messageCache.current[activeId]?.length) toast({ title: "Couldn't load messages", description: error.message, variant: "destructive" });
         const fresh = (data || []) as MajlisMessage[];
-        if (fresh.length || !messageCache.current[activeId]?.length) {
+        if (!error) {
           messageCache.current[activeId] = fresh;
           if (user?.id) void saveMajlisMessages(user.id, activeId, fresh).catch(() => {});
           setMessages(fresh.filter(m => !hiddenMessageIds.includes(m.id)));
@@ -590,6 +597,11 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
         }
         return next;
       });
+      if (!error && activeId) {
+        // The database has already rebuilt the preview; copy it into the list.
+        const { data: row } = await supabase.from("chat_channels" as any).select("last_message,last_message_at").eq("id", activeId).maybeSingle();
+        if (row) setChannels(prev => prev.map(c => c.id === activeId ? { ...c, ...(row as any) } : c));
+      }
     }
     setDeleteTarget(null);
     setSelectedMsg(null);
