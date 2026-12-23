@@ -35,6 +35,33 @@ function playRoomAlertTone() {
   } catch { /* browsers may block sound until the user interacts */ }
 }
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+// Phones only allow sound after the person has touched the screen once, so one audio
+// context is opened on the first touch and reused for the time's-up buzzer.
+let buzzerCtx: any = null;
+function unlockBuzzer() {
+  try {
+    const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return null;
+    buzzerCtx = buzzerCtx || new AudioCtx();
+    if (buzzerCtx.state !== "running") void buzzerCtx.resume();
+    return buzzerCtx;
+  } catch { return null; }
+}
+function playTimeUpBuzzer() {
+  const ctx = unlockBuzzer();
+  if (!ctx) return;
+  try {
+    [0, 0.4, 0.8].forEach((at, i) => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      const start = ctx.currentTime + at, length = i === 2 ? 0.7 : 0.28;
+      osc.type = "square"; osc.frequency.value = 440;
+      gain.gain.setValueAtTime(0.0001, start); gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+      gain.gain.setValueAtTime(0.18, start + length - 0.05); gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(start); osc.stop(start + length);
+    });
+  } catch { /* sound unavailable: the screen message still shows */ }
+}
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu, BookOpen,
@@ -510,14 +537,39 @@ export default function MusabaqahLive() {
   const duration = Number(liveQ?.time_limit_seconds) || Number(event?.question_time_seconds) || 60;
   let tState: "idle" | "running" | "stopped" | "up" = "idle";
   let tLeft = duration;
+  let tOver = 0; // seconds since the clock reached zero
   if (liveQ) {
     if (ls.question_timer_started_at) {
       const baseRemaining = ls.timer_remaining_seconds == null ? duration : Math.min(duration, Math.max(0, Number(ls.timer_remaining_seconds)));
       const elapsed = (now + offsetRef.current - new Date(ls.question_timer_started_at).getTime()) / 1000;
       tLeft = Math.max(0, Math.min(baseRemaining, Math.ceil(baseRemaining - elapsed)));
       tState = tLeft <= 0 ? "up" : "running";
+      tOver = Math.max(0, elapsed - baseRemaining);
     } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
   }
+  /* ── time's up: buzzer and message on every screen ────────────────── */
+  const [timeUp, setTimeUp] = useState(false);
+  const buzzedRef = useRef("");
+  const timerKey = liveQ ? `${ls.participant_id}:${liveQ.id}` : "";
+  useEffect(() => {
+    window.addEventListener("pointerdown", unlockBuzzer);
+    return () => window.removeEventListener("pointerdown", unlockBuzzer);
+  }, []);
+  useEffect(() => { setTimeUp(false); }, [timerKey]);
+  useEffect(() => {
+    // Someone who opens the room long after zero gets no late buzzer.
+    if (tState !== "up" || !timerKey || tOver > 4 || buzzedRef.current === timerKey || event?.status !== "in_progress") return;
+    buzzedRef.current = timerKey;
+    setTimeUp(true);
+    playTimeUpBuzzer();
+    navigator.vibrate?.([300, 100, 300]);
+  }, [tState, timerKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!timeUp) return;
+    const t = setTimeout(() => setTimeUp(false), 3000);
+    return () => clearTimeout(t);
+  }, [timeUp]);
+
   const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
   const stageParticipantId = event?.current_participant_id || ls.participant_id;
   const snapshotIsCurrent = !!ls.participant_id && ls.participant_id === event?.current_participant_id;
@@ -1232,6 +1284,11 @@ export default function MusabaqahLive() {
           <AlertTriangle size={96} color="#fff" />
         </div>
       )}
+      {timeUp && (
+        <div role="alert" className="pointer-events-none fixed inset-0 z-[55] flex items-center justify-center" style={{ background: "rgba(185,28,28,.45)" }}>
+          <p className="rounded-2xl bg-red-700 px-8 py-5 text-4xl font-black uppercase tracking-wide text-white shadow-2xl">Time’s up</p>
+        </div>
+      )}
       {inCountdown && <CountdownOverlay seconds={cdLeft} title={round.name} canSkip={isHost} onSkip={skipCountdown} />}
 
       {/* header */}
@@ -1239,7 +1296,7 @@ export default function MusabaqahLive() {
         <div className="mx-auto grid w-full max-w-none grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
           <div className="flex items-center justify-start gap-2">
             <button type="button" aria-label="Back" onClick={leaveTo} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white"><ArrowLeft size={15} /></button>
-            {liveQ && <span role="timer" className="rounded-md bg-white/10 px-2 py-1 text-sm font-black tabular-nums text-amber-200">{tState === "up" ? "00:00" : mmss(tLeft)}</span>}
+            {liveQ && <span role="timer" className={`whitespace-nowrap rounded-md px-2 py-1 text-sm font-black tabular-nums ${tState === "up" ? "bg-red-600 text-white" : "bg-white/10 text-amber-200"}`}>{tState === "up" ? "Time’s up" : mmss(tLeft)}</span>}
           </div>
           <div className="min-w-0 max-w-[48vw] text-center">
             <div className="flex items-center justify-center gap-2">
