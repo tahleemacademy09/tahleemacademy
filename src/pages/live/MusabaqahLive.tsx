@@ -460,7 +460,8 @@ export default function MusabaqahLive() {
   }
   const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
   const stageParticipantId = event?.current_participant_id || ls.participant_id;
-  const stageProgress = stages.map((stage: any) => answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
+  const stageSkippedForCurrent = new Set<string>(((isHost ? onStage : mine)?.session_state?.skipped_stage_ids || []) as string[]);
+  const stageProgress = stages.map((stage: any) => stageSkippedForCurrent.has(stage.id) || answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
   const major = Number(ls.mistakes || 0);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
