@@ -47,6 +47,10 @@ function savePos(id: string, patch: { page?: number; time?: number; recordingId?
 
 /* ── Detect kind ─────────────────────────────────────────────── */
 function detectKind(mat: any): FileKind {
+  // Database-backed HTML lessons must always use the interactive iframe viewer,
+  // even when older rows carry a generic "Document" material_type.
+  const body = String(mat?.content || "").trimStart();
+  if (/^(?:<!doctype\\s+html|<html[\\s>])/i.test(body)) return "html";
   if (isInlineLessonRow(mat)) return "html";
   const url: string = mat.file_url || "";
   const type: string = (mat.material_type || mat.file_type || "").toLowerCase();
