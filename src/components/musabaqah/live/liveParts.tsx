@@ -43,13 +43,13 @@ export function QuestionCard({ q, number, stageName, large, fill, intro, verse }
       </div>
       {intro && <p dir="rtl" className={`mb-2 text-white/60 ${large ? "text-[15px]" : "text-[12px]"}`} style={{ fontFamily: "'Amiri',serif" }}>{intro}</p>}
       {verse && <p dir="rtl" className={`text-white ${large ? "text-[24px] leading-[1.9]" : "text-[17px] leading-[1.8]"}`} style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{verse}</p>}
-      <p dir={hasArabic(q?.question_text) ? "rtl" : "auto"} className="whitespace-pre-wrap text-[12px] font-bold leading-snug text-white"
+      <p dir={hasArabic(q?.question_text) ? "rtl" : "auto"} className={`whitespace-pre-wrap font-bold leading-snug text-white ${large ? "text-[16px]" : "text-[12px]"}`}
         style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: large ? 24 : 15, lineHeight: large ? 1.55 : 1.35 } : undefined}>
         {q?.question_text}
       </p>
       {ar && <p dir="rtl" className={`mt-1 text-white/90 ${large ? "text-[24px] leading-[1.55]" : "text-[15px] leading-snug"}`} style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{String(q.question_text_ar).split(/(⟦[^⟧]*⟧)/).map((part, i) => (part.startsWith("⟦")
-        // Colour only, with no padding, so the Arabic letters stay joined.
-        ? <mark key={i} className="rounded-sm" style={{ background: "rgba(201,168,76,.28)", color: "#fcd34d" }}>{part.slice(1, -1)}</mark>
+        // Red letters only, with no padding, so the Arabic letters stay joined.
+        ? <mark key={i} style={{ background: "transparent", color: "#f87171" }}>{part.slice(1, -1)}</mark>
         : part))}</p>}
       {options.length > 0 && (
         <ul className="mt-2 grid gap-1">
