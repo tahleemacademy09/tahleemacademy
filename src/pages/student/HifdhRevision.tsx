@@ -1601,6 +1601,7 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
               <p style={{ fontSize: 12, color: MUT, marginBottom: 8 }}>
                 {plan.mode === "juz" ? `Juz ${plan.selected.join(", ")}` :
                  plan.mode === "hizb" ? `Hizb ${plan.selected.join(", ")}` :
+                 plan.mode === "pages" ? `${plan.selected.length} page(s)` :
                  `${plan.selected.length} Surah(s)`} · Page {plan.allPages[plan.currentIdx]} / {plan.allPages.length}
               </p>
               <div style={{ height: 6, borderRadius: 3, background: BRD, overflow: "hidden" }}>
@@ -1616,7 +1617,7 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
               <div style={{ width: 3, height: 16, borderRadius: 2, background: `linear-gradient(to bottom,${GL},#e8c97a)` }} />
               <span style={{ fontSize: 10, fontWeight: 800, color: GL, letterSpacing: 1.2, textTransform: "uppercase" as const }}>What to Revise</span>
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginBottom: 12 }}>
               {(["juz", "hizb", "surah", "pages"] as SelectMode[]).map(m => (
                 <button key={m} className="rv-btn" onClick={() => { setSelectMode(m); setSelected([]); }}
                   style={{ padding: "11px 4px", borderRadius: 12,
@@ -1700,7 +1701,7 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
                     style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 9,
                       border: `1px solid ${BRD}`, background: W, color: DG, fontSize: 13 }} />
                   <button type="button" className="rv-btn" onClick={() => {
-                    const match = pageRange.trim().match(/^(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?$/);
+                    const match = pageRange.trim().match(/^(\d{1,3})(?:\s*-\s*(\d{1,3}))?$/);
                     if (!match) return;
                     const a = Number(match[1]), b = Number(match[2] || match[1]);
                     if (a < 1 || b < 1 || a > 604 || b > 604) return;
