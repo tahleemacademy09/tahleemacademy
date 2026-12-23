@@ -100,7 +100,7 @@ const MAX_PAGE_MISTAKES = 7; // more mistakes than this on one page → that pag
 const TEST_PASS_THRESHOLD = 55;
 
 import { isCumulative, pagesForWorkDay, newPagesForWorkDay, cycleDayOf, cycleNumberOf, CYCLE_LENGTH } from "@/lib/revisionCycle";
-import { JUZ_START_PAGES, SURAH_START_PAGES, getHizbStartPage, assignmentPageList, pageClipForAssignment } from "@/lib/hifdhSegments";
+import { JUZ_START_PAGES, SURAH_START_PAGES, getHizbStartPage, assignmentPageList, pageClipForAssignment, segmentsToPages, segmentLabel, legacyFieldsFromSegments, withSegments, type Segment } from "@/lib/hifdhSegments";
 
 /* ── Interfaces ─────────────────────────────────────────────────── */
 interface Assignment {
@@ -5496,6 +5496,12 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const [todayLog,     setTodayLog]     = useState<DailyLog|null>(null);
   const [tab,          setTab]          = useState<MainTab>("today");
   const [showSession,  setShowSession]  = useState(false);
+  const [selfAssignOpen, setSelfAssignOpen] = useState(false);
+  const [selfSegments, setSelfSegments] = useState<Segment[]>([]);
+  const [segmentKind, setSegmentKind] = useState<"surah"|"juz"|"hizb"|"pages">("surah");
+  const [segmentValue, setSegmentValue] = useState(1);
+  const [segmentFrom, setSegmentFrom] = useState(1);
+  const [segmentTo, setSegmentTo] = useState(1);
   const [historyOpen,  setHistoryOpen]  = useState<string|null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [selectedDay,  setSelectedDay]  = useState<ProgramDay|null>(null);
@@ -5513,7 +5519,8 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
     const apply = (c: DailyBoot) => {
       setUserId(c.uid);
       if(c.name) setStudentName(c.name);
-      setAssignments(c.assignments);
+      const savedSelf = (() => { try { return JSON.parse(localStorage.getItem(`hifdh_self_assignments_${c.uid}`) || "[]") as Assignment[]; } catch { return []; } })();
+      setAssignments([...c.assignments, ...savedSelf]);
       setActiveAssignIdx(0);
       setAllLogs(c.logs);
       setLoading(false);
@@ -5570,6 +5577,25 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[activeAssignIdx, allLogs, assignments]);
+
+  const addSelfSegment = () => {
+    const next: Segment = segmentKind === "pages"
+      ? { t:"pages", from:Math.min(segmentFrom,segmentTo), to:Math.max(segmentFrom,segmentTo) }
+      : { t:segmentKind, n:segmentValue } as Segment;
+    setSelfSegments(prev => [...prev, next]);
+  };
+  const saveSelfAssignment = () => {
+    if (!userId || !selfSegments.length) return;
+    const pages = segmentsToPages(selfSegments);
+    if (!pages.length) return;
+    const legacy = legacyFieldsFromSegments(selfSegments);
+    const item: Assignment = { id:"self-"+Date.now(), student_id:userId, ...legacy, daily_pages:1, program_start:today, starts_on:today, program_days:Math.max(1,pages.length), notes:withSegments(JSON.stringify({ selfAssigned:true }), selfSegments) };
+    const key = "hifdh_self_assignments_"+userId;
+    let saved: Assignment[] = []; try { saved = JSON.parse(localStorage.getItem(key)||"[]"); } catch {}
+    localStorage.setItem(key,JSON.stringify([...saved,item]));
+    setAssignments(prev=>[...prev,item]); setActiveAssignIdx(assignments.length);
+    setSelfSegments([]); setSelfAssignOpen(false); setTab("today");
+  };
 
   const dismissOverride = useCallback(async()=>{
     setOverrideNotif(null);
@@ -5785,6 +5811,37 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
         <div style={{flex:1,overflowY:"auto",padding:"14px 14px 32px",
           display:"flex",flexDirection:"column",gap:12}}>
 
+          {tab==="today" && <div style={{background:W,borderRadius:16,border:`1px solid ${BRD}`,padding:14}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8}}>
+              <div><p style={{margin:0,fontWeight:900,fontSize:13,color:G1}}>My Revision Portions</p><p style={{margin:"3px 0 0",fontSize:10,color:"#777"}}>Create a mix of Surahs, Hizbs, Juz and page ranges.</p></div>
+              <button onClick={()=>setSelfAssignOpen(true)} style={{border:0,borderRadius:10,padding:"10px 12px",background:G2,color:W,fontWeight:800,fontSize:11}}>＋ Create</button>
+            </div>
+          </div>}
+          {selfAssignOpen && <div onClick={()=>setSelfAssignOpen(false)} style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(0,0,0,.62)",display:"flex",alignItems:"flex-end",justifyContent:"center",padding:10}}>
+            <div onClick={e=>e.stopPropagation()} style={{width:"100%",maxWidth:560,maxHeight:"88dvh",overflowY:"auto",background:WARM,borderRadius:20,padding:16,fontFamily:"'Cairo',sans-serif"}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><b style={{color:G1}}>Build your revision portion</b><button onClick={()=>setSelfAssignOpen(false)} style={{border:0,background:"transparent",fontSize:22}}>×</button></div>
+              <p style={{fontSize:11,color:"#777",margin:"4px 0 12px"}}>Add multiple formats to one assignment. Overlapping pages are combined automatically.</p>
+              <label style={{fontSize:11,fontWeight:800,color:G2}}>Selection format</label>
+              <select value={segmentKind} onChange={e=>setSegmentKind(e.target.value as any)} style={{width:"100%",padding:12,borderRadius:10,border:`1px solid ${BRD}`,margin:"5px 0 10px",background:W,fontFamily:"inherit"}}>
+                <option value="surah">Surah</option><option value="hizb">Hizb</option><option value="juz">Juz</option><option value="pages">Page range</option>
+              </select>
+              {segmentKind==="pages" ? <div style={{display:"flex",gap:8}}>
+                <label style={{flex:1,fontSize:11}}>From page<input type="number" min="1" max="604" value={segmentFrom} onChange={e=>setSegmentFrom(Number(e.target.value))} style={{width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`}}/></label>
+                <label style={{flex:1,fontSize:11}}>To page<input type="number" min="1" max="604" value={segmentTo} onChange={e=>setSegmentTo(Number(e.target.value))} style={{width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`}}/></label>
+              </div> : <label style={{fontSize:11}}>{segmentKind==="surah"?"Surah number (1–114)":segmentKind==="hizb"?"Hizb number (1–60)":"Juz number (1–30)"}
+                <input type="number" min="1" max={segmentKind==="surah"?114:segmentKind==="hizb"?60:30} value={segmentValue} onChange={e=>setSegmentValue(Number(e.target.value))} style={{display:"block",width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`,marginTop:5}}/>
+              </label>}
+              <button onClick={addSelfSegment} style={{marginTop:10,width:"100%",padding:11,borderRadius:10,border:`1px solid ${G2}`,background:G2+"12",color:G2,fontWeight:900}}>＋ Add portion</button>
+              {selfSegments.length>0 && <div style={{marginTop:14,background:W,borderRadius:12,padding:12}}>
+                <b style={{fontSize:11,color:G1}}>Selected portions ({selfSegments.length})</b>
+                {selfSegments.map((s,i)=><div key={i} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"7px 0",borderBottom:`1px solid ${BRD}`,fontSize:12}}>
+                  <span>{segmentLabel(s)}</span><button onClick={()=>setSelfSegments(prev=>prev.filter((_,n)=>n!==i))} style={{border:0,background:"transparent",color:FAIL,fontWeight:800}}>Remove</button>
+                </div>)}
+                <p style={{fontSize:10,color:"#777",margin:"8px 0 0"}}>{segmentsToPages(selfSegments).length} unique Mushaf pages.</p>
+              </div>}
+              <button disabled={!selfSegments.length} onClick={saveSelfAssignment} style={{marginTop:14,width:"100%",padding:14,border:0,borderRadius:12,background:selfSegments.length?GOLD:"#ccc",color:G0,fontWeight:900}}>Save my revision portion</button>
+            </div>
+          </div>}
           {/* ════ TAB: TODAY ════ */}
           {tab==="today"&&(
             <>
