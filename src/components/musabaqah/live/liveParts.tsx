@@ -47,7 +47,10 @@ export function QuestionCard({ q, number, stageName, large, fill, intro, verse }
         style={hasArabic(q?.question_text) ? { fontFamily: "'Amiri','Scheherazade New',serif", fontSize: large ? 24 : 15, lineHeight: large ? 1.55 : 1.35 } : undefined}>
         {q?.question_text}
       </p>
-      {ar && <p dir="rtl" className={`mt-1 text-white/90 ${large ? "text-[24px] leading-[1.55]" : "text-[15px] leading-snug"}`} style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{q.question_text_ar}</p>}
+      {ar && <p dir="rtl" className={`mt-1 text-white/90 ${large ? "text-[24px] leading-[1.55]" : "text-[15px] leading-snug"}`} style={{ fontFamily: "'Amiri','Scheherazade New',serif" }}>{String(q.question_text_ar).split(/(⟦[^⟧]*⟧)/).map((part, i) => (part.startsWith("⟦")
+        // Colour only, with no padding, so the Arabic letters stay joined.
+        ? <mark key={i} className="rounded-sm" style={{ background: "rgba(201,168,76,.28)", color: "#fcd34d" }}>{part.slice(1, -1)}</mark>
+        : part))}</p>}
       {options.length > 0 && (
         <ul className="mt-2 grid gap-1">
           {options.map((o, i) => (

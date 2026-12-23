@@ -12,12 +12,16 @@ import { Track } from "livekit-client";
 import { Camera, CameraOff, Loader2, Mic, MicOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
+// Android browsers swap width/height when the phone is upright. Asking for 640x480 there gives the
+// full upright picture (head and chest) instead of a cropped, zoomed-in one.
+const isAndroid = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
+
 const LK_OPTIONS = {
   dynacast: true,
   disconnectOnPageLeave: false,
   adaptiveStream: true,
   publishDefaults: { dtx: true, red: true },
-  videoCaptureDefaults: { resolution: { width: 480, height: 640, frameRate: 24 }, facingMode: "user" as const },
+  videoCaptureDefaults: { resolution: { width: isAndroid ? 640 : 480, height: isAndroid ? 480 : 640, frameRate: 24 }, facingMode: "user" as const },
 };
 
 function metaOf(p: any) {
