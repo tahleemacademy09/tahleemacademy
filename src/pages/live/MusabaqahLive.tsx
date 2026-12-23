@@ -356,7 +356,10 @@ export default function MusabaqahLive() {
   const standings: PublicStanding[] = isHost ? hostStandings : live.standings;
   const sMap = useMemo(() => new Map(standings.map(s => [s.id, s])), [standings]);
 
-  const doneIn = useCallback((pid: string, r = curRound) => stagesDoneInRound(t, r, stageIds, qStage, answers, pid) >= t.rounds[r].stage_count, [t, curRound, stageIds, qStage, answers]);
+  const doneIn = useCallback((pid: string, r = curRound) => {
+    const participant = roster.find(p => p.id === pid);
+    return stagesDoneInRound(t, r, stageIds, qStage, answers, pid, participant?.session_state?.skipped_stage_ids || []) >= t.rounds[r].stage_count;
+  }, [t, curRound, stageIds, qStage, answers, roster]);
   const onStage = isHost ? roster.find(p => p.id === event?.current_participant_id) || null : null;
   const queue = roster.filter(p => field.includes(p.id) && !doneIn(p.id) && p.id !== event?.current_participant_id);
   const roundComplete = isHost && started && field.length > 0 && !event?.current_participant_id && field.every(id => doneIn(id));
@@ -367,7 +370,8 @@ export default function MusabaqahLive() {
     for (let i = from; i < to; i++) {
       const sid = stageIds[i];
       const has = answers.some(a => a.participant_id === onStage.id && a.status === "marked" && qStage[a.question_id] === sid);
-      if (!has) return i;
+      const skipped = (onStage.session_state?.skipped_stage_ids || []).includes(sid);
+      if (!has && !skipped) return i;
     }
     return -1;
   }, [onStage, from, to, stageIds, answers, qStage]);
@@ -421,7 +425,8 @@ export default function MusabaqahLive() {
   let tLeft = duration;
   if (liveQ) {
     if (ls.question_timer_started_at) {
-      tLeft = Math.max(0, duration - Math.floor((now + offsetRef.current - new Date(ls.question_timer_started_at).getTime()) / 1000));
+      const baseRemaining = ls.timer_remaining_seconds == null ? duration : Math.min(duration, Math.max(0, Number(ls.timer_remaining_seconds)));
+      tLeft = Math.max(0, baseRemaining - Math.floor((now - new Date(ls.question_timer_started_at).getTime()) / 1000));
       tState = tLeft <= 0 ? "up" : "running";
     } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
   }
@@ -585,10 +590,10 @@ export default function MusabaqahLive() {
     pickRows.rows.forEach((r: any) => { qs[r.question_id] = r.stage_id; });
     for (let i = from; i < to; i++) {
       const sid = stageIds[i];
-      if (!myAnswers.some(a => a.status === "marked" && qs[a.question_id] === sid)) return sid;
+      if (!myAnswers.some(a => a.status === "marked" && qs[a.question_id] === sid) && !(mine?.session_state?.skipped_stage_ids || []).includes(sid)) return sid;
     }
     return null;
-  }, [pickRows, myAnswers, from, to, stageIds]);
+  }, [pickRows, myAnswers, from, to, stageIds, mine?.session_state?.skipped_stage_ids]);
   const myTiles = pickRows && myActiveStageId ? pickRows.rows.filter((r: any) => r.stage_id === myActiveStageId) : [];
 
   /* ── host plumbing ────────────────────────────────────────────────── */
@@ -625,7 +630,10 @@ export default function MusabaqahLive() {
     }));
     const done: Record<string, string[]> = {};
     t.rounds.forEach((_, i) => {
-      done[String(i)] = (fields[String(i)] || []).filter(pid => stagesDoneInRound(t, i, stageIds, qs, snap.answers, pid) >= t.rounds[i].stage_count);
+      done[String(i)] = (fields[String(i)] || []).filter(pid => {
+        const participant = snap.roster.find(p => p.id === pid);
+        return stagesDoneInRound(t, i, stageIds, qs, snap.answers, pid, participant?.session_state?.skipped_stage_ids || []) >= t.rounds[i].stage_count;
+      });
     });
     await patchLive({ standings: standingsNow, done, updated_at: new Date().toISOString(), ...extra });
   };
@@ -705,8 +713,13 @@ export default function MusabaqahLive() {
 
   const startTimer = () => run("timer", async () => {
     if (!onStage) return;
+    // Reconcile first: a second tap or a reconnect must never restart an already-running clock.
+    const { data: current, error: readError } = await supabase.from("general_musabaqah_participants").select("question_timer_started_at").eq("id", onStage.id).maybeSingle();
+    if (readError) throw readError;
+    if (current?.question_timer_started_at) { await loadHost(); return; }
     const { error } = await supabase.rpc("gm_start_question_timer", { p_participant_id: onStage.id });
     if (error) throw error;
+    await loadHost();
   });
   const stopTimer = () => run("timer", async () => {
     if (!onStage) return;
@@ -758,7 +771,7 @@ export default function MusabaqahLive() {
   const skipQuestion = () => run("skip", async () => {
     if (!onStage || !answerRow) return;
     await supabase.from("general_musabaqah_answers").update({ status: "skipped" }).eq("id", answerRow.id);
-    await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null }).eq("id", onStage.id);
+    await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null }).eq("id", onStage.id);
     await loadHost();
   });
 
@@ -766,13 +779,38 @@ export default function MusabaqahLive() {
   const nextStep = () => run("next", async () => {
     if (!onStage) return;
     const snap = await loadHost();
-    const done = stagesDoneInRound(t, curRound, stageIds, qStage, snap?.answers || answers, onStage.id) >= round.stage_count;
+    const done = stagesDoneInRound(t, curRound, stageIds, qStage, snap?.answers || answers, onStage.id, onStage.session_state?.skipped_stage_ids || []) >= round.stage_count;
     if (done) {
       await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: false } }).eq("id", onStage.id);
       await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
       await log("turn_finished", `${onStage.participant_name} finished ${round.name}`, onStage.id);
     } else {
-      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: true } }).eq("id", onStage.id);
+      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null, session_state: { ...(onStage.session_state || {}), pick_open: true, stopped: false } }).eq("id", onStage.id);
+    }
+    await refreshAndPublish();
+  });
+
+  const skipStage = () => run("skipstage", async () => {
+    if (!onStage || !activeStage) return;
+    const skipped = Array.isArray(onStage.session_state?.skipped_stage_ids) ? onStage.session_state.skipped_stage_ids : [];
+    if (skipped.includes(activeStage.id)) return;
+    const nextSkipped = [...skipped, activeStage.id];
+    const { error } = await supabase.from("general_musabaqah_participants").update({
+      current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null,
+      session_state: { ...(onStage.session_state || {}), skipped_stage_ids: nextSkipped, pick_open: true, stopped: false },
+    }).eq("id", onStage.id);
+    if (error) throw error;
+    await log("stage_skipped", `${onStage.participant_name} missed ${activeStage.name}`, onStage.id, { stage_id: activeStage.id, stage_name: activeStage.name });
+    const complete = stagesDoneInRound(t, curRound, stageIds, qStage, answers, onStage.id, nextSkipped) >= round.stage_count;
+    if (complete) {
+      const { error: finishError } = await supabase.from("general_musabaqah_participants").update({
+        status: "waiting", current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null,
+        session_state: { ...(onStage.session_state || {}), skipped_stage_ids: nextSkipped, pick_open: false, stopped: false },
+      }).eq("id", onStage.id);
+      if (finishError) throw finishError;
+      const { error: eventError } = await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
+      if (eventError) throw eventError;
+      await log("turn_finished", `${onStage.participant_name} finished ${round.name} after skipping the final stage`, onStage.id);
     }
     await refreshAndPublish();
   });
@@ -929,15 +967,15 @@ export default function MusabaqahLive() {
       dock = { label: "Start · open number tiles", hint: `Let ${onStage.participant_name} choose a question number`, icon: <Play size={18} />, onClick: openPickNumbers };
     } else if (!curQ) {
       dock = { label: "Waiting for number pick", hint: `${onStage.participant_name} is choosing`, icon: <Dices size={18} />, onClick: randomQuestion, disabled: freeTiles.length === 0,
-        secondary: [{ label: hostTiles ? "Hide numbers" : "Choose a number for them", onClick: () => setHostTiles(h => !h) }] };
+        secondary: [{ label: hostTiles ? "Hide numbers" : "Choose a number for them", onClick: () => setHostTiles(h => !h) }, { label: "Skip this stage", onClick: () => { if (window.confirm(`Skip ${activeStage?.name || "this stage"}? The student will move to the next stage.`)) skipStage(); }, danger: true }] };
     } else if (scored) {
       dock = { label: "Next", hint: "Score saved", icon: <ChevronRight size={18} />, onClick: nextStep };
     } else if (tState === "idle") {
       dock = { label: "Start timer", hint: "Read the question aloud first", icon: <Play size={18} />, onClick: startTimer,
-        secondary: [{ label: "Skip question", onClick: skipQuestion, danger: true }] };
+        secondary: [{ label: "Skip question", onClick: skipQuestion, danger: true }, { label: "Skip this stage", onClick: () => { if (window.confirm(`Skip ${activeStage?.name || "this stage"}? The student will move to the next stage.`)) skipStage(); }, danger: true }] };
     } else {
       dock = { label: "Save score", hint: `${scoreDraft.score || 0} / ${marks}`, icon: <Check size={18} />, onClick: saveScore,
-        secondary: [{ label: "Skip question", onClick: () => { if (window.confirm("Skip this question without a score?")) skipQuestion(); }, danger: true }] };
+        secondary: [{ label: "Skip question", onClick: () => { if (window.confirm("Skip this question without a score?")) skipQuestion(); }, danger: true }, { label: "Skip this stage", onClick: () => { if (window.confirm(`Skip ${activeStage?.name || "this stage"}? The student will move to the next stage.`)) skipStage(); }, danger: true }] };
     }
   }
 
