@@ -821,7 +821,7 @@ export default function MusabaqahLive() {
   );
 
   /* ── primary action for the host ──────────────────────────────────── */
-  type Dock = { label: string; hint?: string; onClick: () => void; icon: React.ReactNode; disabled?: boolean; secondary?: { label: string; onClick: () => void; danger?: boolean }[] };
+  type Dock = { label: string; hint?: string; onClick: () => void; icon: React.ReactNode; disabled?: boolean; secondary?: { label: string; onClick: () => void; danger?: boolean }[]; split?: { label: string; onClick: () => void }[] };
   let dock: Dock | null = null;
   if (isHost) {
     if (!started) {
@@ -849,7 +849,10 @@ export default function MusabaqahLive() {
           : { label: advWhen ? `Publish result & schedule ${t.rounds[curRound + 1].name}` : `Send ${advSel.size} through to ${t.rounds[curRound + 1].name}`, hint: advWhen ? `${advSel.size} go through · the rest become spectators` : undefined, icon: <Flag size={18} />, onClick: confirmAdvance, disabled: advSel.size === 0 };
       } else if (queue.length) {
         dock = { label: `Call ${queue[0].participant_name}`, hint: `${queue.length} waiting · ${round.name}`, icon: <Users size={18} />, onClick: () => callContestant(queue[0]),
-          secondary: [{ label: "Choose someone else", onClick: () => setTab("queue") }] };
+          split: [
+            { label: "Call someone else", onClick: () => setTab("queue") },
+            { label: "Add contestant", onClick: () => navigate(`/musabaqah/${isQuran ? "quran" : "general"}/${eventId}/registrations`) },
+          ] };
       } else {
         dock = { label: "Waiting for contestants", hint: "Nobody is left in this round.", icon: <Users size={18} />, onClick: () => setTab("queue"), disabled: true };
       }
@@ -897,6 +900,9 @@ export default function MusabaqahLive() {
     if (inRound) return `You are in ${round.name}. Wait to be called.`;
     return null;
   })();
+
+  // When the video is on screen, the stage dots sit on top of it instead of in their own bar.
+  const videoInView = tabView === "live" && !scheduled && ["in_progress", "paused"].includes(status) && !!event.room_code && videoOn;
 
   /* ── render ───────────────────────────────────────────────────────── */
   return (
@@ -960,7 +966,7 @@ export default function MusabaqahLive() {
         </nav>}
       </header>
 
-      {started && liveVisible && stages.length > 0 && (
+      {started && liveVisible && stages.length > 0 && !videoInView && (
         <div className="relative z-20 flex h-6 shrink-0 items-center justify-center gap-1.5 border-b border-white/5 bg-[#06170f]/95 px-2" aria-label="Competition stages">
           {stages.map((stage: any, i: number) => {
             const current = !stageProgress[i] && stageParticipantId && stage.id === stages.find((s: any, n: number) => !stageProgress[n])?.id;
@@ -1026,8 +1032,17 @@ export default function MusabaqahLive() {
                 {event.room_code && (
                   <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
                     {videoOn ? (
-                      <div className={`relative w-full shrink-0 overflow-hidden bg-black h-[50dvh]`}>
+                      <div className={`relative w-full shrink-0 overflow-hidden bg-black ${stages.length > 0 ? "h-[calc(50dvh+1.5rem)]" : "h-[50dvh]"}`}>
                         <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
+                        {stages.length > 0 && (
+                          <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/55 px-3" aria-label="Competition stages">
+                            {stages.map((stage: any, i: number) => {
+                              const current = !stageProgress[i] && stageParticipantId && stage.id === stages.find((s: any, n: number) => !stageProgress[n])?.id;
+                              return <span key={stage.id} title={stage.name || `Stage ${i + 1}`} aria-label={`${stage.name || `Stage ${i + 1}`}: ${stageProgress[i] ? "completed" : current ? "current" : "upcoming"}`} className={`h-2 w-2 rounded-full border ${stageProgress[i] ? "border-emerald-300 bg-emerald-400" : current ? "border-amber-200 bg-amber-200/50" : "border-white/35 bg-transparent"}`} />;
+                            })}
+                            <span className="ml-1 text-[8px] font-semibold text-white/45">{stages.length} stages</span>
+                          </div>
+                        )}
                         
                         {roomNotice && <div className="pointer-events-none absolute left-3 right-3 top-10 z-30 mx-auto max-w-sm rounded-xl border border-white/15 bg-black/80 px-3 py-2 shadow-lg backdrop-blur"><p className="text-[9px] font-bold text-amber-200">{roomNotice.sender_name}</p><p className="truncate text-xs font-semibold text-white">{roomNotice.body}</p></div>}
                       </div>
@@ -1307,11 +1322,24 @@ export default function MusabaqahLive() {
       {isHost && dock && (
         <div className="sticky bottom-0 z-30 shrink-0 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),3px)] pt-1" style={{ background: "rgba(4,17,11,.96)" }}>
           <div className="mx-auto w-full">
+            {dock.split ? (
+              <div className="grid grid-cols-3 gap-1.5 py-0.5">
+                <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
+                  className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
+                  {busy ? <Loader2 size={14} className="animate-spin" /> : null}<span className="line-clamp-2 leading-tight">{dock.label}</span>
+                </button>
+                {dock.split.map(b => (
+                  <button key={b.label} type="button" disabled={!!busy} onClick={b.onClick}
+                    className="h-10 min-w-0 rounded-lg border border-white/20 bg-white/10 px-1 text-[11px] font-extrabold leading-tight text-white disabled:opacity-40">{b.label}</button>
+                ))}
+              </div>
+            ) : (
             <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
               className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
               {busy ? <Loader2 size={14} className="animate-spin" /> : dock.icon} <span className="truncate">{dock.label}</span>
               {dock.hint && <span className="max-w-[45%] truncate text-[8px] font-bold opacity-60">{dock.hint}</span>}
             </button>
+            )}
             {dock.secondary && (
               <div className="flex justify-center gap-4 leading-none">
                 {dock.secondary.map(s => (
