@@ -588,6 +588,45 @@ export default function MusabaqahLive() {
   useEffect(() => {
     setMinor(0); setMajorLocal(0); setShowAnswer(false); setShowGrade(false);
   }, [curQ?.id]);
+
+  // Major mistakes are persisted in the event log by gm_send_signal. Rehydrate
+  // the count whenever the active question/contestant is restored (including
+  // after Android backgrounds and recreates the WebView).
+  useEffect(() => {
+    if (!isHost || !eventId || !onStage?.id || !curQ?.id) return;
+    let alive = true;
+    const restoreMajorCount = async () => {
+      const { count, error } = await supabase
+        .from("general_musabaqah_event_log")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", eventId)
+        .eq("participant_id", onStage.id)
+        .eq("action_type", "error")
+        .eq("metadata->>question_id", curQ.id);
+      if (!alive) return;
+      if (error) {
+        console.warn("Could not restore major mistake count", error);
+        return;
+      }
+      setMajorLocal(Number(count || 0));
+    };
+    void restoreMajorCount();
+    const onReturn = () => {
+      if (document.visibilityState !== "hidden") void restoreMajorCount();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    window.addEventListener("pageshow", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => {
+      alive = false;
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+      window.removeEventListener("pageshow", onReturn);
+      window.removeEventListener("online", onReturn);
+    };
+  }, [isHost, eventId, onStage?.id, curQ?.id]);
+
   useEffect(() => {
     if (suggestion === null) return;
     const c = suggestion >= marks ? "correct" : suggestion <= 0 ? "incorrect" : suggestion >= marks * 0.6 ? "partially_correct" : "partially_incorrect";
