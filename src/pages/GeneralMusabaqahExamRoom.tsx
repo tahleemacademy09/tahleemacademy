@@ -660,10 +660,14 @@ export default function GeneralMusabaqahExamRoom() {
   useEffect(() => {
     if (questionTimerRef.current) clearInterval(questionTimerRef.current);
     if (!currentQuestionIdForTimer) { setQuestionTimerActive(false); setQuestionTimeLeft(null); return; }
+    if (stopped) {
+      setQuestionTimerActive(false);
+      if (questionTimerRef.current) clearInterval(questionTimerRef.current);
+      return;
+    }
     if (!timerStartedAtMs) {
       setQuestionTimerActive(false);
-      // After the judge presses Stop the clock stays frozen on what was left.
-      setQuestionTimeLeft(stopped && participant?.timer_remaining_seconds != null ? participant.timer_remaining_seconds : questionDurationSeconds);
+      setQuestionTimeLeft(questionDurationSeconds);
       return;
     }
     lastTickLeftRef.current = null;
@@ -767,19 +771,23 @@ export default function GeneralMusabaqahExamRoom() {
   // below once the active stage genuinely advances. This never changes
   // participant.status or ends/finalizes the turn — see the Stop button's
   // own comment for that history.
-  const handleStop = () => {
+  const handleStop = async () => {
     if (!participant?.id) return;
-    sendSignal("stop");           // instant flash for everyone
+    const left = timerStartedAtMs
+      ? Math.max(0, questionDurationSeconds - Math.floor((Date.now() + clockOffsetRef.current - timerStartedAtMs) / 1000))
+      : (questionTimeLeft ?? participant.timer_remaining_seconds ?? questionDurationSeconds);
+    sendSignal("stop");
     setStopped(true);
-    // Freeze the clock on this device right away; the RPC clears the server timestamp so every
-    // other device freezes on the same remaining time.
-    const left = questionTimeLeft ?? questionDurationSeconds;
     setQuestionTimerActive(false);
+    setQuestionTimeLeft(left);
     if (questionTimerRef.current) clearInterval(questionTimerRef.current);
     setP((prev: any) => prev ? { ...prev, question_timer_started_at: null, timer_remaining_seconds: left } : prev);
-    supabase.rpc("gm_stop_question", { p_participant_id: participant.id }).then(({ error }) => {
-      if (error) { toast({ title: "Could not stop", description: error.message, variant: "destructive" }); reconcileRef.current(); }
-    });
+    const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: participant.id });
+    if (error) {
+      toast({ title: "Could not stop", description: error.message, variant: "destructive" });
+      const { data } = await supabase.from("general_musabaqah_participants").select("*").eq("id", participant.id).maybeSingle();
+      if (data) setP((prev:any) => ({ ...prev, ...data, question_timer_started_at:null, timer_remaining_seconds:left }));
+    }
   };
 
   // Per-stage timer: each stage can have its own time_limit_seconds (set by
@@ -1364,18 +1372,24 @@ export default function GeneralMusabaqahExamRoom() {
           position: relative;
           width: 100%;
           height: 50%;
-          flex-shrink: 0;
+          min-height: 0;
+          max-height: 50%;
+          flex: 0 0 50%;
           overflow: hidden;
           background: #000;
         }
         .gm-content-pane {
+          position: relative;
           display: flex;
           flex-direction: column;
           width: 100%;
           height: 50%;
           min-height: 0;
+          max-height: 50%;
+          flex: 0 0 50%;
           overflow: hidden;
         }
+        .gm-question-panel { padding-bottom: 58px !important; }
         @media (min-width: 768px) {
           .gm-live-split {
             flex-direction: row;
@@ -1403,8 +1417,8 @@ export default function GeneralMusabaqahExamRoom() {
         }
         .gm-question-panel::-webkit-scrollbar { display: none; }
         @media (max-width: 767px) {
-          .gm-video-pane { height: 40%; }
-          .gm-content-pane { height: 60%; }
+          .gm-video-pane { height: 40%; max-height: 40%; flex: 0 0 40%; }
+          .gm-content-pane { height: 60%; max-height: 60%; flex: 1 1 60%; }
           .gm-question-panel { padding: 0 8px 4px !important; }
           .gm-question-panel .gm-reveal-question {
             padding: 6px !important;
@@ -1436,8 +1450,8 @@ export default function GeneralMusabaqahExamRoom() {
           }
         }
         @media (max-width: 767px) and (max-height: 740px) {
-          .gm-video-pane { height: 36%; }
-          .gm-content-pane { height: 64%; }
+          .gm-video-pane { height: 36%; max-height: 36%; flex: 0 0 36%; }
+          .gm-content-pane { height: 64%; max-height: 64%; flex: 1 1 64%; }
           .gm-question-panel .gm-reveal-question p[dir="rtl"] {
             font-size: 17px !important;
             line-height: 1.55 !important;
@@ -1493,7 +1507,7 @@ export default function GeneralMusabaqahExamRoom() {
         </div>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, minWidth: 0 }}>
           <span style={{ color: "#fff", fontSize: 12, fontWeight: 800, maxWidth: 100, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{participant?.participant_name || (isJudge ? "Waiting" : "Qur'an")}</span>
-          <span style={{ background: questionTimeLeft !== null && questionTimeLeft <= 3 ? "rgba(248,113,113,0.18)" : "rgba(201,168,76,0.13)", border: `1px solid ${questionTimeLeft !== null && questionTimeLeft <= 3 ? RED : "rgba(201,168,76,0.45)"}`, borderRadius: 8, padding: "4px 8px", color: questionTimeLeft !== null && questionTimeLeft <= 3 ? RED : GOLD, fontSize: 13, fontWeight: 900, fontFamily: "monospace", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{questionTimeLeft !== null ? `${Math.floor(questionTimeLeft / 60).toString().padStart(2,"0")}:${(questionTimeLeft % 60).toString().padStart(2,"0")}` : `${Math.floor(questionDurationSeconds / 60).toString().padStart(2,"0")}:${(questionDurationSeconds % 60).toString().padStart(2,"0")}`}</span>
+          <span style={{display:"inline-flex",alignItems:"center",gap:5,background:timerRanOut?"rgba(248,113,113,0.2)":questionTimeLeft!==null&&questionTimeLeft<=3?"rgba(248,113,113,0.18)":"rgba(201,168,76,0.13)",border:`1px solid ${timerRanOut||(questionTimeLeft!==null&&questionTimeLeft<=3)?RED:"rgba(201,168,76,0.45)"}`,borderRadius:8,padding:"4px 8px",color:timerRanOut||(questionTimeLeft!==null&&questionTimeLeft<=3)?RED:GOLD,fontSize:13,fontWeight:900,fontFamily:"monospace",whiteSpace:"nowrap",fontVariantNumeric:"tabular-nums"}}>{timerRanOut?<><TimerReset size={14}/> TIME UP</>:<>{questionTimeLeft!==null?`${Math.floor(questionTimeLeft/60).toString().padStart(2,"0")}:${(questionTimeLeft%60).toString().padStart(2,"0")}`:`${Math.floor(questionDurationSeconds/60).toString().padStart(2,"0")}:${(questionDurationSeconds%60).toString().padStart(2,"0")}`}</>}</span>
         </div>
         {isJudge && <button onClick={() => setSettingsOpen(true)} aria-label="Timer settings" title="Timer settings" style={HEADER_BTN}><Settings size={16} /></button>}
         <button onClick={() => setChatOpen(true)} aria-label="Chat" title="Chat" style={HEADER_BTN}>
@@ -1661,51 +1675,36 @@ export default function GeneralMusabaqahExamRoom() {
         </div>
       )}
 
-      {/* ── Judge controls: Mistake · Start · Stop. Judges only — students never see these.
-          Mistake flashes instantly on every screen and is logged against the question on screen
-          (one tap, no dialog; the small flag button next to it adds an optional note).
-          Start begins the participant's countdown for everyone at the same server instant.
-          Stop freezes it and tells the participant to stop. ─────────────────────────────── */}
-      {isJudge && (
-        <div style={{ display: "flex", gap: 8, padding: "10px 14px", flexWrap: "nowrap", overflowX: "auto", flexShrink: 0, alignItems: "center" }}>
-          <button onClick={() => setErrorOpen(true)} aria-label="Add a note about the mistake" title="Add a note"
-            style={{ ...HEADER_BTN, width: 32, height: 32, color: "#FBBF24" }}>
-            <Flag size={14} />
-          </button>
-          {participant?.status === "called" && (
-            <Button size="sm" onClick={startExamination} style={{ flexShrink: 0, background: GREEN, color: "#06301a", fontWeight: 700 }}>
-              <Play size={14} className="mr-1" /> Begin Turn
+      {isJudge && competitionLive && !showCeremony && (
+        <div style={{position:"absolute",bottom:0,left:0,right:0,display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",
+          gap:7,padding:"7px 10px calc(7px + env(safe-area-inset-bottom))",background:"rgba(3,13,7,.98)",
+          borderTop:"1px solid rgba(201,168,76,.22)",zIndex:20}}>
+          {participant?.status==="called" ? (
+            <Button size="sm" onClick={startExamination} style={{minWidth:0,background:GREEN,color:"#06301a",fontWeight:800}}><Play size={14} className="mr-1"/>Begin</Button>
+          ) : (
+            <Button size="sm" disabled={!participant||!currentQuestion} onClick={()=>isQuran?sendSignal("error"):setErrorOpen(true)}
+              style={{minWidth:0,background:isQuran?"rgba(248,113,113,.16)":"rgba(251,191,36,.14)",color:isQuran?"#ff9a9a":"#FBBF24",border:"1px solid rgba(248,113,113,.35)",fontWeight:800}}>
+              {isQuran?<><AlertTriangle size={13} className="mr-1"/>Major {mistakeCount}</>:<><Flag size={13} className="mr-1"/>Mistake</>}
             </Button>
           )}
-          {currentQuestion && !questionTimerActive && (
-            <Button size="sm" disabled={!revealedQuestion || questionMarked} onClick={startQuestionTimer}
-              style={{ flexShrink: 0, background: BLUE, color: "#06131f", fontWeight: 800 }}>
-              <Play size={14} className="mr-1" /> {timerStartedAtMs || stopped ? "Restart" : "Start"}
+          {isQuran ? (
+            <Button size="sm" variant="outline" disabled={!participant||!currentQuestion||questionMarked}
+              onClick={()=>setMinorCount(n=>n+1)} onContextMenu={e=>{e.preventDefault();setMinorCount(n=>Math.max(0,n-1));}}
+              style={{minWidth:0,background:"rgba(201,168,76,.13)",color:"#FDE68A",borderColor:"rgba(201,168,76,.38)",fontWeight:800}}>Minor {minorCount}</Button>
+          ) : (
+            <Button size="sm" disabled={!currentQuestion||!revealedQuestion||questionMarked||questionTimerActive||!participant}
+              onClick={startQuestionTimer} style={{minWidth:0,background:BLUE,color:"#06131f",fontWeight:800}}><Play size={14} className="mr-1"/>{stopped||timerStartedAtMs?"Restart":"Start"}</Button>
+          )}
+          {questionTimerActive ? (
+            <Button size="sm" onClick={handleStop} style={{minWidth:0,background:RED,color:"#fff",fontWeight:800}}><Square size={13} className="mr-1"/>Stop</Button>
+          ) : (
+            <Button size="sm" disabled={!participant||!currentQuestion||questionMarked}
+              onClick={isQuran?startQuestionTimer:handleStop}
+              style={{minWidth:0,background:stopped||timerRanOut?"rgba(248,113,113,.15)":"rgba(255,255,255,.06)",
+                color:stopped||timerRanOut?RED:"rgba(255,255,255,.65)",border:"1px solid rgba(255,255,255,.15)",fontWeight:800}}>
+              {isQuran?<><Play size={13} className="mr-1"/>{stopped||timerRanOut?"Restart":"Start"}</>:<><Square size={13} className="mr-1"/>Stop</>}
             </Button>
           )}
-          {isPaused && (
-            <Button size="sm" onClick={resumeExamination} style={{ flexShrink: 0, background: GREEN, color: "#06301a", fontWeight: 700 }}>
-              <Play size={14} className="mr-1" /> Resume
-            </Button>
-          )}
-          {participant && ["in_progress", "paused"].includes(participant.status) && (
-            <Button size="sm" onClick={handleStop} disabled={!currentQuestion}
-              style={{ flexShrink: 0, background: RED, color: "#fff", fontWeight: 800, marginLeft: "auto" }}>
-              <Square size={14} className="mr-1" /> Stop
-            </Button>
-          )}
-        </div>
-      )}
-
-      {isJudge && isQuran && (
-        <div style={{ flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "5px 10px", margin: "0 10px 5px", borderRadius: 11, background: "rgba(9,25,17,0.96)", border: "1px solid rgba(201,168,76,0.22)" }}>
-          <Button size="sm" variant="outline" disabled={!participant || !currentQuestion} onClick={() => sendSignal("error")} style={{ flex: 1, minHeight: 34, background: "rgba(248,113,113,0.13)", color: "#ff9a9a", borderColor: "rgba(248,113,113,0.38)", fontWeight: 800 }}>
-            <AlertTriangle size={13} className="mr-1" /> Major ({mistakeCount})
-          </Button>
-          <Button size="sm" variant="outline" disabled={!participant || !currentQuestion} onClick={() => setMinorCount(n => n + 1)} onContextMenu={(e) => { e.preventDefault(); setMinorCount(n => Math.max(0, n - 1)); }} title="Tap to add a minor mistake; long-press/right-click to undo." style={{ flex: 1, minHeight: 34, background: "rgba(201,168,76,0.13)", color: "#FDE68A", borderColor: "rgba(201,168,76,0.38)", fontWeight: 800 }}>
-            Minor ({minorCount})
-          </Button>
-          <button onClick={() => setErrorOpen(true)} aria-label="Add mistake note" style={{ ...HEADER_BTN, width: 32, height: 32, color: GOLD }}><Flag size={14} /></button>
         </div>
       )}
       {/* ── Question / judging panel (Section 10-12) ──────────────── */}
