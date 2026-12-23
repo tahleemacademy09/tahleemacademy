@@ -5519,6 +5519,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const [tab,          setTab]          = useState<MainTab>("today");
   const [showSession,  setShowSession]  = useState(false);
   const [selfAssignOpen, setSelfAssignOpen] = useState(false);
+  const [selfEditingId, setSelfEditingId] = useState<string|null>(null);
   const [selfSegments, setSelfSegments] = useState<Segment[]>([]);
   const [selfDailyPages, setSelfDailyPages] = useState<number>(1);
   const [segmentKind, setSegmentKind] = useState<"surah"|"juz"|"hizb"|"pages"|"verses">("surah");
@@ -5626,31 +5627,31 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
     }), selfSegments);
     setSelfAssignSaving(true); setSelfAssignError("");
     try {
-      const { data, error } = await (supabase as any).from("hifdh_daily_assignments")
-        .insert({
-          student_id:userId, assigned_by:userId, ...legacy,
-          daily_pages:selfDailyPages, reciter_id:"Alafasy_128kbps", active:true,
-          starts_on:today, notes, weekend_off:false, rest_days:[],
-          program_days:Math.max(1,Math.ceil(pages.length / selfDailyPages)), program_start_date:today,
-          teacher_locked:false, auto_progress:true,
-        }).select("*").single();
-      if (error) throw error;
+      const payload = {...legacy,daily_pages:selfDailyPages,notes,program_days:Math.max(1,Math.ceil(pages.length/selfDailyPages)),program_start_date:today,updated_at:new Date().toISOString()};
+      const query=(supabase as any).from("hifdh_daily_assignments");
+      const result=selfEditingId ? await query.update(payload).eq("id",selfEditingId).eq("student_id",userId).select("*").single() : await query.insert({student_id:userId,assigned_by:userId,...payload,reciter_id:"Alafasy_128kbps",active:true,starts_on:today,weekend_off:false,rest_days:[],teacher_locked:false,auto_progress:true}).select("*").single();
+      const {data,error}=result;
+      if(error) throw error;
       let extra:any = {}; try { extra = JSON.parse(data.notes || "{}"); } catch {}
       const item: Assignment = {
         ...data, program_start:extra.programStart || data.starts_on,
         program_days:extra.programDays || data.program_days,
         days_off:extra.daysOff || [],
       } as Assignment;
-      setAssignments(prev=>[...prev,item]);
-      setActiveAssignIdx(assignments.length);
+      setAssignments(prev=>selfEditingId?prev.map(a=>a.id===selfEditingId?item:a):[...prev,item]);
+      if(!selfEditingId) setActiveAssignIdx(assignments.length);
+      else setActiveAssignIdx(Math.max(0,assignments.findIndex(a=>a.id===selfEditingId)));
       if (DAILY_BOOT_CACHE?.uid===userId) DAILY_BOOT_CACHE = {
         ...DAILY_BOOT_CACHE, assignments:[...DAILY_BOOT_CACHE.assignments,item],
       };
-      setSelfSegments([]); setSelfAssignOpen(false); setTab("today");
+      setSelfSegments([]); setSelfEditingId(null); setSelfDailyPages(1); setSelfAssignOpen(false); setTab("today");
     } catch (e:any) {
       setSelfAssignError(e?.message || "Could not save your revision portion. Please try again.");
     } finally { setSelfAssignSaving(false); }
   };
+
+  const openEditSelfAssignment=(a:Assignment)=>{setSelfEditingId(a.id);setSelfSegments(parseSegments(a.notes));setSelfDailyPages(Math.max(0.5,Number(a.daily_pages)||1));setSelfAssignError("");setSelfAssignOpen(true);};
+  const deleteSelfAssignment=async(a:Assignment)=>{if(!userId||!window.confirm("Delete this revision portion? Its saved revision history will remain."))return;const {error}=await (supabase as any).from("hifdh_daily_assignments").delete().eq("id",a.id).eq("student_id",userId);if(error){setSelfAssignError(error.message||"Could not delete this portion.");return;}setAssignments(prev=>prev.filter(x=>x.id!==a.id));if(DAILY_BOOT_CACHE?.uid===userId)DAILY_BOOT_CACHE={...DAILY_BOOT_CACHE,assignments:DAILY_BOOT_CACHE.assignments.filter(x=>x.id!==a.id)};setActiveAssignIdx(i=>Math.max(0,Math.min(i,assignments.length-2)));};
 
   const dismissOverride = useCallback(async()=>{
     setOverrideNotif(null);
