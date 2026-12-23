@@ -555,6 +555,7 @@ function AppStateRestorer() {
   const location = useLocation();
   const { inCall, hasConnected } = useLiveClass();
   const previousRouteRef = useRef<{ pathname: string; search: string } | null>(null);
+  const lastRouteRef = useRef<{ pathname: string; search: string } | null>(null);
   const ignoreNextRouteRef = useRef(false);
 
   useEffect(() => {
@@ -570,10 +571,11 @@ function AppStateRestorer() {
       return;
     }
     const current = { pathname: location.pathname, search: location.search };
-    const previous = previousRouteRef.current;
-    if (!previous || previous.pathname !== current.pathname || previous.search !== current.search) {
-      previousRouteRef.current = current;
+    const last = lastRouteRef.current;
+    if (last && (last.pathname !== current.pathname || last.search !== current.search)) {
+      previousRouteRef.current = last;
     }
+    lastRouteRef.current = current;
   }, [location.pathname, location.search, location.key]);
 
   // Central Android system-back handling for normal app navigation.
