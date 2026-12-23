@@ -5897,7 +5897,10 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 <div style={{display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:6}}>
                   {[0.5,1,2,3,5].map(n=><button key={n} type="button" onClick={()=>setSelfDailyPages(n)} style={{padding:"10px 3px",borderRadius:9,border:`1.5px solid ${selfDailyPages===n?G2:BRD}`,background:selfDailyPages===n?G2:W,color:selfDailyPages===n?W:G1,fontWeight:800,fontSize:12}}>{n===0.5?"½":n}</button>)}
                 </div>
-                <p style={{fontSize:10,color:"#777",margin:"6px 0 0"}}>Your daily schedule will use this amount until the selected portion is completed.</p>
+                <label style={{fontSize:11,fontWeight:700,color:G1,display:"block",marginTop:10}}>Or enter your own amount (up to 604 pages)
+                  <input type="number" min="0.5" max="604" step="0.5" value={selfDailyPages} onChange={e=>setSelfDailyPages(Math.max(0.5,Math.min(604,Number(e.target.value)||0.5)))} style={{display:"block",width:"100%",boxSizing:"border-box",padding:10,borderRadius:9,border:{BRD},marginTop:5,background:W,fontFamily:"inherit"}}/>
+                </label>
+                <p style={{fontSize:10,color:"#777",margin:"6px 0 0"}}>Choose a preset or type any amount from half a page up to 604 pages per day.</p>
               </div>
               {selfSegments.length>0 && <div style={{marginTop:14,background:W,borderRadius:12,padding:12}}>
                 <b style={{fontSize:11,color:G1}}>Selected portions ({selfSegments.length})</b>
