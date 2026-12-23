@@ -191,10 +191,8 @@ function markTajweed(a: PoolAyah) {
   const groups = new Map<number, string>();
   chars.forEach(x => { if (x.group) groups.set(x.group, x.rule); });
   if (!groups.size) return null;
-  // One of each different rule first, then repeats until the limit.
-  const all = shuffle([...groups.entries()]);
-  const distinct = all.filter(([, r], i) => all.findIndex(([, other]) => other === r) === i);
-  const chosen = new Set([...distinct, ...all.filter(x => !distinct.includes(x))].slice(0, MAX_HIGHLIGHTS).map(([g]) => g));
+  // Highlight every tajweed rule occurrence in the ayah; a single verse may contain many.
+  const chosen = new Set(groups.keys());
   let verse = "", open = 0;
   const answers: string[] = [];
   chars.forEach((x, i) => {
