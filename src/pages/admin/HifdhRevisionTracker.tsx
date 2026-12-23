@@ -31,6 +31,8 @@ interface Student {
   assignment?: Assignment;       // active assignment (for backward compat / today's status)
   assignments?: Assignment[];    // ALL assignments (active + inactive)
   todayLog?: DailyLog;
+  recentLogs?: DailyLog[];
+  streak?: number;
 }
 interface Assignment {
   segments?: Segment[];
@@ -387,7 +389,9 @@ export default function HifdhRevisionTracker() {
 
       const [{ data: assignments }, { data: logs }] = await Promise.all([
         (supabase as any).from("hifdh_daily_assignments").select("*").in("student_id",ids).order("created_at",{ascending:false}),
-        (supabase as any).from("hifdh_daily_logs").select("*").eq("log_date",todayStr()).in("student_id",ids),
+        (supabase as any).from("hifdh_daily_logs").select("*")
+          .gte("log_date",new Date(Date.now()-30*86400000).toISOString().slice(0,10))
+          .in("student_id",ids).order("log_date",{ascending:false}),
       ]);
 
       // Build: student_id → all assignments (active first)
@@ -413,27 +417,29 @@ export default function HifdhRevisionTracker() {
       });
 
       const lMap: Record<string,DailyLog> = {};
-      // A student can have one log per active programme per day — prefer a completed one.
-      const better = (a:any, b:any) => // true if a should replace b
-        (!!a.completed !== !!b.completed) ? !!a.completed
+      const logsByStudent: Record<string,DailyLog[]> = {};
+      const better = (a:any, b:any) => (!!a.completed !== !!b.completed) ? !!a.completed
         : String(a.created_at||"") > String(b.created_at||"");
-      (logs||[]).forEach((l:any) => {
+      (logs||[]).forEach((raw:any) => {
+        const l:DailyLog = { ...raw, session_data: typeof raw.session_data === "string" ? JSON.parse(raw.session_data) : raw.session_data };
+        (logsByStudent[l.student_id] ||= []).push(l);
+        if (l.log_date !== todayStr()) return;
         const prev = lMap[l.student_id];
-        if (prev && !better(l, prev)) return;
-        lMap[l.student_id] = {
-          ...l,
-          session_data: typeof l.session_data === "string"
-            ? JSON.parse(l.session_data)
-            : l.session_data,
-        };
+        if (!prev || better(l, prev)) lMap[l.student_id] = l;
       });
-
-      setStudents(profiles.map((p:any) => ({
-        ...p,
-        assignment:  aMap[p.user_id],
-        assignments: allAsgns[p.user_id] ?? [],
-        todayLog:    lMap[p.user_id],
-      })));
+      const streakFor = (items:DailyLog[]) => {
+        const dates = new Set(items.filter(x=>x.completed).map(x=>x.log_date));
+        const cursor = new Date(todayStr()+"T00:00:00");
+        if (!dates.has(todayStr())) cursor.setDate(cursor.getDate()-1);
+        let count = 0;
+        while (dates.has(cursor.toISOString().slice(0,10))) { count++; cursor.setDate(cursor.getDate()-1); }
+        return count;
+      };
+      setStudents(profiles.map((p:any) => {
+        const recent = logsByStudent[p.user_id] || [];
+        return { ...p, assignment:aMap[p.user_id], assignments:allAsgns[p.user_id]??[],
+          todayLog:lMap[p.user_id], recentLogs:recent, streak:streakFor(recent) };
+      }));
     } catch(e) { console.error(e); }
     setLoading(false);
   }, [userId, role]);
@@ -775,6 +781,7 @@ export default function HifdhRevisionTracker() {
                     {s.level&&<span style={{padding:"1px 6px",borderRadius:6,background:BRD,fontWeight:700}}>{s.level}</span>}
                     {todayPage&&<span style={{color:GOLD,fontWeight:700}}>p.{todayPage}</span>}
                     <PayPill status={s.payment_status} exempt={s.is_payment_exempt}/>
+                    {(s.streak||0)>0&&<span style={{padding:"1px 6px",borderRadius:6,background:"#fff7ed",color:"#c2410c",fontWeight:800}}>🔥 {s.streak}d</span>}
                   </div>
                 </div>
 
@@ -842,6 +849,10 @@ export default function HifdhRevisionTracker() {
                                     <span style={{fontSize:9,fontWeight:800,padding:"2px 6px",borderRadius:6,
                                       background:G,color:"#fff"}}>ACTIVE</span>
                                   )}
+                                  {(() => { try { return JSON.parse(a.notes||"{}").selfAssigned ? (
+                                    <span style={{fontSize:9,fontWeight:800,padding:"2px 6px",borderRadius:6,
+                                      background:"#fff7ed",color:"#c2410c"}}>STUDENT-SELECTED</span>
+                                  ) : null; } catch { return null; } })()}
                                   <span style={{fontSize:12,fontWeight:700,color:isActive?G:"#6b7280"}}>
                                     {a.mode==="juz"?"Juz":a.mode==="hizb"?"Hizb":"Surah"}{" "}
                                     {a.segments?.length ? segmentsSummary(a.segments) : (a.selected_items||[]).join(", ")}
@@ -1015,6 +1026,36 @@ export default function HifdhRevisionTracker() {
                       </div>
                     </div>
                   )}
+
+                  {/* Recent activity — includes unfinished attempts and completed revisions. */}
+                  <div>
+                    <div style={{fontSize:10,fontWeight:800,color:GOLD,letterSpacing:1,textTransform:"uppercase",marginBottom:8}}>
+                      Recent Revision Activity · {s.streak||0} day streak
+                    </div>
+                    {(s.recentLogs||[]).length===0 ? (
+                      <div style={{fontSize:11,color:"#9aab94"}}>No revision activity recorded yet.</div>
+                    ) : (
+                      <div style={{display:"flex",flexDirection:"column",gap:6}}>
+                        {(s.recentLogs||[]).slice(0,10).map(activity=>(
+                          <div key={activity.id} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",borderRadius:9,background:W,border:`1px solid ${BRD}`}}>
+                            <div style={{flex:1,minWidth:0}}>
+                              <div style={{fontSize:11,fontWeight:800,color:G}}>{activity.log_date} · {activity.completed?"Completed":"Attempt recorded"}</div>
+                              <div style={{fontSize:10,color:"#6b7280"}}>
+                                {activity.pages_revised||0} pages · {activity.avg_score==null?"Score pending":`${activity.avg_score}%`} · {activity.duration_secs?fmtSecs(activity.duration_secs):"—"}
+                                {activity.session_data?.page_results?.length? ` · ${activity.session_data.page_results.length} page results`:""}
+                              </div>
+                            </div>
+                            {(activity.session_data?.audio_path||activity.session_data?.audio_url)&&(
+                              <button onClick={()=>playAudio(activity.id,activity.session_data.audio_path||activity.session_data.audio_url)}
+                                style={{padding:"6px 9px",borderRadius:8,border:`1px solid ${BRD}`,background:WARM,color:G,fontSize:10,fontWeight:800}}>
+                                <Volume2 size={13}/>
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {/* Today's session */}
                   {log?(
