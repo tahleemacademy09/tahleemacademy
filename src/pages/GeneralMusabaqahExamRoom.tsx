@@ -241,6 +241,7 @@ export default function GeneralMusabaqahExamRoom() {
   // same gm-exam-{eventId} channel below; drives the green online dot in
   // the Participants drawer.
   const [onlineIds, setOnlineIds] = useState<Set<string>>(new Set());
+  const [staffRoster, setStaffRoster] = useState<any[]>([]);
 
   // Room-wide text chat — separate drawer from Participants. Loaded once
   // in loadAll(), then kept live via a postgres_changes INSERT listener on
@@ -387,8 +388,26 @@ export default function GeneralMusabaqahExamRoom() {
   const loadRoster = useCallback(async () => {
     if (!eventId) return;
     const participantSource = isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_room";
-    const { data } = await supabase.from(participantSource as any).select("*").eq("event_id", eventId).order("created_at");
-    setRoster(data || []);
+    const [{ data: participants }, { data: academyStaff }, { data: eventJudges }] = await Promise.all([
+      supabase.from(participantSource as any).select("*").eq("event_id", eventId).order("created_at"),
+      supabase.from("profiles").select("user_id,full_name,email,role").in("role", ["admin", "teacher"]).order("full_name"),
+      supabase.from("general_musabaqah_judges").select("user_id,judge_name").eq("event_id", eventId).order("created_at"),
+    ]);
+    setRoster(participants || []);
+    const staff = new Map<string, { user_id: string; name: string; roles: Set<string> }>();
+    (academyStaff || []).forEach((person: any) => {
+      if (!person.user_id) return;
+      staff.set(person.user_id, { user_id: person.user_id, name: person.full_name || person.email || "Academy staff", roles: new Set([person.role === "admin" ? "Admin" : "Teacher"]) });
+    });
+    (eventJudges || []).forEach((judge: any) => {
+      if (!judge.user_id) return;
+      const existing = staff.get(judge.user_id);
+      if (existing) existing.roles.add("Judge");
+      else staff.set(judge.user_id, { user_id: judge.user_id, name: judge.judge_name || "Judge", roles: new Set(["Judge"]) });
+    });
+    setStaffRoster(Array.from(staff.values()).map(person => ({
+      user_id: person.user_id, name: person.name, roleLabel: Array.from(person.roles).join(" · "),
+    })).sort((a, b) => a.name.localeCompare(b.name)));
   }, [eventId, isJudge]);
 
   const loadChatMessages = useCallback(async () => {
@@ -2109,9 +2128,26 @@ export default function GeneralMusabaqahExamRoom() {
                   </div>
                 );
               })}
+              <div style={{ marginTop: 10, paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.12)" }}>
+                <p style={{ color: GOLD, fontSize: 11, fontWeight: 800, letterSpacing: 0.7, margin: "0 0 8px" }}>JUDGES & ACADEMY STAFF</p>
+                {staffRoster.length === 0 ? (
+                  <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, textAlign: "center", padding: 12 }}>No judges or staff listed.</p>
+                ) : staffRoster.map(person => {
+                  const isOnline = onlineIds.has(person.user_id);
+                  return (
+                    <div key={person.user_id} style={{ display: "flex", alignItems: "center", gap: 9, padding: "9px 10px", borderRadius: 10, background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
+                      <span title={isOnline ? "Online" : "Offline"} style={{ width: 9, height: 9, borderRadius: "50%", background: isOnline ? GREEN : "#808080", flexShrink: 0 }} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <p style={{ color: "#fff", fontSize: 13, fontWeight: 600, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{person.name}{person.user_id === user?.id ? " (You)" : ""}</p>
+                        <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 10.5, margin: 0 }}>{person.roleLabel}</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </ScrollArea>
-          {/* Ends the whole event, not just one participant — kept at the
+          {/* Ends the whole event — kept at the
               bottom, separated from the roster list, since it's the most
               consequential action in this drawer. End Turn sits above it:
               same finalize dialog Stop used to open, now reachable here
