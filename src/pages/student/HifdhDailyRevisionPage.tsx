@@ -100,7 +100,7 @@ const MAX_PAGE_MISTAKES = 7; // more mistakes than this on one page → that pag
 const TEST_PASS_THRESHOLD = 55;
 
 import { isCumulative, pagesForWorkDay, newPagesForWorkDay, cycleDayOf, cycleNumberOf, CYCLE_LENGTH } from "@/lib/revisionCycle";
-import { JUZ_START_PAGES, SURAH_START_PAGES, getHizbStartPage, assignmentPageList, pageClipForAssignment, segmentsToPages, segmentLabel, legacyFieldsFromSegments, withSegments, type Segment } from "@/lib/hifdhSegments";
+import { JUZ_START_PAGES, SURAH_START_PAGES, getHizbStartPage, assignmentPageList, pageClipForAssignment, segmentsToPages, segmentLabel, legacyFieldsFromSegments, withSegments, parseSegments, allowedVerseRangesForPage, type Segment } from "@/lib/hifdhSegments";
 
 /* ── Interfaces ─────────────────────────────────────────────────── */
 interface Assignment {
@@ -2044,7 +2044,10 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog, pro
     fetchPageAyahs(pn).then(a => {
     if (program) return a.filter(x => inRanges(program.ranges, x)).map(x => ({ ...x, pageNumber: pn }));
     const c = clipFor(pn);
-      const kept = c ? a.filter(x => c.includes(x.surah?.number)) : a;
+      const verseRanges = assignment ? allowedVerseRangesForPage(parseSegments(assignment.notes), pn) : null;
+      const kept = c ? a.filter(x => c.includes(x.surah?.number))
+        : verseRanges ? a.filter(x => verseRanges.some(r => x.surah?.number === r.surah && x.numberInSurah >= r.from && x.numberInSurah <= r.to))
+        : a;
       return (kept.length ? kept : a).map(x => ({ ...x, pageNumber: pn }));
     });
   const recSecsRef   = useRef(0);
@@ -5498,7 +5501,10 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const [showSession,  setShowSession]  = useState(false);
   const [selfAssignOpen, setSelfAssignOpen] = useState(false);
   const [selfSegments, setSelfSegments] = useState<Segment[]>([]);
-  const [segmentKind, setSegmentKind] = useState<"surah"|"juz"|"hizb"|"pages">("surah");
+  const [segmentKind, setSegmentKind] = useState<"surah"|"juz"|"hizb"|"pages"|"verses">("surah");
+  const [verseSurah, setVerseSurah] = useState(1);
+  const [verseFrom, setVerseFrom] = useState(1);
+  const [verseTo, setVerseTo] = useState(7);
   const [segmentValue, setSegmentValue] = useState(1);
   const [segmentFrom, setSegmentFrom] = useState(1);
   const [segmentTo, setSegmentTo] = useState(1);
@@ -5580,8 +5586,10 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
 
   const addSelfSegment = () => {
     const next: Segment = segmentKind === "pages"
-      ? { t:"pages", from:Math.min(segmentFrom,segmentTo), to:Math.max(segmentFrom,segmentTo) }
-      : { t:segmentKind, n:segmentValue } as Segment;
+      ? { t:"pages", from:Math.max(1,Math.min(604,Math.min(segmentFrom,segmentTo))), to:Math.max(1,Math.min(604,Math.max(segmentFrom,segmentTo))) }
+      : segmentKind === "verses"
+        ? { t:"verses", surah:verseSurah, from:Math.min(verseFrom,verseTo), to:Math.max(verseFrom,verseTo) }
+        : { t:segmentKind, n:segmentValue } as Segment;
     setSelfSegments(prev => [...prev, next]);
   };
   const saveSelfAssignment = () => {
@@ -5823,9 +5831,9 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
               <p style={{fontSize:11,color:"#777",margin:"4px 0 12px"}}>Add multiple formats to one assignment. Overlapping pages are combined automatically.</p>
               <label style={{fontSize:11,fontWeight:800,color:G2}}>Selection format</label>
               <select value={segmentKind} onChange={e=>setSegmentKind(e.target.value as any)} style={{width:"100%",padding:12,borderRadius:10,border:`1px solid ${BRD}`,margin:"5px 0 10px",background:W,fontFamily:"inherit"}}>
-                <option value="surah">Surah</option><option value="hizb">Hizb</option><option value="juz">Juz</option><option value="pages">Page range</option>
+                <option value="surah">Surah</option><option value="verses">Verse range</option><option value="hizb">Hizb</option><option value="juz">Juz</option><option value="pages">Page range</option>
               </select>
-              {segmentKind==="pages" ? <div style={{display:"flex",gap:8}}>
+              {segmentKind==="verses" ? <div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:7}}><label style={{fontSize:10}}>Surah<select value={verseSurah} onChange={e=>setVerseSurah(Number(e.target.value))} style={{display:"block",width:"100%",padding:9,borderRadius:8,border:`1px solid ${BRD}`}}>{SURAHS.map(s=><option key={s.num} value={s.num}>{s.num}. {s.name}</option>)}</select></label><label style={{fontSize:10}}>From ayah<input type="number" min="1" value={verseFrom} onChange={e=>setVerseFrom(Number(e.target.value))} style={{width:"100%",padding:9,borderRadius:8,border:`1px solid ${BRD}`}}/></label><label style={{fontSize:10}}>To ayah<input type="number" min="1" value={verseTo} onChange={e=>setVerseTo(Number(e.target.value))} style={{width:"100%",padding:9,borderRadius:8,border:`1px solid ${BRD}`}}/></label></div> : segmentKind==="pages" ? <div style={{display:"flex",gap:8}}>
                 <label style={{flex:1,fontSize:11}}>From page<input type="number" min="1" max="604" value={segmentFrom} onChange={e=>setSegmentFrom(Number(e.target.value))} style={{width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`}}/></label>
                 <label style={{flex:1,fontSize:11}}>To page<input type="number" min="1" max="604" value={segmentTo} onChange={e=>setSegmentTo(Number(e.target.value))} style={{width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`}}/></label>
               </div> : <label style={{fontSize:11}}>{segmentKind==="surah"?"Surah number (1–114)":segmentKind==="hizb"?"Hizb number (1–60)":"Juz number (1–30)"}
