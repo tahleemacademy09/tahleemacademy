@@ -5527,6 +5527,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const [verseFrom, setVerseFrom] = useState(1);
   const [verseTo, setVerseTo] = useState(7);
   const [segmentValue, setSegmentValue] = useState(1);
+  const [segmentValueText, setSegmentValueText] = useState("1");
   const [segmentFrom, setSegmentFrom] = useState(1);
   const [segmentTo, setSegmentTo] = useState(1);
   const [historyOpen,  setHistoryOpen]  = useState<string|null>(null);
@@ -5608,12 +5609,24 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   },[activeAssignIdx, allLogs, assignments]);
 
   const addSelfSegment = () => {
-    const next: Segment = segmentKind === "pages"
-      ? { t:"pages", from:Math.max(1,Math.min(604,Math.min(segmentFrom,segmentTo))), to:Math.max(1,Math.min(604,Math.max(segmentFrom,segmentTo))) }
-      : segmentKind === "verses"
-        ? { t:"verses", surah:verseSurah, from:Math.min(verseFrom,verseTo), to:Math.max(verseFrom,verseTo) }
-        : { t:segmentKind, n:segmentValue } as Segment;
-    setSelfSegments(prev => [...prev, next]);
+    if (segmentKind === "pages") {
+      setSelfSegments(prev => [...prev, { t:"pages", from:Math.max(1,Math.min(604,Math.min(segmentFrom,segmentTo))), to:Math.max(1,Math.min(604,Math.max(segmentFrom,segmentTo))) }]);
+      return;
+    }
+    if (segmentKind === "verses") {
+      setSelfSegments(prev => [...prev, { t:"verses", surah:verseSurah, from:Math.min(verseFrom,verseTo), to:Math.max(verseFrom,verseTo) }]);
+      return;
+    }
+    const max = segmentKind === "surah" ? 114 : segmentKind === "hizb" ? 60 : 30;
+    const match = segmentValueText.trim().match(/^(\\d+)\\s*(?:-|–|—)\\s*(\\d+)$/);
+    const single = segmentValueText.trim().match(/^\\d+$/);
+    if (!match && !single) { setSelfAssignError("Enter a number or a range, for example 2-5."); return; }
+    const first = Math.max(1, Math.min(max, Number(match ? match[1] : segmentValueText)));
+    const last = Math.max(1, Math.min(max, Number(match ? match[2] : segmentValueText)));
+    const from = Math.min(first, last), to = Math.max(first, last);
+    const additions: Segment[] = Array.from({length:to-from+1},(_,i)=>({t:segmentKind,n:from+i} as Segment));
+    setSelfSegments(prev => [...prev, ...additions]);
+    setSelfAssignError("");
   };
   const [selfAssignSaving, setSelfAssignSaving] = useState(false);
   const [selfAssignError, setSelfAssignError] = useState("");
@@ -5898,7 +5911,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 <label style={{flex:1,fontSize:11}}>From page<input type="number" min="1" max="604" value={segmentFrom} onChange={e=>setSegmentFrom(Number(e.target.value))} style={{width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`}}/></label>
                 <label style={{flex:1,fontSize:11}}>To page<input type="number" min="1" max="604" value={segmentTo} onChange={e=>setSegmentTo(Number(e.target.value))} style={{width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`}}/></label>
               </div> : <label style={{fontSize:11}}>{segmentKind==="surah"?"Surah number (1–114)":segmentKind==="hizb"?"Hizb number (1–60)":"Juz number (1–30)"}
-                <input type="number" min="1" max={segmentKind==="surah"?114:segmentKind==="hizb"?60:30} value={segmentValue} onChange={e=>setSegmentValue(Number(e.target.value))} style={{display:"block",width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`,marginTop:5}}/>
+                <input type="text" inputMode="text" placeholder="e.g. 1 or 1-3" value={segmentValueText} onChange={e=>{setSegmentValueText(e.target.value);setSegmentValue(Number(e.target.value)||1);}} style={{display:"block",width:"100%",padding:10,borderRadius:9,border:`1px solid ${BRD}`,marginTop:5}}/><span style={{display:"block",fontSize:10,color:"#777",marginTop:4}}>You can enter a single number or a range such as 1-3.</span>
               </label>}
               <button onClick={addSelfSegment} style={{marginTop:10,width:"100%",padding:11,borderRadius:10,border:`1px solid ${G2}`,background:G2+"12",color:G2,fontWeight:900}}>＋ Add portion</button>
               <div style={{marginTop:14}}>
