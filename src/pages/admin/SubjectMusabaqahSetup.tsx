@@ -156,7 +156,16 @@ export default function SubjectMusabaqahSetup({ view }: { view?: "registrations"
   const navigate = useNavigate();
   const isStaff = hasRole("admin") || hasRole("teacher");
 
-  useEffect(() => { if (!isStaff) navigate("/student/musabaqah/general", { replace: true }); }, [isStaff, navigate]);
+  // Students arrive here from the "Registration open" notification: send them to that competition.
+  useEffect(() => {
+    if (isStaff) return;
+    if (!id) { navigate("/student/musabaqah/general", { replace: true }); return; }
+    let off = false;
+    supabase.from("general_musabaqah_events").select("subject").eq("id", id).maybeSingle().then(({ data }) => {
+      if (!off) navigate(`/student/musabaqah/${/quran/i.test(data?.subject || "") ? "quran" : "general"}?event=${id}`, { replace: true });
+    });
+    return () => { off = true; };
+  }, [isStaff, id, navigate]);
   if (!isStaff) return null;
 
   if (id && view === "registrations") {
