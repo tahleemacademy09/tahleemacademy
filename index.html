@@ -177,42 +177,22 @@
         animation: ta-bar-anim 1.6s ease forwards;
       }
 
-      /* Native first-install welcome */
-      #ta-welcome { position:fixed; inset:0; z-index:100000; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:env(safe-area-inset-top,0px) 24px env(safe-area-inset-bottom,0px); background:#fff; color:#18352b; text-align:center; overflow:hidden; transition:opacity .5s ease; }
-      #ta-welcome.ta-fade { opacity:0; pointer-events:none; }
-      #ta-welcome.ta-gone { display:none; }
-      #ta-welcome::before { content:""; position:absolute; width:76vmax; height:76vmax; left:50%; top:8%; transform:translateX(-50%); border-radius:50%; background:radial-gradient(circle,rgba(226,239,231,.72),rgba(255,255,255,0) 70%); pointer-events:none; }
-      .ta-w-item { position:relative; opacity:0; transform:translateY(10px); animation:ta-w-in .65s ease forwards; }
-      .ta-w-logo { width:116px; height:116px; object-fit:contain; filter:drop-shadow(0 5px 16px rgba(24,53,43,.10)); animation-delay:.05s; }
-      .ta-w-bism { display:none; }
-      .ta-w-salam { font-family:'Amiri','Noto Naskh Arabic','Traditional Arabic',serif; font-size:21px; line-height:1.7; color:#47745e; margin-top:10px; animation-delay:.2s; }
-      .ta-w-hello { font-family:'Georgia','Times New Roman',serif; font-size:28px; line-height:1.2; font-weight:700; color:#173d2d; margin-top:18px; animation-delay:.35s; }
-      .ta-w-sub { font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; font-size:15px; line-height:1.7; color:#65756d; margin-top:10px; max-width:310px; animation-delay:.5s; }
-      .ta-w-dua { position:absolute; left:24px; right:24px; bottom:calc(env(safe-area-inset-bottom,0px) + 46px); animation-delay:1.7s; }
-      .ta-w-dua b { display:block; font-family:'Amiri','Noto Naskh Arabic','Traditional Arabic',serif; font-size:20px; font-weight:400; color:#47745e; }
-      .ta-w-dua i { display:block; font-family:system-ui,sans-serif; font-size:12px; font-style:normal; color:#7c8982; margin-top:2px; }
-      .ta-w-bar { position:absolute; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 22px); width:48px; height:3px; margin-left:-24px; border-radius:999px; background:#e5ece7; overflow:hidden; }
-      .ta-w-bar::after { content:""; display:block; height:100%; width:0; border-radius:999px; background:#47745e; animation:ta-bar-anim 2.6s ease forwards; }
-      #ta-welcome.ta-ob { padding:0; justify-content:flex-start; align-items:stretch; }
-      .ta-ob-skip { position:absolute; z-index:3; top:calc(env(safe-area-inset-top,0px) + 14px); right:18px; background:none; border:0; padding:10px 6px; font:600 14px system-ui,-apple-system,sans-serif; color:#668073; }
-      .ta-ob-track { position:relative; z-index:2; flex:1; display:flex; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain; }
-      .ta-ob-track::-webkit-scrollbar { display:none; }
-      .ta-ob-slide { flex:0 0 100%; width:100%; scroll-snap-align:start; scroll-snap-stop:always; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:calc(env(safe-area-inset-top,0px) + 56px) 28px 16px; box-sizing:border-box; }
-      .ta-ob-ico { width:104px; height:104px; border-radius:30px; display:flex; align-items:center; justify-content:center; font-size:48px; background:#f2f7f3; border:1px solid #e0ebe3; box-shadow:0 12px 30px rgba(24,53,43,.06); }
-      .ta-ob-h { font-family:'Georgia','Times New Roman',serif; font-size:25px; line-height:1.25; font-weight:700; color:#173d2d; margin-top:24px; }
-      .ta-ob-p { font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; font-size:15px; line-height:1.7; color:#66766e; margin-top:10px; max-width:315px; }
-      .ta-ob-ul { list-style:none; padding:0; margin:14px 0 0; font-family:system-ui,sans-serif; font-size:14px; line-height:1.55; color:#42584c; text-align:left; max-width:310px; }
-      .ta-ob-ul li { margin-top:9px; padding-left:22px; position:relative; }
-      .ta-ob-ul li::before { content:"✓"; position:absolute; left:0; color:#3d7959; font-weight:800; }
-      .ta-ob-foot { position:relative; z-index:3; padding:8px 28px calc(env(safe-area-inset-bottom,0px) + 26px); display:flex; flex-direction:column; align-items:center; gap:18px; background:#fff; }
-      .ta-ob-dots { display:flex; gap:8px; }
-      .ta-ob-dot { width:8px; height:8px; border-radius:999px; background:#dce6df; transition:all .25s ease; }
-      .ta-ob-dot.on { width:24px; background:#47745e; }
-      .ta-ob-next { width:100%; max-width:340px; border:0; border-radius:14px; padding:15px 20px; font:700 16px system-ui,-apple-system,sans-serif; color:#fff; background:#24543d; box-shadow:0 7px 18px rgba(36,84,61,.16); }
-      .ta-ob-next:active { transform:scale(.98); }
-      @keyframes ta-w-in { to { opacity: 1; transform: none; } }
-      @keyframes ta-w-spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { #ta-welcome::before { animation: none; } .ta-w-item { animation-duration: 0.01s; animation-delay: 0s; } }
+      /* Native first-install welcome — Capacitor only */
+      #ta-welcome { position:fixed; inset:0; z-index:100000; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:calc(env(safe-area-inset-top,0px) + 24px) 22px calc(env(safe-area-inset-bottom,0px) + 24px); background:#fbf8f1; color:#064e3b; text-align:center; overflow:auto; }
+      #ta-welcome::before { content:""; position:absolute; width:76vmax; height:76vmax; left:50%; top:-8%; transform:translateX(-50%); border-radius:50%; background:radial-gradient(circle,rgba(226,239,231,.72),rgba(255,255,255,0) 70%); pointer-events:none; }
+      .ta-w-logo { position:relative; z-index:1; display:block; width:min(42vw,156px); height:min(42vw,156px); object-fit:contain; background:transparent; border:0; border-radius:0; padding:0; margin:0 auto 22px; filter:drop-shadow(0 5px 16px rgba(24,53,43,.10)); }
+      .ta-w-kicker { position:relative; z-index:1; color:#b8872c; font:800 12px system-ui,sans-serif; letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
+      .ta-w-title { position:relative; z-index:1; margin:0; font:900 clamp(27px,7vw,36px)/1.14 Georgia,'Times New Roman',serif; letter-spacing:-.8px; color:#064e3b; }
+      .ta-w-sub { position:relative; z-index:1; margin:12px 0 24px; max-width:360px; color:#68645d; font:15px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif; }
+      .ta-w-features { position:relative; z-index:1; width:100%; max-width:460px; display:grid; gap:11px; }
+      .ta-w-feature { display:flex; align-items:center; gap:15px; padding:13px 15px; border-radius:18px; border:1px solid #eee4d3; background:#fffdf8; box-shadow:0 3px 12px rgba(70,50,20,.035); text-align:left; }
+      .ta-w-feature-icon { width:48px; height:48px; flex:0 0 48px; border-radius:15px; display:grid; place-items:center; background:#e8f1e7; color:#075e45; font-size:24px; }
+      .ta-w-feature:last-child .ta-w-feature-icon { background:#fbefcf; }
+      .ta-w-feature-title { font:800 15px system-ui,sans-serif; color:#064e3b; }
+      .ta-w-feature-desc { margin-top:3px; font:12.5px/1.4 system-ui,sans-serif; color:#777168; }
+      .ta-w-actions { position:relative; z-index:1; width:100%; max-width:460px; margin-top: auto; padding-top:26px; }
+      .ta-w-start { width:100%; min-height:58px; border:0; border-radius:18px; background:linear-gradient(135deg,#064e3b,#08735a); color:#fff; font:800 16px system-ui,sans-serif; box-shadow:0 8px 22px rgba(6,78,59,.22); }
+      .ta-w-login { display:block; margin:17px auto 0; padding:8px 12px; border:0; background:transparent; color:#075e45; font:14px system-ui,sans-serif; }
       @keyframes ta-bar-anim {
         0%   { width: 0%; }
         60%  { width: 70%; }
@@ -242,9 +222,8 @@
 
   <body>
     <script>
-      // Native app only: first-launch swipe intro (3 slides), painted from this HTML so it is on screen the
-      // moment the native splash goes away. Shown ONCE per install; skipped when restoring a killed session
-      // or when the user is already signed in (existing users who just updated the app).
+      // Native app only: show this welcome screen once on a fresh install.
+      // Existing signed-in users and restored sessions go straight to the app.
       (function() {
         try {
           var C = window.Capacitor;
@@ -256,36 +235,19 @@
             if (k && /^sb-.*-auth-token$/.test(k)) { localStorage.setItem('ta_onboarded_v2', '1'); return; }
           }
           document.write(
-            '<div id="ta-welcome" class="ta-ob" dir="ltr">' +
-              '<button class="ta-ob-skip" type="button">Skip</button>' +
-              '<div class="ta-ob-track">' +
-                '<div class="ta-ob-slide">' +
-                  '<img class="ta-w-item ta-w-logo" src="/brand-logo.png" alt="Tahleem Academy">' +
-                  '<div class="ta-w-item ta-w-salam" dir="rtl" lang="ar">مَرْحَبًا بِكُمْ فِي أَكَادِيمِيَّةِ التَّعْلِيمِ</div>' +
-                  '<div class="ta-w-item ta-w-hello">Welcome to Tahleem Academy</div>' +
-                  '<div class="ta-w-item ta-w-sub">A welcoming place to learn, grow and build a lasting connection with the Qur’an and the Arabic language.</div>' +
-                '</div>' +
-                '<div class="ta-ob-slide">' +
-                  '<div class="ta-ob-ico">📖</div>' +
-                  '<div class="ta-ob-h">Knowledge for every step</div>' +
-                  '<div class="ta-ob-p">Explore a structured learning experience designed to help you build knowledge with confidence.</div>' +
-                  '<ul class="ta-ob-ul">' +
-                    '<li>Qur’an recitation, Tajweed and Hifdh</li>' +
-                    '<li>Arabic language, grammar and reading</li>' +
-                    '<li>Aqeedah, Fiqh, Hadith and Seerah</li>' +
-                    '<li>Lessons, revision and assessments</li>' +
-                  '</ul>' +
-                '</div>' +
-                '<div class="ta-ob-slide">' +
-                  '<div class="ta-ob-ico">🎓</div>' +
-                  '<div class="ta-ob-h">Your learning journey starts here</div>' +
-                  '<div class="ta-ob-p">Attend live classes, learn with dedicated teachers, practise what you study and keep track of your progress — all in one place.</div>' +
-                  '<div class="ta-w-dua" style="position:static;margin-top:26px;opacity:1;transform:none;animation:none"><b dir="rtl" lang="ar">رَبِّ زِدْنِي عِلْمًا</b><i>“My Lord, increase me in knowledge.”</i></div>' +
-                '</div>' +
+            '<div id="ta-welcome" dir="ltr">' +
+              '<img class="ta-w-logo" src="/brand-logo.png" alt="Tahleem Academy">' +
+              '<div class="ta-w-kicker">أهلاً وسهلاً</div>' +
+              '<h1 class="ta-w-title">Welcome to<br>Tahleem Academy</h1>' +
+              '<p class="ta-w-sub">Your journey towards beneficial Islamic knowledge starts here.</p>' +
+              '<div class="ta-w-features">' +
+                '<div class="ta-w-feature"><div class="ta-w-feature-icon">📖</div><div><div class="ta-w-feature-title">Qur’an Learning</div><div class="ta-w-feature-desc">Read, revise and memorise the Qur’an</div></div></div>' +
+                '<div class="ta-w-feature"><div class="ta-w-feature-icon">✦</div><div><div class="ta-w-feature-title">Islamic Courses</div><div class="ta-w-feature-desc">Study Arabic, Aqeedah, Fiqh and more</div></div></div>' +
+                '<div class="ta-w-feature"><div class="ta-w-feature-icon">🏆</div><div><div class="ta-w-feature-title">Competitions</div><div class="ta-w-feature-desc">Challenge yourself and track your progress</div></div></div>' +
               '</div>' +
-              '<div class="ta-ob-foot">' +
-                '<div class="ta-ob-dots"><span class="ta-ob-dot on"></span><span class="ta-ob-dot"></span><span class="ta-ob-dot"></span></div>' +
-                '<button class="ta-ob-next" type="button">Next</button>' +
+              '<div class="ta-w-actions">' +
+                '<button class="ta-w-start" type="button" onclick="localStorage.setItem(\'ta_onboarded_v2\',\'1\');location.href=\'/register\'">Let’s Get Started →</button>' +
+                '<button class="ta-w-login" type="button" onclick="localStorage.setItem(\'ta_onboarded_v2\',\'1\');location.href=\'/login\'">Already have an account? <b><u>Log In</u></b></button>' +
               '</div>' +
             '</div>');
         } catch(e) {}
