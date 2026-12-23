@@ -63,9 +63,17 @@ export default function GeneralMusabaqahResult() {
           .select("id, participant_name, total_score")
           .eq("event_id", eventId)
           .in("status", ["completed", "finalized"])
-          .order("total_score", { ascending: false })
-          .limit(10);
-        setLeaderboard(lb || []);
+          .order("total_score", { ascending: false });
+        // Same order and scores as the full leaderboard.
+        let list: any[] = lb || [];
+        const ranking = (ev as any)?.category_targets?.live?.final_ranking;
+        if (Array.isArray(ranking) && ranking.length) {
+          const order = new Map<string, { i: number; score: number }>(ranking.map((r: any, i: number) => [r.id, { i, score: r.score }]));
+          list = list
+            .map(p => (order.has(p.id) ? { ...p, total_score: order.get(p.id)!.score } : p))
+            .sort((a, b) => (order.get(a.id)?.i ?? 9999) - (order.get(b.id)?.i ?? 9999));
+        }
+        setLeaderboard(list.slice(0, 10));
       }
 
       setLoading(false);
@@ -127,7 +135,7 @@ export default function GeneralMusabaqahResult() {
               </CardContent>
             </Card>
 
-            {Object.keys(byCategory).length > 0 && (
+            {Object.keys(byCategory).some(c => c !== "other") && (
               <div style={{ marginTop: 20 }}>
                 <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, fontWeight: 700, marginBottom: 8, textTransform: "uppercase" }}>Category Performance</p>
                 <div style={{ display: "grid", gap: 10 }}>

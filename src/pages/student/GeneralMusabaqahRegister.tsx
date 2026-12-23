@@ -66,6 +66,9 @@ type GMRegistration = {
   id: string; event_id: string; status: string; full_name: string;
 };
 
+const eventSignature = (e: any) =>
+  [e.status, e.title, e.start_time, e.competition_date, e.registration_opens_at, e.registration_closes_at].join("|");
+
 // variant="quran" shows only Qur'an competitions (subject contains "quran"); the default shows every other subject.
 export default function GeneralMusabaqahRegister({ variant = "subject" }: { variant?: "subject" | "quran" } = {}) {
   const isQuranList = variant === "quran";
@@ -100,14 +103,18 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
       .from("general_musabaqah_events")
       .select("id,title,subject,topic,status,competition_date,start_time,target_level,instructions,registration_opens_at,registration_closes_at")
       .in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"]);
-    const { data: ev } = await (isQuranList ? evQuery.ilike("subject", "%quran%") : evQuery.not("subject", "ilike", "%quran%"))
+    const { data: ev, error: evError } = await (isQuranList ? evQuery.ilike("subject", "%quran%") : evQuery.not("subject", "ilike", "%quran%"))
       .order("competition_date", { ascending: true });
+    // A failed request (weak network) must not empty the page.
+    if (evError) { setLoading(false); return; }
     setEvents((ev as GMEvent[]) || []);
+    ((ev as GMEvent[]) || []).forEach(e => { seenRef.current[e.id] = eventSignature(e); });
 
-    const { data: rg } = await supabase
+    const { data: rg, error: rgError } = await supabase
       .from("general_musabaqah_registrations")
       .select("id,event_id,status,full_name")
       .eq("user_id", user.id);
+    if (rgError) { setLoading(false); return; }
     const regMap: Record<string, GMRegistration> = {};
     (rg || []).forEach(r => { regMap[r.event_id] = r as GMRegistration; });
     setRegs(regMap);
@@ -132,13 +139,20 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
   // Live: the list updates by itself, and the moment the admin starts a competition this student
   // is admitted to, they are taken straight into the live room — no refresh, no tapping Join.
   const regsRef = useRef<Record<string, GMRegistration>>({});
+  const seenRef = useRef<Record<string, string>>({});
   useEffect(() => {
     if (!user?.id || isStaff) return;
     const ch = supabase.channel(`gm-register-${user.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_events" }, (payload: any) => {
         const row = payload?.new;
+        if (!row?.id) { load(true); return; }
+        // A running competition changes many times a minute: react only to what this page shows.
+        const before = seenRef.current[row.id];
+        const after = eventSignature(row);
+        if (before === after) return;
+        seenRef.current[row.id] = after;
         load(true);
-        if (row?.status === "in_progress" && payload?.old?.status !== "in_progress" && regsRef.current[row.id]?.status === "admitted") {
+        if (row.status === "in_progress" && before && before.split("|")[0] !== "in_progress" && regsRef.current[row.id]?.status === "admitted") {
           toast({ title: "The competition has started", description: "Taking you into the live room…" });
           navigate(`/musabaqah/general/${row.id}/exam`);
         }
@@ -210,6 +224,7 @@ export default function GeneralMusabaqahRegister({ variant = "subject" }: { vari
     });
     setSubmitting(false);
     if (error) {
+      if (error.code === "23505") { toast({ title: "You have already registered" }); setDialogEvent(null); load(true); return; }
       toast({ title: "Registration failed", description: error.message, variant: "destructive" });
       return;
     }

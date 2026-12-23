@@ -66,7 +66,7 @@ export default function MusabaqahOverallLeaderboard() {
     (async () => {
       let evQuery = supabase
         .from("general_musabaqah_events")
-        .select("id, title, subject, competition_date, status, results_visibility, leaderboard_enabled")
+        .select("id, title, subject, competition_date, status, results_visibility, leaderboard_enabled, category_targets")
         .order("competition_date", { ascending: false });
 
       if (!isJudge) evQuery = evQuery.eq("results_visibility", "published").eq("leaderboard_enabled", true);
@@ -76,15 +76,23 @@ export default function MusabaqahOverallLeaderboard() {
 
       if (eventIds.length === 0) { setLoading(false); return; }
 
-      const { data: parts } = await supabase
-        .from("general_musabaqah_participants")
-        .select("event_id, user_id, participant_name, total_score, status")
+      // Students may only read their OWN competitor row, so they use the public leaderboard view.
+      const { data: parts } = await (supabase as any)
+        .from(isJudge ? "general_musabaqah_participants" : "general_musabaqah_participants_leaderboard")
+        .select(isJudge ? "id, event_id, user_id, participant_name, total_score, status" : "id, event_id, competitor_key, participant_name, total_score, status")
         .in("event_id", eventIds)
         .in("status", ["completed", "finalized"])
         .order("total_score", { ascending: false });
 
-      const byEvent: Record<string, typeof parts> = {};
-      (parts || []).forEach(p => { (byEvent[p.event_id] ||= []).push(p); });
+      const byEvent: Record<string, any[]> = {};
+      (parts || []).forEach((p: any) => { (byEvent[p.event_id] ||= []).push(p); });
+      // Knockout competitions have their own final order (deepest round reached first).
+      (evs || []).forEach((e: any) => {
+        const ranking = e.category_targets?.live?.final_ranking;
+        if (!byEvent[e.id] || !Array.isArray(ranking) || !ranking.length) return;
+        const order = new Map<string, number>(ranking.map((r: any, i: number) => [r.id, i]));
+        byEvent[e.id].sort((a, b) => (order.get(a.id) ?? 9999) - (order.get(b.id) ?? 9999));
+      });
 
       // Event history rows, each with its own ranked top 3
       const evRows: EventRow[] = (evs || [])
@@ -107,7 +115,7 @@ export default function MusabaqahOverallLeaderboard() {
         if (!publishedIds.has(evId)) return;
         list.forEach((p, i) => {
           const rank = i + 1;
-          const key = p.user_id || p.participant_name;
+          const key = p.user_id || p.competitor_key || p.participant_name;
           if (!agg[key]) agg[key] = { user_id: key, participant_name: p.participant_name, totalPoints: 0, events: 0, gold: 0, silver: 0, bronze: 0, bestRank: Infinity };
           agg[key].totalPoints += Number(p.total_score) || 0;
           agg[key].events += 1;
