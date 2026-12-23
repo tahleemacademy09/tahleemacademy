@@ -13,6 +13,7 @@ export type Segment =
   | { t: "juz"; n: number }      // 1-30
   | { t: "hizb"; n: number }     // 1-60
   | { t: "surah"; n: number }    // 1-114
+  | { t: "verses"; surah: number; from: number; to: number } // inclusive ayah range
   | { t: "pages"; from: number; to: number }; // 1-604
 
 export const TOTAL_PAGES = 604;
@@ -73,6 +74,13 @@ export function segmentRange(s: Segment): [number, number] | null {
     const to = s.n === 114 ? TOTAL_PAGES : Math.max(from, (next ?? TOTAL_PAGES + 1) - 1);
     return [from, to];
   }
+  if (s.t === "verses") {
+    const from = SURAH_START_PAGES[s.surah];
+    if (!from || s.surah < 1 || s.surah > 114) return null;
+    const next = SURAH_START_PAGES[s.surah + 1];
+    const to = s.surah === 114 ? TOTAL_PAGES : Math.max(from, (next ?? TOTAL_PAGES + 1) - 1);
+    return [from, to];
+  }
   if (s.t === "pages") {
     const a = clamp(Math.min(s.from, s.to));
     const b = clamp(Math.max(s.from, s.to));
@@ -95,6 +103,7 @@ export function segmentLabel(s: Segment): string {
   if (s.t === "juz") return `Juz ${s.n}`;
   if (s.t === "hizb") return `Hizb ${s.n}`;
   if (s.t === "surah") return `Surah ${s.n}`;
+  if (s.t === "verses") return `Surah ${s.surah}, verses ${s.from}–${s.to}`;
   return s.from === s.to ? `Page ${s.from}` : `Pages ${s.from}–${s.to}`;
 }
 
@@ -114,6 +123,7 @@ export function parseSegments(notes?: string | null): Segment[] {
     return raw.filter((s: any): s is Segment => {
       if (!s || typeof s !== "object") return false;
       if (s.t === "pages") return Number.isFinite(s.from) && Number.isFinite(s.to);
+      if (s.t === "verses") return Number.isFinite(s.surah) && Number.isFinite(s.from) && Number.isFinite(s.to);
       return (s.t === "juz" || s.t === "hizb" || s.t === "surah") && Number.isFinite(s.n);
     });
   } catch {
@@ -142,6 +152,7 @@ export function legacyFieldsFromSegments(segments: Segment[]): {
   );
   const first = sorted[0];
   if (!first) return { mode: "juz", selected_items: [1] };
+  if (first.t === "verses") return { mode: "surah", selected_items: [first.surah] };
   if (first.t !== "pages") return { mode: first.t, selected_items: [first.n] };
   // Page range first: label it by the juz' it starts in.
   const startPage = Math.min(first.from, first.to);
@@ -174,6 +185,15 @@ export function allowedSurahsForPage(segments: Segment[], page: number): number[
   });
   if (!cover.length || cover.some(s => s.t !== "surah")) return null;
   return [...new Set(cover.map(s => (s as { n: number }).n))];
+}
+
+
+
+/** Verse-level clips for a page when its coverage comes exclusively from verse ranges. */
+export function allowedVerseRangesForPage(segments: Segment[], page: number): Array<{surah:number;from:number;to:number}> | null {
+  const cover = segments.filter(s => { const r = segmentRange(s); return !!r && page >= r[0] && page <= r[1]; });
+  if (!cover.length || cover.some(s => s.t !== "verses")) return null;
+  return cover.map(s => ({ surah:s.surah, from:Math.min(s.from,s.to), to:Math.max(s.from,s.to) }));
 }
 
 /** Same, for a whole assignment (mixed segments, or the old single-surah mode on its first page). */
