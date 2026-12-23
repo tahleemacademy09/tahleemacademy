@@ -2,7 +2,7 @@
    App.tsx — Tahleem Academy
    Routing configuration with lazy-loaded pages
 ═══════════════════════════════════════════════════════════════════════════════*/
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { lazyRoute, preloadGroups } from "@/lib/routePreload";
 import { preloadRoutes } from "@/lib/routeLoaders";
 import { useAuth } from "@/contexts/AuthContext";
@@ -554,11 +554,27 @@ function AppStateRestorer() {
   const navigate = useNavigate();
   const location = useLocation();
   const { inCall, hasConnected } = useLiveClass();
+  const previousRouteRef = useRef<{ pathname: string; search: string } | null>(null);
+  const ignoreNextRouteRef = useRef(false);
 
   useEffect(() => {
     setNavigateRef((path: string) => navigate(path));
     return () => setNavigateRef(null);
   }, [navigate]);
+
+  // Remember the actual route the user came from. This also covers app
+  // navigation opened from a tab/navbar when the native history index is 0.
+  useEffect(() => {
+    if (ignoreNextRouteRef.current) {
+      ignoreNextRouteRef.current = false;
+      return;
+    }
+    const current = { pathname: location.pathname, search: location.search };
+    const previous = previousRouteRef.current;
+    if (!previous || previous.pathname !== current.pathname || previous.search !== current.search) {
+      previousRouteRef.current = current;
+    }
+  }, [location.pathname, location.search, location.key]);
 
   // Central Android system-back handling for normal app navigation.
   // The live-class overlay keeps ownership during a connected call.
@@ -570,16 +586,25 @@ function AppStateRestorer() {
     CapApp.addListener("backButton", () => {
       if (!active || (inCall && hasConnected)) return;
 
-      // React Router maintains an index for entries created by the SPA.
-      // Use it rather than blindly exiting the Android activity.
+      // Prefer the real router history whenever it is available.
       const historyIndex = Number(window.history.state?.idx ?? 0);
       if (historyIndex > 0) {
         navigate(-1);
         return;
       }
 
-      // No previous in-app entry: return to the correct role home.
+      // If the native history index is unavailable/zero, return to the
+      // previous in-app route rather than forcing the user to a role dashboard.
+      const previous = previousRouteRef.current;
       const path = location.pathname;
+      if (previous && (previous.pathname !== path || previous.search !== location.search)) {
+        ignoreNextRouteRef.current = true;
+        previousRouteRef.current = null;
+        navigate(previous.pathname + previous.search, { replace: true });
+        return;
+      }
+
+      // Only use a role home when this is genuinely the first app screen.
       const home = path.startsWith("/admin") ? "/admin"
         : path.startsWith("/teacher") ? "/teacher"
         : path.startsWith("/student") ? "/student"
@@ -594,7 +619,7 @@ function AppStateRestorer() {
       active = false;
       handle?.remove();
     };
-  }, [navigate, location.pathname, inCall, hasConnected]);
+  }, [navigate, location.pathname, location.search, inCall, hasConnected]);
 
   return null;
 }
