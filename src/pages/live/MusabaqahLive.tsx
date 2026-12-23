@@ -97,6 +97,7 @@ export default function MusabaqahLive() {
   const [myAnswers, setMyAnswers] = useState<any[]>([]);
   const [pickRows, setPickRows] = useState<{ key: string; rows: any[] } | null>(null);
   const [myPickNo, setMyPickNo] = useState<number | null>(null);
+  const [myPickedQuestion, setMyPickedQuestion] = useState<any>(null);
   const [hostTiles, setHostTiles] = useState(false);
   const [advWhen, setAdvWhen] = useState("");
   const [showGrade, setShowGrade] = useState(false);
@@ -665,7 +666,7 @@ export default function MusabaqahLive() {
     const { error } = await supabase.rpc("gm_call_participant", { p_event_id: eventId, p_participant_id: p.id });
     if (error) throw error;
     setTab("live");
-    const { error: phaseError } = await supabase.from("general_musabaqah_participants").update({ session_state: { ...(p.session_state || {}), pick_open: false } }).eq("id", p.id);
+    const { error: phaseError } = await supabase.from("general_musabaqah_participants").update({ session_state: { ...(p.session_state || {}), pick_open: true } }).eq("id", p.id);
     if (phaseError) throw phaseError;
     await loadHost();
   });
@@ -769,7 +770,7 @@ export default function MusabaqahLive() {
       await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
       await log("turn_finished", `${onStage.participant_name} finished ${round.name}`, onStage.id);
     } else {
-      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: false } }).eq("id", onStage.id);
+      await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, session_state: { ...(onStage.session_state || {}), pick_open: true } }).eq("id", onStage.id);
     }
     await refreshAndPublish();
   });
@@ -789,6 +790,8 @@ export default function MusabaqahLive() {
       return;
     }
     setMyPickNo(n);
+    const { data: picked } = await supabase.from("general_musabaqah_questions").select("*").eq("id", row.question_id).maybeSingle();
+    setMyPickedQuestion(picked || null);
     loadMine();
   };
 
@@ -1138,7 +1141,7 @@ export default function MusabaqahLive() {
                 {/* on stage */}
                 {stageName ? (
                   <div className={`flex w-full min-w-0 flex-col ${isHost || (videoOn && liveQ) ? "shrink-0" : "flex-1"}`}>
-                    {liveQ ? (
+                    {(liveQ || (meOnStage && myPickedQuestion)) ? (
                       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-1">
                         {isHost && onStage && curQ && !scored && (
                           <div role="tablist" className="flex gap-1 rounded-xl border border-white/10 bg-black/20 p-1">
@@ -1149,9 +1152,9 @@ export default function MusabaqahLive() {
                           </div>
                         )}
                         {!(isHost && curQ && !scored && showGrade) && (
-                        <QuestionCard q={isVerseQ ? { ...liveQ, question_text: "", question_text_ar: "", options: [] } : liveQ}
+                        <QuestionCard q={isVerseQ ? { ...(liveQ || myPickedQuestion), question_text: "", question_text_ar: "", options: [] } : (liveQ || myPickedQuestion)}
                           intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
-                          verse={isVerseQ ? (verse?.id === liveQ.id ? verse.text : "…") : undefined}
+                          verse={isVerseQ ? (verse?.id === liveQ?.id ? verse.text : String((liveQ || myPickedQuestion)?.question_text_ar || "").replace(/…/g, "")) : undefined}
                           large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         )}
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
