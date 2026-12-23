@@ -198,10 +198,11 @@ export function roundScores(
 export function stagesDoneInRound(
   t: TournamentSettings, round: number, stageIdsInOrder: string[],
   questionStage: Record<string, string | null>, answers: AnswerRow[], participantId: string,
+  skippedStageIds: string[] = [],
 ): number {
   const [from, to] = stageRange(t, round);
   const ids = new Set(stageIdsInOrder.slice(from, to));
-  const seen = new Set<string>();
+  const seen = new Set<string>(skippedStageIds.filter(id => ids.has(id)));
   answers.forEach(a => {
     if (a.participant_id !== participantId || a.status !== "marked") return;
     const sid = questionStage[a.question_id];
