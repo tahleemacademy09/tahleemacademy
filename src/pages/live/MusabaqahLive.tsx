@@ -384,7 +384,7 @@ export default function MusabaqahLive() {
   // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
   const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
   const liveQ = stageName && ls.question ? ls.question : null;
-  const studentPickedQuestion = meOnStage && mine?.current_question_id === myPickedQuestion?.id ? myPickedQuestion : null;
+  const studentPickedQuestion = !!mine && event?.current_participant_id === mine.id && mine?.current_question_id === myPickedQuestion?.id ? myPickedQuestion : null;
   const shownQuestion = liveQ || studentPickedQuestion;
   const liveQuranRef = String(shownQuestion?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
