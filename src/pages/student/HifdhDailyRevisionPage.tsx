@@ -5623,7 +5623,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
     if (!pages.length) return;
     const legacy = legacyFieldsFromSegments(selfSegments);
     const notes = withSegments(JSON.stringify({
-      selfAssigned:true, programStart:today, programDays:Math.max(1,pages.length), daysOff:[],
+      selfAssigned:true, programStart:today, programDays:Math.max(1,Math.ceil(pages.length/selfDailyPages)), daysOff:[],
     }), selfSegments);
     setSelfAssignSaving(true); setSelfAssignError("");
     try {
