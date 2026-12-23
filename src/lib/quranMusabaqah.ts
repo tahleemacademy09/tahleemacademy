@@ -99,7 +99,7 @@ export function suggestQuranScore(marks: number, major: number, minor: number, s
 }
 
 /* ── Verse pool ───────────────────────────────────────────────────────── */
-export type PoolAyah = { surah: number; surahEn: string; surahAr: string; ayah: number; text: string };
+export type PoolAyah = { surah: number; surahEn: string; surahAr: string; ayah: number; text: string; tajweed?: string };
 
 const API = "https://api.alquran.cloud/v1";
 
@@ -110,7 +110,7 @@ function clean(text: string, surah: number, ayah: number): string {
   return t.trim();
 }
 
-export async function fetchQuranPool(scope: QuranScope): Promise<PoolAyah[]> {
+export async function fetchQuranPool(scope: QuranScope, withTajweed = false): Promise<PoolAyah[]> {
   const requests: Promise<any[]>[] = [];
   const get = async (path: string) => {
     const r = await fetch(`${API}/${path}/quran-uthmani`);
@@ -145,7 +145,76 @@ export async function fetchQuranPool(scope: QuranScope): Promise<PoolAyah[]> {
   });
   const pool = [...unique.values()].filter(a => a.text.length > 0).sort((a,b) => a.surah-b.surah || a.ayah-b.ayah);
   if (!pool.length) throw new Error("The selected Qur’an range returned no usable verses. Please check your selection and try again.");
+  if (withTajweed) await attachTajweed(pool);
   return pool;
+}
+
+/** Adds alquran.cloud's tajweed markup, e.g. "[f:12[ن ]ت", to every ayah in the pool. */
+async function attachTajweed(pool: PoolAyah[]) {
+  await Promise.all([...new Set(pool.map(a => a.surah))].map(async surah => {
+    const d = await fetch(`${API}/surah/${surah}/quran-tajweed`).then(r => r.json());
+    if (d?.code !== 200 || !Array.isArray(d?.data?.ayahs)) throw new Error(`Could not load tajweed for Surah ${surah}`);
+    const byNumber = new Map<number, string>(d.data.ayahs.map((a: any) => [a.numberInSurah, String(a.text)]));
+    pool.filter(a => a.surah === surah).forEach(a => { a.tajweed = byNumber.get(a.ayah); });
+  }));
+}
+
+/** Rules a student can be asked about (silent letters, hamzat al-wasl and natural madd are left out). */
+const TAJWEED_RULES: Record<string, string> = {
+  l: "لام شمسية", p: "مد جائز", m: "مد لازم", o: "مد واجب", q: "قلقلة", c: "إخفاء شفوي", f: "إخفاء",
+  w: "إدغام شفوي", i: "إقلاب", a: "إدغام بغنة", u: "إدغام بلا غنة", d: "إدغام متجانسين", b: "إدغام متقاربين", g: "غنة",
+};
+// alquran.cloud names "madda necessary" (m) and "madda obligatory" (o) after their English labels:
+// m is the 6-count madd lazim, o is the 4–5 count madd wajib.
+const MAX_HIGHLIGHTS = 4;
+
+/** Turns the API markup into words, each character tagged with its rule code (or ""). */
+function parseTajweed(markup: string) {
+  const chars: { c: string; rule: string; group: number }[] = [];
+  const re = /\[([a-z])(?::\d+)?\[([^\]]*)\]/g;
+  let last = 0, group = 0, m: RegExpExecArray | null;
+  const push = (text: string, rule: string) => { if (rule) group += 1; for (const c of text) chars.push({ c, rule, group: rule ? group : 0 }); };
+  while ((m = re.exec(markup))) { push(markup.slice(last, m.index), ""); push(m[2], TAJWEED_RULES[m[1]] ? m[1] : ""); last = re.lastIndex; }
+  push(markup.slice(last), "");
+  return chars;
+}
+
+/** The verse with up to four places wrapped in ⟦ ⟧, plus the answer key for the judge. */
+function markTajweed(a: PoolAyah) {
+  if (!a.tajweed) return null;
+  let chars = parseTajweed(a.tajweed);
+  if (a.ayah === 1 && a.surah !== 1 && a.surah !== 9) {
+    let spaces = 0;
+    const start = chars.findIndex(x => x.c === " " && ++spaces === 4);
+    if (start >= 0) chars = chars.slice(start + 1);
+  }
+  const groups = new Map<number, string>();
+  chars.forEach(x => { if (x.group) groups.set(x.group, x.rule); });
+  if (!groups.size) return null;
+  // One of each different rule first, then repeats until the limit.
+  const all = shuffle([...groups.entries()]);
+  const distinct = all.filter(([, r], i) => all.findIndex(([, other]) => other === r) === i);
+  const chosen = new Set([...distinct, ...all.filter(x => !distinct.includes(x))].slice(0, MAX_HIGHLIGHTS).map(([g]) => g));
+  let verse = "", open = 0;
+  const answers: string[] = [];
+  chars.forEach((x, i) => {
+    const g = chosen.has(x.group) ? x.group : 0;
+    if (g !== open) {
+      if (open) verse += "⟧";
+      if (g) {
+        verse += "⟦";
+        const before = chars.slice(0, i).map(y => y.c).join("").split(" ").pop() || "";
+        const after = chars.slice(i).map(y => y.c).join("");
+        const inside = chars.filter(y => y.group === g).length;
+        const word = before + after.slice(0, inside) + after.slice(inside).split(" ")[0];
+        answers.push(`${answers.length + 1}) ${word.trim()} — ${TAJWEED_RULES[x.rule]}`);
+      }
+      open = g;
+    }
+    verse += x.c;
+  });
+  if (open) verse += "⟧";
+  return { verse: verse.trim(), answer: answers.join("\n") };
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -186,51 +255,25 @@ export function buildQuranQuestionRows(opts: {
   });
 }
 
-/**
- * Curated Tajweed examples. These are explicit references, not inferred rules.
- * An item is emitted only when its exact target word is present in the selected
- * Qur'an text; unmatched entries are skipped rather than guessed.
- */
-const VERIFIED_TAJWEED_EXAMPLES = [
-  { surah: 2, ayah: 2, word: "هُدًى لِّلْمُتَّقِينَ", rule: "Idghām without ghunnah (tanwīn before ل)" },
-  { surah: 88, ayah: 8, word: "وُجُوهٌ يَوْمَئِذٍ", rule: "Idghām with ghunnah (tanwīn before ي)" },
-  { surah: 104, ayah: 4, word: "لَيُنْبَذَنَّ", rule: "Iqlāb (نْ before ب within the word)" },
-  { surah: 113, ayah: 1, word: "الْفَلَقِ", rule: "Lām qamariyyah" },
-  { surah: 114, ayah: 1, word: "النَّاسِ", rule: "Lām shamsiyyah" },
-  { surah: 2, ayah: 5, word: "مِنْ رَبِّهِمْ", rule: "Idghām without ghunnah (نْ before ر)" },
-  { surah: 2, ayah: 27, word: "مِنْ بَعْدِ", rule: "Iqlāb (نْ before ب)" },
-  { surah: 113, ayah: 2, word: "مِنْ شَرِّ", rule: "Ikhfā’ ḥaqīqī (نْ before ش)" },
-
-  { surah: 108, ayah: 1, word: "إِنَّا", rule: "Ghunnah on nūn mushaddadah" },
-  { surah: 2, ayah: 6, word: "سَوَاءٌ", rule: "Madd ṭabī‘ī (alif madd)" },
-  { surah: 112, ayah: 1, word: "أَحَدٌ", rule: "Qalqalah when stopping on دْ" },
-] as const;
-const normTajweed = (s: string) => s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "").replace(/[أإآٱ]/g, "ا");
-
 export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; pool: PoolAyah[]; marks: number; tiles: number; used?: Set<string> }) {
-  const eligible = VERIFIED_TAJWEED_EXAMPLES.flatMap(example => {
-    const key = `${example.surah}:${example.ayah}`;
-    if (opts.used?.has(key)) return [];
-    const ayah = opts.pool.find(a => a.surah === example.surah && a.ayah === example.ayah);
-    if (!ayah) return [];
-    const words = ayah.text.split(/\s+/);
-    const targetWords = example.word.split(/\s+/).map(normTajweed);
-    const index = words.findIndex((_, i) => targetWords.every((w, offset) => normTajweed(words[i + offset] || "") === w));
-    if (index < 0) return [];
-    const verseLine = words.join(" ");
-    const underlineLine = words.map((w, i) => i >= index && i < index + targetWords.length ? "ــــ".repeat(Math.max(2, Array.from(w).length)) : " ").join(" ");
-    const marked = `${verseLine}\n${underlineLine}`;
-    return [{ example, ayah, marked }];
-  });
-  const picked = shuffle(eligible).slice(0, opts.tiles);
-  picked.forEach(({ example }) => opts.used?.add(`${example.surah}:${example.ayah}`));
-  return picked.map(({ example, marked }) => ({
-    event_id: opts.eventId, stage_id: opts.stageId, category: "memorization",
-    question_type: "oral",
-    question_text: "What is the Tajweed rule in the underlined word(s) of this verse?",
-    question_text_ar: marked,
-    expected_answer: example.rule,
-    source_reference: `${example.surah}:${example.ayah}`,
-    marks: opts.marks, difficulty: "medium", status: "approved",
-  }));
+  const candidates = shuffle(opts.pool.filter(a => !opts.used?.has(`${a.surah}:${a.ayah}`)));
+  // Short and medium verses first, so the question fits on a phone screen.
+  const ordered = [...candidates.filter(a => a.text.split(" ").length <= 20), ...candidates.filter(a => a.text.split(" ").length > 20)];
+  const rows: any[] = [];
+  for (const a of ordered) {
+    if (rows.length >= opts.tiles) break;
+    const marked = markTajweed(a);
+    if (!marked) continue;
+    opts.used?.add(`${a.surah}:${a.ayah}`);
+    rows.push({
+      event_id: opts.eventId, stage_id: opts.stageId, category: "memorization",
+      question_type: "oral",
+      question_text: "ما حكم التجويد في هذه الآية؟",
+      question_text_ar: marked.verse,
+      expected_answer: marked.answer,
+      source_reference: `${a.surah}:${a.ayah}`,
+      marks: opts.marks, difficulty: "medium", status: "approved",
+    });
+  }
+  return rows;
 }
