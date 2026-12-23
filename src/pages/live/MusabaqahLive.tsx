@@ -101,6 +101,8 @@ export default function MusabaqahLive() {
   const [advWhen, setAdvWhen] = useState("");
   const [showGrade, setShowGrade] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settings, setSettings] = useState<{ seconds: Record<string, string>; marks: Record<string, string> } | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMsgs, setChatMsgs] = useState<any[]>([]);
   const [chatText, setChatText] = useState("");
@@ -268,6 +270,56 @@ export default function MusabaqahLive() {
     if (data) setChatMsgs(m => (m.some(x => x.id === data.id) ? m : [...m, data]));
   };
 
+  /* ── marks and timer settings (host) ───────────────────────────────── */
+  const openSettings = () => {
+    const current: Record<string, string> = {};
+    const seconds: Record<string, string> = {};
+    stages.forEach((s: any) => {
+      seconds[s.id] = String(Number(s.time_limit_seconds) || Number(event?.question_time_seconds) || 60);
+      const values = new Set(questions.filter((q: any) => q.stage_id === s.id).map((q: any) => Number(q.marks)));
+      current[s.id] = values.size === 1 ? String([...values][0]) : "";
+    });
+    setSettings({ seconds, marks: current });
+    setMenuOpen(false);
+  };
+
+  const saveSettings = async () => {
+    if (!settings || !eventId) return;
+    if (Object.values(settings.seconds).some(v => !(Number(v) >= 5))) { toast({ title: "Each timer must be at least 5 seconds", variant: "destructive" }); return; }
+    setSavingSettings(true);
+    try {
+      const db: any = supabase;
+      const times: Record<string, number> = {};
+      for (const [stageId, value] of Object.entries(settings.seconds)) {
+        const time = Math.round(Number(value));
+        const { data, error } = await db.from("general_musabaqah_stages").update({ time_limit_seconds: time }).eq("id", stageId).select("id");
+        if (error) throw error;
+        if (!data?.length) throw new Error("Only an admin or teacher can change the timer.");
+        times[stageId] = time;
+      }
+      const saved: Record<string, number> = {};
+      for (const [stageId, value] of Object.entries(settings.marks)) {
+        const marksValue = Number(value);
+        if (!value || !(marksValue > 0)) continue;
+        const { data, error: qError } = await db.from("general_musabaqah_questions").update({ marks: marksValue }).eq("event_id", eventId).eq("stage_id", stageId).select("id");
+        if (qError) throw qError;
+        if (!data?.length && questions.some((q: any) => q.stage_id === stageId)) throw new Error("Only an admin or teacher can change marks.");
+        saved[stageId] = marksValue;
+      }
+      setQuestions((list: any[]) => list.map(q => (q.stage_id in saved ? { ...q, marks: saved[q.stage_id] } : q)));
+      setStages((list: any[]) => list.map(s => (s.id in times ? { ...s, time_limit_seconds: times[s.id] } : s)));
+      // Touching the event makes the server refresh the timer of a question already on screen.
+      const { error: refreshError } = await db.from("general_musabaqah_events").update({ question_time_seconds: event?.question_time_seconds }).eq("id", eventId);
+      if (refreshError) throw refreshError;
+      setSettings(null);
+      toast({ title: "Marks and timer saved" });
+    } catch (e: any) {
+      toast({ title: "Could not save", description: e?.message, variant: "destructive" });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
   /* ── derived state ────────────────────────────────────────────────── */
   const ls = event?.live_state || {};
   const isQuran = /quran/i.test(String(event?.subject || ""));
@@ -360,7 +412,7 @@ export default function MusabaqahLive() {
     return () => { stopBackgroundAudio(); stopForegroundService(); };
   }, [audioOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const duration = Number(event?.question_time_seconds) || 60;
+  const duration = Number(liveQ?.time_limit_seconds) || Number(event?.question_time_seconds) || 60;
   let tState: "idle" | "running" | "stopped" | "up" = "idle";
   let tLeft = duration;
   if (liveQ) {
@@ -1030,12 +1082,12 @@ export default function MusabaqahLive() {
             {started && !scheduled && ["in_progress", "paused"].includes(status) && (
               <>
                 {event.room_code && (
-                  <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
+                  <div className={`-mx-1 flex flex-col touch-none overscroll-none ${liveQ && videoOn ? "min-h-0 flex-1" : "mb-1 shrink-0"}`}>
                     {videoOn ? (
-                      <div className={`relative w-full shrink-0 overflow-hidden bg-black ${stages.length > 0 ? "h-[calc(50dvh+1.5rem)]" : "h-[50dvh]"}`}>
-                        <LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} />
+                      <div className={`relative w-full overflow-hidden bg-black ${liveQ ? "min-h-[35dvh] flex-1" : `shrink-0 ${stages.length > 0 ? "h-[calc(50dvh+1.5rem)]" : "h-[50dvh]"}`}`}>
+                        <div className="absolute inset-0"><LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} /></div>
                         {stages.length > 0 && (
-                          <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-black/55 px-3" aria-label="Competition stages">
+                          <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" aria-label="Competition stages">
                             {stages.map((stage: any, i: number) => {
                               const current = !stageProgress[i] && stageParticipantId && stage.id === stages.find((s: any, n: number) => !stageProgress[n])?.id;
                               return <span key={stage.id} title={stage.name || `Stage ${i + 1}`} aria-label={`${stage.name || `Stage ${i + 1}`}: ${stageProgress[i] ? "completed" : current ? "current" : "upcoming"}`} className={`h-2 w-2 rounded-full border ${stageProgress[i] ? "border-emerald-300 bg-emerald-400" : current ? "border-amber-200 bg-amber-200/50" : "border-white/35 bg-transparent"}`} />;
@@ -1054,14 +1106,14 @@ export default function MusabaqahLive() {
 
                 {!isHost && (
                   <div className="relative z-40 h-0">
-                    <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="absolute -top-5 left-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#12291d] text-white shadow-lg shadow-black/60">
+                    <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="absolute -top-10 left-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#12291d] text-white shadow-lg shadow-black/60">
                       <MessageCircle size={16} />
                       {unread > 0 && <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4">{unread > 9 ? "9+" : unread}</span>}
                     </button>
                   </div>
                 )}
 
-                <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain ${isHost ? "" : "pt-3"}`}>
+                <div className={`flex min-h-0 flex-col overflow-y-auto overscroll-contain ${liveQ && videoOn && event.room_code ? "max-h-[55dvh] shrink-0 pt-1" : "flex-1"}`}>
                 {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
 
                 {/* Compact judge mistake controls stay between the video and question. */}
@@ -1077,13 +1129,13 @@ export default function MusabaqahLive() {
 
                 {/* on stage */}
                 {stageName ? (
-                  <div className={`flex w-full min-w-0 flex-col ${isHost ? "shrink-0" : "flex-1"}`}>
+                  <div className={`flex w-full min-w-0 flex-col ${isHost || (videoOn && liveQ) ? "shrink-0" : "flex-1"}`}>
                     {liveQ ? (
                       <div className="mt-1 flex min-w-0 flex-1 flex-col gap-1">
                         <QuestionCard q={isVerseQ ? { ...liveQ, question_text: "", question_text_ar: "", options: [] } : liveQ}
                           intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
                           verse={isVerseQ ? (verse?.id === liveQ.id ? verse.text : "…") : undefined}
-                          large={!isHost} fill={!isHost} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                          large={!isHost} fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                         {isHost && onStage && curQ && !scored && (
@@ -1276,11 +1328,43 @@ export default function MusabaqahLive() {
                 {x.icon}{x.label}
               </button>
             ))}
+            <button type="button" onClick={openSettings} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
+              <ListOrdered size={17} />Marks and timer
+            </button>
             <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
               <MessageCircle size={17} />Chat{unread > 0 ? ` (${unread > 99 ? "99+" : unread})` : ""}
               {unread > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-black text-white">{unread > 99 ? "99+" : unread}</span>}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* marks and timer */}
+      {isHost && settings && (
+        <div className="fixed inset-0 z-[75] flex flex-col justify-end bg-black/60" onClick={() => setSettings(null)}>
+          <form onSubmit={e => { e.preventDefault(); saveSettings(); }} onClick={e => e.stopPropagation()}
+            className="max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-white/15 px-4 pb-[max(env(safe-area-inset-bottom),16px)] pt-3" style={{ background: "#071a11" }}>
+            <div className="mb-3 flex items-center justify-between">
+              <p className="text-sm font-extrabold text-white">Marks and timer</p>
+              <button type="button" aria-label="Close" onClick={() => setSettings(null)} className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white"><X size={16} /></button>
+            </div>
+            {stages.map((s: any, i: number) => (
+              <fieldset key={s.id} className="mb-2 rounded-xl border border-white/10 p-3">
+                <p className="mb-2 truncate text-[13px] font-extrabold text-white">{s.name || `Stage ${i + 1}`}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="text-[11px] font-bold text-white/60">Marks
+                    <input type="number" inputMode="decimal" min={1} placeholder="mixed" value={settings.marks[s.id] ?? ""} onChange={e => setSettings({ ...settings, marks: { ...settings.marks, [s.id]: e.target.value } })}
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-white outline-none" />
+                  </label>
+                  <label className="text-[11px] font-bold text-white/60">Timer (seconds)
+                    <input type="number" inputMode="numeric" min={5} value={settings.seconds[s.id] ?? ""} onChange={e => setSettings({ ...settings, seconds: { ...settings.seconds, [s.id]: e.target.value } })}
+                      className="mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-white outline-none" />
+                  </label>
+                </div>
+              </fieldset>
+            ))}
+            <button type="submit" disabled={savingSettings} className="mt-2 h-10 w-full rounded-lg text-[13px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>{savingSettings ? "Saving…" : "Save"}</button>
+          </form>
         </div>
       )}
 
