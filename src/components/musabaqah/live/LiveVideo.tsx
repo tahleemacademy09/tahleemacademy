@@ -47,6 +47,24 @@ function Tile({ participant, label, mirror, highlight, small }: { participant: a
 function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUserId?: string | null }) {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const remotes = useRemoteParticipants();
+  const [cameraStarting, setCameraStarting] = useState(false);
+
+  const toggleCamera = async () => {
+    if (cameraStarting) return;
+    const enable = !isCameraEnabled;
+    setCameraStarting(enable);
+    try {
+      // Start with a lightweight capture profile so the first preview appears
+      // sooner on mobile devices; the room can still display it full-size.
+      await localParticipant.setCameraEnabled(enable, enable ? {
+        resolution: { width: 320, height: 240 },
+        frameRate: 20,
+        facingMode: "user",
+      } as any : undefined);
+    } finally {
+      setCameraStarting(false);
+    }
+  };
 
   const localMeta = metaOf(localParticipant);
   const tiles = [
@@ -86,9 +104,9 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
           {canPublish && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
         </button>
         <button type="button" aria-label={canPublish ? "Camera" : "Camera unavailable to viewers"}
-          disabled={!canPublish} onClick={() => localParticipant.setCameraEnabled(!isCameraEnabled)}
+          disabled={!canPublish || cameraStarting} onClick={() => { void toggleCamera(); }}
           className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : isCameraEnabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
-          {canPublish && isCameraEnabled ? <Camera size={15} /> : <CameraOff size={15} />}
+          {cameraStarting ? <Loader2 className="animate-spin" size={15} /> : canPublish && isCameraEnabled ? <Camera size={15} /> : <CameraOff size={15} />}
         </button>
       </div>
     </div>
