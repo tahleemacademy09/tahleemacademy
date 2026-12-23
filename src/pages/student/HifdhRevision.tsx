@@ -111,7 +111,7 @@ const RECITERS = [
 // ═══════════════════════════════════════════════════════════════════════
 
 type Stage = "setup" | "reciting" | "evaluating" | "remediation" | "exercise" | "complete";
-type SelectMode = "juz" | "hizb" | "surah";
+type SelectMode = "juz" | "hizb" | "surah" | "pages";
 
 interface RevisionPlan {
   mode: SelectMode;
@@ -296,12 +296,14 @@ function buildPages(mode: SelectMode, selected: number[]): number[] {
       const [s, e] = HIZB_PAGES[h - 1] ?? [1, 10];
       for (let p = s; p <= e; p++) ps.add(p);
     }
-  } else {
+  } else if (mode === "surah") {
     for (const s of selected) {
       const start = SURAH_START[s] ?? 1;
       const end   = SURAH_END[s] ?? start;
       for (let p = start; p <= end; p++) ps.add(p);
     }
+  } else {
+    for (const p of selected) if (p >= 1 && p <= 604) ps.add(p);
   }
   return Array.from(ps).sort((a, b) => a - b);
 }
@@ -398,6 +400,8 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
   const [selectMode, setSelectMode] = useState<SelectMode>("juz");
   const [selected, setSelected]     = useState<number[]>([]);
   const [dailyPages, setDailyPages] = useState<number>(1);
+  const [surahSearch, setSurahSearch] = useState("");
+  const [pageRange, setPageRange] = useState("");
 
   // Plan
   const [plan, setPlan]                   = useState<RevisionPlan | null>(null);
@@ -1613,7 +1617,7 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
               <span style={{ fontSize: 10, fontWeight: 800, color: GL, letterSpacing: 1.2, textTransform: "uppercase" as const }}>What to Revise</span>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 12 }}>
-              {(["juz", "hizb", "surah"] as SelectMode[]).map(m => (
+              {(["juz", "hizb", "surah", "pages"] as SelectMode[]).map(m => (
                 <button key={m} className="rv-btn" onClick={() => { setSelectMode(m); setSelected([]); }}
                   style={{ padding: "11px 4px", borderRadius: 12,
                     border: `2px solid ${selectMode === m ? DG : BRD}`,
@@ -1622,11 +1626,11 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
                     fontWeight: 800, cursor: "pointer", transition: "all .2s",
                     boxShadow: selectMode === m ? `0 3px 10px ${DG}35` : "none" }}>
                   <div style={{ fontSize: 14, fontFamily: "'Amiri',serif", color: selectMode === m ? GL : DG, lineHeight: 1.4 }}>
-                    {m === "juz" ? "بالجزء" : m === "hizb" ? "بالحزب" : "بالسورة"}
+                    {m === "juz" ? "بالجزء" : m === "hizb" ? "بالحزب" : m === "surah" ? "بالسورة" : "بالصفحات"}
                   </div>
                   <div style={{ fontSize: 9, marginTop: 2, fontWeight: 700, letterSpacing: .5,
                     color: selectMode === m ? "rgba(201,168,76,.8)" : "#9aab94" }}>
-                    {m === "juz" ? "Juz" : m === "hizb" ? "Hizb" : "Surah"}
+                    {m === "juz" ? "Juz" : m === "hizb" ? "Hizb" : m === "surah" ? "Surah" : "Pages"}
                   </div>
                 </button>
               ))}
@@ -1657,7 +1661,14 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
               )}
               {selectMode === "surah" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  {Object.entries(SURAHS_AR).map(([num, name]) => {
+                  <input value={surahSearch} onChange={e => setSurahSearch(e.target.value)}
+                    placeholder="Search by Surah name or number…"
+                    style={{ width: "100%", boxSizing: "border-box", padding: "9px 11px", borderRadius: 9,
+                      border: `1px solid ${BRD}`, background: W, color: DG, fontSize: 12, marginBottom: 5 }} />
+                  {Object.entries(SURAHS_AR).filter(([num, name]) => {
+                    const q = surahSearch.trim().toLowerCase();
+                    return !q || name.toLowerCase().includes(q) || num === q;
+                  }).map(([num, name]) => {
                     const n = Number(num);
                     return (
                       <button key={n} className="rv-btn"
@@ -1680,6 +1691,25 @@ export default function QuranRevisionHub({ userId, autoStart = false, onSessionS
                       </button>
                     );
                   })}
+                </div>
+              )}
+              {selectMode === "pages" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <input value={pageRange} onChange={e => setPageRange(e.target.value)}
+                    placeholder="Page or range, e.g. 12 or 12-15" inputMode="text"
+                    style={{ width: "100%", boxSizing: "border-box", padding: "10px 12px", borderRadius: 9,
+                      border: `1px solid ${BRD}`, background: W, color: DG, fontSize: 13 }} />
+                  <button type="button" className="rv-btn" onClick={() => {
+                    const match = pageRange.trim().match(/^(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?$/);
+                    if (!match) return;
+                    const a = Number(match[1]), b = Number(match[2] || match[1]);
+                    if (a < 1 || b < 1 || a > 604 || b > 604) return;
+                    const lo = Math.min(a, b), hi = Math.max(a, b);
+                    setSelected(prev => Array.from(new Set([...prev, ...Array.from({length: hi-lo+1}, (_,i) => lo+i)])).sort((x,y)=>x-y));
+                    setPageRange("");
+                  }} style={{ alignSelf: "flex-start", padding: "8px 16px", borderRadius: 9, border: "none",
+                    background: DG, color: W, fontSize: 12, fontWeight: 800, cursor: "pointer" }}>Add pages</button>
+                  {selected.length > 0 && <div style={{ fontSize: 11, color: MUT }}>{selected.length} page(s) selected. Tap Start to revise them in Mushaf order.</div>}
                 </div>
               )}
             </div>
