@@ -40,8 +40,8 @@ let _cachedVapid: string | null = null;
 
 async function fetchVapidPublicKey(): Promise<string | null> {
   if (_cachedVapid) return _cachedVapid;
-  const fromEnv = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-  if (fromEnv?.trim()) { _cachedVapid = fromEnv.trim(); return _cachedVapid; }
+  // Ask the server first: it holds the private key that signs pushes, so its
+  // public key is the only one guaranteed to match.
   try {
     const { data, error } = await supabase.functions.invoke("vapid-public-key");
     if (error) throw error;
@@ -53,7 +53,8 @@ async function fetchVapidPublicKey(): Promise<string | null> {
   } catch (err) {
     console.warn("[push] VAPID key fetch failed:", err);
   }
-  return null;
+  const fromEnv = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+  return fromEnv?.trim() || null;
 }
 
 function urlBase64ToUint8Array(base64: string): Uint8Array {
