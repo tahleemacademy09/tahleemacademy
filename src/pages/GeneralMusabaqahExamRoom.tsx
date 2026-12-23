@@ -1397,6 +1397,8 @@ export default function GeneralMusabaqahExamRoom() {
           .gm-video-pane, .gm-content-pane {
             width: 50%;
             height: 100%;
+            max-height: 100%;
+            flex: 0 0 50%;
           }
         }
         /* Compact live-room mode: keep the whole question interface visible
@@ -1698,7 +1700,7 @@ export default function GeneralMusabaqahExamRoom() {
           {questionTimerActive ? (
             <Button size="sm" onClick={handleStop} style={{minWidth:0,background:RED,color:"#fff",fontWeight:800}}><Square size={13} className="mr-1"/>Stop</Button>
           ) : (
-            <Button size="sm" disabled={!participant||!currentQuestion||questionMarked}
+            <Button size="sm" disabled={!participant||!currentQuestion||questionMarked||(!isQuran&&!questionTimerActive)}
               onClick={isQuran?startQuestionTimer:handleStop}
               style={{minWidth:0,background:stopped||timerRanOut?"rgba(248,113,113,.15)":"rgba(255,255,255,.06)",
                 color:stopped||timerRanOut?RED:"rgba(255,255,255,.65)",border:"1px solid rgba(255,255,255,.15)",fontWeight:800}}>
