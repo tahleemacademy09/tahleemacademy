@@ -2041,16 +2041,27 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog, pro
   // Pages where only part belongs to the assigned surah (e.g. Adh-Dhariyat starts half-way down):
   // the rest is blurred on screen and left out of the reference text used for scoring.
   const clipFor = (pn: number): number[] | null => assignment ? pageClipForAssignment(assignment as any, pn) : null;
-  const fetchClipped = (pn: number): Promise<Ayah[]> =>
-    fetchPageAyahs(pn).then(a => {
-    if (program) return a.filter(x => inRanges(program.ranges, x)).map(x => ({ ...x, pageNumber: pn }));
-    const c = clipFor(pn);
+  // Cache page requests per assignment so the following page can be fetched while the student
+  // is still reciting the current one. The transition then reuses the already-resolved page data.
+  const clippedPageCacheRef = useRef<Map<number, Promise<Ayah[]>>>(new Map());
+  const fetchClipped = (pn: number): Promise<Ayah[]> => {
+    const cached = clippedPageCacheRef.current.get(pn);
+    if (cached) return cached;
+    const request = fetchPageAyahs(pn).then(a => {
+      if (program) return a.filter(x => inRanges(program.ranges, x)).map(x => ({ ...x, pageNumber: pn }));
+      const c = clipFor(pn);
       const verseRanges = assignment ? allowedVerseRangesForPage(parseSegments(assignment.notes), pn) : null;
       const kept = c ? a.filter(x => c.includes(x.surah?.number))
         : verseRanges ? a.filter(x => verseRanges.some(r => x.surah?.number === r.surah && x.numberInSurah >= r.from && x.numberInSurah <= r.to))
         : a;
       return (kept.length ? kept : a).map(x => ({ ...x, pageNumber: pn }));
+    }).catch(error => {
+      clippedPageCacheRef.current.delete(pn);
+      throw error;
     });
+    clippedPageCacheRef.current.set(pn, request);
+    return request;
+  };
   const recSecsRef   = useRef(0);
   const wakeLockRef  = useRef<any>(null);
 
@@ -2174,6 +2185,17 @@ function SessionOverlay({ assignment, userId, todayPages, onClose, todayLog, pro
     fetchClipped(pn).then(a => { ayahsForPageRef.current = pn; setPageAyahs(a); pageAyahsRef.current = a; setFetchingPage(false); });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, pageIdx, pagesKey]);
+
+  // Fetch the next page in the background as soon as the current page is available.
+  // This keeps network latency out of the page-to-page transition after the student finishes.
+  useEffect(() => {
+    if (phase !== "reading" || isGroup || !pageAyahs.length) return;
+    const nextPage = todayPages[pageIdx + 1];
+    if (nextPage) void fetchClipped(nextPage).catch(error => {
+      console.warn("[HifdhDaily] next page preload failed; it will retry on transition:", error);
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, pageIdx, pageAyahs.length, pagesKey]);
 
   /* ── Split the single combined result back into one PageResult per page ── */
   const buildGroupResults = (tx: string, corr: boolean[], sc: number): PageResult[] => {
