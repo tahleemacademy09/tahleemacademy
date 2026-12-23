@@ -7,7 +7,7 @@ import { lazyRoute, preloadGroups } from "@/lib/routePreload";
 import { preloadRoutes } from "@/lib/routeLoaders";
 import { useAuth } from "@/contexts/AuthContext";
 import Maintenance from "@/pages/Maintenance";
-import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/toaster";
@@ -115,6 +115,11 @@ const MusabaqahHub   = lazyRoute("student", () => import("./pages/student/Musaba
 const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/QuizMusabaqahHub"));
 const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
 const ReadingClass = lazy(() => import("./pages/ReadingClass"));
+// The "New registration" notification links here.
+function MusabaqahRegistrationsRedirect() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={`/musabaqah/general/${id}/registrations`} replace />;
+}
 function QuranMusabaqahRedirect() {
   const { hasRole } = useAuth();
   const staff = hasRole("admin") || hasRole("teacher");
@@ -298,6 +303,7 @@ const AppMain = () => (
                   <Route path="/musabaqah/quran/:id" element={<ProtectedRoute><QuranMusabaqahSetup /></ProtectedRoute>} />
                   <Route path="/musabaqah/quran/:id/registrations" element={<ProtectedRoute><QuranRegistrationsReview /></ProtectedRoute>} />
                   {/* General Subject Musabaqah — same shape as the Qur'an one: list → wizard (/new) → pre-live (/:id) → live room (/:id/exam). */}
+                  <Route path="/admin/musabaqah/general/:id" element={<ProtectedRoute><MusabaqahRegistrationsRedirect /></ProtectedRoute>} />
                   <Route path="/musabaqah/general"     element={<ProtectedRoute><SubjectMusabaqahSetup /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/:id" element={<ProtectedRoute><SubjectMusabaqahSetup /></ProtectedRoute>} />
                   <Route path="/musabaqah/general/:id/registrations" element={<ProtectedRoute><SubjectRegistrationsReview /></ProtectedRoute>} />
