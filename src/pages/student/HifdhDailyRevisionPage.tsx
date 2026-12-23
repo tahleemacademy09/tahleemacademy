@@ -5459,6 +5459,25 @@ export function warmDailyBoot(): Promise<DailyBoot | null> {
     if (!uid) return null;
     const day = todayISO();
     const db = supabase as any;
+    // One-time migration of self-assigned portions created by the previous local-only version.
+    const legacyKey = `hifdh_self_assignments_${uid}`;
+    try {
+      const legacy = JSON.parse(localStorage.getItem(legacyKey) || "[]") as any[];
+      let allMigrated = true;
+      for (const old of legacy) {
+        const { error } = await db.from("hifdh_daily_assignments").insert({
+          student_id: uid, assigned_by: uid, mode: old.mode || "juz",
+          selected_items: old.selected_items || [1], daily_pages: old.daily_pages || 1,
+          reciter_id: "Alafasy_128kbps", active: true,
+          starts_on: old.program_start || old.starts_on || day,
+          notes: old.notes || JSON.stringify({ selfAssigned: true }),
+          weekend_off: false, rest_days: [], teacher_locked: false,
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        });
+        if (error) { allMigrated = false; console.warn("[HifdhDaily] legacy assignment migration failed", error); }
+      }
+      if (allMigrated && legacy.length) localStorage.removeItem(legacyKey);
+    } catch (e) { console.warn("[HifdhDaily] legacy assignment migration error", e); }
     const [{ data: asgnAll }, { data: slim }, { data: todayFull }] = await Promise.all([
       db.from("hifdh_daily_assignments").select("*").eq("student_id", uid).eq("active", true).order("created_at", { ascending: true }),
       db.from("hifdh_daily_logs").select(SLIM_LOG_COLS).eq("student_id", uid).order("log_date", { ascending: false }).limit(60),
@@ -5525,8 +5544,7 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
     const apply = (c: DailyBoot) => {
       setUserId(c.uid);
       if(c.name) setStudentName(c.name);
-      const savedSelf = (() => { try { return JSON.parse(localStorage.getItem(`hifdh_self_assignments_${c.uid}`) || "[]") as Assignment[]; } catch { return []; } })();
-      setAssignments([...c.assignments, ...savedSelf]);
+      setAssignments(c.assignments);
       setActiveAssignIdx(0);
       setAllLogs(c.logs);
       setLoading(false);
@@ -5592,17 +5610,42 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
         : { t:segmentKind, n:segmentValue } as Segment;
     setSelfSegments(prev => [...prev, next]);
   };
-  const saveSelfAssignment = () => {
-    if (!userId || !selfSegments.length) return;
+  const [selfAssignSaving, setSelfAssignSaving] = useState(false);
+  const [selfAssignError, setSelfAssignError] = useState("");
+  const saveSelfAssignment = async () => {
+    if (!userId || !selfSegments.length || selfAssignSaving) return;
     const pages = segmentsToPages(selfSegments);
     if (!pages.length) return;
     const legacy = legacyFieldsFromSegments(selfSegments);
-    const item: Assignment = { id:"self-"+Date.now(), student_id:userId, ...legacy, daily_pages:1, program_start:today, starts_on:today, program_days:Math.max(1,pages.length), notes:withSegments(JSON.stringify({ selfAssigned:true }), selfSegments) };
-    const key = "hifdh_self_assignments_"+userId;
-    let saved: Assignment[] = []; try { saved = JSON.parse(localStorage.getItem(key)||"[]"); } catch {}
-    localStorage.setItem(key,JSON.stringify([...saved,item]));
-    setAssignments(prev=>[...prev,item]); setActiveAssignIdx(assignments.length);
-    setSelfSegments([]); setSelfAssignOpen(false); setTab("today");
+    const notes = withSegments(JSON.stringify({
+      selfAssigned:true, programStart:today, programDays:Math.max(1,pages.length), daysOff:[],
+    }), selfSegments);
+    setSelfAssignSaving(true); setSelfAssignError("");
+    try {
+      const { data, error } = await (supabase as any).from("hifdh_daily_assignments")
+        .insert({
+          student_id:userId, assigned_by:userId, ...legacy,
+          daily_pages:1, reciter_id:"Alafasy_128kbps", active:true,
+          starts_on:today, notes, weekend_off:false, rest_days:[],
+          program_days:Math.max(1,pages.length), program_start_date:today,
+          teacher_locked:false, auto_progress:true,
+        }).select("*").single();
+      if (error) throw error;
+      let extra:any = {}; try { extra = JSON.parse(data.notes || "{}"); } catch {}
+      const item: Assignment = {
+        ...data, program_start:extra.programStart || data.starts_on,
+        program_days:extra.programDays || data.program_days,
+        days_off:extra.daysOff || [],
+      } as Assignment;
+      setAssignments(prev=>[...prev,item]);
+      setActiveAssignIdx(assignments.length);
+      if (DAILY_BOOT_CACHE?.uid===userId) DAILY_BOOT_CACHE = {
+        ...DAILY_BOOT_CACHE, assignments:[...DAILY_BOOT_CACHE.assignments,item],
+      };
+      setSelfSegments([]); setSelfAssignOpen(false); setTab("today");
+    } catch (e:any) {
+      setSelfAssignError(e?.message || "Could not save your revision portion. Please try again.");
+    } finally { setSelfAssignSaving(false); }
   };
 
   const dismissOverride = useCallback(async()=>{
@@ -5629,14 +5672,14 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
   const doneCount = new Set([...doneDays.map(d => d.date), ...completedLogDates]).size;
   const pct          = totalDays>0 ? Math.min(100, Math.round((doneCount/totalDays)*100)) : 0;
 
-  // Streak: consecutive completed days back from yesterday
-  const sortedLogs = [...logs].filter(l=>l.completed).sort((a,b)=>b.log_date.localeCompare(a.log_date));
-  let streak = todayLog?.completed ? 1 : 0;
-  let prev = new Date(today); prev.setDate(prev.getDate()-1);
-  for(const l of sortedLogs){
-    if(l.log_date===prev.toISOString().split("T")[0]){streak++;prev.setDate(prev.getDate()-1);}
-    else if(l.log_date===today) continue;
-    else break;
+  // Streak counts calendar days across all of the student's revision programmes.
+  const completedDates = new Set(allLogs.filter(l=>l.completed).map(l=>l.log_date));
+  let streak = 0;
+  const streakCursor = new Date(today + "T00:00:00");
+  if (!completedDates.has(today)) streakCursor.setDate(streakCursor.getDate()-1);
+  while (completedDates.has(streakCursor.toISOString().split("T")[0])) {
+    streak++;
+    streakCursor.setDate(streakCursor.getDate()-1);
   }
 
   const avgScore = logs.filter(l=>l.avg_score!==null).length>0
@@ -5713,8 +5756,13 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
         <p style={{margin:0,fontWeight:800,fontSize:17,color:G1}}>No Programme Assigned</p>
         <p style={{margin:0,fontSize:13,color:"#6B7280",lineHeight:1.7,maxWidth:280}}>
           Your teacher hasn't assigned a daily Hifdh revision programme yet.
-          Please check back later or contact your teacher.
+          You can create your own revision portion below, even before a teacher assigns a programme.
         </p>
+        <button onClick={()=>{setSelfAssignError("");setSelfAssignOpen(true);}}
+          style={{marginTop:8,padding:"12px 22px",borderRadius:12,border:0,
+            background:GOLD,color:G0,fontWeight:900,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>
+          ＋ Create my revision portion
+        </button>
         {!embedded && <button onClick={()=>navigate(-1)}
           style={{marginTop:8,padding:"12px 28px",borderRadius:12,border:`1.5px solid ${G2}`,
             background:W,color:G1,fontWeight:800,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>
@@ -5847,7 +5895,8 @@ export default function HifdhDailyRevisionPage({ embedded = false }: { embedded?
                 </div>)}
                 <p style={{fontSize:10,color:"#777",margin:"8px 0 0"}}>{segmentsToPages(selfSegments).length} unique Mushaf pages.</p>
               </div>}
-              <button disabled={!selfSegments.length} onClick={saveSelfAssignment} style={{marginTop:14,width:"100%",padding:14,border:0,borderRadius:12,background:selfSegments.length?GOLD:"#ccc",color:G0,fontWeight:900}}>Save my revision portion</button>
+              {selfAssignError&&<p style={{fontSize:11,color:FAIL,margin:"8px 0"}}>{selfAssignError}</p>}
+        <button disabled={!selfSegments.length||selfAssignSaving} onClick={saveSelfAssignment} style={{marginTop:14,width:"100%",padding:14,border:0,borderRadius:12,background:selfSegments.length&&!selfAssignSaving?GOLD:"#ccc",color:G0,fontWeight:900}}>{selfAssignSaving?"Saving to your account…":"Save my revision portion"}</button>
             </div>
           </div>}
           {/* ════ TAB: TODAY ════ */}
