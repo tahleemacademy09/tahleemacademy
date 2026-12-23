@@ -161,8 +161,9 @@ export default function MusabaqahLive() {
     ]);
     applyEvent(ev);
     setStages(st || []);
-    setQuestions(q || []);
-    setAnswers(ans || []);
+    // These are light rows: merge them so a late or repeated reload never strips the host's marks and scores.
+    setQuestions(prev => mergeRows(prev, q || []));
+    setAnswers(prev => mergeRows(prev, ans || []));
     if (user) {
       const { data: j } = await supabase.from("general_musabaqah_judges").select("id").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
       setJudgeRow(!!j);
@@ -551,7 +552,7 @@ export default function MusabaqahLive() {
     if (suggestion === null) return;
     const c = suggestion >= marks ? "correct" : suggestion <= 0 ? "incorrect" : suggestion >= marks * 0.6 ? "partially_correct" : "partially_incorrect";
     setScoreDraft({ score: String(suggestion), correctness: c });
-  }, [curQ?.id, major, minor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [curQ?.id, major, minor, marks, suggestion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pre-select who goes through when a round finishes.
   const advanceRanked = useMemo(() => rankIds(field.map(id => sMap.get(id)).filter(Boolean) as PublicStanding[], s => scoreInRound(t, s.rounds, s.total, curRound)), [field, sMap, t, curRound]);
@@ -588,10 +589,12 @@ export default function MusabaqahLive() {
   const myTiles = pickRows && myActiveStageId ? pickRows.rows.filter((r: any) => r.stage_id === myActiveStageId) : [];
 
   /* ── host plumbing ────────────────────────────────────────────────── */
+  // Totals and standings publishing still running after a score was saved.
+  const publishingRef = useRef<Promise<void>>(Promise.resolve());
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(key);
-    try { await fn(); } catch (e: any) { toast({ title: "Something went wrong", description: e?.message || String(e), variant: "destructive" }); }
+    try { await publishingRef.current; await fn(); } catch (e: any) { toast({ title: "Something went wrong", description: e?.message || String(e), variant: "destructive" }); }
     setBusy(null);
   };
   const log = (action_type: string, description?: string, participant_id?: string | null, metadata?: any) =>
@@ -733,13 +736,20 @@ export default function MusabaqahLive() {
       score: n, max_score: marks, correctness: scoreDraft.correctness, comment: mistakeNote,
     }, { onConflict: "answer_id,judge_user_id" });
     if (error) throw error;
-    await supabase.from("general_musabaqah_answers").update({ status: "marked", answered_at: new Date().toISOString() }).eq("id", ansId);
-    const { data: all } = await supabase.from("general_musabaqah_scores").select("score").eq("participant_id", onStage.id);
-    const total = (all || []).reduce((s: number, r: any) => s + Number(r.score), 0);
-    await supabase.from("general_musabaqah_participants").update({ total_score: total }).eq("id", onStage.id);
-    await log("score_saved", `Score ${n}/${marks}`, onStage.id);
-    await refreshAndPublish();
+    const { error: markError } = await supabase.from("general_musabaqah_answers").update({ status: "marked", answered_at: new Date().toISOString() }).eq("id", ansId);
+    if (markError) throw markError;
+    setAnswers((list: any[]) => list.map(x => (x.id === ansId ? { ...x, status: "marked" } : x)));
     toast({ title: `Scored ${n}/${marks}` });
+    // The score is stored; the judge does not wait for totals and standings.
+    const pid = onStage.id;
+    publishingRef.current = (async () => {
+      const { data: all, error: sumError } = await supabase.from("general_musabaqah_scores").select("score").eq("participant_id", pid);
+      if (sumError) throw sumError;
+      const total = (all || []).reduce((sum: number, r: any) => sum + Number(r.score), 0);
+      const { error: totalError } = await supabase.from("general_musabaqah_participants").update({ total_score: total }).eq("id", pid);
+      if (totalError) throw totalError;
+      await Promise.all([log("score_saved", `Score ${n}/${marks}`, pid), refreshAndPublish()]);
+    })().catch((e: any) => { toast({ title: "Score saved, but the standings did not update", description: e?.message || String(e), variant: "destructive" }); });
   });
 
   const skipQuestion = () => run("skip", async () => {
@@ -1078,9 +1088,10 @@ export default function MusabaqahLive() {
             {started && !scheduled && ["in_progress", "paused"].includes(status) && (
               <>
                 {event.room_code && (
-                  <div className={`-mx-1 flex flex-col touch-none overscroll-none ${liveQ && videoOn ? "min-h-0 flex-1" : "mb-1 shrink-0"}`}>
+                  <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
                     {videoOn ? (
-                      <div className={`relative w-full overflow-hidden bg-black ${liveQ ? "min-h-[35dvh] flex-1" : `shrink-0 ${stages.length > 0 ? "h-[calc(50dvh+1.5rem)]" : "h-[50dvh]"}`}`}>
+                      // Fixed height: the bottom edge sits at mid-screen and long questions scroll underneath.
+                      <div className="relative h-[calc(50dvh-3.5rem)] min-h-[220px] w-full shrink-0 overflow-hidden bg-black">
                         <div className="absolute inset-0"><LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} /></div>
                         {stages.length > 0 && (
                           <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" aria-label="Competition stages">
@@ -1109,7 +1120,7 @@ export default function MusabaqahLive() {
                   </div>
                 )}
 
-                <div className={`flex min-h-0 flex-col overflow-y-auto overscroll-contain ${liveQ && videoOn && event.room_code ? "max-h-[55dvh] shrink-0 pt-1" : "flex-1"}`}>
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pt-1">
                 {status === "paused" && <p className="mb-3 rounded-xl bg-amber-500/15 px-3 py-2 text-center text-xs font-bold text-amber-300">The competition is paused</p>}
 
                 {/* Compact judge mistake controls stay between the video and question. */}
@@ -1131,7 +1142,7 @@ export default function MusabaqahLive() {
                         <QuestionCard q={isVerseQ ? { ...liveQ, question_text: "", question_text_ar: "", options: [] } : liveQ}
                           intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
                           verse={isVerseQ ? (verse?.id === liveQ.id ? verse.text : "…") : undefined}
-                          large={!isHost} fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                          large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                         {isHost && onStage && curQ && !scored && (
@@ -1402,36 +1413,36 @@ export default function MusabaqahLive() {
       {isHost && dock && (
         <div className="sticky bottom-0 z-30 shrink-0 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),3px)] pt-1" style={{ background: "rgba(4,17,11,.96)" }}>
           <div className="mx-auto w-full">
-            {dock.split ? (
-              <div className="grid grid-cols-3 gap-1.5 py-0.5">
-                <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
-                  className="flex h-10 min-w-0 items-center justify-center gap-1 rounded-lg px-1 text-[11px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
-                  {busy ? <Loader2 size={14} className="animate-spin" /> : null}<span className="line-clamp-2 leading-tight">{dock.label}</span>
+            {dock.hint && <p className="truncate text-center text-[10px] font-bold text-white/55">{dock.hint}</p>}
+            <div className="flex flex-wrap justify-center gap-2 py-1">
+              <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
+                className={`${TILE} text-[#06131f]`} style={{ background: GOLD }}>
+                {busy ? <Loader2 size={18} className="animate-spin" /> : dock.icon}
+                <span className="line-clamp-3">{dock.label}</span>
+              </button>
+              {dock.split?.map(b => (
+                <button key={b.label} type="button" disabled={!!busy} onClick={b.onClick} className={`${TILE} border border-white/20 bg-white/10 text-white`}>
+                  <span className="line-clamp-3">{b.label}</span>
                 </button>
-                {dock.split.map(b => (
-                  <button key={b.label} type="button" disabled={!!busy} onClick={b.onClick}
-                    className="h-10 min-w-0 rounded-lg border border-white/20 bg-white/10 px-1 text-[11px] font-extrabold leading-tight text-white disabled:opacity-40">{b.label}</button>
-                ))}
-              </div>
-            ) : (
-            <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
-              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11px] font-extrabold text-[#06131f] disabled:opacity-40" style={{ background: GOLD }}>
-              {busy ? <Loader2 size={14} className="animate-spin" /> : dock.icon} <span className="truncate">{dock.label}</span>
-              {dock.hint && <span className="max-w-[45%] truncate text-[8px] font-bold opacity-60">{dock.hint}</span>}
-            </button>
-            )}
-            {dock.secondary && (
-              <div className="flex justify-center gap-4 leading-none">
-                {dock.secondary.map(s => (
-                  <button key={s.label} type="button" onClick={s.onClick} className="py-1 text-[10px] font-bold" style={{ color: s.danger ? "#fca5a5" : "rgba(255,255,255,.7)" }}>{s.label}</button>
-                ))}
-              </div>
-            )}
+              ))}
+              {dock.secondary?.map(x => (
+                <button key={x.label} type="button" disabled={!!busy} onClick={x.onClick} className={`${TILE} border border-white/20 bg-white/10`} style={{ color: x.danger ? "#fca5a5" : "#fff" }}>
+                  <span className="line-clamp-3">{x.label}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
     </Screen>
   );
+}
+
+const TILE = "flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl p-1 text-center text-[10px] font-extrabold leading-tight disabled:opacity-40";
+
+function mergeRows(prev: any[], next: any[]) {
+  const old = new Map(prev.map(r => [r.id, r]));
+  return next.map(r => ({ ...old.get(r.id), ...r }));
 }
 
 function Screen({ children, staticLive = false }: { children: React.ReactNode; staticLive?: boolean }) {
