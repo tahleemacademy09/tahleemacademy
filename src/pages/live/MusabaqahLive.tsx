@@ -133,23 +133,56 @@ export default function MusabaqahLive() {
   const firstApplyRef = useRef(true);
   const initRef = useRef(false);
   const hostReloadRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const applySeqRef = useRef(0);
+  const updatedAtRef = useRef<string | null>(null);
+  // Scores are queued on the phone first, then sent in order, so a tap is instant and nothing is lost.
+  const scoreChainRef = useRef<Promise<void>>(Promise.resolve());
+  const minorChainRef = useRef<Promise<void>>(Promise.resolve());
+  const [dockLocked, setDockLocked] = useState(false);
+  const pendingKey = `gm-pending-scores-${eventId}`;
+  const memoryQueueRef = useRef<PendingScore[]>([]);
+  const readPending = useCallback((): PendingScore[] => {
+    try { return JSON.parse(localStorage.getItem(pendingKey) || "[]"); } catch { return memoryQueueRef.current; }
+  }, [pendingKey]);
+  const writePending = useCallback((list: PendingScore[]) => {
+    memoryQueueRef.current = list;
+    try { localStorage.setItem(pendingKey, JSON.stringify(list)); } catch { /* storage unavailable: kept in memory */ }
+  }, [pendingKey]);
 
   const isHost = isStaff || judgeRow;
 
   /* ── tick ─────────────────────────────────────────────────────────── */
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
 
+  // Every screen counts down on the SERVER clock, so a phone with a wrong time still shows the same number.
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const sync = async () => {
+      let best = Infinity, offset = 0;
+      for (let i = 0; i < 3; i++) {
+        const t0 = Date.now();
+        const { data, error } = await (supabase as any).rpc("gm_server_time");
+        const t1 = Date.now();
+        if (error || !data) break;
+        if (t1 - t0 < best) { best = t1 - t0; offset = new Date(data).getTime() - (t0 + t1) / 2; }
+      }
+      if (alive && best < Infinity) { offsetRef.current = offset; setNow(Date.now()); }
+    };
+    const onReturn = () => { if (document.visibilityState !== "hidden") void sync(); };
+    void sync();
+    const every = setInterval(sync, 60000);
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("online", onReturn);
+    return () => { alive = false; clearInterval(every); document.removeEventListener("visibilitychange", onReturn); window.removeEventListener("online", onReturn); };
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /* ── loading ──────────────────────────────────────────────────────── */
   const applyEvent = useCallback((row: any) => {
     if (!row) return;
+    applySeqRef.current += 1;
+    updatedAtRef.current = row.updated_at ?? null;
     setEvent(row);
-    const sn = row.live_state?.server_now;
-    if (sn) {
-      const serverMs = new Date(sn).getTime();
-      // server_now is a snapshot, not a live clock. Only use it to calibrate
-      // when it was written recently; an old snapshot would rewind timers on resume.
-      offsetRef.current = Number.isFinite(serverMs) && Math.abs(Date.now() - serverMs) < 15000 ? serverMs - Date.now() : 0;
-    }
     const sig = row.live_state?.signal;
     if (sig && sig.seq !== lastSeqRef.current) {
       if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 900); if (sig.kind === "error") playRoomAlertTone(); }
@@ -166,17 +199,18 @@ export default function MusabaqahLive() {
       supabase.from("general_musabaqah_questions").select("id,stage_id").eq("event_id", eventId).eq("status", "approved"),
       supabase.from("general_musabaqah_answers").select("id,participant_id,question_id,status").eq("event_id", eventId),
     ]);
-    applyEvent(ev);
-    setStages(st || []);
+    // While a score is still on its way, the server copy is older than what is on screen.
+    if (!readPending().length) applyEvent(ev);
+    if (st) setStages(st);
     // These are light rows: merge them so a late or repeated reload never strips the host's marks and scores.
-    setQuestions(prev => mergeRows(prev, q || []));
-    setAnswers(prev => mergeRows(prev, ans || []));
+    if (q) setQuestions(prev => mergeRows(prev, q));
+    if (ans) setAnswers(prev => mergeRows(prev, withPending(ans, readPending())));
     if (user) {
       const { data: j } = await supabase.from("general_musabaqah_judges").select("id").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
-      setJudgeRow(!!j);
+      if (j) setJudgeRow(true);
     }
     setLoading(false);
-  }, [eventId, user, applyEvent]);
+  }, [eventId, user, applyEvent, readPending]);
 
   const loadHost = useCallback(async () => {
     if (!eventId) return null;
@@ -185,14 +219,16 @@ export default function MusabaqahLive() {
       supabase.from("general_musabaqah_questions").select("*").eq("event_id", eventId).eq("status", "approved").order("created_at"),
       supabase.from("general_musabaqah_answers").select("id,participant_id,question_id,status,general_musabaqah_scores(score)").eq("event_id", eventId),
     ]);
-    const snap = { roster: (p.data as any[]) || [], questions: (q.data as any[]) || [], answers: (a.data as any[]) || [] };
+    if (p.error || q.error || a.error) return null;
+    const snap = { roster: (p.data as any[]) || [], questions: (q.data as any[]) || [], answers: withPending((a.data as any[]) || [], readPending()) };
     setRoster(snap.roster); setQuestions(snap.questions); setAnswers(snap.answers);
     return snap;
-  }, [eventId]);
+  }, [eventId, readPending]);
 
   const loadMine = useCallback(async () => {
     if (!eventId || !user) return;
-    const { data } = await supabase.from("general_musabaqah_participants").select("*").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
+    const { data, error } = await supabase.from("general_musabaqah_participants").select("*").eq("event_id", eventId).eq("user_id", user.id).maybeSingle();
+    if (error) return;
     setMine(data || null);
     if (data?.id) {
       const { data: a } = await supabase.from("general_musabaqah_answers").select("id,question_id,status").eq("participant_id", data.id);
@@ -226,6 +262,26 @@ export default function MusabaqahLive() {
     };
   }, [loadBase, loadHost, loadMine, isHost]);
 
+  // Weak mobile networks can drop a realtime message: check every few seconds that nothing was missed.
+  useEffect(() => {
+    if (!eventId || !user) return;
+    let running = false;
+    const t = setInterval(async () => {
+      if (running || document.visibilityState === "hidden" || readPending().length) return;
+      running = true;
+      try {
+        const seq = applySeqRef.current;
+        const { data: head } = await supabase.from("general_musabaqah_events").select("updated_at").eq("id", eventId).maybeSingle();
+        if (!head || head.updated_at === updatedAtRef.current) return;
+        const { data } = await supabase.from("general_musabaqah_events").select("*").eq("id", eventId).maybeSingle();
+        if (!data || seq !== applySeqRef.current) return;
+        applyEvent(data);
+        if (isHost) void loadHost(); else void loadMine();
+      } finally { running = false; }
+    }, 4000);
+    return () => clearInterval(t);
+  }, [eventId, user, isHost, applyEvent, loadHost, loadMine, readPending]);
+
   /* ── realtime + presence ──────────────────────────────────────────── */
   useEffect(() => {
     if (!eventId || !user) return;
@@ -245,6 +301,7 @@ export default function MusabaqahLive() {
       .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_answers", filter: `event_id=eq.${eventId}` }, scheduleHost)
       .on("broadcast", { event: "gm_signal" }, ({ payload }: any) => {
         if (payload?.kind !== "error" && payload?.kind !== "stop") return;
+        lastSeqRef.current = payload.seq; // the database copy of this signal must not flash twice
         setFlash(payload.kind);
         window.setTimeout(() => setFlash(null), 1000);
         if (payload.kind === "error") playRoomAlertTone();
@@ -390,8 +447,9 @@ export default function MusabaqahLive() {
     return stagesDoneInRound(t, r, stageIds, qStage, answers, pid, participant?.session_state?.skipped_stage_ids || []) >= t.rounds[r].stage_count;
   }, [t, curRound, stageIds, qStage, answers, roster]);
   const onStage = isHost ? roster.find(p => p.id === event?.current_participant_id) || null : null;
-  const queue = roster.filter(p => field.includes(p.id) && !doneIn(p.id) && p.id !== event?.current_participant_id);
-  const roundComplete = isHost && started && field.length > 0 && !event?.current_participant_id && field.every(id => doneIn(id));
+  const removed = (id: string) => ["disqualified", "no_show"].includes(roster.find(p => p.id === id)?.status);
+  const queue = roster.filter(p => field.includes(p.id) && !removed(p.id) && !doneIn(p.id) && p.id !== event?.current_participant_id);
+  const roundComplete = isHost && started && field.length > 0 && !event?.current_participant_id && field.every(id => removed(id) || doneIn(id));
 
   const [from, to] = stageRange(t, curRound);
   const activeStageIdx = useMemo(() => {
@@ -455,16 +513,16 @@ export default function MusabaqahLive() {
   if (liveQ) {
     if (ls.question_timer_started_at) {
       const baseRemaining = ls.timer_remaining_seconds == null ? duration : Math.min(duration, Math.max(0, Number(ls.timer_remaining_seconds)));
-      tLeft = Math.max(0, baseRemaining - Math.floor((now - new Date(ls.question_timer_started_at).getTime()) / 1000));
+      const elapsed = (now + offsetRef.current - new Date(ls.question_timer_started_at).getTime()) / 1000;
+      tLeft = Math.max(0, Math.min(baseRemaining, Math.ceil(baseRemaining - elapsed)));
       tState = tLeft <= 0 ? "up" : "running";
     } else if (ls.stopped) { tLeft = Number(ls.timer_remaining_seconds ?? duration); tState = "stopped"; }
   }
   const liveMarked = !!liveQ && Array.isArray(ls.marked_question_ids) && ls.marked_question_ids.includes(liveQ.id);
   const stageParticipantId = event?.current_participant_id || ls.participant_id;
-  const stageSkippedForCurrent = new Set<string>(((isHost
-    ? onStage?.session_state?.skipped_stage_ids
-    : (mine && event?.current_participant_id === mine.id ? mine.session_state?.skipped_stage_ids : ls.skipped_stage_ids)) || []) as string[]);
-  const stageProgress = stages.map((stage: any) => stageSkippedForCurrent.has(stage.id) || answers.some(a => a.participant_id === stageParticipantId && a.status === "marked" && qStage[a.question_id] === stage.id));
+  const snapshotIsCurrent = !!ls.participant_id && ls.participant_id === event?.current_participant_id;
+  const finishedStages = new Set<string>(snapshotIsCurrent ? [...(ls.done_stage_ids || []), ...(ls.skipped_stage_ids || [])] : []);
+  const stageProgress = stages.map((stage: any) => finishedStages.has(stage.id));
   const major = Math.max(Number(ls.mistakes || 0), majorLocal);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
@@ -586,8 +644,23 @@ export default function MusabaqahLive() {
     ? (isQuran && quran ? suggestQuranScore(marks, major, minor, quran).score : subj ? suggestSubjectScore(marks, major, subj).score : marks)
     : null;
   useEffect(() => {
-    setMinor(0); setMajorLocal(0); setShowAnswer(false); setShowGrade(false);
+    setMajorLocal(0); setShowAnswer(false); setShowGrade(false);
   }, [curQ?.id]);
+  const savedMinor = curQ && onStage?.session_state?.minor?.question_id === curQ.id ? Number(onStage.session_state.minor.count) || 0 : 0;
+  useEffect(() => { setMinor(savedMinor); }, [curQ?.id, savedMinor]);
+  const minorShown = isHost ? minor : Number(ls.minor || 0);
+  const changeMinor = (delta: number) => {
+    if (!onStage || !curQ) return;
+    const count = Math.max(0, minor + delta);
+    const pid = onStage.id, qid = curQ.id;
+    const session_state = { ...(onStage.session_state || {}), minor: { question_id: qid, count } };
+    setMinor(count);
+    setRoster(list => list.map(p => (p.id === pid ? { ...p, session_state } : p)));
+    minorChainRef.current = minorChainRef.current.then(async () => {
+      const { error } = await supabase.from("general_musabaqah_participants").update({ session_state }).eq("id", pid).eq("current_question_id", qid);
+      if (error) toast({ title: "Minor mistake not synced", description: error.message, variant: "destructive" });
+    });
+  };
 
   // Major mistakes are persisted in the event log by gm_send_signal. Rehydrate
   // the count whenever the active question/contestant is restored (including
@@ -673,7 +746,14 @@ export default function MusabaqahLive() {
   const run = async (key: string, fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(key);
-    try { await publishingRef.current; await fn(); } catch (e: any) { toast({ title: "Something went wrong", description: e?.message || String(e), variant: "destructive" }); }
+    try {
+      await scoreChainRef.current;
+      if (readPending().length) { void flushScores(); throw new Error("The last score is still being sent. Check your network and try again."); }
+      await minorChainRef.current;
+      await publishingRef.current;
+      await fn();
+      void loadBase();
+    } catch (e: any) { toast({ title: "Something went wrong", description: e?.message || String(e), variant: "destructive" }); }
     setBusy(null);
   };
   const log = (action_type: string, description?: string, participant_id?: string | null, metadata?: any) =>
@@ -723,6 +803,53 @@ export default function MusabaqahLive() {
     }
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // If the app was closed right after a score, publish the standings again when the host returns.
+  const healedRef = useRef(false);
+  useEffect(() => {
+    if (healedRef.current || !isStaff || !roster.length || !stages.length || !["in_progress", "paused"].includes(status) || !live.fields[String(curRound)]) return;
+    healedRef.current = true;
+    publishingRef.current = publishingRef.current.then(() => refreshAndPublish()).catch(e => { console.warn("Standings not refreshed", e); });
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ── saving scores ────────────────────────────────────────────────── */
+  const flushScores = () => {
+    scoreChainRef.current = scoreChainRef.current.then(async () => {
+      let sent = false;
+      for (let item = readPending()[0]; item; item = readPending()[0]) {
+        const { error } = await (supabase as any).rpc("gm_save_score", item);
+        // No error code (or an expired login) means it never reached the database: keep it and retry.
+        if (error && (!error.code || /^PGRST3/.test(error.code))) return;
+        writePending(readPending().slice(1));
+        sent = true;
+        if (error) toast({ title: "A score was NOT saved", description: error.message, variant: "destructive" });
+      }
+      if (!sent) return;
+      publishingRef.current = publishingRef.current
+        .then(async () => { await refreshAndPublish(); await loadBase(); })
+        .catch((e: any) => { toast({ title: "Score saved, but the standings did not update", description: e?.message || String(e), variant: "destructive" }); });
+    }).catch(e => { console.warn("Score not sent yet", e); });
+    return scoreChainRef.current;
+  };
+  const flushRef = useRef(flushScores);
+  flushRef.current = flushScores;
+  useEffect(() => {
+    // Waits for the stages so the standings can be rebuilt after a score left over from last time.
+    if (!isHost || !stages.length) return;
+    const retry = () => { if (readPending().length) void flushRef.current(); };
+    retry();
+    const t = setInterval(retry, 4000);
+    window.addEventListener("online", retry);
+    return () => { clearInterval(t); window.removeEventListener("online", retry); };
+  }, [isHost, stages.length, readPending]);
+
+  /** Puts a contestant on stage with the number tiles already open. */
+  const putOnStage = async (p: any) => {
+    const { error } = await supabase.rpc("gm_call_participant", { p_event_id: eventId!, p_participant_id: p.id });
+    if (error) throw error;
+    const { error: phaseError } = await supabase.from("general_musabaqah_participants").update({ session_state: { ...(p.session_state || {}), pick_open: true, stopped: false } }).eq("id", p.id);
+    if (phaseError) throw phaseError;
+  };
+
   /* ── host actions ─────────────────────────────────────────────────── */
   const startCompetition = () => run("start", async () => {
     const snap = await loadHost();
@@ -744,11 +871,8 @@ export default function MusabaqahLive() {
 
   const callContestant = (p: any) => run("call", async () => {
     if (inCountdown) throw new Error("The countdown is still running.");
-    const { error } = await supabase.rpc("gm_call_participant", { p_event_id: eventId, p_participant_id: p.id });
-    if (error) throw error;
+    await putOnStage(p);
     setTab("live");
-    const { error: phaseError } = await supabase.from("general_musabaqah_participants").update({ session_state: { ...(p.session_state || {}), pick_open: true } }).eq("id", p.id);
-    if (phaseError) throw phaseError;
     await loadHost();
   });
 
@@ -762,19 +886,10 @@ export default function MusabaqahLive() {
 
   const pickQuestion = (q: any) => run("pick", async () => {
     if (!onStage) return;
-    const pid = onStage.id;
-    const { error: aErr } = await supabase.from("general_musabaqah_answers").insert({ event_id: eventId, participant_id: pid, question_id: q.id, status: "current", asked_at: new Date().toISOString() });
-    if (aErr) throw aErr;
-    await supabase.from("general_musabaqah_question_usage").insert({ question_id: q.id, participant_id: pid });
-    await supabase.from("general_musabaqah_questions").update({ times_used: (q.times_used || 0) + 1, last_used_at: new Date().toISOString() }).eq("id", q.id);
-    const asked = Array.isArray(onStage.questions_asked) ? onStage.questions_asked : [];
-    const { error: pErr } = await supabase.from("general_musabaqah_participants").update({
-      status: "in_progress", current_question_id: q.id, question_timer_started_at: null, timer_remaining_seconds: null, questions_asked: [...asked, q.id],
-      session_state: { ...(onStage.session_state || {}), stopped: false },
-    }).eq("id", pid);
-    if (pErr) throw pErr;
-    await log("question_asked", "Question picked by the judge", pid, { question_id: q.id });
+    // One database step: the question is either fully picked or not at all.
+    const { error } = await (supabase as any).rpc("gm_judge_pick_question", { p_participant_id: onStage.id, p_question_id: q.id });
     await loadHost();
+    if (error) throw error;
   });
 
   const randomQuestion = () => {
@@ -782,16 +897,22 @@ export default function MusabaqahLive() {
     pickQuestion(freeTiles[Math.floor(Math.random() * freeTiles.length)]);
   };
 
-  const startTimer = () => run("timer", async () => {
-    if (!onStage) return;
-    // Reconcile first: a second tap or a reconnect must never restart an already-running clock.
-    const { data: current, error: readError } = await supabase.from("general_musabaqah_participants").select("question_timer_started_at").eq("id", onStage.id).maybeSingle();
-    if (readError) throw readError;
-    if (current?.question_timer_started_at) { await Promise.all([loadHost(), loadBase()]); return; }
-    const { error } = await supabase.rpc("gm_start_question_timer", { p_participant_id: onStage.id });
-    if (error) throw error;
+  const startTimer = async () => {
+    if (!onStage || busy) return;
+    setBusy("timer");
+    // The clock shows at once; the server time (the same for everyone) replaces it a moment later.
+    setEvent((e: any) => (e?.live_state?.question_timer_started_at ? e : { ...e, live_state: { ...e.live_state, question_timer_started_at: new Date(serverNow()).toISOString(), stopped: false } }));
+    try {
+      await scoreChainRef.current;
+      // Safe to repeat: the database never restarts a clock that is already running.
+      const { error } = await supabase.rpc("gm_start_question_timer", { p_participant_id: onStage.id });
+      if (error) throw error;
+    } catch (e: any) {
+      toast({ title: "Timer did not start", description: e?.message || String(e), variant: "destructive" });
+    }
     await Promise.all([loadHost(), loadBase()]);
-  });
+    setBusy(null);
+  };
   const stopTimer = () => run("timer", async () => {
     if (!onStage) return;
     const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: onStage.id });
@@ -807,38 +928,47 @@ export default function MusabaqahLive() {
     });
   };
 
-  const saveScore = () => run("score", async () => {
-    if (!onStage || !curQ || !user) return;
+  const saveScore = () => {
+    if (!onStage || !curQ || !user || busy) return;
     const n = Number(scoreDraft.score);
-    if (isNaN(n) || n < 0 || n > marks) throw new Error(`Score must be between 0 and ${marks}.`);
-    let ansId = answerRow?.id as string | undefined;
-    if (!ansId) {
-      const { data } = await supabase.from("general_musabaqah_answers").select("id").eq("participant_id", onStage.id).eq("question_id", curQ.id).order("asked_at", { ascending: false }).limit(1).maybeSingle();
-      ansId = data?.id;
-    }
-    if (!ansId) throw new Error("This question has no answer record — pick it again.");
-    const judgeName = (user.user_metadata as any)?.full_name || user.email || "Judge";
-    const mistakeNote = major > 0 || minor > 0 ? `Mistakes: ${major} major${isQuran ? `, ${minor} minor` : ""}` : null;
-    const { error } = await supabase.from("general_musabaqah_scores").upsert({
-      answer_id: ansId, participant_id: onStage.id, judge_user_id: user.id, judge_name: judgeName,
-      score: n, max_score: marks, correctness: scoreDraft.correctness, comment: mistakeNote,
-    }, { onConflict: "answer_id,judge_user_id" });
-    if (error) throw error;
-    const { error: markError } = await supabase.from("general_musabaqah_answers").update({ status: "marked", answered_at: new Date().toISOString() }).eq("id", ansId);
-    if (markError) throw markError;
-    setAnswers((list: any[]) => list.map(x => (x.id === ansId ? { ...x, status: "marked" } : x)));
-    toast({ title: `Scored ${n}/${marks}` });
-    // The score is stored; the judge does not wait for totals and standings.
-    const pid = onStage.id;
-    publishingRef.current = (async () => {
-      const { data: all, error: sumError } = await supabase.from("general_musabaqah_scores").select("score").eq("participant_id", pid);
-      if (sumError) throw sumError;
-      const total = (all || []).reduce((sum: number, r: any) => sum + Number(r.score), 0);
-      const { error: totalError } = await supabase.from("general_musabaqah_participants").update({ total_score: total }).eq("id", pid);
-      if (totalError) throw totalError;
-      await Promise.all([log("score_saved", `Score ${n}/${marks}`, pid), refreshAndPublish()]);
-    })().catch((e: any) => { toast({ title: "Score saved, but the standings did not update", description: e?.message || String(e), variant: "destructive" }); });
-  });
+    if (scoreDraft.score === "" || isNaN(n) || n < 0 || n > marks) { toast({ title: `Score must be between 0 and ${marks}`, variant: "destructive" }); return; }
+    const pid = onStage.id, qid = curQ.id;
+    if (readPending().some(x => x.p_participant_id === pid && x.p_question_id === qid)) return;
+    const marked = { participant_id: pid, question_id: qid, status: "marked" };
+    const finish = stagesDoneInRound(t, curRound, stageIds, qStage, [...answers, marked], pid, onStage.session_state?.skipped_stage_ids || []) >= round.stage_count;
+    // Last question of this contestant: the next one in the queue is called in the same step.
+    const next = finish ? queue.find(p => !["completed", "finalized"].includes(p.status)) || null : null;
+    writePending([...readPending(), {
+      p_participant_id: pid, p_question_id: qid, p_score: n, p_correctness: scoreDraft.correctness,
+      p_comment: major > 0 || minor > 0 ? `Mistakes: ${major} major${isQuran ? `, ${minor} minor` : ""}` : null,
+      p_judge_name: (user.user_metadata as any)?.full_name || user.email || "Judge",
+      p_finish_turn: finish, p_next_participant_id: next?.id ?? null,
+    }]);
+
+    // Update this screen now; the database confirms in the background.
+    const cleared = { current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null };
+    setAnswers((list: any[]) => list.map(a => (a.participant_id === pid && a.question_id === qid ? { ...a, status: "marked", general_musabaqah_scores: [{ score: n }] } : a)));
+    setRoster(list => list.map(p => {
+      if (p.id === pid) return { ...p, ...cleared, status: finish ? "waiting" : p.status, total_score: Number(p.total_score || 0) + n, session_state: { ...(p.session_state || {}), pick_open: !finish, stopped: false } };
+      if (next && p.id === next.id) return { ...p, ...cleared, status: "in_progress", session_state: { ...(p.session_state || {}), pick_open: true, stopped: false } };
+      return p;
+    }));
+    setEvent((e: any) => ({
+      ...e,
+      current_participant_id: finish ? next?.id ?? null : pid,
+      live_state: {
+        ...e.live_state, ...cleared, question: null, stopped: false, mistakes: 0, minor: 0,
+        ...(finish
+          ? { participant_id: next?.id ?? null, participant_name: next?.participant_name ?? null, user_id: next?.user_id ?? null, done_stage_ids: [], skipped_stage_ids: next?.session_state?.skipped_stage_ids || [] }
+          : { done_stage_ids: [...(e.live_state?.done_stage_ids || []), curQ.stage_id] }),
+      },
+    }));
+    setHostTiles(false);
+    // A double tap must not press whatever button appears next.
+    setDockLocked(true); window.setTimeout(() => setDockLocked(false), 700);
+    toast({ title: `Scored ${n}/${marks}`, description: next ? `Calling ${next.participant_name}` : undefined });
+    void flushScores().then(() => { if (readPending().length) toast({ title: "No network yet", description: "The score is kept on this phone and will be sent automatically." }); });
+  };
 
   const skipQuestion = () => run("skip", async () => {
     if (!onStage || !answerRow) return;
@@ -854,8 +984,9 @@ export default function MusabaqahLive() {
     const done = stagesDoneInRound(t, curRound, stageIds, qStage, snap?.answers || answers, onStage.id, onStage.session_state?.skipped_stage_ids || []) >= round.stage_count;
     if (done) {
       await supabase.from("general_musabaqah_participants").update({ status: "waiting", current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null, session_state: { ...(onStage.session_state || {}), pick_open: false, stopped: false } }).eq("id", onStage.id);
-      await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
       await log("turn_finished", `${onStage.participant_name} finished ${round.name}`, onStage.id);
+      if (queue[0]) await putOnStage(queue[0]);
+      else await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
     } else {
       await supabase.from("general_musabaqah_participants").update({ current_question_id: null, question_timer_started_at: null, timer_remaining_seconds: null, session_state: { ...(onStage.session_state || {}), pick_open: true, stopped: false } }).eq("id", onStage.id);
     }
@@ -888,8 +1019,11 @@ export default function MusabaqahLive() {
         session_state: { ...(onStage.session_state || {}), skipped_stage_ids: nextSkipped, pick_open: false, stopped: false },
       }).eq("id", onStage.id);
       if (finishError) throw finishError;
-      const { error: eventError } = await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
-      if (eventError) throw eventError;
+      if (queue[0]) await putOnStage(queue[0]);
+      else {
+        const { error: eventError } = await supabase.from("general_musabaqah_events").update({ current_participant_id: null }).eq("id", eventId);
+        if (eventError) throw eventError;
+      }
       await log("turn_finished", `${onStage.participant_name} finished ${round.name} after skipping the final stage`, onStage.id);
     }
     await refreshAndPublish();
@@ -1046,7 +1180,7 @@ export default function MusabaqahLive() {
     } else if (!curQ && !onStage.session_state?.pick_open) {
       dock = { label: "Start · open number tiles", hint: `Let ${onStage.participant_name} choose a question number`, icon: <Play size={18} />, onClick: openPickNumbers };
     } else if (!curQ) {
-      dock = { label: "Waiting for number pick", hint: `${onStage.participant_name} is choosing`, icon: <Dices size={18} />, onClick: randomQuestion, disabled: freeTiles.length === 0,
+      dock = { label: "Pick randomly", hint: `${onStage.participant_name} is choosing…`, icon: <Dices size={18} />, onClick: randomQuestion, disabled: freeTiles.length === 0,
         secondary: [{ label: hostTiles ? "Hide numbers" : "Choose a number for them", onClick: () => setHostTiles(h => !h) }, { label: "Skip this stage", onClick: () => { if (window.confirm(`Skip ${activeStage?.name || "this stage"}? The student will move to the next stage.`)) skipStage(); }, danger: true }] };
     } else if (scored) {
       dock = { label: "Next", hint: "Score saved", icon: <ChevronRight size={18} />, onClick: nextStep };
@@ -1215,7 +1349,7 @@ export default function MusabaqahLive() {
                   <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
                     {videoOn ? (
                       // Fixed height: the bottom edge sits at mid-screen and long questions scroll underneath.
-                      <div className="relative h-[calc(50dvh-3.5rem)] min-h-[220px] w-full shrink-0 overflow-hidden bg-black">
+                      <div className={`relative min-h-[220px] w-full shrink-0 overflow-hidden bg-black ${isHost ? "h-[calc(58.5dvh-3.5rem)]" : "h-[calc(50dvh-3.5rem)]"}`}>
                         <div className="absolute inset-0"><LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} /></div>
                         {stages.length > 0 && (
                           <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" aria-label="Competition stages">
@@ -1252,9 +1386,9 @@ export default function MusabaqahLive() {
                   <div className="mb-2 flex items-center gap-1 rounded-xl border px-1.5 py-1" style={{ borderColor: GOLD + "44", background: "rgba(4,17,11,.96)" }}>
                     <span className="shrink-0 text-[8px] font-extrabold uppercase tracking-wide text-white/45">Mistakes</span>
                     <button type="button" onClick={flagMistake} className="min-h-8 flex-1 rounded-lg border border-red-400/30 bg-red-500/15 px-1 text-[10px] font-extrabold text-red-200">Major · {major}</button>
-                    <button type="button" onClick={() => setMinor(m => m + 1)} className="min-h-8 flex-1 rounded-lg border border-amber-300/30 bg-amber-400/10 px-1 text-[10px] font-extrabold text-amber-100">Minor · {minor}</button>
+                    <button type="button" onClick={() => changeMinor(1)} className="min-h-8 flex-1 rounded-lg border border-amber-300/30 bg-amber-400/10 px-1 text-[10px] font-extrabold text-amber-100">Minor · {minor}</button>
                     {tState === "running" && <button type="button" onClick={stopTimer} className="flex min-h-8 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2 text-[10px] font-bold text-white"><Square size={10} />Stop</button>}
-                    {minor > 0 && <button type="button" aria-label="Undo minor mistake" onClick={() => setMinor(m => Math.max(0, m - 1))} className="h-8 w-7 rounded-lg bg-white/10 text-xs font-black text-white">−</button>}
+                    {minor > 0 && <button type="button" aria-label="Undo minor mistake" onClick={() => changeMinor(-1)} className="h-8 w-7 rounded-lg bg-white/10 text-xs font-black text-white">−</button>}
                   </div>
                 )}
 
@@ -1277,7 +1411,7 @@ export default function MusabaqahLive() {
                           verse={isVerseQ ? (verse?.id === shownQuestion.id ? verse.text : String(shownQuestion?.question_text_ar || "").replace(/…/g, "")) : undefined}
                           large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         )}
-                        {major > 0 && <p className="text-center text-xs font-bold text-red-300">{major} mistake{major === 1 ? "" : "s"} flagged</p>}
+                        {(major > 0 || minorShown > 0) && <p className="text-center text-xs font-bold text-red-300">{[major > 0 && `${major} major`, minorShown > 0 && `${minorShown} minor`].filter(Boolean).join(" · ")} mistake{major + minorShown === 1 ? "" : "s"}</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
                     ) : (
@@ -1535,28 +1669,28 @@ export default function MusabaqahLive() {
         </div>
       )}
 
-      {/* host dock */}
+      {/* host dock: one row, the same height as the header */}
       {isHost && dock && (
-        <div className="sticky bottom-0 z-30 shrink-0 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),3px)] pt-1" style={{ background: "rgba(4,17,11,.96)" }}>
-          <div className="mx-auto w-full">
-            {dock.hint && <p className="truncate text-center text-[10px] font-bold text-white/55">{dock.hint}</p>}
-            <div className="flex flex-wrap justify-center gap-2 py-1">
-              <button type="button" disabled={dock.disabled || !!busy} onClick={dock.onClick}
-                className={`${TILE} text-[#06131f]`} style={{ background: GOLD }}>
-                {busy ? <Loader2 size={18} className="animate-spin" /> : dock.icon}
-                <span className="line-clamp-3">{dock.label}</span>
+        <div className="sticky bottom-0 z-30 shrink-0 border-t border-white/10 px-2 pb-[max(env(safe-area-inset-bottom),7px)] pt-[7px]" style={{ background: "rgba(4,17,11,.96)" }}>
+          <div className="flex w-full items-stretch gap-1.5">
+            <button type="button" disabled={dock.disabled || !!busy || dockLocked} onClick={dock.onClick}
+              className={`${TILE} flex-[1.6] text-[#06131f]`} style={{ background: GOLD }}>
+              {busy ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <span className="shrink-0">{dock.icon}</span>}
+              <span className="min-w-0">
+                <span className={`block text-[11px] ${dock.hint ? "truncate" : "line-clamp-2"}`}>{dock.label}</span>
+                {dock.hint && <span className="block truncate text-[9px] font-bold opacity-70">{dock.hint}</span>}
+              </span>
+            </button>
+            {dock.split?.map(b => (
+              <button key={b.label} type="button" disabled={!!busy || dockLocked} onClick={b.onClick} className={`${TILE} flex-1 border border-white/20 bg-white/10 text-white`}>
+                <span className="line-clamp-2">{b.label}</span>
               </button>
-              {dock.split?.map(b => (
-                <button key={b.label} type="button" disabled={!!busy} onClick={b.onClick} className={`${TILE} border border-white/20 bg-white/10 text-white`}>
-                  <span className="line-clamp-3">{b.label}</span>
-                </button>
-              ))}
-              {dock.secondary?.map(x => (
-                <button key={x.label} type="button" disabled={!!busy} onClick={x.onClick} className={`${TILE} border border-white/20 bg-white/10`} style={{ color: x.danger ? "#fca5a5" : "#fff" }}>
-                  <span className="line-clamp-3">{x.label}</span>
-                </button>
-              ))}
-            </div>
+            ))}
+            {dock.secondary?.map(x => (
+              <button key={x.label} type="button" disabled={!!busy || dockLocked} onClick={x.onClick} className={`${TILE} flex-1 border border-white/20 bg-white/10`} style={{ color: x.danger ? "#fca5a5" : "#fff" }}>
+                <span className="line-clamp-2">{x.label}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -1564,7 +1698,21 @@ export default function MusabaqahLive() {
   );
 }
 
-const TILE = "flex h-[72px] w-[72px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl p-1 text-center text-[10px] font-extrabold leading-tight disabled:opacity-40";
+const TILE = "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 text-center text-[10px] font-extrabold leading-tight disabled:opacity-40";
+
+type PendingScore = {
+  p_participant_id: string; p_question_id: string; p_score: number; p_correctness: string; p_comment: string | null;
+  p_judge_name: string; p_finish_turn: boolean; p_next_participant_id: string | null;
+};
+
+/** Keeps a score that is still being sent from looking unsaved after a reload. */
+function withPending(rows: any[], pending: PendingScore[]) {
+  if (!pending.length) return rows;
+  return rows.map(a => {
+    const p = pending.find(x => x.p_participant_id === a.participant_id && x.p_question_id === a.question_id);
+    return p ? { ...a, status: "marked", general_musabaqah_scores: [{ score: p.p_score }] } : a;
+  });
+}
 
 function mergeRows(prev: any[], next: any[]) {
   const old = new Map(prev.map(r => [r.id, r]));
