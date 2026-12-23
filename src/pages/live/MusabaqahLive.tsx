@@ -744,10 +744,10 @@ export default function MusabaqahLive() {
     // Reconcile first: a second tap or a reconnect must never restart an already-running clock.
     const { data: current, error: readError } = await supabase.from("general_musabaqah_participants").select("question_timer_started_at").eq("id", onStage.id).maybeSingle();
     if (readError) throw readError;
-    if (current?.question_timer_started_at) { await loadHost(); return; }
+    if (current?.question_timer_started_at) { await Promise.all([loadHost(), loadBase()]); return; }
     const { error } = await supabase.rpc("gm_start_question_timer", { p_participant_id: onStage.id });
     if (error) throw error;
-    await loadHost();
+    await Promise.all([loadHost(), loadBase()]);
   });
   const stopTimer = () => run("timer", async () => {
     if (!onStage) return;
