@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import CreateChannelDialog from "@/components/majlis/CreateChannelDialog";
 import MajlisLive from "@/components/majlis/MajlisLive";
+import GroupInfoPanel from "@/components/majlis/GroupInfoPanel";
 import type { ChatChannel, ChatMessage, UserProfile } from "@/components/majlis/types";
 import { loadMajlisChannels, saveMajlisChannels, loadMajlisMessages, saveMajlisMessages } from "@/lib/majlisOfflineStore";
 
@@ -111,6 +112,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const { toast } = useToast();
   const canModerate = adminMode || hasRole?.("admin") || hasRole?.("teacher") || hasRole?.("super_admin");
   const [showMajlisLive, setShowMajlisLive] = useState(() => new URLSearchParams(window.location.search).get("open") === "live");
+  const [groupInfoOpen, setGroupInfoOpen] = useState(false);
   // Restore a lightweight last-known messenger snapshot so opening Al-Majlis
   // paints the conversation list immediately while Supabase refreshes it.
   const [channels, setChannels] = useState<ChatChannel[]>(() => {
@@ -754,6 +756,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
               <h2 dir="auto" className="truncate font-sans text-[15px] font-semibold leading-tight text-white">{titleFor(active)}</h2>
               <p className="mt-0.5 truncate text-xs text-white/75">{activeIsDm ? (activePartner?.level || "Private conversation") : `${active.member_count || 0} members`}</p>
             </div>
+            {!activeIsDm && <button type="button" onClick={() => setGroupInfoOpen(true)} aria-label="Group information" title="Group information" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/15 hover:bg-white/20"><Users size={19}/></button>}
           </header>
 
           <section ref={scrollRef} onScroll={onScroll} onClick={() => setSelectedMsg(null)} className="relative flex-1 overflow-y-auto bg-[#efeae2] px-3 py-4 sm:px-6" style={{ backgroundImage: STAR_CHAT, backgroundSize: "64px" }}>
@@ -810,7 +813,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
                     {m.content_type === "file" && (m.media_path ? <MajlisMedia path={m.media_path} label={m.text} mine={mine}/> : <span className="text-sm">{m.text || "File"}</span>)}{m.content_type === "audio" && m.media_path && <div className="flex flex-col gap-1"><MajlisMedia path={m.media_path} audio/><span className="text-[10px] opacity-70">Voice note{m.audio_duration_ms ? " · " + Math.round(m.audio_duration_ms / 1000) + " sec" : ""}</span></div>}
                     {m.content_type === "text" && <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-relaxed [unicode-bidi:plaintext]">{m.text}</p>}
                     <div className={`flex items-center justify-end gap-1 text-[10.5px] tabular-nums ${isMedia ? "absolute bottom-2 right-3 rounded-full bg-black/45 px-2 py-0.5 text-white" : "-mb-0.5 mt-0.5"} ${!isMedia && (mine ? "text-primary-foreground/65" : "text-muted-foreground")}`}>
-                      <span>{fmtTime(m.created_at)}</span>{mine && <button type="button" onClick={e => { e.stopPropagation(); void openMessageInfo(m); }} title="Message info" aria-label="Message info" className="inline-flex items-center">{(m.seen_by?.length || 0) >= Math.max(1, (active?.member_count || 2) - 1) ? <CheckCheck size={14} className="text-sky-500"/> : (m.delivered_to?.length || 0) > 0 ? <CheckCheck size={14} className="text-current opacity-70"/> : <Check size={14} className="text-current opacity-70"/>}</button>}
+                      <span>{fmtTime(m.created_at)}</span>{mine && <button type="button" onClick={e => { e.stopPropagation(); void openMessageInfo(m); }} title="Message info" aria-label="Message info" className="inline-flex items-center">{(m.seen_by?.length || 0) > 0 ? <CheckCheck size={14} className="text-emerald-400"/> : (m.delivered_to?.length || 0) > 0 ? <CheckCheck size={14} className="text-current opacity-70"/> : <Check size={14} className="text-current opacity-70"/>}</button>}
                     </div>
                   </div>
                 </div>;
@@ -876,6 +879,7 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
       </section>
     </div>}
 
+    {groupInfoOpen && active && !activeIsDm && <div className="fixed inset-0 z-[95] bg-background"><GroupInfoPanel channel={active} onClose={() => setGroupInfoOpen(false)} canModerate={canModerate} memberCount={active.member_count || 0} onEditName={() => toast({ title: "Group editing", description: "Use the group settings to update details." })} onAvatarClick={() => {}} onDeleteGroup={async () => { if (!canModerate) return; const { error } = await supabase.from("chat_channels" as any).delete().eq("id", active.id); if (error) { toast({ title: "Could not delete group", description: error.message, variant: "destructive" }); return; } setGroupInfoOpen(false); setActiveId(null); setMobileChat(false); void loadChannels(); }} onLeaveGroup={async () => { const { error } = await supabase.from("chat_members" as any).delete().eq("channel_id", active.id).eq("user_id", user?.id); if (error) { toast({ title: "Could not leave group", description: error.message, variant: "destructive" }); return; } setGroupInfoOpen(false); setActiveId(null); setMobileChat(false); void loadChannels(); }} onMemberClick={(member: any) => { toast({ title: member.full_name || "Group member", description: member.email || member.level || "Group member" }); }}/></div>}
     {messageInfo && <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-4 backdrop-blur-sm sm:items-center" onClick={() => setMessageInfo(null)}>
       <section role="dialog" aria-modal="true" aria-label="Message information" className="w-full max-w-sm rounded-[26px] bg-background p-5 shadow-2xl" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between"><h3 className="font-display text-lg font-semibold">Message info</h3><button onClick={() => setMessageInfo(null)} className="rounded-full p-2 hover:bg-accent" aria-label="Close"><X size={18}/></button></div>
