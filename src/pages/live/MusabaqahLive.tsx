@@ -525,6 +525,9 @@ export default function MusabaqahLive() {
   const started = !NOT_LIVE.includes(status);
   // Students watch the live room without tabs while the competition is running.
   const tabView: Tab = !isHost && status === "in_progress" ? "live" : tab;
+  // Students get a chat button on the live screen; the menu only offers chat when that button is not there.
+  const chatOutside = !isHost && started && !scheduled && ["in_progress", "paused"].includes(status) && tabView === "live";
+  const menuUnread = chatOutside ? 0 : unread;
   const liveVisible = started && ["in_progress", "paused"].includes(status);
   const field: string[] = live.fields[String(curRound)] || [];
   const scheduled = status === "paused" && live.phase === "scheduled";
@@ -1395,7 +1398,7 @@ export default function MusabaqahLive() {
             {!isHost && <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>}
             <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
               <Menu size={16} />
-              {unread + speakRequests.length > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread + speakRequests.length > 9 ? "9+" : unread + speakRequests.length}</span>}
+              {menuUnread + speakRequests.length > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{menuUnread + speakRequests.length > 9 ? "9+" : menuUnread + speakRequests.length}</span>}
             </button>
           </div>
         </div>
@@ -1767,28 +1770,24 @@ export default function MusabaqahLive() {
           <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),10px)+50px)] w-[min(92vw,360px)] rounded-2xl border border-white/15 p-2 shadow-2xl shadow-black/60" style={{ background: "rgba(6,24,16,.98)" }} onClick={e => e.stopPropagation()}>
             <div className="grid grid-cols-2 gap-1.5">
             {([
-              { key: "live", label: "Live", icon: <Radio size={17} /> },
-              ...(isHost ? [{ key: "queue", label: "Contestants & Call Order", icon: <Users size={17} /> }] : []),
+              { key: "live", label: "Live", icon: <Radio size={17} />, onClick: () => setTab("live") },
+              ...(isHost ? [{ key: "queue", label: "Contestants & Call Order", icon: <Users size={17} />, onClick: () => setTab("queue") }] : []),
               // During the competition students stay on the live screen.
               ...(isHost || status !== "in_progress" ? [
-                { key: "table", label: "Scores", icon: <Trophy size={17} /> },
-                ...(t.rounds.length > 1 ? [{ key: "road", label: "Road to final", icon: <Flag size={17} /> }] : []),
+                { key: "table", label: "Scores", icon: <Trophy size={17} />, onClick: () => setTab("table") },
+                ...(t.rounds.length > 1 ? [{ key: "road", label: "Road to final", icon: <Flag size={17} />, onClick: () => setTab("road") }] : []),
               ] : []),
-            ] as { key: Tab; label: string; icon: React.ReactNode }[]).map(x => (
-              <button key={x.key} type="button" onClick={() => { setTab(x.key); setMenuOpen(false); }}
-                className="flex min-w-0 items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-3 text-center text-[11px] font-bold"
+              ...(isHost ? [{ key: "settings", label: "Marks and timer", icon: <ListOrdered size={17} />, onClick: openSettings }] : []),
+              ...(!chatOutside ? [{ key: "chat", label: "Chat", icon: <MessageCircle size={17} />, onClick: () => setChatOpen(true), badge: unread }] : []),
+            ] as { key: string; label: string; icon: React.ReactNode; onClick: () => void; badge?: number }[]).map(x => (
+              <button key={x.key} type="button" onClick={() => { x.onClick(); setMenuOpen(false); }}
+                className="relative flex min-w-0 items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-3 text-center text-[11px] font-bold"
                 style={{ background: tabView === x.key ? accent + "26" : "rgba(255,255,255,.04)", color: tabView === x.key ? accent : "#fff" }}>
                 {x.icon}<span>{x.label}</span>
+                {!!x.badge && <span className="absolute right-1 top-1 min-w-[16px] rounded-full bg-red-600 px-1 text-[9px] font-black leading-4 text-white">{x.badge > 99 ? "99+" : x.badge}</span>}
               </button>
             ))}
             </div>
-            {isHost && <button type="button" onClick={openSettings} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
-              <ListOrdered size={17} />Marks and timer
-            </button>}
-            <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
-              <MessageCircle size={17} />Chat{unread > 0 ? ` (${unread > 99 ? "99+" : unread})` : ""}
-              {unread > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-black text-white">{unread > 99 ? "99+" : unread}</span>}
-            </button>
           </div>
         </div>
       )}
