@@ -5,6 +5,7 @@
 import { Crown, Medal, Trophy } from "lucide-react";
 import { useState } from "react";
 import { CalendarClock } from "lucide-react";
+import { championTitle } from "@/components/musabaqah/live/RoundFixtures";
 import { remainingSeconds, type RankedEntry, type PublicStanding, type RoundResult } from "@/lib/musabaqahTournament";
 
 export const GOLD = "#c9a84c";
@@ -116,7 +117,8 @@ export function StandingsList({ rows, meId, roundNames, carry }: {
 /* ── Results ceremony (last place first, building to the winner) ───── */
 const ordinal = (n: number) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
-export function Ceremony({ ranking, revealIndex }: { ranking: RankedEntry[]; revealIndex: number }) {
+export function Ceremony({ ranking, revealIndex, isQuran = true }: { ranking: RankedEntry[]; revealIndex: number; isQuran?: boolean }) {
+  const title = championTitle(isQuran);
   const n = ranking.length;
   if (!n) return <p className="py-10 text-center text-white/60">Preparing results…</p>;
   const idx = Math.min(Math.max(revealIndex, 0), n - 1);
@@ -130,10 +132,12 @@ export function Ceremony({ ranking, revealIndex }: { ranking: RankedEntry[]; rev
         <p className="text-[11px] font-extrabold uppercase tracking-[.25em] text-white/50">Results</p>
         {winnerOut ? (
           <div className="mt-3">
-            <Crown size={54} color={GOLD} className="mx-auto" />
-            <p className="mt-2 text-sm text-white/60">Champion</p>
-            <p className="text-3xl font-black text-white">{ranking[0].name}</p>
-            <p className="mt-1 text-xl font-black" style={{ color: GOLD }}>{ranking[0].score} points</p>
+            <Crown size={40} color={GOLD} className="mx-auto" />
+            <Trophy size={72} color={GOLD} className="mx-auto mt-1" />
+            <p dir="rtl" lang="ar" className="mt-3 text-[26px] font-bold leading-relaxed" style={{ color: GOLD, fontFamily: "'Amiri','Scheherazade New',serif" }}>{title.ar}</p>
+            <p className="mt-3 text-3xl font-black text-white">{ranking[0].name}</p>
+            <p className="mt-1 text-sm font-extrabold uppercase tracking-wide" style={{ color: GOLD }}>is the {title.en}</p>
+            <p className="mt-2 text-sm text-white/60">{ranking[0].score} points</p>
           </div>
         ) : (
           <div className="mt-3">

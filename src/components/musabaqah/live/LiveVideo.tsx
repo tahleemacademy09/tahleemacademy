@@ -3,13 +3,14 @@
   Video for the unified live room. Uses the same edge function as before
   (musabaqah-livekit-token): the judge and the contestant on stage may publish,
   everyone else (spectators, waiting contestants) only watches and listens.
-  The token is requested again whenever the viewer's publish right changes
-  (for example when a contestant is called to the stage).
+  A contestant the judge has allowed to speak publishes the microphone only.
+  The token is requested again whenever the viewer's right changes (called to the stage, mic
+  allowed or muted), and the room reconnects with it.
 */
 import { useEffect, useState } from "react";
 import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useLocalParticipant, useRemoteParticipants } from "@livekit/components-react";
 import { Track } from "livekit-client";
-import { Camera, CameraOff, Loader2, Mic, MicOff } from "lucide-react";
+import { Camera, CameraOff, Hourglass, Loader2, Mic, MicOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 // Android browsers swap width/height when the phone is upright. Asking for 640x480 there gives the
@@ -44,7 +45,19 @@ function Tile({ participant, label, mirror, highlight, small }: { participant: a
   );
 }
 
-function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUserId?: string | null }) {
+export type PublishGrant = "full" | "mic" | "none";
+
+type StageProps = {
+  grant: PublishGrant; onStageUserId?: string | null;
+  /** The viewer is a contestant who has asked to speak and is waiting. */
+  micWaiting?: boolean;
+  /** Tapping the mic without permission. */
+  onAskMic?: () => void;
+};
+
+function Stage({ grant, onStageUserId, micWaiting, onAskMic }: StageProps) {
+  const canPublish = grant === "full";
+  const canSpeak = grant !== "none";
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const remotes = useRemoteParticipants();
   const [cameraStarting, setCameraStarting] = useState(false);
@@ -98,10 +111,10 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
         </button>
       )}
       <div className="absolute right-2 top-2 z-[90] flex gap-1.5">
-        <button type="button" aria-label={canPublish ? "Microphone" : "Microphone unavailable to viewers"}
-          disabled={!canPublish} onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
-          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : isMicrophoneEnabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
-          {canPublish && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
+        <button type="button" aria-label={canSpeak ? "Microphone" : micWaiting ? "Waiting to be allowed to speak" : "Ask to speak"}
+          onClick={() => { if (canSpeak) void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled); else onAskMic?.(); }}
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors ${micWaiting && !canSpeak ? "bg-amber-600" : canSpeak && isMicrophoneEnabled ? "bg-emerald-600" : "bg-red-600"}`}>
+          {micWaiting && !canSpeak ? <Hourglass size={15} /> : canSpeak && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
         </button>
         <button type="button" aria-label={canPublish ? "Camera" : "Camera unavailable to viewers"}
           disabled={!canPublish || cameraStarting} onClick={() => { void toggleCamera(); }}
@@ -113,11 +126,11 @@ function Stage({ canPublish, onStageUserId }: { canPublish: boolean; onStageUser
   );
 }
 
-export default function LiveVideo({ roomCode, canPublish, onStageUserId }: { roomCode: string; canPublish: boolean; onStageUserId?: string | null }) {
-  const [conn, setConn] = useState<{ token: string; url: string } | null>(null);
+export default function LiveVideo({ roomCode, grant, onStageUserId, micWaiting, onAskMic }: StageProps & { roomCode: string }) {
+  const [conn, setConn] = useState<{ token: string; url: string; grant: PublishGrant } | null>(null);
   const [error, setError] = useState("");
 
-  // A new token whenever the publish right changes (the server decides it from who is on stage).
+  // A new token whenever the right changes (the server decides it from the database).
   useEffect(() => {
     let cancelled = false;
     setError("");
@@ -127,22 +140,24 @@ export default function LiveVideo({ roomCode, canPublish, onStageUserId }: { roo
         if (err) throw new Error(err.message);
         if (data?.error) throw new Error(data.error);
         if (!data?.token || !data?.url) throw new Error("No token returned");
-        if (!cancelled) setConn({ token: data.token, url: data.url });
+        if (!cancelled) setConn({ token: data.token, url: data.url, grant });
       } catch (e: any) {
         if (!cancelled) setError(e?.message || "Video could not connect");
       }
     })();
     return () => { cancelled = true; };
-  }, [roomCode, canPublish]);
+  }, [roomCode, grant]);
 
   if (error) return <div className="flex h-full items-center justify-center bg-black px-4 text-center text-xs text-red-300">Video unavailable: {error}</div>;
   if (!conn) return <div className="flex h-full items-center justify-center bg-black"><Loader2 className="animate-spin text-[#c9a84c]" size={22} /></div>;
 
   return (
-    <LiveKitRoom serverUrl={conn.url} token={conn.token} connect audio={false} video={false} options={LK_OPTIONS}
+    // key: a connected room ignores a new token, so reconnect to apply the new right.
+    // A contestant who has just been allowed to speak joins with the mic already on.
+    <LiveKitRoom key={conn.token} serverUrl={conn.url} token={conn.token} connect audio={conn.grant === "mic"} video={false} options={LK_OPTIONS}
       onMediaDeviceFailure={() => setError("Camera or microphone is blocked — allow access in your browser settings.")}>
       <RoomAudioRenderer />
-      <Stage canPublish={canPublish} onStageUserId={onStageUserId} />
+      <Stage grant={grant} onStageUserId={onStageUserId} micWaiting={micWaiting} onAskMic={onAskMic} />
     </LiveKitRoom>
   );
 }
