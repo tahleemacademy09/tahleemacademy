@@ -507,7 +507,7 @@ function PreLive({ eventId }: { eventId: string }) {
   }, [eventId]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (event && settings) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(settings.stage_types.length)); }, [event, settings?.stage_types.length]);
+  useEffect(() => { if (event) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(event.category_targets?.quran?.stage_types?.length || 1)); }, [event]);
   useEffect(() => {
     const ch = supabase.channel(`quran-prelive-${eventId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_registrations", filter: `event_id=eq.${eventId}` }, () => load())
