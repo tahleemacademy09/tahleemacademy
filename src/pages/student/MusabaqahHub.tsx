@@ -15,6 +15,16 @@ export default function MusabaqahHub() {
   const navigate = useNavigate();
   const isStaff = hasRole("admin") || hasRole("teacher");
   const isAdmin = hasRole("admin");
+  const leaveMusabaqah = () => {
+    // Return to the exact screen that opened Musābaqah whenever router history
+    // exists; only fall back to the role home if this page was opened directly.
+    const historyIndex = Number(window.history.state?.idx ?? 0);
+    if (historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+    navigate(isAdmin ? "/admin" : isStaff ? "/teacher" : "/student", { replace: true });
+  };
   const [type, setType] = useState<CompetitionType>("quran");
   const [events, setEvents] = useCached<any[] | null>(`hub:${isStaff}`, null);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -96,7 +106,7 @@ export default function MusabaqahHub() {
       <MusabaqahShell maxWidth={560}>
         <MusabaqahHeader title="Al-Musābaqah" arabic="المسابقة الإسلامية"
           subtitle="Create a new competition. Choose its type to open the correct setup."
-          icon={<Trophy size={30} />} accent={GOLD} onBack={() => navigate(-1)} />
+          icon={<Trophy size={30} />} accent={GOLD} onBack={leaveMusabaqah} />
         <section className="rounded-2xl border p-4 sm:p-5" style={{ background: "rgba(22,61,40,.62)", borderColor: "rgba(201,168,76,.35)" }}>
           <label htmlFor="musabaqah-type" className="mb-2 block text-sm font-extrabold text-white">Competition type</label>
           <div className="relative">
@@ -208,7 +218,7 @@ export default function MusabaqahHub() {
   return (
     <MusabaqahShell>
       <MusabaqahHeader title="Al-Musābaqah" arabic="المسابقة الإسلامية"
-        subtitle="Choose an available competition created by the academy." icon={<Trophy size={30}/>} accent={GOLD} onBack={() => navigate(-1)}/>
+        subtitle="Choose an available competition created by the academy." icon={<Trophy size={30}/>} accent={GOLD} onBack={leaveMusabaqah}/>
       <section className="mb-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-white">Available competitions</h2>
