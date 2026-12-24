@@ -71,6 +71,11 @@ const SiteAnalytics = () => {
 
   const { data: rows = [], isLoading } = useQuery({
     queryKey: ["admin-page-views", range],
+    // Keep the dashboard live while it is open; React Query deduplicates
+    // in-flight requests so slow responses do not create overlapping polls.
+    refetchInterval: 1000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("page_views" as any)
