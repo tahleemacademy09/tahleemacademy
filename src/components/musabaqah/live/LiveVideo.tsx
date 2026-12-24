@@ -9,7 +9,7 @@
 */
 import { useEffect, useState } from "react";
 import { LiveKitRoom, RoomAudioRenderer, VideoTrack, useLocalParticipant, useRemoteParticipants } from "@livekit/components-react";
-import { Track } from "livekit-client";
+import { createLocalVideoTrack, Track, type LocalVideoTrack } from "livekit-client";
 import { Camera, CameraOff, Hourglass, Loader2, Mic, MicOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -21,7 +21,8 @@ const LK_OPTIONS = {
   dynacast: true,
   disconnectOnPageLeave: false,
   adaptiveStream: true,
-  publishDefaults: { dtx: true, red: true },
+  // Mic stays open while muted so unmuting is instant; DTX off so the first syllable is not clipped.
+  publishDefaults: { dtx: false, red: true, stopMicTrackOnMute: false },
   videoCaptureDefaults: { resolution: { width: isAndroid ? 640 : 480, height: isAndroid ? 480 : 640, frameRate: 24 }, facingMode: "user" as const },
 };
 
@@ -29,14 +30,16 @@ function metaOf(p: any) {
   try { return p?.metadata ? JSON.parse(p.metadata) : {}; } catch { return {}; }
 }
 
-function Tile({ participant, label, mirror, highlight, small }: { participant: any; label: string; mirror: boolean; highlight?: boolean; small?: boolean }) {
+function Tile({ participant, label, preview, highlight, small }: { participant: any; label: string; preview?: LocalVideoTrack | null; highlight?: boolean; small?: boolean }) {
   const camPub = participant?.getTrackPublication?.(Track.Source.Camera);
   return (
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
       style={{ outline: highlight && !small ? "2px solid #c9a84c" : "none", outlineOffset: -2 }}>
-      {camPub?.track ? (
+      {preview ? (
+        <video autoPlay playsInline muted ref={el => { if (el) preview.attach(el); }} className="h-full w-full object-cover" />
+      ) : camPub?.track && !camPub.isMuted ? (
         <VideoTrack trackRef={{ participant, source: Track.Source.Camera, publication: camPub } as any}
-          style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", background: "#000", transform: mirror ? "scaleX(-1)" : "none" }} />
+          style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", background: "#000", transform: "none" }} />
       ) : (
         <span className={small ? "text-[9px] text-white/35" : "text-xs text-white/35"}>Camera off</span>
       )}
@@ -60,37 +63,54 @@ function Stage({ grant, onStageUserId, micWaiting, onAskMic }: StageProps) {
   const canSpeak = grant !== "none";
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const remotes = useRemoteParticipants();
-  const [cameraStarting, setCameraStarting] = useState(false);
-  const [cameraIntent, setCameraIntent] = useState<boolean | null>(null);
+  const [preview, setPreview] = useState<LocalVideoTrack | null>(null);
+  // What the person just tapped, shown at once while the device catches up.
+  const [camIntent, setCamIntent] = useState<boolean | null>(null);
+  const [micIntent, setMicIntent] = useState<boolean | null>(null);
+  const [mediaError, setMediaError] = useState("");
+  const camOn = camIntent ?? isCameraEnabled;
+  const micOn = micIntent ?? isMicrophoneEnabled;
 
   const toggleCamera = async () => {
-    if (cameraStarting) return;
+    if (camIntent !== null) return;
     const enable = !isCameraEnabled;
-    // Give immediate visual feedback on the tap; camera permission/capture can
-    // still take a moment on Android while the device opens the camera.
-    setCameraIntent(enable);
-    setCameraStarting(true);
+    setCamIntent(enable);
+    setMediaError("");
+    let track: LocalVideoTrack | null = null;
     try {
-      await localParticipant.setCameraEnabled(enable, enable ? {
-        resolution: { width: 320, height: 240 },
-        frameRate: 15,
-        facingMode: "user",
-      } as any : undefined);
-    } catch (err) {
-      setCameraIntent(null);
-      throw err;
+      if (enable && !localParticipant.getTrackPublication(Track.Source.Camera)) {
+        // Show the camera as soon as it opens; sending it to the room continues behind.
+        track = await createLocalVideoTrack({ resolution: { width: 320, height: 240, frameRate: 15 }, facingMode: "user" });
+        setPreview(track);
+        await localParticipant.publishTrack(track, { source: Track.Source.Camera });
+      } else {
+        await localParticipant.setCameraEnabled(enable);
+      }
+    } catch {
+      track?.stop();
+      setMediaError("Camera could not open. Check browser permission and try again.");
     } finally {
-      setCameraStarting(false);
-      setCameraIntent(null);
+      setPreview(null);
+      setCamIntent(null);
     }
+  };
+
+  const toggleMic = async () => {
+    if (micIntent !== null) return;
+    const enable = !isMicrophoneEnabled;
+    setMicIntent(enable);
+    setMediaError("");
+    try { await localParticipant.setMicrophoneEnabled(enable); }
+    catch { setMediaError("Microphone could not open. Check browser permission and try again."); }
+    finally { setMicIntent(null); }
   };
 
   const localMeta = metaOf(localParticipant);
   const tiles = [
-    ...(canPublish ? [{ id: "me", p: localParticipant, label: "You", mirror: true, judge: localMeta.role === "judge", stage: !!onStageUserId && localMeta.user_id === onStageUserId }] : []),
+    ...(canPublish ? [{ id: "me", p: localParticipant, label: "You", judge: localMeta.role === "judge", stage: !!onStageUserId && localMeta.user_id === onStageUserId }] : []),
     ...remotes.map((p: any) => {
       const m = metaOf(p);
-      return { id: p.sid, p, label: p.name || (m.role === "judge" ? "Judge" : "Contestant"), mirror: false, judge: m.role === "judge", stage: !!onStageUserId && m.user_id === onStageUserId };
+      return { id: p.sid, p, label: p.name || (m.role === "judge" ? "Judge" : "Contestant"), judge: m.role === "judge", stage: !!onStageUserId && m.user_id === onStageUserId };
     }),
   ].filter(t => t.judge || t.stage);
 
@@ -107,25 +127,26 @@ function Stage({ grant, onStageUserId, micWaiting, onAskMic }: StageProps) {
       {!big ? (
         <div className="flex h-full items-center justify-center text-xs text-white/35">Waiting for video…</div>
       ) : (
-        <Tile key={big.id} participant={big.p} label={big.label} mirror={big.mirror} highlight={big.stage} />
+        <Tile key={big.id} participant={big.p} label={big.label} preview={big.p === localParticipant ? preview : null} highlight={big.stage} />
       )}
       {small && (
         <button type="button" aria-label="Switch video tiles" onClick={() => setSwapped(v => !v)}
           className="absolute bottom-2 right-2 h-28 w-20 overflow-hidden rounded-xl border-2 border-white/70 shadow-lg shadow-black/50 active:scale-95"
           style={{ padding: 0 }}>
-          <Tile key={small.id} participant={small.p} label={small.label} mirror={small.mirror} highlight={small.stage} small />
+          <Tile key={small.id} participant={small.p} label={small.label} preview={small.p === localParticipant ? preview : null} highlight={small.stage} small />
         </button>
       )}
+      {mediaError && <p role="alert" className="absolute left-2 right-2 top-12 z-[90] rounded-lg bg-black/80 px-2 py-1 text-center text-[11px] text-red-300">{mediaError}</p>}
       <div className="absolute right-2 top-2 z-[90] flex gap-1.5">
         <button type="button" aria-label={canSpeak ? "Microphone" : micWaiting ? "Waiting to be allowed to speak" : "Ask to speak"}
-          onClick={() => { if (canSpeak) void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled); else onAskMic?.(); }}
-          className={`flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors ${micWaiting && !canSpeak ? "bg-amber-600" : canSpeak && isMicrophoneEnabled ? "bg-emerald-600" : "bg-red-600"}`}>
-          {micWaiting && !canSpeak ? <Hourglass size={15} /> : canSpeak && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
+          onClick={() => { if (canSpeak) void toggleMic(); else onAskMic?.(); }}
+          className={`flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors ${micWaiting && !canSpeak ? "bg-amber-600" : canSpeak && micOn ? "bg-emerald-600" : "bg-red-600"}`}>
+          {micWaiting && !canSpeak ? <Hourglass size={15} /> : canSpeak && micOn ? <Mic size={15} /> : <MicOff size={15} />}
         </button>
-        <button type="button" aria-label={canPublish ? cameraStarting ? "Opening camera" : "Camera" : "Camera unavailable to viewers"}
-          disabled={!canPublish || cameraStarting} onClick={() => { void toggleCamera(); }}
-          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : (cameraIntent ?? isCameraEnabled) ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
-          {canPublish && (cameraIntent ?? isCameraEnabled) ? <Camera size={15} /> : <CameraOff size={15} />}
+        <button type="button" aria-label={canPublish ? camIntent !== null ? "Opening camera" : "Camera" : "Camera unavailable to viewers"}
+          disabled={!canPublish || camIntent !== null} onClick={() => { void toggleCamera(); }}
+          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : camOn ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
+          {canPublish && camOn ? <Camera size={15} /> : <CameraOff size={15} />}
         </button>
       </div>
     </div>
