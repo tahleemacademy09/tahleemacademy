@@ -858,7 +858,7 @@ function PreLive({ eventId }: { eventId: string }) {
                     </div>
                     <textarea dir="auto" rows={4} className={`${FIELD} min-h-[100px] font-mono text-[12px] leading-relaxed`}
                       value={stageDrafts[stage.id] || ""} onChange={e => setStageDrafts(current => ({ ...current, [stage.id]: e.target.value }))}
-                      placeholder={"Q: Write a question for " + stage.name + "\\nAnswer: Expected answer\\n\\nQ: Another question\\nAnswer: Answer"} spellCheck={false} />
+                      placeholder={"Q: Write a question for " + stage.name + "\nAnswer: Expected answer\n\nQ: Another question\nAnswer: Answer"} spellCheck={false} />
                     <div className="mt-2 flex justify-end">
                       <MusabaqahButton variant="primary" accent={BLUE} grow={false} disabled={busy === "stage-questions-" + stage.id || !(stageDrafts[stage.id] || "").trim()}
                         onClick={() => addQuestionsToStage(stage)}>
