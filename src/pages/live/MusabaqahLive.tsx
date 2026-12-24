@@ -1688,7 +1688,10 @@ export default function MusabaqahLive() {
 
         {tabView === "queue" && isHost && (
           <Panel>
-            <p className="mb-3 text-xs font-extrabold uppercase tracking-wide text-white/60">Contestants · {round.name}</p>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-xs font-extrabold uppercase tracking-wide text-white/60">Contestants &amp; Call Order · {round.name}</p>
+              <button type="button" onClick={() => setPeopleOpen(true)} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[10px] font-bold text-white"><Mic size={13} /> Mics{ speakRequests.length > 0 ? " · " + speakRequests.length : ""}</button>
+            </div>
             {roster.length === 0 ? <p className="py-6 text-center text-sm text-white/50">Nobody has been admitted yet.</p> : (
               <ul className="grid gap-1.5">
                 {roster.map(p => {
@@ -1761,10 +1764,11 @@ export default function MusabaqahLive() {
       {/* hamburger menu */}
       {menuOpen && (
         <div className="fixed inset-0 z-[60]" onClick={() => setMenuOpen(false)}>
-          <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),10px)+50px)] w-64 rounded-2xl border border-white/15 p-2 shadow-2xl shadow-black/60" style={{ background: "rgba(6,24,16,.98)" }} onClick={e => e.stopPropagation()}>
+          <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),10px)+50px)] w-[min(92vw,360px)] rounded-2xl border border-white/15 p-2 shadow-2xl shadow-black/60" style={{ background: "rgba(6,24,16,.98)" }} onClick={e => e.stopPropagation()}>
+            <div className="grid grid-cols-2 gap-1.5">
             {([
               { key: "live", label: "Live", icon: <Radio size={17} /> },
-              ...(isHost ? [{ key: "queue", label: "Call order", icon: <ListOrdered size={17} /> }] : []),
+              ...(isHost ? [{ key: "queue", label: "Contestants & Call Order", icon: <Users size={17} /> }] : []),
               // During the competition students stay on the live screen.
               ...(isHost || status !== "in_progress" ? [
                 { key: "table", label: "Scores", icon: <Trophy size={17} /> },
@@ -1772,17 +1776,12 @@ export default function MusabaqahLive() {
               ] : []),
             ] as { key: Tab; label: string; icon: React.ReactNode }[]).map(x => (
               <button key={x.key} type="button" onClick={() => { setTab(x.key); setMenuOpen(false); }}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold"
-                style={{ background: tabView === x.key ? accent + "26" : "transparent", color: tabView === x.key ? accent : "#fff" }}>
-                {x.icon}{x.label}
+                className="flex min-w-0 items-center justify-center gap-2 rounded-xl border border-white/10 px-2 py-3 text-center text-[11px] font-bold"
+                style={{ background: tabView === x.key ? accent + "26" : "rgba(255,255,255,.04)", color: tabView === x.key ? accent : "#fff" }}>
+                {x.icon}<span>{x.label}</span>
               </button>
             ))}
-            {(isHost || mine) && (
-              <button type="button" onClick={() => { setPeopleOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
-                <Users size={17} />Contestants &amp; mics
-                {speakRequests.length > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-black text-[#06131f]">{speakRequests.length}</span>}
-              </button>
-            )}
+            </div>
             {isHost && <button type="button" onClick={openSettings} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
               <ListOrdered size={17} />Marks and timer
             </button>}
