@@ -41,19 +41,35 @@ export default function MusabaqahHub() {
     let active = true;
     setEventsError(null);
     const load = async () => {
-      let query = supabase
-        .from("general_musabaqah_events")
-        .select("id,title,subject,topic,status,start_time,competition_date,category_targets,created_at");
-      if (!isStaff) query = query.in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"]);
-      const { data, error } = await query.order("created_at", { ascending: false });
-      if (!active) return;
-      if (error) {
-        console.error("Could not load Musabaqah competitions:", error.message);
-        setEventsError(error.message);
-        setEvents([]);
-        return;
+      // Mobile WebViews can abort an in-flight Supabase fetch during resume or
+      // auth-token refresh. Retry transient aborts instead of leaving the hub broken.
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (!active) return;
+        try {
+          let query = supabase
+            .from("general_musabaqah_events")
+            .select("id,title,subject,topic,status,start_time,competition_date,category_targets,created_at");
+          if (!isStaff) query = query.in("status", ["registration_open", "registration_closed", "in_progress", "paused", "revealing", "completed"]);
+          const { data, error } = await query.order("created_at", { ascending: false });
+          if (!active) return;
+          if (error) throw error;
+          setEvents(data || []);
+          setEventsError(null);
+          return;
+        } catch (err: any) {
+          lastError = err;
+          const message = String(err?.message || err || "Unknown error");
+          const isAbort = err?.name === "AbortError" || /abort|signal is aborted/i.test(message);
+          if (!isAbort || attempt === 2) break;
+          await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+        }
       }
-      setEvents(data || []);
+      if (!active) return;
+      const message = String((lastError as any)?.message || lastError || "Unable to load competitions. Please try again.");
+      console.error("Could not load Musabaqah competitions:", lastError);
+      setEventsError(message);
+      setEvents([]);
     };
     void load();
     return () => { active = false; };
