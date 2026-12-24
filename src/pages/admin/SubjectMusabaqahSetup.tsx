@@ -34,6 +34,7 @@ import {
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
 import RoundsCard from "@/components/musabaqah/RoundsCard";
 import TournamentNextSteps from "@/components/musabaqah/TournamentNextSteps";
+import TournamentBracket from "@/components/musabaqah/TournamentBracket";
 import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, readTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   DEFAULT_SUBJECT_SETTINGS, STAGE_TYPE_LABEL, SUBJECT_OPTIONS, assignToStages, buildSubjectQuestionRows,
@@ -202,6 +203,7 @@ function SubjectList() {
     setPending(c);
   }, [toast]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (event) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(Math.max(1, stages.length))); }, [event, stages.length]);
 
   const remove = async (e: any) => {
     if (!window.confirm(`Delete “${e.title}”? This removes all its questions, registrations and results.`)) return;
@@ -525,6 +527,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; wrong: number } | null>(null);
   const [addText, setAddText] = useState("");
   const [manageSection, setManageSection] = useState<QuickSection | null>(null);
+  const [tournamentDraft, setTournamentDraft] = useState<TournamentSettings | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: ev }, qs, st, pend, adm, j] = await Promise.all([
@@ -584,7 +587,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const isLive = ["in_progress", "paused", "revealing"].includes(event.status);
   const isDone = ["completed", "archived"].includes(event.status);
   const regOpen = event.status === "registration_open";
-  const tournament = readTournament(event);
+  const tournament = tournamentDraft || readTournament(event) || DEFAULT_TOURNAMENT(Math.max(1, stages.length));
 
   const setStatus = async (status: string, note: string) => {
     setBusy("status");
@@ -607,6 +610,19 @@ function PreLive({ eventId }: { eventId: string }) {
     setBusy(null);
     if (error) { toast({ title: "Could not save", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Settings saved" }); setFresh(false); setEdit(null); load();
+  };
+
+  const saveTournament = async () => {
+    if (!tournamentDraft) return;
+    const validation = validateTournament(tournamentDraft, Math.max(1, stages.length));
+    if (validation) { toast({ title: "Check tournament rounds", description: validation, variant: "destructive" }); return; }
+    setBusy("tournament");
+    const { error } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), tournament: tournamentDraft },
+    }).eq("id", eventId);
+    setBusy(null);
+    if (error) { toast({ title: "Could not save tournament", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Tournament structure saved" }); load();
   };
 
   const admitAll = async () => {
@@ -724,6 +740,14 @@ function PreLive({ eventId }: { eventId: string }) {
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted contestants are taken into the live room automatically.</p>}
           </Card>
 
+          <Card title="Tournament rounds" icon={<Trophy size={15} />}>
+            <p className="mb-3 text-[11px] text-white/55">Set your preliminary, semi-final and final rounds here. This remains editable after creating the competition.</p>
+            <RoundsCard value={tournament} stageCount={Math.max(1, stages.length)} onChange={setTournamentDraft} accent={BLUE} />
+            <MusabaqahButton variant="primary" accent={BLUE} disabled={busy === "tournament" || !tournamentDraft} onClick={saveTournament}>
+              {busy === "tournament" ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save tournament rounds
+            </MusabaqahButton>
+          </Card>
+          <TournamentBracket tournament={tournament} accent={BLUE} />
           <TournamentNextSteps tournament={tournament} accent={BLUE} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
 
           {/* 2 · questions (peculiar to this competition) */}
