@@ -657,7 +657,9 @@ function PreLive({ eventId }: { eventId: string }) {
       category_targets: { ...(event.category_targets || {}), subject: nextSettings },
     }).eq("id", eventId);
     if (saveError) { setBusy(null); toast({ title: "Stage created but settings need refreshing", description: saveError.message, variant: "destructive" }); load(); return; }
-    setStages([...stages, data]); setBusy(null); toast({ title: "Stage added" }); load();
+    setStages([...stages, data]);
+    setTournamentDraft(current => current ? { ...current, rounds: current.rounds.map((round, i) => i === current.rounds.length - 1 ? { ...round, stage_count: round.stage_count + 1 } : round) } : current);
+    setBusy(null); toast({ title: "Stage added" }); load();
   };
 
   const renameStage = async (stageId: string, name: string) => {
