@@ -96,7 +96,7 @@ export default function MusabaqahHub() {
       <MusabaqahShell maxWidth={560}>
         <MusabaqahHeader title="Al-Musābaqah" arabic="المسابقة الإسلامية"
           subtitle="Create a new competition. Choose its type to open the correct setup."
-          icon={<Trophy size={30} />} accent={GOLD} />
+          icon={<Trophy size={30} />} accent={GOLD} onBack={() => navigate(-1)} />
         <section className="rounded-2xl border p-4 sm:p-5" style={{ background: "rgba(22,61,40,.62)", borderColor: "rgba(201,168,76,.35)" }}>
           <label htmlFor="musabaqah-type" className="mb-2 block text-sm font-extrabold text-white">Competition type</label>
           <div className="relative">
@@ -208,7 +208,7 @@ export default function MusabaqahHub() {
   return (
     <MusabaqahShell>
       <MusabaqahHeader title="Al-Musābaqah" arabic="المسابقة الإسلامية"
-        subtitle="Choose an available competition created by the academy." icon={<Trophy size={30}/>} accent={GOLD}/>
+        subtitle="Choose an available competition created by the academy." icon={<Trophy size={30}/>} accent={GOLD} onBack={() => navigate(-1)}/>
       <section className="mb-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-white">Available competitions</h2>
