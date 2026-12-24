@@ -103,11 +103,21 @@ export type PoolAyah = { surah: number; surahEn: string; surahAr: string; ayah: 
 
 const API = "https://api.alquran.cloud/v1";
 
-// alquran.cloud prepends the basmalah (4 words) to ayah 1 of every surah except 1 and 9.
+// Remove the API's separately prepended basmalah only when it is actually present.
+// This avoids accidentally cutting the first four words from a genuine ayah.
+function hasBasmalahPrefix(text: string): boolean {
+  const normalize = (value: string) => value
+    .replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, "")
+    .replace(/[ٱأإآ]/g, "ا")
+    .trim();
+  const words = normalize(text).split(/\\s+/).slice(0, 4);
+  return words.length === 4 && words[0] === "بسم" && words[1] === "الله" &&
+    words[2] === "الرحمن" && words[3] === "الرحيم";
+}
 function clean(text: string, surah: number, ayah: number): string {
-  let t = text;
-  if (ayah === 1 && surah !== 1 && surah !== 9) t = t.split(" ").slice(4).join(" ");
-  return t.trim();
+  const words = text.trim().split(/\\s+/);
+  if (ayah === 1 && surah !== 1 && surah !== 9 && hasBasmalahPrefix(text)) return words.slice(4).join(" ");
+  return text.trim();
 }
 
 export async function fetchQuranPool(scope: QuranScope, withTajweed = false): Promise<PoolAyah[]> {
@@ -183,7 +193,7 @@ function parseTajweed(markup: string) {
 function markTajweed(a: PoolAyah) {
   if (!a.tajweed) return null;
   let chars = parseTajweed(a.tajweed);
-  if (a.ayah === 1 && a.surah !== 1 && a.surah !== 9) {
+  if (a.ayah === 1 && a.surah !== 1 && a.surah !== 9 && hasBasmalahPrefix(chars.map(x => x.c).join(""))) {
     let spaces = 0;
     const start = chars.findIndex(x => x.c === " " && ++spaces === 4);
     if (start >= 0) chars = chars.slice(start + 1);
@@ -266,7 +276,7 @@ export function buildTajweedQuestionRows(opts: { eventId: string; stageId: strin
     rows.push({
       event_id: opts.eventId, stage_id: opts.stageId, category: "memorization",
       question_type: "oral",
-      question_text: "ما حكم التجويد في هذه الآية؟",
+      question_text: "حدِّد جميع أحكام التجويد في الآية كاملة / Identify all Tajweed rules in the complete verse.",
       question_text_ar: marked.verse,
       expected_answer: marked.answer,
       source_reference: `${a.surah}:${a.ayah}`,
