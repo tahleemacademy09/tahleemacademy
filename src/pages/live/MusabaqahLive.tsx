@@ -112,7 +112,7 @@ export default function MusabaqahLive() {
   const [roster, setRoster] = useState<any[]>([]);
   const [questions, setQuestions] = useState<any[]>([]);
   const [answers, setAnswers] = useState<any[]>([]);
-  const [mine, setMine] = useState<any>(null);
+  const [myParticipant, setMine] = useState<any>(null);
   const [tab, setTab] = useState<Tab>("live");
   const [videoOn, setVideoOn] = useState(true);
   const [viewers, setViewers] = useState(0);
@@ -371,7 +371,7 @@ export default function MusabaqahLive() {
 
   // Reload the names when the list is opened or someone new asks to speak.
   const requestKey = Object.keys(mics).sort().join();
-  useEffect(() => { void loadPeople(); }, [loadPeople, peopleOpen, requestKey, isHost, mine?.id, online.size]);
+  useEffect(() => { void loadPeople(); }, [loadPeople, peopleOpen, requestKey, isHost, myParticipant?.id, online.size]);
 
   const myMic: MicStatus | undefined = user ? mics[user.id] : undefined;
   const prevMicRef = useRef<MicStatus | undefined>(undefined);
@@ -385,7 +385,7 @@ export default function MusabaqahLive() {
 
   const askMic = async () => {
     if (!user || !eventId) return;
-    if (!mine) { toast({ title: "Only registered contestants can speak" }); return; }
+    if (!myParticipant) { toast({ title: "Only registered contestants can speak" }); return; }
     if (myMic === "requested") { toast({ title: "Waiting to be allowed to speak" }); return; }
     setMics(m => ({ ...m, [user.id]: "requested" }));
     const { error } = await (supabase as any).from("general_musabaqah_mics").insert({ event_id: eventId, user_id: user.id, status: "requested" });
@@ -575,7 +575,7 @@ export default function MusabaqahLive() {
   // What everyone sees comes from the server snapshot, so host, contestant and spectator agree.
   const stageName: string | null = event?.current_participant_id && ls.participant_id === event.current_participant_id ? ls.participant_name : null;
   const liveQ = stageName && ls.question ? ls.question : null;
-  const studentPickedQuestion = !!mine && event?.current_participant_id === mine.id && mine?.current_question_id === myPickedQuestion?.id ? myPickedQuestion : null;
+  const studentPickedQuestion = !!myParticipant && event?.current_participant_id === myParticipant.id && myParticipant?.current_question_id === myPickedQuestion?.id ? myPickedQuestion : null;
   const shownQuestion = liveQ || studentPickedQuestion;
   const liveQuranRef = String(shownQuestion?.source_reference || "").match(/(\d{1,3})\s*:\s*(\d{1,3})/);
   const calledVerse = liveQuranRef ? { surah: Number(liveQuranRef[1]), ayah: Number(liveQuranRef[2]) } : null;
@@ -650,7 +650,7 @@ export default function MusabaqahLive() {
   const stageProgress = stages.map((stage: any) => finishedStages.has(stage.id));
   const major = Math.max(Number(ls.mistakes || 0), majorLocal);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
-  const meOnStage = !!mine && event?.current_participant_id === mine.id;
+  const meOnStage = !!myParticipant && event?.current_participant_id === myParticipant.id;
   const displayedVerse = ls.mushaf_question_id === liveQ?.id && ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
     ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
     : calledVerse;
@@ -759,7 +759,7 @@ export default function MusabaqahLive() {
     return () => { cancelled = true; };
   }, [liveQ?.id, displayedVerse?.surah, displayedVerse?.ayah, isQuran]);
 
-  const contestantGender = String(ls.gender || onStage?.gender || mine?.gender || "").toLowerCase();
+  const contestantGender = String(ls.gender || onStage?.gender || myParticipant?.gender || "").toLowerCase();
   const femaleContestant = ["female", "f", "woman", "girl"].includes(contestantGender);
   const marks = Number(curQ?.marks) || 0;
   const qNumber = curQ && activeStage ? tiles.findIndex(q => q.id === curQ.id) + 1 : null;
@@ -841,27 +841,27 @@ export default function MusabaqahLive() {
   // and stay fixed while they choose.
   const myMarkedCount = myAnswers.filter(a => a.status === "marked").length;
   useEffect(() => {
-    if (!mine || !meOnStage || status !== "in_progress" || !mine.session_state?.pick_open || mine.current_question_id || liveQ || inCountdown) return;
-    const key = `${mine.id}:${myMarkedCount}`;
+    if (!myParticipant || !meOnStage || status !== "in_progress" || !myParticipant.session_state?.pick_open || myParticipant.current_question_id || liveQ || inCountdown) return;
+    const key = `${myParticipant.id}:${myMarkedCount}`;
     if (pickRows?.key === key) return;
     let cancelled = false;
-    supabase.rpc("gm_pickable_questions", { p_participant_id: mine.id }).then(({ data, error }: any) => {
+    supabase.rpc("gm_pickable_questions", { p_participant_id: myParticipant.id }).then(({ data, error }: any) => {
       if (cancelled) return;
       if (error) { toast({ title: "Could not load the question numbers", description: error.message, variant: "destructive" }); return; }
       setPickRows({ key, rows: (data as any[]) || [] });
     });
     return () => { cancelled = true; };
-  }, [mine?.id, meOnStage, status, mine?.session_state?.pick_open, mine?.current_question_id, !!liveQ, inCountdown, myMarkedCount]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [myParticipant?.id, meOnStage, status, myParticipant?.session_state?.pick_open, myParticipant?.current_question_id, !!liveQ, inCountdown, myMarkedCount]); // eslint-disable-line react-hooks/exhaustive-deps
   const myActiveStageId = useMemo(() => {
     if (!pickRows) return null;
     const qs: Record<string, string | null> = {};
     pickRows.rows.forEach((r: any) => { qs[r.question_id] = r.stage_id; });
     for (let i = from; i < to; i++) {
       const sid = stageIds[i];
-      if (!myAnswers.some(a => a.status === "marked" && qs[a.question_id] === sid) && !(mine?.session_state?.skipped_stage_ids || []).includes(sid)) return sid;
+      if (!myAnswers.some(a => a.status === "marked" && qs[a.question_id] === sid) && !(myParticipant?.session_state?.skipped_stage_ids || []).includes(sid)) return sid;
     }
     return null;
-  }, [pickRows, myAnswers, from, to, stageIds, mine?.session_state?.skipped_stage_ids]);
+  }, [pickRows, myAnswers, from, to, stageIds, myParticipant?.session_state?.skipped_stage_ids]);
   const myTiles = pickRows && myActiveStageId ? pickRows.rows.filter((r: any) => r.stage_id === myActiveStageId) : [];
 
   /* ── host plumbing ────────────────────────────────────────────────── */
@@ -1154,9 +1154,9 @@ export default function MusabaqahLive() {
   });
 
   const pickMine = async (row: any, n: number) => {
-    if (busy || !mine) return;
+    if (busy || !myParticipant) return;
     setBusy("pickmine");
-    const { error } = await supabase.rpc("gm_self_ask_question", { p_participant_id: mine.id, p_question_id: row.question_id });
+    const { error } = await supabase.rpc("gm_self_ask_question", { p_participant_id: myParticipant.id, p_question_id: row.question_id });
     setBusy(null);
     if (error) {
       const friendly = /already asked|already been asked/i.test(error.message) ? "That number was already used — pick another."
@@ -1346,19 +1346,19 @@ export default function MusabaqahLive() {
     .sort((a, b) => b.shown - a.shown);
 
   const myLine = (() => {
-    if (!mine) return null;
+    if (!myParticipant) return null;
     if (scheduled) {
       const when = live.scheduled_at ? new Date(live.scheduled_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
-      return field.includes(mine.id)
+      return field.includes(myParticipant.id)
         ? `You are through to the ${round.name}${when ? ` — ${when}` : ""}. Be ready.`
         : `You did not go through to the ${round.name}. Stay and watch it live as a spectator.`;
     }
-    if (live.final_ranking) { const pos = live.final_ranking.findIndex(r => r.id === mine.id) + 1; return pos ? `You finished ${pos}${["th", "st", "nd", "rd"][pos % 100 > 10 && pos % 100 < 14 ? 0 : pos % 10 < 4 ? pos % 10 : 0]}` : null; }
+    if (live.final_ranking) { const pos = live.final_ranking.findIndex(r => r.id === myParticipant.id) + 1; return pos ? `You finished ${pos}${["th", "st", "nd", "rd"][pos % 100 > 10 && pos % 100 < 14 ? 0 : pos % 10 < 4 ? pos % 10 : 0]}` : null; }
     if (!started) return "You are registered. Stay on this page — the judge will start soon.";
     if (meOnStage) return null;
-    const inRound = field.includes(mine.id);
+    const inRound = field.includes(myParticipant.id);
     if (live.fields[String(curRound)] && !inRound) return `Your competition ended before ${round.name}. Thank you for taking part.`;
-    if (inRound && live.done[String(curRound)]?.includes(mine.id)) return round.name + " finished — wait for the result";
+    if (inRound && live.done[String(curRound)]?.includes(myParticipant.id)) return round.name + " finished — wait for the result";
     if (inRound) return `You are in ${round.name}. Wait to be called.`;
     return null;
   })();
@@ -1492,7 +1492,7 @@ export default function MusabaqahLive() {
             )}
 
             {/* results */}
-            {(status === "revealing" || status === "completed") && !isHost && mine && (
+            {(status === "revealing" || status === "completed") && !isHost && myParticipant && (
               <p className="mb-2 text-center text-xs text-white/55">Want to say something? Tap the microphone and wait to be allowed.</p>
             )}
             {status === "revealing" && <Panel><Ceremony ranking={live.final_ranking || []} revealIndex={event.reveal_index || 0} isQuran={isQuran} /></Panel>}
@@ -1501,7 +1501,7 @@ export default function MusabaqahLive() {
                 <Trophy size={30} color={GOLD} className="mx-auto" />
                 <p className="mt-2 text-center text-lg font-extrabold text-white">Results are out</p>
                 <div className="mt-4">
-                  <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={mine?.id} roundNames={[]} />
+                  <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={myParticipant?.id} roundNames={[]} />
                 </div>
                 <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-[#06131f]" style={{ background: GOLD }}>
                   <Medal size={14} /> Open the full leaderboard
@@ -1511,11 +1511,11 @@ export default function MusabaqahLive() {
 
             {/* break between rounds */}
             {started && scheduled && (live.round_results[String(curRound - 1)] || []).length > 0 && (
-              <Panel><CupFixtures roundName={round.name} isQuran={isQuran} meId={mine?.id} qualifiers={live.round_results[String(curRound - 1)].filter(r => r.advanced)} /></Panel>
+              <Panel><CupFixtures roundName={round.name} isQuran={isQuran} meId={myParticipant?.id} qualifiers={live.round_results[String(curRound - 1)].filter(r => r.advanced)} /></Panel>
             )}
             {started && scheduled && (
               <BreakScreen roundName={round.name} prevRoundName={t.rounds[Math.max(0, curRound - 1)].name} scheduledAt={live.scheduled_at}
-                offsetMs={offsetRef.current} now={now} results={live.round_results[String(curRound - 1)]} meId={mine?.id} isHost={isHost} onReschedule={rescheduleRound} />
+                offsetMs={offsetRef.current} now={now} results={live.round_results[String(curRound - 1)]} meId={myParticipant?.id} isHost={isHost} onReschedule={rescheduleRound} />
             )}
 
             {/* live */}
@@ -1567,7 +1567,7 @@ export default function MusabaqahLive() {
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
                       </div>
                     ) : (
-                      <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? (mine?.current_question_id ? "Number selected. Waiting for the admin to start the question." : "Choose a number below.") : isHost ? (onStage?.current_question_id ? "Number selected. Press Start to reveal the question and begin the countdown." : `Waiting for ${stageName} to choose a number…`) : `${stageName} is choosing a question…`}</p>
+                      <p className="mt-3 text-center text-xs text-white/60">{meOnStage ? (myParticipant?.current_question_id ? "Number selected. Waiting for the admin to start the question." : "Choose a number below.") : isHost ? (onStage?.current_question_id ? "Number selected. Press Start to reveal the question and begin the countdown." : `Waiting for ${stageName} to choose a number…`) : `${stageName} is choosing a question…`}</p>
                     )}
                   </div>
                 ) : (
@@ -1583,7 +1583,7 @@ export default function MusabaqahLive() {
                 )}
 
                 {/* contestant: choose your own number */}
-                {meOnStage && !liveQ && !mine?.current_question_id && mine?.session_state?.pick_open && status === "in_progress" && !inCountdown && (
+                {meOnStage && !liveQ && !myParticipant?.current_question_id && myParticipant?.session_state?.pick_open && status === "in_progress" && !inCountdown && (
                   <Panel>
                     <p className="mb-1 text-center text-sm font-extrabold text-white">Choose a number</p>
                     <p className="mb-2 text-center text-[10px] text-white/50">Tap a number to begin.</p>
@@ -1683,11 +1683,11 @@ export default function MusabaqahLive() {
           </>
         )}
 
-        {tabView === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={mine?.id} /></Panel>}
+        {tabView === "road" && <Panel><RoadToFinal t={t} live={{ ...live, standings: standings }} accent={accent} meId={myParticipant?.id} /></Panel>}
 
         {tabView === "table" && (
           <Panel>
-            <StandingsList rows={rankedStandings} meId={mine?.id} roundNames={t.rounds.map(r => r.name)} carry={t.carry_scores} />
+            <StandingsList rows={rankedStandings} meId={myParticipant?.id} roundNames={t.rounds.map(r => r.name)} carry={t.carry_scores} />
           </Panel>
         )}
 
@@ -1733,10 +1733,10 @@ export default function MusabaqahLive() {
         <div className="fixed inset-x-0 bottom-0 z-[45] flex flex-col" style={{ top: headerRef.current?.getBoundingClientRect().bottom || 56, background: "radial-gradient(circle at 50% 35%, #12402a 0%, #04110b 75%)" }}>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
             {interlude.step === "results"
-              ? <RoundLeaderboard roundName={t.rounds[interlude.from].name} rows={interludeRows} meId={mine?.id} />
-              : <CupFixtures roundName={nextRound.name} isQuran={isQuran} meId={mine?.id} qualifiers={interludeRows.filter(r => r.advanced)} />}
-            {!isHost && mine && interludeRows.some(r => r.id === mine.id) && (
-              <p className="mt-4 text-center text-sm font-bold" style={{ color: GOLD }}>{interludeRows.find(r => r.id === mine.id)?.advanced ? `You are through to the ${nextRound.name}. Be ready.` : "Thank you for taking part. Stay and watch."}</p>
+              ? <RoundLeaderboard roundName={t.rounds[interlude.from].name} rows={interludeRows} meId={myParticipant?.id} />
+              : <CupFixtures roundName={nextRound.name} isQuran={isQuran} meId={myParticipant?.id} qualifiers={interludeRows.filter(r => r.advanced)} />}
+            {!isHost && myParticipant && interludeRows.some(r => r.id === myParticipant.id) && (
+              <p className="mt-4 text-center text-sm font-bold" style={{ color: GOLD }}>{interludeRows.find(r => r.id === myParticipant.id)?.advanced ? `You are through to the ${nextRound.name}. Be ready.` : "Thank you for taking part. Stay and watch."}</p>
             )}
           </div>
           <div className="shrink-0 border-t border-white/10 px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2">
