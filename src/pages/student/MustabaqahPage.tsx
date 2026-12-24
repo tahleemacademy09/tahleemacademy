@@ -424,7 +424,7 @@ const VideoPanel = ({
   }}>
     {pub?.videoTrack
       ? (
-        // Local self-view is mirrored (selfie). Remote streams render as-is.
+        // Self and remote views render as-is.
         <div className={(rp && rp !== lp) ? "musabaqah-remote-video" : "musabaqah-local-video"}
              style={{width:"100%",height:"100%",overflow:"hidden"}}>
           <VideoTrack
@@ -562,8 +562,8 @@ const LiveVideoGrid = ({
 
   const renderTile = (f:Feed, isMe:boolean) => (
     f.pub?.videoTrack ? (
-      // Mirror only the local user's own feed (selfie-style); never mirror
-      // remote participants — matches the VideoPanel mirroring rule above.
+      // No feed is mirrored; the class names
+      // only tell local and remote tiles apart.
       <div className={isMe ? "musabaqah-local-video" : "musabaqah-remote-video"} style={{width:"100%",height:"100%"}}>
         <VideoTrack trackRef={{participant:f.participant, source:Track.Source.Camera, publication:f.pub}} style={{width:"100%",height:"100%",objectFit:"cover"}}/>
       </div>
