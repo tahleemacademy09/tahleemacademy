@@ -526,6 +526,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; wrong: number } | null>(null);
   const [addText, setAddText] = useState("");
+  const [stageDrafts, setStageDrafts] = useState<Record<string, string>>({});
   const [manageSection, setManageSection] = useState<QuickSection | null>(null);
   const [tournamentDraft, setTournamentDraft] = useState<TournamentSettings | null>(null);
 
@@ -675,6 +676,24 @@ function PreLive({ eventId }: { eventId: string }) {
     load();
   };
 
+  const addQuestionsToStage = async (stage: { id: string; name: string; stage_order: number }) => {
+    const text = stageDrafts[stage.id] || "";
+    const parsed = parseQuestionBank(text);
+    if (!parsed.questions.length) { toast({ title: "No questions found", description: parsed.errors[0] || "Add at least one question for " + stage.name, variant: "destructive" }); return; }
+    setBusy("stage-questions-" + stage.id);
+    const items = parsed.questions.map(q => ({ ...q, stage: stage.stage_order + 1 }));
+    const rows = buildSubjectQuestionRows({
+      eventId, items, stageIds: stages.map(x => x.id),
+      stageTypes: stages.map((_, i) => settings?.stages[i]?.type || "short_answer"),
+      marks: settings?.marks_per_question || 10,
+    });
+    const stageRows = rows.filter(row => row.stage_id === stage.id);
+    const { error } = await supabase.from("general_musabaqah_questions").insert(stageRows);
+    if (error) { setBusy(null); toast({ title: "Could not add stage questions", description: error.message, variant: "destructive" }); return; }
+    setStageDrafts(current => ({ ...current, [stage.id]: "" }));
+    setBusy(null); toast({ title: stageRows.length + " question(s) added to " + stage.name }); load();
+  };
+
   const syncStageCounts = async () => {
     const { data } = await supabase.from("general_musabaqah_questions").select("stage_id").eq("event_id", eventId);
     const per: Record<string, number> = {};
@@ -810,7 +829,33 @@ function PreLive({ eventId }: { eventId: string }) {
                 </button>}
                 <p className="mt-2 text-[10px] leading-relaxed text-white/45">Give each stage a name, then assign questions in the box below using a heading such as # Stage 1, # Stage 2, etc. Existing questions remain in their current stages.</p>
               </div>
-              <Label hint="Paste or type more questions. They are added to this competition only.">Add questions</Label>
+              <div className="mb-4 grid gap-3">
+                <div>
+                  <p className="text-xs font-extrabold text-white">Questions for each stage</p>
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/45">Each box saves only to its own stage. You can add questions to one stage without changing the others.</p>
+                </div>
+                {stages.map(stage => (
+                  <div key={stage.id} className="rounded-xl border border-white/10 bg-black/10 p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{stage.name}</span>
+                      <span className="text-[10px] text-white/45">{perStage[stage.id] || 0} saved</span>
+                    </div>
+                    <textarea dir="auto" rows={4} className={`${FIELD} min-h-[100px] font-mono text-[12px] leading-relaxed`}
+                      value={stageDrafts[stage.id] || ""} onChange={e => setStageDrafts(current => ({ ...current, [stage.id]: e.target.value }))}
+                      placeholder={"Q: Write a question for " + stage.name + "\\nAnswer: Expected answer\\n\\nQ: Another question\\nAnswer: Answer"} spellCheck={false} />
+                    <div className="mt-2 flex justify-end">
+                      <MusabaqahButton variant="primary" accent={BLUE} grow={false} disabled={busy === "stage-questions-" + stage.id || !(stageDrafts[stage.id] || "").trim()}
+                        onClick={() => addQuestionsToStage(stage)}>
+                        {busy === "stage-questions-" + stage.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add to {stage.name}
+                      </MusabaqahButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mb-2 border-t border-white/10 pt-3">
+                <p className="text-xs font-bold text-white/75">Or bulk-add questions to several stages</p>
+              </div>
+              <Label hint="Use # Stage 1, # Stage 2, etc. to control exactly where each question belongs.">Bulk question bank</Label>
               <textarea className={`${FIELD} min-h-[160px] font-mono text-[13px] leading-relaxed`} dir="auto" value={addText}
                 onChange={e => setAddText(e.target.value)} placeholder={BANK_PLACEHOLDER} spellCheck={false} />
               <BankPreview text={addText} stageCount={Math.max(1, stages.length)} />
