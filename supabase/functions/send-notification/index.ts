@@ -294,6 +294,9 @@ Deno.serve(async (req) => {
 
     let webSent = 0, webFailed = 0, fcmSent = 0, fcmFailed = 0;
     const expiredEndpoints: string[] = [];
+    // A user can have stale/duplicate rows for the same FCM token. Send only
+    // once per distinct native token even if the database contains duplicates.
+    const seenNativeTokens = new Set<string>();
 
     await Promise.all(subs.map(async (sub: any) => {
       const isNative = sub.endpoint?.startsWith("native:");
@@ -302,6 +305,8 @@ Deno.serve(async (req) => {
       if (isNative) {
         const parts = sub.endpoint.split(":");
         const token = parts.slice(2).join(":");
+        if (!token || seenNativeTokens.has(token)) return;
+        seenNativeTokens.add(token);
         if (!SERVICE_ACCOUNT_JSON || !FCM_PROJECT_ID) { fcmFailed++; return; }
         const result = await sendFCM(token, { title, message, url: fullUrl, type: type ?? "general" }, SERVICE_ACCOUNT_JSON, FCM_PROJECT_ID);
         if (result === "ok") fcmSent++;
