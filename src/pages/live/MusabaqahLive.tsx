@@ -525,12 +525,12 @@ export default function MusabaqahLive() {
   const started = !NOT_LIVE.includes(status);
   // Students watch the live room without tabs while the competition is running.
   const tabView: Tab = !isHost && status === "in_progress" ? "live" : tab;
+  const scheduled = status === "paused" && live.phase === "scheduled";
   // Students get a chat button on the live screen; the menu only offers chat when that button is not there.
   const chatOutside = !isHost && started && !scheduled && ["in_progress", "paused"].includes(status) && tabView === "live";
   const menuUnread = chatOutside ? 0 : unread;
   const liveVisible = started && ["in_progress", "paused"].includes(status);
   const field: string[] = live.fields[String(curRound)] || [];
-  const scheduled = status === "paused" && live.phase === "scheduled";
 
   const cdLeft = live.phase === "countdown" ? remainingSeconds(live.countdown_ends_at, offsetRef.current, now) : 0;
   const inCountdown = started && status !== "revealing" && status !== "completed" && live.phase === "countdown" && cdLeft > 0;
