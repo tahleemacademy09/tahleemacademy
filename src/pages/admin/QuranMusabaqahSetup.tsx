@@ -709,7 +709,7 @@ function PreLive({ eventId }: { eventId: string }) {
               {busy === "tournament" ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save tournament rounds
             </MusabaqahButton>
           </Card>
-          <TournamentBracket tournament={tournament} accent={GREEN} />
+          <TournamentBracket tournament={tournament} />
           <TournamentNextSteps tournament={tournament} accent={GREEN} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
 
           {/* 2 · registration */}
