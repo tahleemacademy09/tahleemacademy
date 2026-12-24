@@ -203,7 +203,7 @@ function SubjectList() {
     setPending(c);
   }, [toast]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (event && !tournamentDraft) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(Math.max(1, stages.length))); }, [event, stages.length, tournamentDraft]);
+  useEffect(() => { if (fresh && event && !tournamentDraft) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(Math.max(1, stages.length))); }, [fresh, event, stages.length, tournamentDraft]);
 
   const remove = async (e: any) => {
     if (!window.confirm(`Delete “${e.title}”? This removes all its questions, registrations and results.`)) return;
@@ -663,6 +663,16 @@ function PreLive({ eventId }: { eventId: string }) {
     setBusy(null); toast({ title: "Stage added" }); load();
   };
 
+  const changeStageType = async (stageOrder: number, type: SubjectStageType) => {
+    if (!settings) return;
+    const nextSettings = { ...settings, stages: settings.stages.map((stage, i) => i === stageOrder ? { ...stage, type } : stage) };
+    const { error } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), subject: nextSettings },
+    }).eq("id", eventId);
+    if (error) { toast({ title: "Could not update stage type", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Stage question type updated" }); load();
+  };
+
   const renameStage = async (stageId: string, name: string) => {
     const clean = name.trim(); if (!clean) return;
     const stage = stages.find(x => x.id === stageId); if (!stage || stage.name === clean) return;
@@ -690,6 +700,7 @@ function PreLive({ eventId }: { eventId: string }) {
     const stageRows = rows.filter(row => row.stage_id === stage.id);
     const { error } = await supabase.from("general_musabaqah_questions").insert(stageRows);
     if (error) { setBusy(null); toast({ title: "Could not add stage questions", description: error.message, variant: "destructive" }); return; }
+    await supabase.from("general_musabaqah_stages").update({ question_count: (perStage[stage.id] || 0) + stageRows.length }).eq("id", stage.id);
     setStageDrafts(current => ({ ...current, [stage.id]: "" }));
     setBusy(null); toast({ title: stageRows.length + " question(s) added to " + stage.name }); load();
   };
@@ -819,6 +830,11 @@ function PreLive({ eventId }: { eventId: string }) {
                       <input aria-label={`Stage ${index + 1} name`} defaultValue={stage.name}
                         onBlur={e => renameStage(stage.id, e.target.value)}
                         className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-xs text-white" />
+                      <select aria-label={`Stage ${index + 1} question type`} value={settings?.stages[index]?.type || "short_answer"}
+                        onChange={e => changeStageType(index, e.target.value as SubjectStageType)}
+                        className="max-w-[112px] rounded-md border border-white/10 bg-[#10271d] px-2 py-2 text-[10px] text-white">
+                        {Object.entries(STAGE_TYPE_LABEL).map(([type, meta]) => <option key={type} value={type}>{meta.title}</option>)}
+                      </select>
                       <span className="whitespace-nowrap text-[10px] text-white/55">{perStage[stage.id] || 0} Q</span>
                     </div>
                   ))}
