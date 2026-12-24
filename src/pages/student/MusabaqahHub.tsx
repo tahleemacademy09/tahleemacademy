@@ -44,7 +44,7 @@ export default function MusabaqahHub() {
       // Mobile WebViews can abort an in-flight Supabase fetch during resume or
       // auth-token refresh. Retry transient aborts instead of leaving the hub broken.
       let lastError: unknown = null;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 5; attempt++) {
         if (!active) return;
         try {
           let query = supabase
@@ -61,15 +61,18 @@ export default function MusabaqahHub() {
           lastError = err;
           const message = String(err?.message || err || "Unknown error");
           const isAbort = err?.name === "AbortError" || /abort|signal is aborted/i.test(message);
-          if (!isAbort || attempt === 2) break;
-          await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+          if (!isAbort || attempt === 4) break;
+          // Give Supabase auth refresh / mobile WebView network recovery time
+          // before creating a completely fresh PostgREST request.
+          await new Promise(resolve => setTimeout(resolve, 500 * (attempt + 1)));
         }
       }
       if (!active) return;
       const message = String((lastError as any)?.message || lastError || "Unable to load competitions. Please try again.");
       console.error("Could not load Musabaqah competitions:", lastError);
       setEventsError(message);
-      setEvents([]);
+      // Keep the last successful cached list. A transient aborted request must
+      // never turn real competitions into a misleading zero-count empty state.
     };
     void load();
     return () => { active = false; };
