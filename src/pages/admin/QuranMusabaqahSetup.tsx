@@ -26,6 +26,7 @@ import { useToast } from "@/hooks/use-toast";
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
 import RoundsCard from "@/components/musabaqah/RoundsCard";
 import TournamentNextSteps from "@/components/musabaqah/TournamentNextSteps";
+import TournamentBracket from "@/components/musabaqah/TournamentBracket";
 import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, readTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   MusabaqahShell, MusabaqahHeader, MusabaqahButton, MusabaqahEmpty, MusabaqahListItem,
@@ -506,6 +507,7 @@ function PreLive({ eventId }: { eventId: string }) {
   }, [eventId]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (event && settings) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(settings.stage_types.length)); }, [event, settings?.stage_types.length]);
   useEffect(() => {
     const ch = supabase.channel(`quran-prelive-${eventId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_registrations", filter: `event_id=eq.${eventId}` }, () => load())
@@ -525,6 +527,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const [section, setSection] = useState<QuickSection | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [jump, setJump] = useState(0);
+  const [tournamentDraft, setTournamentDraft] = useState<TournamentSettings | null>(null);
   const openSettings = () => { setShowSettings(true); setJump((n) => n + 1); };
   useEffect(() => {
     if (jump) document.getElementById("prelive-settings")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -541,7 +544,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const isLive = ["in_progress", "paused"].includes(event.status);
   const isDone = ["completed", "archived"].includes(event.status);
   const regOpen = event.status === "registration_open";
-  const tournament = readTournament(event);
+  const tournament = tournamentDraft || readTournament(event) || DEFAULT_TOURNAMENT(settings?.stage_types.length || 1);
 
   const setStatus = async (status: string, note: string) => {
     setBusy("status");
@@ -565,6 +568,19 @@ function PreLive({ eventId }: { eventId: string }) {
     setBusy(null);
     if (error) { toast({ title: "Could not save", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Settings saved" }); setFresh(false); setEdit(null); load();
+  };
+
+  const saveTournament = async () => {
+    if (!tournamentDraft || !settings) return;
+    const validation = validateTournament(tournamentDraft, settings.stage_types.length);
+    if (validation) { toast({ title: "Check tournament rounds", description: validation, variant: "destructive" }); return; }
+    setBusy("tournament");
+    const { error } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), tournament: tournamentDraft },
+    }).eq("id", eventId);
+    setBusy(null);
+    if (error) { toast({ title: "Could not save tournament", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Tournament structure saved" }); load();
   };
 
   const admitAll = async () => {
@@ -686,6 +702,14 @@ function PreLive({ eventId }: { eventId: string }) {
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted reciters are taken into the live room automatically.</p>}
           </Card>
 
+          <Card title="Tournament rounds" icon={<Trophy size={15} />}>
+            <p className="mb-3 text-[11px] text-white/55">Set your preliminary, semi-final and final rounds here. This remains editable after creating the competition.</p>
+            <RoundsCard value={tournament} stageCount={settings?.stage_types.length || 1} onChange={setTournamentDraft} accent={GREEN} />
+            <MusabaqahButton variant="primary" accent={GREEN} disabled={busy === "tournament" || !tournamentDraft} onClick={saveTournament}>
+              {busy === "tournament" ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save tournament rounds
+            </MusabaqahButton>
+          </Card>
+          <TournamentBracket tournament={tournament} accent={GREEN} />
           <TournamentNextSteps tournament={tournament} accent={GREEN} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
 
           {/* 2 · registration */}
