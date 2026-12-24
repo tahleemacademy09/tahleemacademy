@@ -250,3 +250,6 @@ html {
 .oral-exam-video-room .lk-disconnect-button {
   background: #dc2626 !important;
 }
+
+/* Self-view is not mirrored: you see yourself as others see you (overrides LiveKit default). */
+.lk-participant-media-video[data-lk-local-participant="true"][data-lk-source="camera"] { transform: none !important; }
