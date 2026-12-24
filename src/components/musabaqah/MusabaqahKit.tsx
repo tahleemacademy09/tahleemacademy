@@ -83,11 +83,14 @@ export function MusabaqahHeader({
   return (
     <>
       {onBack && (
-        <button type="button" onClick={onBack}
-          className="mb-4 inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold text-white/75 transition hover:bg-white/10"
-          style={{ background: "rgba(255,255,255,.06)", borderColor: "rgba(255,255,255,.12)" }}>
-          <ArrowLeft size={16} /> {backLabel}
-        </button>
+        <div className="sticky top-0 z-30 -mx-4 mb-4 px-4 pt-2 pb-2"
+          style={{ background: "linear-gradient(180deg,#0a1f12 75%,rgba(10,31,18,0))" }}>
+          <button type="button" onClick={onBack}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold text-white/90 transition hover:bg-white/10"
+            style={{ background: "rgba(255,255,255,.08)", borderColor: "rgba(255,255,255,.18)" }}>
+            <ArrowLeft size={17} /> {backLabel}
+          </button>
+        </div>
       )}
       <header className="mb-6 text-center">
         <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl"
