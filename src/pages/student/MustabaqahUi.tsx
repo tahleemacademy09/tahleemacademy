@@ -44,7 +44,7 @@ export const GlobalStyles = () => (
     .timer-warning{animation:timerPulse .8s ease-in-out infinite}
     /* Local self-view is mirrored (selfie style) — matches what the user
        sees in the camera preview. Remote participants are NEVER mirrored. */
-    .musabaqah-local-video video { transform:scaleX(-1)!important; -webkit-transform:scaleX(-1)!important; }
+    .musabaqah-local-video video { transform:none!important; }
     .musabaqah-remote-video video { transform:none!important; -webkit-transform:none!important; }
   `}</style>
 );
