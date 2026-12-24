@@ -72,6 +72,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { ACCENT } from "@/components/musabaqah/MusabaqahKit";
 import LiveVideo from "@/components/musabaqah/live/LiveVideo";
+import { CupFixtures, RoundLeaderboard } from "@/components/musabaqah/live/RoundFixtures";
+import MicList, { type MicStatus, type RoomPerson } from "@/components/musabaqah/live/MicList";
 import RoadToFinal from "@/components/musabaqah/live/RoadToFinal";
 import { BreakScreen, Ceremony, CountdownOverlay, GOLD, QuestionCard, StandingsList, TimerBlock, mmss } from "@/components/musabaqah/live/liveParts";
 import { readQuranSettings, suggestQuranScore } from "@/lib/quranMusabaqah";
@@ -130,6 +132,10 @@ export default function MusabaqahLive() {
   const [advWhen, setAdvWhen] = useState("");
   const [showGrade, setShowGrade] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [people, setPeople] = useState<RoomPerson[]>([]);
+  const [mics, setMics] = useState<Record<string, MicStatus>>({});
+  const [online, setOnline] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState<{ seconds: Record<string, string>; marks: Record<string, string> } | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -333,10 +339,74 @@ export default function MusabaqahLive() {
         window.setTimeout(() => setFlash(null), 1000);
         if (payload.kind === "error") playRoomAlertTone();
       })
-      .on("presence", { event: "sync" }, () => setViewers(Object.keys(ch.presenceState()).length))
+      .on("presence", { event: "sync" }, () => { const here = Object.keys(ch.presenceState()); setViewers(here.length); setOnline(new Set(here)); })
       .subscribe(async (status: string) => { if (status === "SUBSCRIBED") { signalChannelRef.current = ch; await ch.track({ at: Date.now() }); } });
     return () => { if (hostReloadRef.current) clearTimeout(hostReloadRef.current); if (signalChannelRef.current === ch) signalChannelRef.current = null; supabase.removeChannel(ch); };
   }, [eventId, user, isHost, applyEvent, loadHost, loadMine]);
+
+  /* ── microphones: ask → the judge allows ──────────────────────────── */
+  const loadMics = useCallback(async () => {
+    if (!eventId) return;
+    const { data, error } = await (supabase as any).from("general_musabaqah_mics").select("user_id,status").eq("event_id", eventId);
+    if (error) return;
+    const next: Record<string, MicStatus> = {};
+    (data || []).forEach((r: any) => { next[r.user_id] = r.status; });
+    setMics(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+  }, [eventId]);
+  const loadPeople = useCallback(async () => {
+    if (!eventId || !user) return;
+    const { data, error } = await (supabase as any).rpc("gm_room_people", { p_event_id: eventId });
+    if (!error) setPeople(data || []);
+  }, [eventId, user]);
+
+  useEffect(() => {
+    if (!eventId || !user) return;
+    void loadMics();
+    const ch = supabase.channel(`gm-mics-${eventId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "general_musabaqah_mics" }, () => void loadMics())
+      .subscribe();
+    const t = setInterval(() => { if (document.visibilityState !== "hidden") void loadMics(); }, 5000);
+    return () => { clearInterval(t); supabase.removeChannel(ch); };
+  }, [eventId, user, loadMics]);
+
+  // Reload the names when the list is opened or someone new asks to speak.
+  const requestKey = Object.keys(mics).sort().join();
+  useEffect(() => { void loadPeople(); }, [loadPeople, peopleOpen, requestKey, isHost, mine?.id, online.size]);
+
+  const myMic: MicStatus | undefined = user ? mics[user.id] : undefined;
+  const prevMicRef = useRef<MicStatus | undefined>(undefined);
+  useEffect(() => {
+    const before = prevMicRef.current;
+    prevMicRef.current = myMic;
+    if (isHost || before === myMic) return;
+    if (myMic === "allowed") toast({ title: "You can speak now", description: "Your microphone is on. Tap it to mute." });
+    else if (before === "allowed") toast({ title: "Your microphone was turned off" });
+  }, [myMic, isHost]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const askMic = async () => {
+    if (!user || !eventId) return;
+    if (!mine) { toast({ title: "Only registered contestants can speak" }); return; }
+    if (myMic === "requested") { toast({ title: "Waiting to be allowed to speak" }); return; }
+    setMics(m => ({ ...m, [user.id]: "requested" }));
+    const { error } = await (supabase as any).from("general_musabaqah_mics").insert({ event_id: eventId, user_id: user.id, status: "requested" });
+    if (error && error.code !== "23505") { toast({ title: "Could not ask to speak", description: error.message, variant: "destructive" }); }
+    else toast({ title: "Waiting to be allowed to speak", description: "The judge has to allow your microphone." });
+    void loadMics();
+  };
+  const allowMic = async (userId: string) => {
+    setMics(m => ({ ...m, [userId]: "allowed" }));
+    const { error } = await (supabase as any).from("general_musabaqah_mics").upsert({ event_id: eventId, user_id: userId, status: "allowed", updated_at: new Date().toISOString() });
+    if (error) toast({ title: "Could not allow the microphone", description: error.message, variant: "destructive" });
+    void loadMics();
+  };
+  const muteMic = async (userId?: string) => {
+    let query = (supabase as any).from("general_musabaqah_mics").delete().eq("event_id", eventId);
+    if (userId) query = query.eq("user_id", userId);
+    setMics(m => { if (!userId) return {}; const next = { ...m }; delete next[userId]; return next; });
+    const { error } = await query;
+    if (error) toast({ title: "Could not change the microphone", description: error.message, variant: "destructive" });
+    void loadMics();
+  };
 
   /* ── host chat (admins, teachers and judges only) ────────────────── */
   const chatKey = `gm-chat-read-${eventId}`;
@@ -524,7 +594,7 @@ export default function MusabaqahLive() {
   }, [shownQuestion?.id, isVerseQ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keeps the room audio playing when the phone is minimised or locked (same as the live classroom).
-  const audioOn = videoOn && !!event?.room_code && ["in_progress", "paused"].includes(event?.status);
+  const audioOn = videoOn && !!event?.room_code && ["in_progress", "paused", "revealing", "completed"].includes(event?.status);
   useEffect(() => {
     if (!audioOn) return;
     const title = event?.title || "Musabaqah";
@@ -578,7 +648,6 @@ export default function MusabaqahLive() {
   const major = Math.max(Number(ls.mistakes || 0), majorLocal);
   const onStageStanding = ls.participant_id ? sMap.get(ls.participant_id) : null;
   const meOnStage = !!mine && event?.current_participant_id === mine.id;
-  const canPublish = isHost || meOnStage;
   const displayedVerse = ls.mushaf_question_id === liveQ?.id && ls.mushaf_verse?.surah && ls.mushaf_verse?.ayah
     ? { surah: Number(ls.mushaf_verse.surah), ayah: Number(ls.mushaf_verse.ayah) }
     : calledVerse;
@@ -909,7 +978,7 @@ export default function MusabaqahLive() {
     if (!ids.length) throw new Error("No contestants have been admitted yet.");
     const cd = t.rounds[0].countdown_seconds;
     await refreshAndPublish({
-      round: 0, fields: { "0": ids }, final_ranking: null,
+      round: 0, fields: { "0": ids }, final_ranking: null, interlude: null,
       phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
       countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
     });
@@ -1101,35 +1170,47 @@ export default function MusabaqahLive() {
     loadMine();
   };
 
-  /** Ends a round: publishes who went through, and either continues now or schedules the next round for later. */
-  const confirmAdvance = () => run("advance", async () => {
+  /* Between rounds: leaderboard → fixtures → countdown. Everyone follows the same step. */
+  const publishRoundResults = () => run("advance", async () => {
     const ids = [...advSel];
     if (!ids.length) throw new Error("Pick at least one contestant to go through.");
     const next = curRound + 1;
     const results: RoundResult[] = advanceRanked.map(p => ({ id: p.id, name: p.name, score: scoreInRound(t, p.rounds, p.total, curRound), advanced: advSel.has(p.id) }));
-    const round_results = { ...live.round_results, [String(curRound)]: results };
-    const when = advWhen ? new Date(advWhen) : null;
-    if (when && !isNaN(when.getTime()) && when.getTime() - serverNow() > 2 * 60 * 1000) {
-      // Different day / later: a break with a countdown for everyone. Those who are out become spectators.
-      await refreshAndPublish({ round: next, fields: { ...live.fields, [String(next)]: ids }, phase: "scheduled", scheduled_at: when.toISOString(), countdown_ends_at: null, round_results });
-      const { error } = await supabase.from("general_musabaqah_events").update({ status: "paused", start_time: when.toISOString() }).eq("id", eventId);
-      if (error) throw error;
-      await log("round_scheduled", `${ids.length} contestants go through to ${t.rounds[next].name} on ${when.toISOString()}`);
-      toast({ title: `${t.rounds[next].name} scheduled` });
-    } else {
-      const cd = t.rounds[next].countdown_seconds;
-      await refreshAndPublish({
-        round: next, fields: { ...live.fields, [String(next)]: ids }, round_results,
-        phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
-        countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
-      });
-      await log("round_advanced", `${ids.length} contestants go through to ${t.rounds[next].name}`);
-    }
+    await refreshAndPublish({
+      fields: { ...live.fields, [String(next)]: ids }, round_results: { ...live.round_results, [String(curRound)]: results },
+      interlude: { from: curRound, step: "results" },
+    });
+    await log("round_results", `${ids.length} contestants go through to ${t.rounds[next].name}`);
     setTab("live");
   });
 
+  const showFixtures = () => run("fixtures", async () => { await patchLive({ interlude: { from: curRound, step: "fixtures" } }); });
+
+  const changeQualifiers = () => run("requalify", async () => {
+    const fields = { ...live.fields }; delete fields[String(curRound + 1)];
+    const round_results = { ...live.round_results }; delete round_results[String(curRound)];
+    await patchLive({ fields, round_results, interlude: null });
+  });
+
+  const startNextRound = () => run("startnext", async () => {
+    const next = curRound + 1;
+    const when = advWhen ? new Date(advWhen) : null;
+    if (when && !isNaN(when.getTime()) && when.getTime() - serverNow() > 2 * 60 * 1000) {
+      // Another day or later: a break with the fixtures and a countdown for everyone.
+      await refreshAndPublish({ round: next, interlude: null, phase: "scheduled", scheduled_at: when.toISOString(), countdown_ends_at: null });
+      const { error } = await supabase.from("general_musabaqah_events").update({ status: "paused", start_time: when.toISOString() }).eq("id", eventId);
+      if (error) throw error;
+      await log("round_scheduled", `${t.rounds[next].name} scheduled for ${when.toISOString()}`);
+      toast({ title: `${t.rounds[next].name} scheduled` });
+    } else {
+      const cd = t.rounds[next].countdown_seconds || 60;
+      await refreshAndPublish({ round: next, interlude: null, phase: "countdown", countdown_seconds: cd, countdown_ends_at: new Date(serverNow() + cd * 1000).toISOString() });
+      await log("round_advanced", `${t.rounds[next].name} begins`);
+    }
+  });
+
   const startScheduledRound = () => run("startround", async () => {
-    const cd = round.countdown_seconds;
+    const cd = round.countdown_seconds || 60;
     await patchLive({
       phase: cd > 0 ? "countdown" : "turns", scheduled_at: null, countdown_seconds: cd,
       countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
@@ -1160,7 +1241,7 @@ export default function MusabaqahLive() {
     const qs: Record<string, string | null> = {}; snap.questions.forEach(q => { qs[q.id] = q.stage_id; });
     const rsNow = roundScores(t, stageIds, qs, snap.answers);
     const ranking = buildFinalRanking(t, live.fields, snap.roster.filter(p => !["disqualified", "no_show"].includes(p.status)).map(p => ({ id: p.id, name: p.participant_name, total: Number(p.total_score || 0) })), rsNow);
-    await refreshAndPublish({ final_ranking: ranking });
+    await refreshAndPublish({ final_ranking: ranking, interlude: null });
     const { error } = await supabase.from("general_musabaqah_events").update({ status: "revealing", reveal_index: 0, current_participant_id: null }).eq("id", eventId);
     if (error) throw error;
     await log("results_ceremony_started", "Results announcement started");
@@ -1217,7 +1298,7 @@ export default function MusabaqahLive() {
       if (roundComplete) {
         dock = lastRound
           ? { label: "Announce results", hint: "Everyone has finished.", icon: <Trophy size={18} />, onClick: announceResults }
-          : { label: advWhen ? `Publish result & schedule ${t.rounds[curRound + 1].name}` : `Send ${advSel.size} through to ${t.rounds[curRound + 1].name}`, hint: advWhen ? `${advSel.size} go through · the rest become spectators` : undefined, icon: <Flag size={18} />, onClick: confirmAdvance, disabled: advSel.size === 0 };
+          : { label: "Show round results", hint: `${advSel.size} go through to ${t.rounds[curRound + 1].name}`, icon: <Flag size={18} />, onClick: publishRoundResults, disabled: advSel.size === 0 };
       } else if (queue.length) {
         dock = { label: `Call ${queue[0].participant_name}`, hint: `${queue.length} waiting · ${round.name}`, icon: <Users size={18} />, onClick: () => callContestant(queue[0]),
           split: [
@@ -1245,15 +1326,19 @@ export default function MusabaqahLive() {
     }
   }
 
+  const interlude = started && !scheduled && ["in_progress", "paused"].includes(status) ? live.interlude : null;
+  const interludeRows = interlude ? live.round_results[String(interlude.from)] || [] : [];
+  const nextRound = interlude ? t.rounds[interlude.from + 1] : null;
+  if (interlude) dock = null; // the between-rounds screen has its own buttons
+  const speakRequests = isHost ? Object.keys(mics).filter(id => mics[id] === "requested") : [];
+  const nameOf = (userId: string) => people.find(p => p.user_id === userId)?.name || "A contestant";
+  const grant = isHost || meOnStage ? "full" : myMic === "allowed" ? "mic" : "none";
+  // The room stays open before the start, during breaks and through the results, so people can talk.
+  const showRoom = !!event.room_code;
+
   const rankedStandings = standings
     .map(s => ({ ...s, shown: scoreInRound(t, s.rounds, s.total, curRound) }))
     .sort((a, b) => b.shown - a.shown);
-
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "live", label: "Live" },
-    ...(t.rounds.length > 1 ? [{ key: "road" as Tab, label: "Road to final" }] : []),
-    { key: "table", label: "Scores" },
-  ];
 
   const myLine = (() => {
     if (!mine) return null;
@@ -1274,7 +1359,7 @@ export default function MusabaqahLive() {
   })();
 
   // When the video is on screen, the stage dots sit on top of it instead of in their own bar.
-  const videoInView = tabView === "live" && !scheduled && ["in_progress", "paused"].includes(status) && !!event.room_code && videoOn;
+  const videoInView = tabView === "live" && showRoom && videoOn;
 
   /* ── render ───────────────────────────────────────────────────────── */
   return (
@@ -1307,14 +1392,11 @@ export default function MusabaqahLive() {
           </div>
           <div className="flex items-center justify-end gap-1.5">
             <span className="flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-black uppercase tracking-wider" style={{ background: status === "in_progress" ? "#dc2626" : status === "revealing" ? GOLD : "rgba(255,255,255,.12)", color: status === "revealing" ? "#06131f" : "#fff" }}>{status === "in_progress" && <Radio size={9} />}{status === "in_progress" ? "LIVE" : status === "revealing" ? "Results" : status === "completed" ? "Finished" : status === "paused" ? (scheduled ? "Break" : "Paused") : "Not started"}</span>
-            {isHost ? (
-              <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white">
-                <Menu size={16} />
-                {unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread > 9 ? "9+" : unread}</span>}
-              </button>
-            ) : (
-              <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>
-            )}
+            {!isHost && <span className="flex items-center gap-1 text-[11px] font-bold text-white/60"><Eye size={13} />{viewers}</span>}
+            <button type="button" aria-label="Menu" onClick={() => setMenuOpen(true)} className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+              <Menu size={16} />
+              {unread + speakRequests.length > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black text-white">{unread + speakRequests.length > 9 ? "9+" : unread + speakRequests.length}</span>}
+            </button>
           </div>
         </div>
         {t.rounds.length > 1 && started && (
@@ -1334,14 +1416,16 @@ export default function MusabaqahLive() {
             })}
           </div>
         )}
-        {!isHost && status !== "in_progress" && <nav className="mx-auto mt-2 flex max-w-3xl gap-1 rounded-xl border border-white/10 bg-black/20 p-1" role="tablist">
-          {tabs.map(x => (
-            <button key={x.key} type="button" role="tab" aria-selected={tabView === x.key} onClick={() => setTab(x.key)}
-              className="min-w-0 flex-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-[11px] font-extrabold"
-              style={{ background: tabView === x.key ? accent : "transparent", color: tabView === x.key ? "#06131f" : "rgba(255,255,255,.6)" }}>{x.label}</button>
-          ))}
-        </nav>}
       </header>
+
+      {speakRequests.length > 0 && !peopleOpen && (
+        <div className="relative z-[46] flex shrink-0 items-center gap-2 border-b border-amber-300/30 bg-[#3a2a06] px-3 py-1.5">
+          <Mic size={14} className="shrink-0 text-amber-300" />
+          <p className="min-w-0 flex-1 truncate text-[11px] font-bold text-white">{nameOf(speakRequests[0])} wants to speak{speakRequests.length > 1 ? ` (+${speakRequests.length - 1})` : ""}</p>
+          <button type="button" onClick={() => allowMic(speakRequests[0])} className="shrink-0 rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-extrabold text-white">Allow</button>
+          <button type="button" onClick={() => muteMic(speakRequests[0])} className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white">No</button>
+        </div>
+      )}
 
       {started && liveVisible && stages.length > 0 && !videoInView && (
         <div className="relative z-20 flex h-6 shrink-0 items-center justify-center gap-1.5 border-b border-white/5 bg-[#06170f]/95 px-2" aria-label="Competition stages">
@@ -1368,47 +1452,13 @@ export default function MusabaqahLive() {
 
         {tabView === "live" && (
           <>
-            {/* not started */}
-            {!started && (
-              <Panel>
-                <Flag size={30} color={GOLD} className="mx-auto" />
-                <p className="mt-3 text-center text-lg font-extrabold text-white">The competition has not started</p>
-                {event.start_time && <p className="mt-1 text-center text-sm text-white/55">Planned for {new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>}
-                <p className="mt-3 text-center text-xs text-white/45">{isHost ? "Press Start when you are ready." : "You can stay on this page — it starts by itself when the judge begins."}</p>
-              </Panel>
-            )}
-
-            {/* results */}
-            {status === "revealing" && <Panel><Ceremony ranking={live.final_ranking || []} revealIndex={event.reveal_index || 0} /></Panel>}
-            {status === "completed" && (
-              <Panel>
-                <Trophy size={30} color={GOLD} className="mx-auto" />
-                <p className="mt-2 text-center text-lg font-extrabold text-white">Results are out</p>
-                <div className="mt-4">
-                  <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={mine?.id} roundNames={[]} />
-                </div>
-                <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-[#06131f]" style={{ background: GOLD }}>
-                  <Medal size={14} /> Open the full leaderboard
-                </button>
-              </Panel>
-            )}
-
-            {/* break between rounds */}
-            {started && scheduled && (
-              <BreakScreen roundName={round.name} prevRoundName={t.rounds[Math.max(0, curRound - 1)].name} scheduledAt={live.scheduled_at}
-                offsetMs={offsetRef.current} now={now} results={live.round_results[String(curRound - 1)]} meId={mine?.id} isHost={isHost} onReschedule={rescheduleRound} />
-            )}
-
-            {/* live */}
-            {started && !scheduled && ["in_progress", "paused"].includes(status) && (
-              <>
-                {event.room_code && (
+                {showRoom && (
                   <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
                     {videoOn ? (
                       // Fixed height: the bottom edge sits at mid-screen and long questions scroll underneath.
-                      <div className={`relative min-h-[220px] w-full shrink-0 overflow-hidden bg-black ${isHost ? "h-[calc(58.5dvh-3.5rem)]" : "h-[calc(50dvh-3.5rem)]"}`}>
-                        <div className="absolute inset-0"><LiveVideo roomCode={event.room_code} canPublish={canPublish} onStageUserId={ls.user_id} /></div>
-                        {stages.length > 0 && (
+                      <div className={`relative min-h-[220px] w-full shrink-0 overflow-hidden bg-black ${!liveVisible || scheduled ? "h-[30dvh]" : isHost ? "h-[calc(58.5dvh-3.5rem)]" : "h-[calc(50dvh-3.5rem)]"}`}>
+                        <div className="absolute inset-0"><LiveVideo roomCode={event.room_code} grant={grant} onStageUserId={ls.user_id} micWaiting={myMic === "requested"} onAskMic={askMic} /></div>
+                        {liveVisible && stages.length > 0 && (
                           <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" aria-label="Competition stages">
                             {stages.map((stage: any, i: number) => {
                               const current = !stageProgress[i] && stageParticipantId && stage.id === stages.find((s: any, n: number) => !stageProgress[n])?.id;
@@ -1426,6 +1476,46 @@ export default function MusabaqahLive() {
                   </div>
                 )}
 
+            {/* not started */}
+            {!started && (
+              <Panel>
+                <Flag size={30} color={GOLD} className="mx-auto" />
+                <p className="mt-3 text-center text-lg font-extrabold text-white">The competition has not started</p>
+                {event.start_time && <p className="mt-1 text-center text-sm text-white/55">Planned for {new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>}
+                <p className="mt-3 text-center text-xs text-white/45">{isHost ? "Press Start when you are ready." : "You can stay on this page — it starts by itself when the judge begins. To talk, tap the microphone and wait to be allowed."}</p>
+              </Panel>
+            )}
+
+            {/* results */}
+            {(status === "revealing" || status === "completed") && !isHost && mine && (
+              <p className="mb-2 text-center text-xs text-white/55">Want to say something? Tap the microphone and wait to be allowed.</p>
+            )}
+            {status === "revealing" && <Panel><Ceremony ranking={live.final_ranking || []} revealIndex={event.reveal_index || 0} isQuran={isQuran} /></Panel>}
+            {status === "completed" && (
+              <Panel>
+                <Trophy size={30} color={GOLD} className="mx-auto" />
+                <p className="mt-2 text-center text-lg font-extrabold text-white">Results are out</p>
+                <div className="mt-4">
+                  <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={mine?.id} roundNames={[]} />
+                </div>
+                <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-[#06131f]" style={{ background: GOLD }}>
+                  <Medal size={14} /> Open the full leaderboard
+                </button>
+              </Panel>
+            )}
+
+            {/* break between rounds */}
+            {started && scheduled && (live.round_results[String(curRound - 1)] || []).length > 0 && (
+              <Panel><CupFixtures roundName={round.name} isQuran={isQuran} meId={mine?.id} qualifiers={live.round_results[String(curRound - 1)].filter(r => r.advanced)} /></Panel>
+            )}
+            {started && scheduled && (
+              <BreakScreen roundName={round.name} prevRoundName={t.rounds[Math.max(0, curRound - 1)].name} scheduledAt={live.scheduled_at}
+                offsetMs={offsetRef.current} now={now} results={live.round_results[String(curRound - 1)]} meId={mine?.id} isHost={isHost} onReschedule={rescheduleRound} />
+            )}
+
+            {/* live */}
+            {started && !scheduled && ["in_progress", "paused"].includes(status) && (
+              <>
                 {!isHost && (
                   <div className="relative z-40 h-0">
                     <button type="button" aria-label="Chat" onClick={() => setChatOpen(true)} className="absolute -top-10 left-2 flex h-8 w-8 items-center justify-center rounded-full border border-white/25 bg-[#12291d] text-white shadow-lg shadow-black/60">
@@ -1552,7 +1642,7 @@ export default function MusabaqahLive() {
                 )}
 
                 {/* host: round finished → who goes through */}
-                {roundComplete && (
+                {roundComplete && !live.interlude && (
                   <Panel>
                     <Flag size={26} color={GOLD} className="mx-auto" />
                     <p className="mt-2 text-center text-lg font-extrabold text-white">{round.name} is finished</p>
@@ -1562,12 +1652,6 @@ export default function MusabaqahLive() {
                       <>
                         <p className="mt-1 text-center text-xs text-white/55">Top {round.advance} go through to {t.rounds[curRound + 1].name}. Tap to change.</p>
                         {advSuggestion.tie > 0 && <p className="mt-2 rounded-lg bg-amber-500/15 px-3 py-1.5 text-center text-[11px] font-bold text-amber-300">Tie at the cut-off — {advSuggestion.tie} extra selected. Untick anyone you want to leave out.</p>}
-                        <label className="mt-3 block">
-                          <span className="mb-1 block text-[11px] font-bold text-white/70">When is {t.rounds[curRound + 1].name}? (leave empty to continue now)</span>
-                          <input type="datetime-local" value={advWhen} onChange={e => setAdvWhen(e.target.value)}
-                            className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm text-white outline-none" />
-                          {advWhen && <span className="mt-1 block text-[10px] text-white/45">The result is published, those who go through are scheduled, and everyone else becomes a spectator. Everyone sees the countdown.</span>}
-                        </label>
                         <ul className="mt-3 grid gap-1.5">
                           {advanceRanked.map((p, i) => {
                             const on = advSel.has(p.id);
@@ -1636,15 +1720,56 @@ export default function MusabaqahLive() {
         )}
       </main>
 
-      {/* hamburger menu (host) */}
-      {isHost && menuOpen && (
+      {/* between rounds: leaderboard, then fixtures */}
+      {interlude && nextRound && tabView === "live" && (
+        <div className="fixed inset-x-0 bottom-0 z-[45] flex flex-col" style={{ top: headerRef.current?.getBoundingClientRect().bottom || 56, background: "radial-gradient(circle at 50% 35%, #12402a 0%, #04110b 75%)" }}>
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+            {interlude.step === "results"
+              ? <RoundLeaderboard roundName={t.rounds[interlude.from].name} rows={interludeRows} meId={mine?.id} />
+              : <CupFixtures roundName={nextRound.name} isQuran={isQuran} meId={mine?.id} qualifiers={interludeRows.filter(r => r.advanced)} />}
+            {!isHost && mine && interludeRows.some(r => r.id === mine.id) && (
+              <p className="mt-4 text-center text-sm font-bold" style={{ color: GOLD }}>{interludeRows.find(r => r.id === mine.id)?.advanced ? `You are through to the ${nextRound.name}. Be ready.` : "Thank you for taking part. Stay and watch."}</p>
+            )}
+          </div>
+          <div className="shrink-0 border-t border-white/10 px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2">
+            {!isHost ? (
+              <p className="py-1 text-center text-[11px] font-bold text-white/55">Waiting for the judge…</p>
+            ) : (
+              <>
+                {interlude.step === "fixtures" && (
+                  <label className="mb-2 block text-[10px] font-bold text-white/60">Date of {nextRound.name} (leave empty to count down now)
+                    <input type="datetime-local" value={advWhen} onChange={e => setAdvWhen(e.target.value)} className="mt-1 w-full rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-sm text-white outline-none" />
+                  </label>
+                )}
+                <div className="flex gap-2">
+                  <button type="button" disabled={!!busy} onClick={interlude.step === "results" ? changeQualifiers : () => run("back", async () => { await patchLive({ interlude: { from: curRound, step: "results" } }); })} className={`${TILE} flex-1 border border-white/20 bg-white/10 text-white`}>{interlude.step === "results" ? "Change who goes through" : "Back"}</button>
+                  <button type="button" disabled={!!busy} onClick={interlude.step === "results" ? showFixtures : startNextRound} className={`${TILE} flex-[1.6] text-[#06131f]`} style={{ background: GOLD }}>
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : <ChevronRight size={16} />}
+                    {interlude.step === "results" ? "Next" : advWhen ? `Schedule ${nextRound.name}` : "Next · start countdown"}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {peopleOpen && (
+        <MicList people={people} mics={mics} online={online} meId={user?.id} isHost={isHost} onAsk={askMic} onAllow={allowMic} onMute={muteMic} onMuteAll={() => muteMic()} onClose={() => setPeopleOpen(false)} />
+      )}
+
+      {/* hamburger menu */}
+      {menuOpen && (
         <div className="fixed inset-0 z-[60]" onClick={() => setMenuOpen(false)}>
           <div className="absolute right-3 top-[calc(max(env(safe-area-inset-top),10px)+50px)] w-64 rounded-2xl border border-white/15 p-2 shadow-2xl shadow-black/60" style={{ background: "rgba(6,24,16,.98)" }} onClick={e => e.stopPropagation()}>
             {([
               { key: "live", label: "Live", icon: <Radio size={17} /> },
-              { key: "queue", label: "Contestants", icon: <Users size={17} /> },
-              { key: "table", label: "Scores", icon: <Trophy size={17} /> },
-              ...(t.rounds.length > 1 ? [{ key: "road", label: "Road to final", icon: <ListOrdered size={17} /> }] : []),
+              ...(isHost ? [{ key: "queue", label: "Call order", icon: <ListOrdered size={17} /> }] : []),
+              // During the competition students stay on the live screen.
+              ...(isHost || status !== "in_progress" ? [
+                { key: "table", label: "Scores", icon: <Trophy size={17} /> },
+                ...(t.rounds.length > 1 ? [{ key: "road", label: "Road to final", icon: <Flag size={17} /> }] : []),
+              ] : []),
             ] as { key: Tab; label: string; icon: React.ReactNode }[]).map(x => (
               <button key={x.key} type="button" onClick={() => { setTab(x.key); setMenuOpen(false); }}
                 className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold"
@@ -1652,9 +1777,15 @@ export default function MusabaqahLive() {
                 {x.icon}{x.label}
               </button>
             ))}
-            <button type="button" onClick={openSettings} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
+            {(isHost || mine) && (
+              <button type="button" onClick={() => { setPeopleOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
+                <Users size={17} />Contestants &amp; mics
+                {speakRequests.length > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-black text-[#06131f]">{speakRequests.length}</span>}
+              </button>
+            )}
+            {isHost && <button type="button" onClick={openSettings} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
               <ListOrdered size={17} />Marks and timer
-            </button>
+            </button>}
             <button type="button" onClick={() => { setChatOpen(true); setMenuOpen(false); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[14px] font-bold text-white">
               <MessageCircle size={17} />Chat{unread > 0 ? ` (${unread > 99 ? "99+" : unread})` : ""}
               {unread > 0 && <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-black text-white">{unread > 99 ? "99+" : unread}</span>}
