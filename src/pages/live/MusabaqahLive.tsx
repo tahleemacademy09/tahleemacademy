@@ -1835,11 +1835,11 @@ export default function MusabaqahLive() {
               {chatMsgs.length === 0 && <p className="py-10 text-center text-xs text-white/45">No messages yet.</p>}
               <ul className="grid gap-2">
                 {chatMsgs.map(m => {
-                  const mine = m.user_id === user?.id;
+                  const isOwnMessage = m.user_id === user?.id;
                   return (
-                    <li key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
-                      {!mine && <span className="mb-0.5 px-1 text-[10px] font-bold text-white/50">{m.sender_name}{isHost && m.audience === "room" ? " · Room" : ""}</span>}
-                      <span dir="auto" className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px]" style={{ background: mine ? GOLD : "rgba(255,255,255,.09)", color: mine ? "#06131f" : "#fff" }}>{m.body}</span>
+                    <li key={m.id} className={`flex flex-col ${isOwnMessage ? "items-end" : "items-start"}`}>
+                      {!isOwnMessage && <span className="mb-0.5 px-1 text-[10px] font-bold text-white/50">{m.sender_name}{isHost && m.audience === "room" ? " · Room" : ""}</span>}
+                      <span dir="auto" className="max-w-[82%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[13px]" style={{ background: isOwnMessage ? GOLD : "rgba(255,255,255,.09)", color: isOwnMessage ? "#06131f" : "#fff" }}>{m.body}</span>
                       <span className="mt-0.5 px-1 text-[9px] text-white/35">{new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     </li>
                   );
