@@ -702,6 +702,20 @@ function PreLive({ eventId }: { eventId: string }) {
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted reciters are taken into the live room automatically.</p>}
           </Card>
 
+          <Card title="Autofill Qur’an & Tajweed questions" icon={<BookOpen size={15} />}>
+            <p className="mb-2 text-[11px] leading-relaxed text-white/65">
+              Generate questions automatically from this competition’s selected range: {settings ? describeScope(settings.scope) : "saved Qur’an selection"}.
+              Recitation and continuation questions use the <b className="text-white">complete ayah</b>, never a fragment cut at a page or Hizb boundary.
+            </p>
+            <p className="mb-3 text-[11px] leading-relaxed text-white/50">
+              Tajweed stages are filled from the standard Qur’an Tajweed markings. Every marked rule occurrence in the complete ayah is included with its rule name for the judge.
+            </p>
+            <MusabaqahButton variant="primary" accent={GREEN} disabled={!!busy || isLive || !settings} onClick={regenerate}>
+              {busy === "regen" ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+              Autofill from selected Juz / Hizb / Surah / pages
+            </MusabaqahButton>
+          </Card>
+
           <Card title="Tournament rounds" icon={<Trophy size={15} />}>
             <p className="mb-3 text-[11px] text-white/55">Set your preliminary, semi-final and final rounds here. This remains editable after creating the competition.</p>
             <RoundsCard value={tournament} stageCount={settings?.stage_types.length || 1} onChange={setTournamentDraft} accent={GREEN} />
