@@ -6539,25 +6539,9 @@ export const ParticipantTile=({participant,isLocal,size="normal",pip=false}:{par
           ))}
         </div>
       )}
-      {/* BUG FIX ("camera looks flipped/backwards to me"): a CSS transform on
-          THIS <video> element only changes how the LOCAL viewer's own copy is
-          rendered on screen — it never touches the actual frames that get
-          published/encoded and sent to everyone else (that's a separate
-          pipeline, entirely unaffected by CSS). So mirroring the local self
-          preview here is always safe: it gives the natural "look in a
-          mirror" self-view every other video app shows you, while remote
-          viewers keep receiving and rendering the exact same true-orientation
-          stream either way. The rare, genuine hardware quirk where a
-          camera's raw captured pixels are themselves already flipped (so
-          remote people would see YOU backwards) is a different problem, and
-          is still handled separately by the opt-in CameraUnmirrorEngine
-          canvas processor (Settings → Video → "My Camera Looks Backwards To
-          Others") — that one corrects the actual published pixels. This CSS
-          mirror and that processor don't conflict: the processor fixes what
-          gets sent, this transform only fixes how the local tile displays
-          it. */}
+      {/* Self-view is not mirrored: you see yourself as others see you. */}
       <video ref={videoRef} autoPlay playsInline muted={isLocal}
-        style={{width:"100%",height:"100%",objectFit:"cover",display:hasVideo?"block":"none",transform:isLocal&&!backCam&&!getMirrorFixEnabled()?"scaleX(-1)":"none"}}
+        style={{width:"100%",height:"100%",objectFit:"cover",display:hasVideo?"block":"none",}}
       />
 
       {/* Camera-off tile (WhatsApp style): round photo — or coloured initials when there is no
