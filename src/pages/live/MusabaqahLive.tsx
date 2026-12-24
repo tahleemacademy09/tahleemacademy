@@ -1263,8 +1263,10 @@ export default function MusabaqahLive() {
 
   const resume = () => run("resume", async () => { await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId); });
 
-  const hostBack = isQuran ? `/musabaqah/quran/${eventId}` : `/musabaqah/general/${eventId}`;
-  const leaveTo = () => { if (tabView !== "live") { setTab("live"); return; } if (isHost) navigate(hostBack); else navigate(-1); };
+  // Return to the exact screen that opened Musābaqah (including the normal app shell/navbar).
+  // If the user is inside a secondary Musābaqah tab, the first Back returns to Live;
+  // the next Back leaves the room and restores the previous app screen.
+  const leaveTo = () => { if (tabView !== "live") { setTab("live"); return; } navigate(-1); };
 
   /* ── render guards ────────────────────────────────────────────────── */
   if (loading) return <Screen staticLive={isHost && tabView === "live" && liveVisible && !scheduled}><div className="flex flex-1 items-center justify-center"><Loader2 className="animate-spin" color={GOLD} /></div></Screen>;
