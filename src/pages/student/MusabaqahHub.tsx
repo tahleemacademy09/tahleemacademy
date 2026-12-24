@@ -108,7 +108,6 @@ export default function MusabaqahHub() {
           <div className="mb-3 flex items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-white">Created competitions</h2>
-              <p className="text-[11px] text-white/50">All Qur’an and General Subject competitions appear together here.</p>
             </div>
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/70">{events?.length ?? "…"}</span>
           </div>
