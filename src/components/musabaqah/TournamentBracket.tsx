@@ -1,7 +1,7 @@
 import { Trophy, Star, MoonStar } from "lucide-react";
 import type { TournamentSettings } from "@/lib/musabaqahTournament";
 
-export default function TournamentBracket({ tournament, accent }: { tournament: TournamentSettings; accent: string }) {
+export default function TournamentBracket({ tournament }: { tournament: TournamentSettings }) {
   if (!tournament.rounds.length) return null;
   return (
     <section className="mb-4 overflow-hidden rounded-2xl border p-4" style={{ borderColor: "rgba(201,168,76,.42)", background: "linear-gradient(145deg, rgba(7,38,29,.96), rgba(12,54,39,.92))" }}>
