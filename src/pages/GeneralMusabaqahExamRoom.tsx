@@ -2354,7 +2354,7 @@ function VideoStage({ canPublish, onStageUserId }: { canPublish: boolean; onStag
   const isLocalJudge = localMeta.role === "judge";
 
   const allTiles = [
-    ...(canPublish ? [{ id: localMeta.user_id || "me", p: localParticipant, label: "You", mirror: true, isLocal: true, isJudgeTile: isLocalJudge, isOnStagePerson: isLocalOnStage }] : []),
+    ...(canPublish ? [{ id: localMeta.user_id || "me", p: localParticipant, label: "You", mirror: false, isLocal: true, isJudgeTile: isLocalJudge, isOnStagePerson: isLocalOnStage }] : []),
     ...remoteParticipants.map(p => {
       const meta = metaOf(p);
       const isOnStagePerson = !!onStageUserId && meta.user_id === onStageUserId;
