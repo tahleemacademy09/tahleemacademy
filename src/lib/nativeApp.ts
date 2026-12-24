@@ -126,6 +126,8 @@ async function sendTicketReply(ticketId: string, message: string): Promise<void>
 // etc). Listeners must only be attached ONCE, otherwise each auth event stacks
 // another copy — duplicate foreground notifications and duplicate token writes.
 let pushListenersAttached = false;
+let activePushUserId: string | null = null;
+let currentNativeEndpoint: string | null = null;
 
 async function registerPushToken() {
   try {
@@ -150,6 +152,8 @@ async function registerPushToken() {
       if (!user) return;
       const platform = Capacitor.getPlatform(); // 'ios' | 'android'
       const endpoint = `native:${platform}:${token.value}`;
+      activePushUserId = user.id;
+      currentNativeEndpoint = endpoint;
 
       const row = {
         user_id:  user.id,
@@ -320,8 +324,33 @@ export async function initNativeApp() {
 
   // Register push once user is authenticated, and again on every auth change
   // (handles login/logout cycles and token rotation)
-  supabase.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) registerPushToken();
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session?.user) {
+      activePushUserId = session.user.id;
+      registerPushToken();
+      return;
+    }
+
+    if (event === "SIGNED_OUT") {
+      // Remove only this device's FCM token for the account that just signed out.
+      // Other devices belonging to the same account must keep receiving pushes.
+      const signedOutUserId = activePushUserId;
+      const signedOutEndpoint = currentNativeEndpoint;
+      activePushUserId = null;
+      currentNativeEndpoint = null;
+      if (signedOutUserId && signedOutEndpoint) {
+        // Defer Supabase work until after the auth callback releases its internal lock.
+        setTimeout(() => {
+          void supabase.from("push_subscriptions").delete()
+            .eq("user_id", signedOutUserId)
+            .eq("endpoint", signedOutEndpoint)
+            .then(({ error }) => {
+              if (error) logger.warn("[Native] Could not remove signed-out push token:", error.message);
+              else logger.log("[Native] Removed this device's push token after sign-out");
+            });
+        }, 0);
+      }
+    }
   });
   const { data: { session } } = await supabase.auth.getSession();
   if (session?.user) registerPushToken();
