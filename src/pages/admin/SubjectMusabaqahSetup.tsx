@@ -34,6 +34,7 @@ import {
 import RegistrationsReview from "@/components/musabaqah/RegistrationsReview";
 import RoundsCard from "@/components/musabaqah/RoundsCard";
 import TournamentNextSteps from "@/components/musabaqah/TournamentNextSteps";
+import TournamentBracket from "@/components/musabaqah/TournamentBracket";
 import { DEFAULT_TOURNAMENT, fitToStages, validateTournament, readTournament, type TournamentSettings } from "@/lib/musabaqahTournament";
 import {
   DEFAULT_SUBJECT_SETTINGS, STAGE_TYPE_LABEL, SUBJECT_OPTIONS, assignToStages, buildSubjectQuestionRows,
@@ -202,6 +203,7 @@ function SubjectList() {
     setPending(c);
   }, [toast]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (fresh && event && !tournamentDraft) setTournamentDraft(readTournament(event) || DEFAULT_TOURNAMENT(Math.max(1, stages.length))); }, [fresh, event, stages.length, tournamentDraft]);
 
   const remove = async (e: any) => {
     if (!window.confirm(`Delete “${e.title}”? This removes all its questions, registrations and results.`)) return;
@@ -524,7 +526,9 @@ function PreLive({ eventId }: { eventId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ startAt: string; regOpens: string; regCloses: string; seconds: number; wrong: number } | null>(null);
   const [addText, setAddText] = useState("");
+  const [stageDrafts, setStageDrafts] = useState<Record<string, string>>({});
   const [manageSection, setManageSection] = useState<QuickSection | null>(null);
+  const [tournamentDraft, setTournamentDraft] = useState<TournamentSettings | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: ev }, qs, st, pend, adm, j] = await Promise.all([
@@ -584,7 +588,7 @@ function PreLive({ eventId }: { eventId: string }) {
   const isLive = ["in_progress", "paused", "revealing"].includes(event.status);
   const isDone = ["completed", "archived"].includes(event.status);
   const regOpen = event.status === "registration_open";
-  const tournament = readTournament(event);
+  const tournament = tournamentDraft || readTournament(event) || DEFAULT_TOURNAMENT(Math.max(1, stages.length));
 
   const setStatus = async (status: string, note: string) => {
     setBusy("status");
@@ -609,6 +613,19 @@ function PreLive({ eventId }: { eventId: string }) {
     toast({ title: "Settings saved" }); setFresh(false); setEdit(null); load();
   };
 
+  const saveTournament = async () => {
+    if (!tournamentDraft) return;
+    const validation = validateTournament(tournamentDraft, Math.max(1, stages.length));
+    if (validation) { toast({ title: "Check tournament rounds", description: validation, variant: "destructive" }); return; }
+    setBusy("tournament");
+    const { error } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), tournament: tournamentDraft },
+    }).eq("id", eventId);
+    setBusy(null);
+    if (error) { toast({ title: "Could not save tournament", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Tournament structure saved" }); load();
+  };
+
   const admitAll = async () => {
     const { data: pend } = await supabase.from("general_musabaqah_registrations").select("id").eq("event_id", eventId).in("status", ["pending", "waitlisted"]);
     if (!pend?.length) return;
@@ -622,6 +639,70 @@ function PreLive({ eventId }: { eventId: string }) {
     setBusy(null);
     toast({ title: failed ? `Admitted ${pend.length - failed}, ${failed} failed` : `Admitted ${pend.length} student(s)`, variant: failed ? "destructive" : undefined });
     load();
+  };
+
+  const addStage = async () => {
+    if (!settings || stages.length >= 8) return;
+    setBusy("stage");
+    const name = "Stage " + (stages.length + 1);
+    const { data, error } = await supabase.from("general_musabaqah_stages").insert({
+      event_id: eventId, name, categories: ["comprehension"], difficulty: "medium",
+      question_count: 0, stage_order: stages.length,
+      time_limit_seconds: settings.seconds_per_question + 120,
+    }).select("id,name,stage_order").single();
+    if (error || !data) {
+      setBusy(null); toast({ title: "Could not add stage", description: error?.message, variant: "destructive" }); return;
+    }
+    const nextSettings = { ...settings, stages: [...settings.stages, { name, type: "short_answer" as const }] };
+    const { error: saveError } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), subject: nextSettings },
+    }).eq("id", eventId);
+    if (saveError) { setBusy(null); toast({ title: "Stage created but settings need refreshing", description: saveError.message, variant: "destructive" }); load(); return; }
+    setStages([...stages, data]);
+    setTournamentDraft(current => current ? { ...current, rounds: current.rounds.map((round, i) => i === current.rounds.length - 1 ? { ...round, stage_count: round.stage_count + 1 } : round) } : current);
+    setBusy(null); toast({ title: "Stage added" }); load();
+  };
+
+  const changeStageType = async (stageOrder: number, type: SubjectStageType) => {
+    if (!settings) return;
+    const nextSettings = { ...settings, stages: settings.stages.map((stage, i) => i === stageOrder ? { ...stage, type } : stage) };
+    const { error } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), subject: nextSettings },
+    }).eq("id", eventId);
+    if (error) { toast({ title: "Could not update stage type", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Stage question type updated" }); load();
+  };
+
+  const renameStage = async (stageId: string, name: string) => {
+    const clean = name.trim(); if (!clean) return;
+    const stage = stages.find(x => x.id === stageId); if (!stage || stage.name === clean) return;
+    const { error } = await supabase.from("general_musabaqah_stages").update({ name: clean }).eq("id", stageId);
+    if (error) { toast({ title: "Could not rename stage", description: error.message, variant: "destructive" }); return; }
+    const nextSettings = { ...settings!, stages: settings!.stages.map((x, i) => i === stage.stage_order ? { ...x, name: clean } : x) };
+    const { error: saveError } = await supabase.from("general_musabaqah_events").update({
+      category_targets: { ...(event.category_targets || {}), subject: nextSettings },
+    }).eq("id", eventId);
+    if (saveError) toast({ title: "Stage renamed; type settings could not sync", description: saveError.message, variant: "destructive" });
+    load();
+  };
+
+  const addQuestionsToStage = async (stage: { id: string; name: string; stage_order: number }) => {
+    const text = stageDrafts[stage.id] || "";
+    const parsed = parseQuestionBank(text);
+    if (!parsed.questions.length) { toast({ title: "No questions found", description: parsed.errors[0] || "Add at least one question for " + stage.name, variant: "destructive" }); return; }
+    setBusy("stage-questions-" + stage.id);
+    const items = parsed.questions.map(q => ({ ...q, stage: stage.stage_order + 1 }));
+    const rows = buildSubjectQuestionRows({
+      eventId, items, stageIds: stages.map(x => x.id),
+      stageTypes: stages.map((_, i) => settings?.stages[i]?.type || "short_answer"),
+      marks: settings?.marks_per_question || 10,
+    });
+    const stageRows = rows.filter(row => row.stage_id === stage.id);
+    const { error } = await supabase.from("general_musabaqah_questions").insert(stageRows);
+    if (error) { setBusy(null); toast({ title: "Could not add stage questions", description: error.message, variant: "destructive" }); return; }
+    await supabase.from("general_musabaqah_stages").update({ question_count: (perStage[stage.id] || 0) + stageRows.length }).eq("id", stage.id);
+    setStageDrafts(current => ({ ...current, [stage.id]: "" }));
+    setBusy(null); toast({ title: stageRows.length + " question(s) added to " + stage.name }); load();
   };
 
   const syncStageCounts = async () => {
@@ -724,22 +805,73 @@ function PreLive({ eventId }: { eventId: string }) {
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted contestants are taken into the live room automatically.</p>}
           </Card>
 
+          <Card title="Tournament rounds" icon={<Trophy size={15} />}>
+            <p className="mb-3 text-[11px] text-white/55">Set your preliminary, semi-final and final rounds here. This remains editable after creating the competition.</p>
+            <RoundsCard value={tournament} stageCount={Math.max(1, stages.length)} onChange={setTournamentDraft} accent={BLUE} />
+            <MusabaqahButton variant="primary" accent={BLUE} disabled={busy === "tournament" || !tournamentDraft} onClick={saveTournament}>
+              {busy === "tournament" ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Save tournament rounds
+            </MusabaqahButton>
+          </Card>
+          <TournamentBracket tournament={tournament} />
           <TournamentNextSteps tournament={tournament} accent={BLUE} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
 
           {/* 2 · questions (peculiar to this competition) */}
           {!isLive && (
             <Card title="Questions" icon={<FileText size={15} />}>
-              {stages.length > 0 && (
-                <ul className="mb-3 grid gap-1.5">
-                  {stages.map(s => (
-                    <li key={s.id} className="flex items-center justify-between rounded-lg bg-white/[.05] px-3 py-2 text-[13px]">
-                      <span className="font-bold text-white">{s.name}</span>
-                      <span className="text-white/55">{perStage[s.id] || 0} question{(perStage[s.id] || 0) === 1 ? "" : "s"}</span>
-                    </li>
+              <div className="mb-3 rounded-xl border border-white/10 bg-black/10 p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-white">Manage stages</span>
+                  <span className="text-[10px] text-white/45">{stages.length}/8</span>
+                </div>
+                <div className="grid gap-2">
+                  {stages.map((stage, index) => (
+                    <div key={stage.id} className="flex items-center gap-2 rounded-lg bg-white/[.05] p-2">
+                      <span className="w-5 text-[10px] font-black text-white/45">{index + 1}.</span>
+                      <input aria-label={`Stage ${index + 1} name`} defaultValue={stage.name}
+                        onBlur={e => renameStage(stage.id, e.target.value)}
+                        className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/20 px-2 py-2 text-xs text-white" />
+                      <select aria-label={`Stage ${index + 1} question type`} value={settings?.stages[index]?.type || "short_answer"}
+                        onChange={e => changeStageType(index, e.target.value as SubjectStageType)}
+                        className="max-w-[112px] rounded-md border border-white/10 bg-[#10271d] px-2 py-2 text-[10px] text-white">
+                        {Object.entries(STAGE_TYPE_LABEL).map(([type, meta]) => <option key={type} value={type}>{meta.title}</option>)}
+                      </select>
+                      <span className="whitespace-nowrap text-[10px] text-white/55">{perStage[stage.id] || 0} Q</span>
+                    </div>
                   ))}
-                </ul>
-              )}
-              <Label hint="Paste or type more questions. They are added to this competition only.">Add questions</Label>
+                </div>
+                {stages.length < 8 && <button type="button" disabled={busy === "stage"} onClick={addStage}
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: BLUE }}>
+                  {busy === "stage" ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Add stage
+                </button>}
+                <p className="mt-2 text-[10px] leading-relaxed text-white/45">Give each stage a name, then assign questions in the box below using a heading such as # Stage 1, # Stage 2, etc. Existing questions remain in their current stages.</p>
+              </div>
+              <div className="mb-4 grid gap-3">
+                <div>
+                  <p className="text-xs font-extrabold text-white">Questions for each stage</p>
+                  <p className="mt-1 text-[10px] leading-relaxed text-white/45">Each box saves only to its own stage. You can add questions to one stage without changing the others.</p>
+                </div>
+                {stages.map(stage => (
+                  <div key={stage.id} className="rounded-xl border border-white/10 bg-black/10 p-3">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{stage.name}</span>
+                      <span className="text-[10px] text-white/45">{perStage[stage.id] || 0} saved</span>
+                    </div>
+                    <textarea dir="auto" rows={4} className={`${FIELD} min-h-[100px] font-mono text-[12px] leading-relaxed`}
+                      value={stageDrafts[stage.id] || ""} onChange={e => setStageDrafts(current => ({ ...current, [stage.id]: e.target.value }))}
+                      placeholder={"Q: Write a question for " + stage.name + "\nAnswer: Expected answer\n\nQ: Another question\nAnswer: Answer"} spellCheck={false} />
+                    <div className="mt-2 flex justify-end">
+                      <MusabaqahButton variant="primary" accent={BLUE} grow={false} disabled={busy === "stage-questions-" + stage.id || !(stageDrafts[stage.id] || "").trim()}
+                        onClick={() => addQuestionsToStage(stage)}>
+                        {busy === "stage-questions-" + stage.id ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />} Add to {stage.name}
+                      </MusabaqahButton>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="mb-2 border-t border-white/10 pt-3">
+                <p className="text-xs font-bold text-white/75">Or bulk-add questions to several stages</p>
+              </div>
+              <Label hint="Use # Stage 1, # Stage 2, etc. to control exactly where each question belongs.">Bulk question bank</Label>
               <textarea className={`${FIELD} min-h-[160px] font-mono text-[13px] leading-relaxed`} dir="auto" value={addText}
                 onChange={e => setAddText(e.target.value)} placeholder={BANK_PLACEHOLDER} spellCheck={false} />
               <BankPreview text={addText} stageCount={Math.max(1, stages.length)} />
