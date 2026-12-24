@@ -59,11 +59,14 @@ export type TournamentLive = {
   standings: PublicStanding[];
   final_ranking: RankedEntry[] | null;
   updated_at: string | null;
+  /** Between two knockout rounds: first the leaderboard of the finished round, then the fixtures. */
+  interlude: { from: number; step: "results" | "fixtures" } | null;
 };
 
 export const EMPTY_LIVE: TournamentLive = {
   round: 0, fields: {}, phase: "turns", countdown_ends_at: null, countdown_seconds: 0,
   scheduled_at: null, round_results: {}, done: {}, standings: [], final_ranking: null, updated_at: null,
+  interlude: null,
 };
 
 export const DEFAULT_TOURNAMENT = (stageCount: number): TournamentSettings => ({
