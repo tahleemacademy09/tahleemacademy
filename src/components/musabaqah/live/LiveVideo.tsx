@@ -61,21 +61,27 @@ function Stage({ grant, onStageUserId, micWaiting, onAskMic }: StageProps) {
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled } = useLocalParticipant();
   const remotes = useRemoteParticipants();
   const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraIntent, setCameraIntent] = useState<boolean | null>(null);
 
   const toggleCamera = async () => {
     if (cameraStarting) return;
     const enable = !isCameraEnabled;
-    setCameraStarting(enable);
+    // Give immediate visual feedback on the tap; camera permission/capture can
+    // still take a moment on Android while the device opens the camera.
+    setCameraIntent(enable);
+    setCameraStarting(true);
     try {
-      // Start with a lightweight capture profile so the first preview appears
-      // sooner on mobile devices; the room can still display it full-size.
       await localParticipant.setCameraEnabled(enable, enable ? {
         resolution: { width: 320, height: 240 },
-        frameRate: 20,
+        frameRate: 15,
         facingMode: "user",
       } as any : undefined);
+    } catch (err) {
+      setCameraIntent(null);
+      throw err;
     } finally {
       setCameraStarting(false);
+      setCameraIntent(null);
     }
   };
 
@@ -116,10 +122,10 @@ function Stage({ grant, onStageUserId, micWaiting, onAskMic }: StageProps) {
           className={`flex h-8 w-8 items-center justify-center rounded-full text-white transition-colors ${micWaiting && !canSpeak ? "bg-amber-600" : canSpeak && isMicrophoneEnabled ? "bg-emerald-600" : "bg-red-600"}`}>
           {micWaiting && !canSpeak ? <Hourglass size={15} /> : canSpeak && isMicrophoneEnabled ? <Mic size={15} /> : <MicOff size={15} />}
         </button>
-        <button type="button" aria-label={canPublish ? "Camera" : "Camera unavailable to viewers"}
+        <button type="button" aria-label={canPublish ? cameraStarting ? "Opening camera" : "Camera" : "Camera unavailable to viewers"}
           disabled={!canPublish || cameraStarting} onClick={() => { void toggleCamera(); }}
-          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : isCameraEnabled ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
-          {cameraStarting ? <Loader2 className="animate-spin" size={15} /> : canPublish && isCameraEnabled ? <Camera size={15} /> : <CameraOff size={15} />}
+          className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${!canPublish ? "bg-red-700 text-white cursor-not-allowed" : (cameraIntent ?? isCameraEnabled) ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}>
+          {canPublish && (cameraIntent ?? isCameraEnabled) ? <Camera size={15} /> : <CameraOff size={15} />}
         </button>
       </div>
     </div>
