@@ -107,15 +107,15 @@ const API = "https://api.alquran.cloud/v1";
 // This avoids accidentally cutting the first four words from a genuine ayah.
 function hasBasmalahPrefix(text: string): boolean {
   const normalize = (value: string) => value
-    .replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, "")
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
     .replace(/[ٱأإآ]/g, "ا")
     .trim();
-  const words = normalize(text).split(/\\s+/).slice(0, 4);
+  const words = normalize(text).split(/\s+/).slice(0, 4);
   return words.length === 4 && words[0] === "بسم" && words[1] === "الله" &&
     words[2] === "الرحمن" && words[3] === "الرحيم";
 }
 function clean(text: string, surah: number, ayah: number): string {
-  const words = text.trim().split(/\\s+/);
+  const words = text.trim().split(/\s+/);
   if (ayah === 1 && surah !== 1 && surah !== 9 && hasBasmalahPrefix(text)) return words.slice(4).join(" ");
   return text.trim();
 }
