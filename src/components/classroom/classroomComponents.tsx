@@ -4719,6 +4719,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
   const[openMats,setOpenMats]=useState<any[]>([]);
   const[activeMatId,setActiveMatId]=useState<string|null>(null);
   const[quranOpen,setQuranOpen]=useState(false);
+  const[quranMinimized,setQuranMinimized]=useState(false);
   // ── Live "follow the teacher" sync — explicit, per-material.
   //    Sync is OFF by default for every material the teacher opens. The
   //    teacher must press the sync toggle in that material's own viewer
@@ -5223,10 +5224,15 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
   const minimizeActive=()=>{
     setActiveMatId(null);setListVisible(false);
   };
-  const restoreMaterial=(id:string)=>{setActiveMatId(id);setPipListOpen(false);setListVisible(true);setForceList(false);};
+  const restoreMaterial=(id:string)=>{
+    if(id==="__quran"){setQuranMinimized(false);setQuranOpen(true);setActiveMatId(null);}
+    else setActiveMatId(id);
+    setPipListOpen(false);setListVisible(true);setForceList(false);
+  };
   // Closing a material always releases it from sync too — a closed material
   // can't keep overriding what students see.
   const closeMaterial=(id:string)=>{
+    if(id==="__quran"){setQuranMinimized(false);setQuranOpen(false);return;}
     if(isPrivileged&&syncedMatId===id&&syncChannelRef.current){
       syncChannelRef.current.send({type:"broadcast",event:"material-close",payload:{}});
       setSyncedMatId(null);
@@ -5235,7 +5241,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
     setActiveMatId(prev=>prev===id?null:prev);
   };
 
-  const minimizedMats=openMats.filter(m=>m.id!==activeMatId);
+  const minimizedMats=[...openMats.filter(m=>m.id!==activeMatId),...(quranMinimized?[{id:"__quran",title:"Al-Qur'an",material_type:"quran"}]:[])];
   const showPip=minimizedMats.length>0;
 
   /* ── Single PiP bubble representing ALL minimized materials ──
@@ -5243,7 +5249,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
   const renderPip=()=>{
     if(!showPip)return null;
     const topMat=minimizedMats[minimizedMats.length-1];
-    const topIcon=MAT_TYPE_ICON[topMat.material_type||"document"]||"📄";
+    const topIcon=topMat.id==="__quran"?"📖":(MAT_TYPE_ICON[topMat.material_type||"document"]||"📄");
     return(
       <div style={{position:"absolute",left:pipPos.x,top:pipPos.y,zIndex:60,display:"flex",flexDirection:"column",alignItems:"flex-start",gap:8}}>
         {pipListOpen&&(
@@ -5257,7 +5263,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
             </div>
             <div style={{overflowY:"auto",padding:6,display:"flex",flexDirection:"column",gap:5}}>
               {minimizedMats.map(m=>{
-                const ic=MAT_TYPE_ICON[m.material_type||"document"]||"📄";
+                const ic=m.id==="__quran"?"📖":(MAT_TYPE_ICON[m.material_type||"document"]||"📄");
                 return(
                   <div key={m.id} style={{display:"flex",alignItems:"center",gap:8,background:"rgba(255,255,255,.05)",border:"1px solid rgba(255,255,255,.07)",borderRadius:9,padding:"6px 7px"}}>
                     <button onClick={()=>restoreMaterial(m.id)} style={{display:"flex",alignItems:"center",gap:8,flex:1,minWidth:0,background:"none",border:"none",cursor:"pointer",textAlign:"left" as const,padding:0}}>
@@ -5353,6 +5359,9 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
         {renderPip()}
         {listVisible&&<div style={{position:"absolute",top:"var(--cls-top, calc(56px + env(safe-area-inset-top, 0px)))",bottom:"var(--cls-bottom, 72px)",left:0,right:0,minHeight:0,zIndex:55,background:"#202124",display:"flex",flexDirection:"column"}}>
           <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",background:"#2d2e30",borderBottom:"1px solid rgba(255,255,255,.08)",flexShrink:0,height:46}}>
+            <button onClick={()=>{setQuranOpen(false);setQuranMinimized(true);setListVisible(false);}} title="Minimize Qur'an to floating PiP" style={{background:"rgba(255,255,255,.08)",border:"none",color:"rgba(255,255,255,.85)",borderRadius:8,width:30,height:30,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+              <ChevronDown style={{width:14,height:14}}/>
+            </button>
             <button onClick={()=>setQuranOpen(false)} style={{background:"rgba(255,255,255,.08)",border:"none",color:"rgba(255,255,255,.7)",borderRadius:8,padding:"4px 10px",cursor:"pointer",display:"flex",alignItems:"center",gap:4,fontSize:12,fontFamily:"'Google Sans',sans-serif"}}>
               <ChevronLeft style={{width:13,height:13}}/> Back
             </button>
@@ -5521,7 +5530,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
           {secOpen.tools&&(
             <div style={{margin:"4px 0 14px"}}>
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
-                <button onClick={()=>setQuranOpen(true)} style={matToolTile("#ecfdf5","#a7f3d0")}>
+                <button onClick={()=>{setQuranMinimized(false);setQuranOpen(true);}} style={matToolTile("#ecfdf5","#a7f3d0")}>
                   <span style={{fontSize:22}}>📖</span>
                   <span style={{fontSize:13,fontWeight:700,color:"#065f46"}}>Full Quran</span>
                   <span style={{fontSize:11,color:"#047857"}}>Arabic · Translation · Tafseer</span>
