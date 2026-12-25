@@ -2354,12 +2354,12 @@ function VideoStage({ canPublish, onStageUserId }: { canPublish: boolean; onStag
   const isLocalJudge = localMeta.role === "judge";
 
   const allTiles = [
-    ...(canPublish ? [{ id: localMeta.user_id || "me", p: localParticipant, label: "You", mirror: false, isLocal: true, isJudgeTile: isLocalJudge, isOnStagePerson: isLocalOnStage }] : []),
+    ...(canPublish ? [{ id: localMeta.user_id || "me", p: localParticipant, label: "You", mirror: true, isLocal: true, isJudgeTile: isLocalJudge, isOnStagePerson: isLocalOnStage }] : []),
     ...remoteParticipants.map(p => {
       const meta = metaOf(p);
       const isOnStagePerson = !!onStageUserId && meta.user_id === onStageUserId;
       const isJudgeTile = meta.role === "judge";
-      return { id: meta.user_id || p.sid, p, label: p.name || (isJudgeTile ? "Judge" : "Participant"), mirror: false, isLocal: false, isJudgeTile, isOnStagePerson };
+      return { id: meta.user_id || p.sid, p, label: p.name || (isJudgeTile ? "Judge" : "Participant"), mirror: true, isLocal: false, isJudgeTile, isOnStagePerson };
     }),
   ];
 
@@ -2461,7 +2461,7 @@ function DraggableClock({ mm, ss, low }: { mm: number; ss: number; low: boolean 
 function ParticipantTile({ participant, label, mirror, highlight }: { participant: any; label: string; mirror: boolean; highlight?: boolean }) {
   const camPub = participant?.getTrackPublication?.(Track.Source.Camera);
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%", background: "#111", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: highlight ? `2px solid ${GREEN}` : "none", boxSizing: "border-box" }}>
+    <div className="gm-mirror-video-tile" style={{ position: "relative", width: "100%", height: "100%", background: "#111", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", border: highlight ? `2px solid ${GREEN}` : "none", boxSizing: "border-box" }}>
       {camPub?.track ? (
         <VideoTrack
           trackRef={{ participant, source: Track.Source.Camera, publication: camPub }}
