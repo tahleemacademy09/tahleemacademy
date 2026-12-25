@@ -9,9 +9,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase, hasPersistedSupabaseSession } from "@/integrations/supabase/client";
 import { logDiag } from "@/lib/diagnostics";
-import { useAcademySettings } from "@/hooks/useAcademySettings";
 import StudentMaintenanceGate from "@/components/shared/StudentMaintenanceGate";
-import MusabaqahMaintenanceGate from "@/components/shared/MusabaqahMaintenanceGate";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -34,7 +32,6 @@ const Spinner = () => (
 const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   const { user, loading: authLoading, hasRole, roles, mustChangePassword } = useAuth();
   const location = useLocation();
-  const { settings: academySettings, loading: academyLoading } = useAcademySettings();
 
   // ── Direct role fallback ─────────────────────────────────────────────────
   // If AuthContext roles is still empty after auth finishes (e.g. RLS bug),
@@ -111,19 +108,8 @@ const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   // Active from Admin Settings → Academy.
   const isPureStudent = effectiveHasRole("student") && !effectiveHasRole("admin") && !effectiveHasRole("teacher");
 
-  // Temporary Musābaqah maintenance; MUH remains available as the student test account.
-  const MUSABAQAH_TEST_BYPASS_USER_ID = "c08dbeb5-51ac-4cf6-a51d-ab868ef26a65";
-  const musabaqahAllowedUsers = (academySettings.maintenance_bypass_user_ids || "")
-    .split(",")
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  const isMusabaqahAccessAllowed = user.id === MUSABAQAH_TEST_BYPASS_USER_ID ||
-    musabaqahAllowedUsers.includes(user.id.toLowerCase()) ||
-    (!!user.email && musabaqahAllowedUsers.includes(user.email.trim().toLowerCase()));
-  if (isPureStudent && !isImpersonating && location.pathname.includes("/musabaqah") && !isMusabaqahAccessAllowed) {
-    return <MusabaqahMaintenanceGate />;
-  }
-
+  // Musābaqah is open to all authenticated users; ordinary role and academy
+  // maintenance protections below remain in force.
   const bypassIds = (academySettings.maintenance_bypass_user_ids || "")
     .split(",")
     .map((id) => id.trim())
