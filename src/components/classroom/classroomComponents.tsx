@@ -3503,9 +3503,13 @@ export const InClassMaterialViewer=({material,onClose,isTeacher=false,onMinimize
     position: "absolute", inset: 0, zIndex: 55,
   };
   const bodyInsets: React.CSSProperties = {
+    // Keep the viewer inside the live classroom's measured safe content area.
+    // The class header and control bar are fixed overlays; using the actual
+    // measured heights prevents them from covering the document on phones.
     position: "absolute", left: 0, right: 0,
-    top: 0,
-    bottom: 0,
+    top: "var(--cls-top, calc(56px + env(safe-area-inset-top, 0px)))",
+    bottom: "var(--cls-bottom, 72px)",
+    minHeight: 0,
     display: "flex", flexDirection: "column", background: "#0f1117",
   };
   // Tap in the middle of the material → show/hide header + footer (ignores buttons/links/inputs)
