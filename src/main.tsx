@@ -116,7 +116,10 @@ if ("serviceWorker" in navigator && !Capacitor.isNativePlatform()) {
 // first update check, so "Update ready" can appear on the very first screen.
 async function mount() {
   if (Capacitor.isNativePlatform()) {
-    await Promise.race([otaFirstCheck, new Promise<void>((r) => setTimeout(r, 3500))]);
+    // Do not mount the application until the first OTA check has completed.
+    // This guarantees an available update is shown before dashboards/classes load.
+    // initOta/checkForOta handles failures internally, so offline users still proceed.
+    await otaFirstCheck;
   }
   const root = createRoot(document.getElementById("root")!);
   root.render(
