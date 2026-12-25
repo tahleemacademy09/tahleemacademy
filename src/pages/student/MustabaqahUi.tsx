@@ -42,10 +42,13 @@ export const GlobalStyles = () => (
     ::-webkit-scrollbar-track{background:transparent}
     ::-webkit-scrollbar-thumb{background:rgba(201,168,76,.3);border-radius:2px}
     .timer-warning{animation:timerPulse .8s ease-in-out infinite}
-    /* Local self-view is mirrored (selfie style) — matches what the user
-       sees in the camera preview. Remote participants are NEVER mirrored. */
-    .musabaqah-local-video video { transform:none!important; }
-    .musabaqah-remote-video video { transform:none!important; -webkit-transform:none!important; }
+    /* Competition tiles use the same mirrored orientation for the local
+       preview and remote participant feeds on every viewer's screen. */
+    .musabaqah-local-video video,
+    .musabaqah-remote-video video {
+      transform:scaleX(-1)!important;
+      -webkit-transform:scaleX(-1)!important;
+    }
   `}</style>
 );
 
