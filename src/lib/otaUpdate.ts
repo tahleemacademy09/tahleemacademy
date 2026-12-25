@@ -79,11 +79,11 @@ async function fetchManifest(): Promise<Manifest> {
   const url = `${BASE}/ota/manifest.json?t=${Date.now()}`;
   let m: any;
   try {
-    const res = await withTimeout(CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" }, responseType: "json", connectTimeout: 15000, readTimeout: 15000 }), 20000, "native manifest request");
+    const res = await withTimeout(CapacitorHttp.get({ url, headers: { "Cache-Control": "no-cache" }, responseType: "json", connectTimeout: 7000, readTimeout: 7000 }), 8000, "native manifest request");
     if (res.status !== 200) throw new Error(`manifest HTTP ${res.status}`);
     m = typeof res.data === "string" ? JSON.parse(res.data) : res.data;
   } catch (nativeErr: any) {
-    const r = await withTimeout(fetch(url, { cache: "no-store" }), 20000, "web manifest request").catch((we: any) => {
+    const r = await withTimeout(fetch(url, { cache: "no-store" }), 8000, "web manifest request").catch((we: any) => {
       throw new Error(`native: ${String(nativeErr?.message ?? nativeErr)} | web: ${String(we?.message ?? we)}`);
     });
     if (!r.ok) throw new Error(`manifest HTTP ${r.status} (native: ${String(nativeErr?.message ?? nativeErr)})`);
