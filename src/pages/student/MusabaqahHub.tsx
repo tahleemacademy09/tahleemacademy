@@ -15,14 +15,8 @@ export default function MusabaqahHub() {
   const navigate = useNavigate();
   const isStaff = hasRole("admin") || hasRole("teacher");
   const isAdmin = hasRole("admin");
+  // Always leave Musābaqah. navigate(-1) could land on another competition screen.
   const leaveMusabaqah = () => {
-    // Return to the exact screen that opened Musābaqah whenever router history
-    // exists; only fall back to the role home if this page was opened directly.
-    const historyIndex = Number(window.history.state?.idx ?? 0);
-    if (historyIndex > 0) {
-      navigate(-1);
-      return;
-    }
     navigate(isAdmin ? "/admin" : isStaff ? "/teacher" : "/student", { replace: true });
   };
   const [type, setType] = useState<CompetitionType>("quran");
