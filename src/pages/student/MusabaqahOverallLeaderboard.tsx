@@ -139,7 +139,7 @@ export default function MusabaqahOverallLeaderboard() {
   }
 
   return (
-    <div style={{ minHeight: "100%", background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, padding: "20px 16px 56px", fontFamily: "'Cairo', sans-serif" }}>
+    <div style={{ minHeight: "100dvh", width: "100%", boxSizing: "border-box", background: `linear-gradient(160deg, ${G} 0%, #0a1f12 60%, #050f09 100%)`, padding: "20px 16px max(56px, env(safe-area-inset-bottom))", fontFamily: "'Cairo', sans-serif" }}>
       <div style={{ maxWidth: 620, margin: "0 auto" }}>
         <button onClick={() => navigate(-1)} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", display: "flex", alignItems: "center", gap: 6, marginBottom: 16, cursor: "pointer", fontSize: 13 }}>
           <ArrowLeft size={14} /> Back
