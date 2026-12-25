@@ -583,16 +583,20 @@ export default function MusabaqahLive() {
 
   const isVerseQ = isQuran && ["recitation", "continuation"].includes(shownQuestion?.question_type);
   useEffect(() => {
-    if (!isVerseQ || !calledVerse || !shownQuestion?.id) return;
+    if (!isVerseQ || !calledVerse || !shownQuestion?.id) {
+      setVerse(null);
+      return;
+    }
     let off = false;
     const id = shownQuestion.id, { surah, ayah } = calledVerse;
-    const fallback = String(shownQuestion.question_text_ar || "").replace(/…/g, "").trim();
+    // Never flash the abbreviated question text while the complete ayah is loading.
+    setVerse({ id, text: "" });
     getSurahText(surah, false).then(all => {
-      let text = all[ayah - 1]?.text || fallback;
+      let text = all[ayah - 1]?.text || "";
       // The API puts the basmalah in front of ayah 1.
       if (ayah === 1 && surah !== 1 && surah !== 9) text = text.split(" ").slice(4).join(" ");
       if (!off) setVerse({ id, text });
-    }).catch(() => { if (!off) setVerse({ id, text: fallback }); });
+    }).catch(() => { if (!off) setVerse({ id, text: "" }); });
     return () => { off = true; };
   }, [shownQuestion?.id, isVerseQ]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -1556,10 +1560,12 @@ export default function MusabaqahLive() {
                           </div>
                         )}
                         {!(isHost && curQ && !scored && showGrade) && (
-                        <QuestionCard q={isVerseQ ? { ...shownQuestion, question_text: "", question_text_ar: "", options: [] } : shownQuestion}
-                          intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
-                          verse={isVerseQ ? (verse?.id === shownQuestion.id ? verse.text : String(shownQuestion?.question_text_ar || "").replace(/…/g, "")) : undefined}
-                          large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
+                          isVerseQ && (verse?.id !== shownQuestion.id || !verse.text)
+                            ? <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-5 text-center text-xs text-white/65" dir="rtl">جارٍ تحميل الآية كاملة…</div>
+                            : <QuestionCard q={isVerseQ ? { ...shownQuestion, question_text: "", question_text_ar: "", options: [] } : shownQuestion}
+                                intro={isVerseQ ? `${femaleContestant ? "اقرئي" : "اقرأ"} من قوله تعالى:` : undefined}
+                                verse={isVerseQ ? verse?.text : undefined}
+                                large fill={!isHost && !videoOn} number={isHost ? qNumber : meOnStage ? myPickNo : null} stageName={null} />
                         )}
                         {(major > 0 || minorShown > 0) && <p className="text-center text-xs font-bold text-red-300">{[major > 0 && `${major} major`, minorShown > 0 && `${minorShown} minor`].filter(Boolean).join(" · ")} mistake{major + minorShown === 1 ? "" : "s"}</p>}
                         {liveMarked && <p className="text-center text-sm font-bold" style={{ color: GOLD }}>Answer marked</p>}
