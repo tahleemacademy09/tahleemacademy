@@ -1473,7 +1473,7 @@ export default function MusabaqahLive() {
                   <div className="-mx-1 mb-1 flex shrink-0 flex-col touch-none overscroll-none">
                     {videoOn ? (
                       // Fixed height: the bottom edge sits at mid-screen and long questions scroll underneath.
-                      <div className={`relative min-h-[220px] w-full shrink-0 overflow-hidden bg-black ${!liveVisible || scheduled ? "h-[30dvh]" : isHost ? "h-[calc(58.5dvh-3.5rem)]" : "h-[calc(50dvh-3.5rem)]"}`}>
+                      <div className={`relative min-h-[220px] w-full shrink-0 overflow-hidden bg-black ${!liveVisible || scheduled ? "h-[30dvh]" : ["revealing", "completed"].includes(status) ? "h-[34dvh]" : isHost ? "h-[calc(58.5dvh-3.5rem)]" : "h-[calc(50dvh-3.5rem)]"}`}>
                         <div className="absolute inset-0"><LiveVideo roomCode={event.room_code} grant={grant} onStageUserId={ls.user_id} micWaiting={myMic === "requested"} onAskMic={askMic} /></div>
                         {liveVisible && stages.length > 0 && (
                           <div className="pointer-events-none absolute left-1/2 top-2 z-[40] flex h-8 -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full px-3 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" aria-label="Competition stages">
@@ -1507,18 +1507,22 @@ export default function MusabaqahLive() {
             {(status === "revealing" || status === "completed") && !isHost && mine && (
               <p className="mb-2 text-center text-xs text-white/55">Want to say something? Tap the microphone and wait to be allowed.</p>
             )}
-            {status === "revealing" && <Panel><Ceremony ranking={live.final_ranking || []} revealIndex={event.reveal_index || 0} isQuran={isQuran} /></Panel>}
-            {status === "completed" && (
-              <Panel>
-                <Trophy size={30} color={GOLD} className="mx-auto" />
-                <p className="mt-2 text-center text-lg font-extrabold text-white">Results are out</p>
-                <div className="mt-4">
-                  <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={mine?.id} roundNames={[]} />
-                </div>
-                <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)} className="mx-auto mt-4 flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold text-[#06131f]" style={{ background: GOLD }}>
-                  <Medal size={14} /> Open the full leaderboard
-                </button>
-              </Panel>
+            {(status === "revealing" || status === "completed") && (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3" style={{ scrollbarWidth: "thin" }}>
+                {status === "revealing" && <Panel><Ceremony ranking={live.final_ranking || []} revealIndex={event.reveal_index || 0} isQuran={isQuran} /></Panel>}
+                {status === "completed" && (
+                  <Panel>
+                    <Trophy size={24} color={GOLD} className="mx-auto" />
+                    <p className="mt-1 text-center text-sm font-extrabold text-white">Results are out</p>
+                    <div className="mt-2">
+                      <StandingsList carry rows={(live.final_ranking || []).map(r => ({ id: r.id, name: r.name, total: r.score, rounds: [], shown: r.score }))} meId={mine?.id} roundNames={[]} />
+                    </div>
+                    <button type="button" onClick={() => navigate(`/student/musabaqah/general/${eventId}/leaderboard`)} className="mx-auto mt-3 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-extrabold text-[#06131f]" style={{ background: GOLD }}>
+                      <Medal size={13} /> Open the full leaderboard
+                    </button>
+                  </Panel>
+                )}
+              </div>
             )}
 
             {/* break between rounds */}
