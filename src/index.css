@@ -251,5 +251,16 @@ html {
   background: #dc2626 !important;
 }
 
-/* Self-view is not mirrored: you see yourself as others see you (overrides LiveKit default). */
-.lk-participant-media-video[data-lk-local-participant="true"][data-lk-source="camera"] { transform: none !important; }
+/* Local front-camera self-view follows the mirrored selfie convention. */
+.lk-participant-media-video[data-lk-local-participant="true"][data-lk-source="camera"] {
+  transform: scaleX(-1) !important;
+  -webkit-transform: scaleX(-1) !important;
+}
+
+/* Musabaqah intentionally mirrors BOTH ends of every participant tile.
+   Scope this to competition video only; ordinary classroom remote feeds stay natural. */
+.musabaqah-live-video-tile video,
+.gm-mirror-video-tile video {
+  transform: scaleX(-1) !important;
+  -webkit-transform: scaleX(-1) !important;
+}
