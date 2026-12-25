@@ -30,6 +30,9 @@ type PageViewRow = {
   id: string; created_at: string; path: string; referrer: string | null;
   visitor_id: string; session_id: string; user_id: string | null;
   device_type: string | null; user_agent: string | null;
+  page_title?: string | null; query_string?: string | null;
+  screen_width?: number | null; screen_height?: number | null;
+  language?: string | null; timezone?: string | null; platform?: string | null;
 };
 
 const fmtDT = (d: string) => new Date(d).toLocaleString("en-US", { hour12: true,
@@ -77,14 +80,20 @@ const SiteAnalytics = () => {
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("page_views" as any)
-        .select("*")
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (error) throw error;
-      return (data || []) as unknown as PageViewRow[];
+      const all: PageViewRow[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase
+          .from("page_views" as any)
+          .select("*")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as unknown as PageViewRow[];
+        all.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      return all;
     },
   });
 
@@ -126,6 +135,31 @@ const SiteAnalytics = () => {
       .map(([path, count]) => ({ path, count }));
   }, [activeRows]);
 
+  const entryPages = useMemo(() => {
+    const firstBySession = new Map<string, PageViewRow>();
+    activeRows.forEach(r => {
+      const key = `${r.user_id || r.visitor_id}:${r.session_id}`;
+      const prior = firstBySession.get(key);
+      if (!prior || new Date(r.created_at).getTime() < new Date(prior.created_at).getTime()) firstBySession.set(key, r);
+    });
+    const counts: Record<string, number> = {};
+    firstBySession.forEach(r => { counts[r.path] = (counts[r.path] || 0) + 1; });
+    return Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,8);
+  }, [activeRows]);
+
+  const trafficSources = useMemo(() => {
+    const counts: Record<string, number> = {};
+    activeRows.forEach(r => {
+      let source = "Direct / unknown";
+      if (r.referrer) {
+        try { source = new URL(r.referrer).hostname.replace(/^www\\./, ""); }
+        catch { source = r.referrer; }
+      }
+      counts[source] = (counts[source] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,8);
+  }, [activeRows]);
+
   const viewsByDay = useMemo(() => {
     const counts: Record<string, number> = {};
     activeRows.forEach(r => {
@@ -151,14 +185,20 @@ const SiteAnalytics = () => {
     queryFn: async () => {
       if (!selectedIdentity) return [];
       const column = selectedIdentity.kind === "public" ? "visitor_id" : "user_id";
-      const { data, error } = await supabase
-        .from("page_views" as any)
-        .select("*")
-        .eq(column, selectedIdentity.id)
-        .order("created_at", { ascending: false })
-        .limit(1000);
-      if (error) throw error;
-      return (data || []) as unknown as PageViewRow[];
+      const all: PageViewRow[] = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase
+          .from("page_views" as any)
+          .select("*")
+          .eq(column, selectedIdentity.id)
+          .order("created_at", { ascending: false })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        const batch = (data || []) as unknown as PageViewRow[];
+        all.push(...batch);
+        if (batch.length < 1000) break;
+      }
+      return all;
     },
   });
 
@@ -227,6 +267,19 @@ const SiteAnalytics = () => {
                 <Bar dataKey="views" fill={TEAL} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+
+          {/* First entry pages and traffic sources */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12, marginBottom: 16 }}>
+            <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14 }}>
+              <p style={{ fontSize: 12, fontWeight: 800, color: G, margin: "0 0 10px" }}>Where sessions begin</p>
+              {entryPages.map(([path,count]) => <div key={path} style={{ display:"flex", justifyContent:"space-between", gap:8, padding:"6px 0", borderBottom:`1px solid ${BORDER}`, fontSize:12 }}><span style={{fontFamily:"monospace",overflowWrap:"anywhere"}}>{path}</span><b style={{color:TEAL}}>{count}</b></div>)}
+              {!entryPages.length && <span style={{fontSize:12,color:"#9CA3AF"}}>No entry data yet.</span>}
+            </div>
+            <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14 }}>
+              <p style={{ fontSize: 12, fontWeight: 800, color: G, margin: "0 0 10px" }}>Traffic sources / referrers</p>
+              {trafficSources.map(([source,count]) => <div key={source} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"6px 0",borderBottom:`1px solid ${BORDER}`,fontSize:12}}><span style={{overflowWrap:"anywhere"}}>{source}</span><b style={{color:TEAL}}>{count}</b></div>)}
+            </div>
           </div>
 
           {/* Top pages */}
@@ -331,12 +384,15 @@ const SiteAnalytics = () => {
                 <p style={{ fontSize: 12, color: "#9CA3AF", padding: "10px 0" }}>No page views found.</p>
               )}
               {identityLog.map(r => (
-                <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "8px 0", borderBottom: `1px solid ${BORDER}` }}>
-                  <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>
-                  <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {r.path}
-                  </span>
-                  <span style={{ color: "#9CA3AF", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(r.created_at)}</span>
+                <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, padding: "9px 0", borderBottom: `1px solid ${BORDER}` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>
+                    <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflowWrap: "anywhere" }}>{r.path}{r.query_string || ""}</span>
+                    <span style={{ color: "#9CA3AF", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(r.created_at)}</span>
+                  </div>
+                  <div style={{ fontSize: 10, color: "#6B7280", paddingLeft: 22, overflowWrap: "anywhere" }}>
+                    Session: {r.session_id.slice(0, 12)} · {r.page_title || "Untitled page"} · {r.referrer || "Direct entry"} · {r.device_type || "Unknown device"} · {r.platform || "Platform unknown"} · {r.language || "Language unknown"} · {r.screen_width || "?"}×{r.screen_height || "?"}
+                  </div>
                 </div>
               ))}
             </div>
