@@ -14,7 +14,7 @@ import "./index.css";
 // Load LiveKit UI styles in the entry bundle so live rooms never depend on a lazy CSS chunk.
 import "@livekit/components-styles";
 import { initNativeApp } from "./lib/nativeApp";
-import { initOta } from "./lib/otaUpdate";
+import { initOta, getOtaAvailable, getOtaReady } from "./lib/otaUpdate";
 import OtaStartupGate from "./components/OtaStartupGate";
 import { Capacitor } from "@capacitor/core";
 import { isReloadSafe, onReloadSafe } from "./lib/reloadGuard";
@@ -122,10 +122,10 @@ async function mount() {
     await otaFirstCheck;
   }
   const root = createRoot(document.getElementById("root")!);
+  const updateMustRunFirst = Capacitor.isNativePlatform() && (!!getOtaAvailable() || !!getOtaReady());
   root.render(
     <HelmetProvider>
-      <OtaStartupGate />
-      <App />
+      {updateMustRunFirst ? <OtaStartupGate /> : <><OtaStartupGate /><App /></>}
     </HelmetProvider>
   );
 
