@@ -34,9 +34,9 @@ export default function BigCountdown({
   const parts = formatCountdownParts(targetMs - now);
   const units = [
     { value: parts.days, short: "DAYS" },
-    { value: parts.hours, short: "HOURS" },
-    { value: parts.minutes, short: "MINUTES" },
-    { value: parts.seconds, short: "SECONDS" },
+    { value: parts.hours, short: "HRS" },
+    { value: parts.minutes, short: "MIN" },
+    { value: parts.seconds, short: "SEC" },
   ];
 
   return (
