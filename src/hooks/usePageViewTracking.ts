@@ -59,6 +59,13 @@ export function usePageViewTracking() {
       user_id: user?.id || null,
       device_type: getDeviceType(),
       user_agent: navigator.userAgent,
+      page_title: document.title || null,
+      query_string: location.search || null,
+      screen_width: window.screen?.width || null,
+      screen_height: window.screen?.height || null,
+      language: navigator.language || null,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+      platform: navigator.platform || null,
     }).then(({ error }) => {
       if (error) console.warn("[PageViewTracking] failed to log view:", error.message);
     });
