@@ -150,10 +150,16 @@ export async function checkForOta(force = false): Promise<void> {
       return;
     }
 
-    // New version: do NOT download yet — show its size and wait for the user to tap "Update now".
-    const totalBytes = await bundleSize(m);
-    setAvailable({ version: m.version, notes: m.notes, totalBytes, url: m.url, checksum: m.checksum });
-    status("available", { version: m.version, totalBytes });
+    // New version: publish availability immediately so the startup gate can appear
+    // before the app mounts. Fetching the optional size must not delay the gate.
+    setAvailable({ version: m.version, notes: m.notes, url: m.url, checksum: m.checksum });
+    status("available", { version: m.version });
+    void bundleSize(m).then((totalBytes) => {
+      if (totalBytes && available?.version === m.version) {
+        setAvailable({ ...available, totalBytes });
+        status("available", { version: m.version, totalBytes });
+      }
+    }).catch(() => { /* download size is optional */ });
   } catch (e: any) {
     // Show the failure immediately. The extra network/native diagnostics must
     // never leave the phone stuck displaying "checking".
