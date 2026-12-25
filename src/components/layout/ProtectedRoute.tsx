@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAcademySettings } from "@/hooks/useAcademySettings";
 import { supabase, hasPersistedSupabaseSession } from "@/integrations/supabase/client";
 import { logDiag } from "@/lib/diagnostics";
 import StudentMaintenanceGate from "@/components/shared/StudentMaintenanceGate";
@@ -31,6 +32,7 @@ const Spinner = () => (
 
 const ProtectedRoute = ({ children, requiredRole }: ProtectedRouteProps) => {
   const { user, loading: authLoading, hasRole, roles, mustChangePassword } = useAuth();
+  const { settings: academySettings, loading: academyLoading } = useAcademySettings();
   const location = useLocation();
 
   // ── Direct role fallback ─────────────────────────────────────────────────
