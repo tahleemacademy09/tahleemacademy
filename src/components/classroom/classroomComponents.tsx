@@ -6539,9 +6539,12 @@ export const ParticipantTile=({participant,isLocal,size="normal",pip=false}:{par
           ))}
         </div>
       )}
-      {/* Self-view is not mirrored: you see yourself as others see you. */}
+      {/* Mirror only the local front-camera preview, like a standard video-call selfie view. */}
       <video ref={videoRef} autoPlay playsInline muted={isLocal}
-        style={{width:"100%",height:"100%",objectFit:"cover",display:hasVideo?"block":"none",}}
+        style={{width:"100%",height:"100%",objectFit:"cover",display:hasVideo?"block":"none",
+          transform:isLocal&&!backCam?"scaleX(-1)":"none",
+          WebkitTransform:isLocal&&!backCam?"scaleX(-1)":"none",
+        }}
       />
 
       {/* Camera-off tile (WhatsApp style): round photo — or coloured initials when there is no
