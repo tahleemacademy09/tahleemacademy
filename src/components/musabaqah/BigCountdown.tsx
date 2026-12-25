@@ -33,10 +33,10 @@ export default function BigCountdown({
 
   const parts = formatCountdownParts(targetMs - now);
   const units = [
-    { value: parts.days, short: "DAYS", long: "Days" },
-    { value: parts.hours, short: "HRS", long: "Hours" },
-    { value: parts.minutes, short: "MIN", long: "Minutes" },
-    { value: parts.seconds, short: "SEC", long: "Seconds" },
+    { value: parts.days, short: "DAYS" },
+    { value: parts.hours, short: "HOURS" },
+    { value: parts.minutes, short: "MINUTES" },
+    { value: parts.seconds, short: "SECONDS" },
   ];
 
   return (
@@ -46,7 +46,7 @@ export default function BigCountdown({
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-          gap: "clamp(5px, 2vw, 12px)",
+          gap: "clamp(3px, 1.5vw, 10px)",
           width: "100%",
           maxWidth: 460,
           margin: "0 auto",
@@ -57,7 +57,7 @@ export default function BigCountdown({
             key={unit.short}
             style={{
               minWidth: 0,
-              padding: "clamp(8px, 2.5vw, 14px) 3px",
+              padding: "clamp(7px, 2.2vw, 13px) 1px",
               border: "1px solid rgba(201,168,76,0.28)",
               borderRadius: 12,
               background: "rgba(255,255,255,0.06)",
@@ -69,13 +69,13 @@ export default function BigCountdown({
                 fontWeight: 900,
                 fontFamily: "monospace",
                 fontVariantNumeric: "tabular-nums",
-                fontSize: "clamp(20px, 6vw, 34px)",
+                fontSize: "clamp(18px, 5.5vw, 34px)",
                 lineHeight: 1.15,
               }}
             >
               {String(unit.value).padStart(2, "0")}
             </div>
-            <div style={{ color: "rgba(255,255,255,0.62)", fontSize: "clamp(8px, 2.2vw, 10px)", fontWeight: 700, letterSpacing: 0.7, marginTop: 5 }}>
+            <div style={{ color: "rgba(255,255,255,0.62)", fontSize: "clamp(7px, 1.8vw, 10px)", fontWeight: 700, letterSpacing: "0.02em", marginTop: 5, whiteSpace: "nowrap" }}>
               {unit.short}
             </div>
           </div>
