@@ -30,6 +30,8 @@ export type QuranSettings = {
   scope: QuranScope;
   /** One entry per stage, in order. */
   stage_types: QuranStageType[];
+  /** Optional Surah focus for each stage; null uses the full selected scope. */
+  stage_surahs?: (number | null)[];
   /** Question numbers offered to the reciter in each stage (they answer ONE). */
   tiles_per_stage: number;
   /** Marks for one recitation question. */
@@ -50,6 +52,7 @@ export const DEFAULT_QURAN_SETTINGS: QuranSettings = {
   version: 1,
   scope: { kind: "mixed", juz: [30], pages: [], hizbs: [], ranges: [] },
   stage_types: ["continuation", "recitation", "recitation"],
+  stage_surahs: [null, null, null],
   tiles_per_stage: 10,
   marks_per_question: 10,
   seconds_per_question: 120,
@@ -74,7 +77,9 @@ export function readQuranSettings(event: any): QuranSettings | null {
     : incoming.kind === "range"
       ? { kind: "mixed", juz: [], pages: [], hizbs: [], ranges: [{ surah: incoming.surah, from: incoming.from, to: incoming.to }] }
       : { kind: "mixed", juz: incoming.juz || [], pages: [], hizbs: [], ranges: [] };
-  return { ...DEFAULT_QURAN_SETTINGS, ...raw, scope };
+  const stageTypes = raw.stage_types || DEFAULT_QURAN_SETTINGS.stage_types;
+  const incomingStageSurahs = Array.isArray(raw.stage_surahs) ? raw.stage_surahs : [];
+  return { ...DEFAULT_QURAN_SETTINGS, ...raw, scope, stage_types: stageTypes, stage_surahs: stageTypes.map((_: any, i: number) => incomingStageSurahs[i] ?? null) };
 }
 
 export function isQuranEvent(event: any): boolean {
@@ -231,11 +236,13 @@ function shuffle<T>(arr: T[]): T[] {
  */
 export function buildQuranQuestionRows(opts: {
   eventId: string; stageId: string; type: "continuation" | "recitation";
-  pool: PoolAyah[]; tiles: number; marks: number; used: Set<string>;
+  pool: PoolAyah[]; tiles: number; marks: number; used: Set<string>; focusSurah?: number | null;
 }) {
   const { eventId, stageId, type, pool, tiles, marks, used } = opts;
+  const focusedPool = opts.focusSurah ? pool.filter(a => a.surah === opts.focusSurah) : pool;
+  const sourcePool = focusedPool.length ? focusedPool : pool;
   const minWords = type === "continuation" ? 4 : 1;
-  const candidates = shuffle(pool.filter((a) => !used.has(`${a.surah}:${a.ayah}`) && a.text.split(" ").length >= minWords));
+  const candidates = shuffle(sourcePool.filter((a) => !used.has(`${a.surah}:${a.ayah}`) && a.text.split(" ").length >= minWords));
   const picked = candidates.slice(0, tiles);
   picked.forEach((a) => used.add(`${a.surah}:${a.ayah}`));
   return picked.map((a) => {
