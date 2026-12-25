@@ -5351,7 +5351,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
       <>
         {viewersLayer}
         {renderPip()}
-        {listVisible&&<div style={{position:"absolute",inset:0,zIndex:55,background:"#202124",display:"flex",flexDirection:"column"}}>
+        {listVisible&&<div style={{position:"absolute",top:"var(--cls-top, calc(56px + env(safe-area-inset-top, 0px)))",bottom:"var(--cls-bottom, 72px)",left:0,right:0,minHeight:0,zIndex:55,background:"#202124",display:"flex",flexDirection:"column"}}>
           <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",background:"#2d2e30",borderBottom:"1px solid rgba(255,255,255,.08)",flexShrink:0,height:46}}>
             <button onClick={()=>setQuranOpen(false)} style={{background:"rgba(255,255,255,.08)",border:"none",color:"rgba(255,255,255,.7)",borderRadius:8,padding:"4px 10px",cursor:"pointer",display:"flex",alignItems:"center",gap:4,fontSize:12,fontFamily:"'Google Sans',sans-serif"}}>
               <ChevronLeft style={{width:13,height:13}}/> Back
