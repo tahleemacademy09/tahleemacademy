@@ -255,7 +255,7 @@ function Wizard() {
       s.stage_types.forEach((t, i) => {
         const stageId = byOrder[i].id;
         if (t === "tajweed") {
-          const generated = buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage, used: tajweedUsed });
+          const generated = buildTajweedQuestionRows({ eventId: eventId!, stageId, pool, marks: s.marks_per_question, tiles: s.tiles_per_stage, used: tajweedUsed, focusSurah: settings.stage_surahs?.[i] });
           if (generated.length < s.tiles_per_stage) short += 1;
           rows.push(...generated);
         } else {
