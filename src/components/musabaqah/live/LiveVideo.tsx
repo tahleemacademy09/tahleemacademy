@@ -36,11 +36,11 @@ function Tile({ participant, label, preview, highlight, small }: { participant: 
     <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
       style={{ outline: highlight && !small ? "2px solid #c9a84c" : "none", outlineOffset: -2 }}>
       {preview ? (
-        <video autoPlay playsInline muted ref={el => { if (el) preview.attach(el); }} className="h-full w-full object-cover" />
+        <video autoPlay playsInline muted ref={el => { if (el) preview.attach(el); }} className="h-full w-full object-cover" style={{ transform: "scaleX(-1)" }} />
       ) : camPub?.track && !camPub.isMuted ? (
         <VideoTrack trackRef={{ participant, source: Track.Source.Camera, publication: camPub } as any}
-          mirror={false}
-          style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", background: "#000", transform: "none" }} />
+          mirror={true}
+          style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center", background: "#000" }} />
       ) : (
         <span className={small ? "text-[9px] text-white/35" : "text-xs text-white/35"}>Camera off</span>
       )}
