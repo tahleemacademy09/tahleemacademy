@@ -138,7 +138,7 @@ function MajlisCallInner({
               aspectRatio: "4/3", display: "flex", alignItems: "center", justifyContent: "center",
             }}>
               {camTrack && !camTrack.publication?.isMuted ? (
-                <VideoTile trackRef={camTrack} />
+                <VideoTile trackRef={camTrack} mirror={p.identity === localParticipant.identity} />
               ) : (
                 <div style={{ width: 56, height: 56, borderRadius: "50%", background: G, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, fontWeight: 700 }}>
                   {(p.name || p.identity || "?").charAt(0).toUpperCase()}
@@ -169,14 +169,14 @@ function MajlisCallInner({
   );
 }
 
-function VideoTile({ trackRef }: { trackRef: any }) {
+function VideoTile({ trackRef, mirror }: { trackRef: any; mirror: boolean }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (!ref.current || !trackRef?.publication?.track) return;
     trackRef.publication.track.attach(ref.current);
     return () => { trackRef.publication?.track?.detach(); };
   }, [trackRef]);
-  return <video ref={ref} autoPlay playsInline muted={false} style={{ width: "100%", height: "100%", objectFit: "cover" }} />;
+  return <video ref={ref} autoPlay playsInline muted={false} style={{ width: "100%", height: "100%", objectFit: "cover", transform: mirror ? "scaleX(-1)" : "none", WebkitTransform: mirror ? "scaleX(-1)" : "none" }} />;
 }
 
 function ControlBtn({ active, onClick, onIcon, offIcon }: { active: boolean; onClick: () => void; onIcon: React.ReactNode; offIcon: React.ReactNode }) {
