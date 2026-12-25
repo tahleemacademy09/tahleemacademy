@@ -5045,6 +5045,13 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
           visitor_id: string
+          page_title: string | null
+          query_string: string | null
+          screen_width: number | null
+          screen_height: number | null
+          language: string | null
+          timezone: string | null
+          platform: string | null
         }
         Insert: {
           created_at?: string
@@ -5056,6 +5063,13 @@ export type Database = {
           user_agent?: string | null
           user_id?: string | null
           visitor_id: string
+          page_title?: string | null
+          query_string?: string | null
+          screen_width?: number | null
+          screen_height?: number | null
+          language?: string | null
+          timezone?: string | null
+          platform?: string | null
         }
         Update: {
           created_at?: string
@@ -5067,6 +5081,13 @@ export type Database = {
           user_agent?: string | null
           user_id?: string | null
           visitor_id?: string
+          page_title?: string | null
+          query_string?: string | null
+          screen_width?: number | null
+          screen_height?: number | null
+          language?: string | null
+          timezone?: string | null
+          platform?: string | null
         }
         Relationships: []
       }
