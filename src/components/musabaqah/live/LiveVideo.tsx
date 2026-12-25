@@ -33,7 +33,7 @@ function metaOf(p: any) {
 function Tile({ participant, label, preview, highlight, small }: { participant: any; label: string; preview?: LocalVideoTrack | null; highlight?: boolean; small?: boolean }) {
   const camPub = participant?.getTrackPublication?.(Track.Source.Camera);
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
+    <div className="musabaqah-live-video-tile relative flex h-full w-full items-center justify-center overflow-hidden bg-black"
       style={{ outline: highlight && !small ? "2px solid #c9a84c" : "none", outlineOffset: -2 }}>
       {preview ? (
         <video autoPlay playsInline muted ref={el => { if (el) preview.attach(el); }} className="h-full w-full object-cover" style={{ transform: "scaleX(-1)" }} />
