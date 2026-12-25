@@ -463,6 +463,64 @@ export default function GeneralMusabaqahEventDetail() {
     else { toast({ title: "Participant removed" }); loadParticipants(); }
   };
 
+  // Fully reset one participant's Musābaqah attempt so they can take it again.
+  // Scores are deleted before answers; question usage and all live-session state are cleared.
+  const resetAttempt = async (participant: any) => {
+    const name = participant.participant_name || "this participant";
+    if (!window.confirm(`Reset ${name}'s Musābaqah attempt? Their answers and scores will be permanently cleared so they can take the test again.`)) return;
+    setActingOn(participant.id);
+    try {
+      const { error: scoreError } = await supabase.from("general_musabaqah_scores").delete().eq("participant_id", participant.id);
+      if (scoreError) throw scoreError;
+      const { error: answerError } = await supabase.from("general_musabaqah_answers").delete().eq("participant_id", participant.id);
+      if (answerError) throw answerError;
+      const { error: usageError } = await supabase.from("general_musabaqah_question_usage").delete().eq("participant_id", participant.id);
+      if (usageError) throw usageError;
+
+      const { error: participantError } = await supabase.from("general_musabaqah_participants").update({
+        status: "admitted",
+        current_question_id: null,
+        questions_asked: [],
+        total_score: 0,
+        question_timer_started_at: null,
+        timer_paused_at: null,
+        timer_remaining_seconds: null,
+        paused_at: null,
+        pause_reason: null,
+        disconnected_at: null,
+        recording_url: null,
+        session_state: {},
+        connection_status: "offline",
+        mic_on: false,
+        camera_on: false,
+      }).eq("id", participant.id);
+      if (participantError) throw participantError;
+
+      if (id) {
+        const { error: eventError } = await supabase.from("general_musabaqah_events")
+          .update({ current_participant_id: null })
+          .eq("id", id).eq("current_participant_id", participant.id);
+        if (eventError) throw eventError;
+      }
+      if (participant.registration_id) {
+        const { error: registrationError } = await supabase.from("general_musabaqah_registrations")
+          .update({ status: "admitted" }).eq("id", participant.registration_id);
+        if (registrationError) throw registrationError;
+      }
+      await supabase.from("general_musabaqah_event_log").insert({
+        event_id: id, participant_id: participant.id, action_type: "attempt_reset",
+        description: `${name}'s Musābaqah attempt reset by admin; participant may retake`,
+        created_by: user?.id ?? null,
+      });
+      toast({ title: "Attempt reset", description: `${name} can take the Musābaqah test again.` });
+      await Promise.all([loadParticipants(), loadResults()]);
+    } catch (err: any) {
+      toast({ title: "Reset failed", description: err?.message || "Could not reset this attempt.", variant: "destructive" });
+    } finally {
+      setActingOn(null);
+    }
+  };
+
   // Section 39: controlled reopen — unlocks a finalized/completed exam for correction.
   const reopenExamination = async (participant: any) => {
     if (!window.confirm(`Reopen ${participant.participant_name}'s examination? Their status returns to In Progress.`)) return;
@@ -1487,6 +1545,7 @@ Do not invent content outside the given subject/topic/source. Every "question_te
               resultsLoading={resultsLoading}
               onViewBreakdown={setBreakdownFor}
               onReopen={reopenExamination}
+              onResetAttempt={resetAttempt}
               onPublish={publishResults}
               onVisibilityChange={(v: string) => saveEvent({ results_visibility: v })}
               onToggleLeaderboard={(v: boolean) => saveEvent({ leaderboard_enabled: v })}
@@ -1805,7 +1864,7 @@ Do not invent content outside the given subject/topic/source. Every "question_te
 
 function ResultsPanel({
   event, registrations, participants, scoresByParticipant, resultsLoading,
-  onViewBreakdown, onReopen, onPublish, onVisibilityChange, onToggleLeaderboard,
+  onViewBreakdown, onReopen, onResetAttempt, onPublish, onVisibilityChange, onToggleLeaderboard,
 }: any) {
   const finalized = participants.filter((p: any) => ["completed", "finalized"].includes(p.status));
   const waiting = participants.filter((p: any) => ["admitted", "waiting"].includes(p.status));
@@ -1904,6 +1963,9 @@ function ResultsPanel({
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => onReopen(p)} style={{ color: "rgba(255,255,255,0.5)" }}>
                         <RefreshCcw size={14} className="mr-1" /> Reopen
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => onResetAttempt(p)} style={{ color: "#F87171", borderColor: "rgba(248,113,113,0.4)" }}>
+                        <RotateCcw size={14} className="mr-1" /> Reset attempt
                       </Button>
                     </div>
                   </div>
