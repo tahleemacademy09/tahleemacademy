@@ -65,7 +65,7 @@ function playTimeUpBuzzer() {
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft, Check, ChevronRight, Dices, Eye, Flag, Loader2, Mic, Play, Square, Trophy, Users, Video, Menu, BookOpen,
-  AlertTriangle, Radio, UserPlus, Medal, MessageCircle, Send, X, ListOrdered,
+  AlertTriangle, Radio, UserPlus, Medal, MessageCircle, Send, X, ListOrdered, Hand,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -218,7 +218,7 @@ export default function MusabaqahLive() {
     setEvent(row);
     const sig = row.live_state?.signal;
     if (sig && sig.seq !== lastSeqRef.current) {
-      if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 900); if (sig.kind === "error") playRoomAlertTone(); }
+      if (!firstApplyRef.current) { setFlash(sig.kind === "stop" ? "stop" : "error"); setTimeout(() => setFlash(null), 2200); playRoomAlertTone(); }
       lastSeqRef.current = sig.seq;
     }
     firstApplyRef.current = false;
@@ -336,8 +336,8 @@ export default function MusabaqahLive() {
         if (payload?.kind !== "error" && payload?.kind !== "stop") return;
         lastSeqRef.current = payload.seq; // the database copy of this signal must not flash twice
         setFlash(payload.kind);
-        window.setTimeout(() => setFlash(null), 1000);
-        if (payload.kind === "error") playRoomAlertTone();
+        window.setTimeout(() => setFlash(null), 2200);
+        playRoomAlertTone();
       })
       .on("presence", { event: "sync" }, () => { const here = Object.keys(ch.presenceState()); setViewers(here.length); setOnline(new Set(here)); })
       .subscribe(async (status: string) => { if (status === "SUBSCRIBED") { signalChannelRef.current = ch; await ch.track({ at: Date.now() }); } });
@@ -1045,6 +1045,15 @@ export default function MusabaqahLive() {
     if (!onStage) return;
     const { error } = await supabase.rpc("gm_stop_question", { p_participant_id: onStage.id });
     if (error) throw error;
+    // Notify every device in the room immediately: visible STOP hand + audible alert.
+    const seq = Date.now();
+    lastSeqRef.current = seq;
+    setFlash("stop");
+    window.setTimeout(() => setFlash(null), 2200);
+    playRoomAlertTone();
+    void signalChannelRef.current?.send({ type: "broadcast", event: "gm_signal", payload: { kind: "stop", seq } });
+    const { error: signalError } = await supabase.rpc("gm_send_signal", { p_event_id: eventId, p_kind: "stop", p_seq: seq });
+    if (signalError) toast({ title: "Stop alert could not sync", description: signalError.message, variant: "destructive" });
   });
   const flagMistake = () => {
     setMajorLocal(m => m + 1);
@@ -1372,8 +1381,9 @@ export default function MusabaqahLive() {
   return (
     <Screen staticLive={tabView === "live" && liveVisible && !scheduled}>
       {flash && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center" style={{ background: flash === "error" ? "rgba(239,68,68,.35)" : "rgba(251,191,36,.3)" }}>
-          <AlertTriangle size={96} color="#fff" />
+        <div role="alert" aria-live="assertive" className="pointer-events-none fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3" style={{ background: flash === "error" ? "rgba(239,68,68,.88)" : "rgba(185,28,28,.94)" }}>
+          {flash === "stop" ? <Hand size={104} color="#fff" strokeWidth={2.8} /> : <AlertTriangle size={96} color="#fff" />}
+          <span className="text-4xl font-black uppercase tracking-[.18em] text-white">{flash === "stop" ? "STOP" : "MISTAKE"}</span>
         </div>
       )}
       {timeUp && (
