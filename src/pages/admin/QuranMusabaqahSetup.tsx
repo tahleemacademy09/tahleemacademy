@@ -192,6 +192,7 @@ function Wizard() {
 
   const patch = (p: Partial<QuranSettings>) => setS((prev) => ({ ...prev, ...p }));
   const hasTajweed = s.stage_types.includes("tajweed");
+  const selectedSurahOptions = s.scope.ranges.map((r) => r.surah).filter((n, i, all) => all.indexOf(n) === i).sort((a, b) => a - b);
 
   const stepOneError = !title.trim() ? "Give the competition a name." : null;
   const stepTwoError = (() => {
@@ -211,7 +212,7 @@ function Wizard() {
     try {
       setProgress("Loading the verses…");
       const pool = await fetchQuranPool(s.scope, s.stage_types.includes("tajweed"));
-      const settings: QuranSettings = { ...s, tajweed_questions: [] };
+      const settings: QuranSettings = { ...s, stage_surahs: s.stage_types.map((_, i) => s.stage_surahs?.[i] ?? null), tajweed_questions: [] };
 
       setProgress("Creating the competition…");
       const stageSeconds = s.seconds_per_question + 120;
@@ -236,11 +237,12 @@ function Wizard() {
       eventId = ev.id;
 
       setProgress("Adding stages…");
-      const stageRows = s.stage_types.map((t, i) => ({
-        event_id: eventId!, name: `Stage ${i + 1} — ${STAGE_TYPE_LABEL[t].title}`, categories: ["memorization"],
-        difficulty: "medium", question_count: s.tiles_per_stage,
-        stage_order: i, time_limit_seconds: stageSeconds,
-      }));
+      const stageRows = s.stage_types.map((t, i) => {
+        const focus = settings.stage_surahs?.[i];
+        const clue = focus ? ` · Surah ${focus}` : "";
+        return { event_id: eventId!, name: `Stage ${i + 1} — ${STAGE_TYPE_LABEL[t].title}${clue}`, categories: ["memorization"],
+          difficulty: "medium", question_count: s.tiles_per_stage, stage_order: i, time_limit_seconds: stageSeconds };
+      });
       const { data: stages, error: stErr } = await supabase.from("general_musabaqah_stages").insert(stageRows).select("id,stage_order");
       if (stErr || !stages) throw new Error(stErr?.message || "Could not create the stages");
       const byOrder = [...stages].sort((a, b) => a.stage_order - b.stage_order);
@@ -257,7 +259,7 @@ function Wizard() {
           if (generated.length < s.tiles_per_stage) short += 1;
           rows.push(...generated);
         } else {
-          const r = buildQuranQuestionRows({ eventId: eventId!, stageId, type: t, pool, tiles: s.tiles_per_stage, marks: s.marks_per_question, used });
+          const r = buildQuranQuestionRows({ eventId: eventId!, stageId, type: t, pool, tiles: s.tiles_per_stage, marks: s.marks_per_question, used, focusSurah: settings.stage_surahs?.[i] });
           if (r.length < s.tiles_per_stage) short += 1;
           rows.push(...r);
         }
@@ -384,24 +386,28 @@ function Wizard() {
 
           <Card title="Stages" icon={<Trophy size={15} />}>
             <p className="mb-3 text-[11px] leading-relaxed text-white/50">
-              Every reciter goes through each stage in order. In each stage they pick one numbered question and recite it.
+              Every reciter goes through each stage in order. Set an optional Surah clue for each stage. Leave it on “all selected Surahs” to use the full selected range.
             </p>
             <div className="grid gap-2">
               {s.stage_types.map((t, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-xs font-black text-white/80">{i + 1}</span>
-                  <select className={FIELD} value={t}
+                  <div className="grid min-w-0 flex-1 gap-1.5"><select className={FIELD} value={t}
                     onChange={(e) => patch({ stage_types: s.stage_types.map((x, k) => (k === i ? (e.target.value as QuranStageType) : x)) })}>
                     {(Object.keys(STAGE_TYPE_LABEL) as QuranStageType[]).map((k) => <option key={k} value={k} style={{ color: "#000" }}>{STAGE_TYPE_LABEL[k].title}</option>)}
-                  </select>
+                  </select><select className={FIELD} value={s.stage_surahs?.[i] ?? ""} aria-label={`Surah clue for stage ${i + 1}`}
+                    onChange={(e) => patch({ stage_surahs: s.stage_types.map((_, k) => k === i ? (e.target.value ? Number(e.target.value) : null) : (s.stage_surahs?.[k] ?? null)) })}>
+                    <option value="" style={{ color: "#000" }}>Surah clue: all selected Surahs</option>
+                    {selectedSurahOptions.map((n) => <option key={n} value={n} style={{ color: "#000" }}>Surah {n}</option>)}
+                  </select></div>
                   <button type="button" aria-label="Remove stage" disabled={s.stage_types.length <= 1}
-                    onClick={() => patch({ stage_types: s.stage_types.filter((_, k) => k !== i) })}
+                    onClick={() => patch({ stage_types: s.stage_types.filter((_, k) => k !== i), stage_surahs: s.stage_types.filter((_, k) => k !== i).map((_, k) => s.stage_surahs?.[k < i ? k : k + 1] ?? null) })}
                     className="rounded-lg p-2.5 text-white/50 hover:bg-white/10 disabled:opacity-30"><Trash2 size={15} /></button>
                 </div>
               ))}
             </div>
             {s.stage_types.length < 8 && (
-              <button type="button" onClick={() => patch({ stage_types: [...s.stage_types, "recitation"] })}
+              <button type="button" onClick={() => patch({ stage_types: [...s.stage_types, "recitation"], stage_surahs: [...(s.stage_surahs || s.stage_types.map(() => null)), null] })}
                 className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: GREEN }}>
                 <Plus size={14} /> Add a stage
               </button>
