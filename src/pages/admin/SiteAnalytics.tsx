@@ -30,6 +30,9 @@ type PageViewRow = {
   id: string; created_at: string; path: string; referrer: string | null;
   visitor_id: string; session_id: string; user_id: string | null;
   device_type: string | null; user_agent: string | null;
+  page_title?: string | null; query_string?: string | null;
+  screen_width?: number | null; screen_height?: number | null;
+  language?: string | null; timezone?: string | null; platform?: string | null;
 };
 
 const fmtDT = (d: string) => new Date(d).toLocaleString("en-US", { hour12: true,
@@ -124,6 +127,31 @@ const SiteAnalytics = () => {
     activeRows.forEach(r => { counts[r.path] = (counts[r.path] || 0) + 1; });
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8)
       .map(([path, count]) => ({ path, count }));
+  }, [activeRows]);
+
+  const entryPages = useMemo(() => {
+    const firstBySession = new Map<string, PageViewRow>();
+    activeRows.forEach(r => {
+      const key = `${r.user_id || r.visitor_id}:${r.session_id}`;
+      const prior = firstBySession.get(key);
+      if (!prior || new Date(r.created_at).getTime() < new Date(prior.created_at).getTime()) firstBySession.set(key, r);
+    });
+    const counts: Record<string, number> = {};
+    firstBySession.forEach(r => { counts[r.path] = (counts[r.path] || 0) + 1; });
+    return Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,8);
+  }, [activeRows]);
+
+  const trafficSources = useMemo(() => {
+    const counts: Record<string, number> = {};
+    activeRows.forEach(r => {
+      let source = "Direct / unknown";
+      if (r.referrer) {
+        try { source = new URL(r.referrer).hostname.replace(/^www\\./, ""); }
+        catch { source = r.referrer; }
+      }
+      counts[source] = (counts[source] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,8);
   }, [activeRows]);
 
   const viewsByDay = useMemo(() => {
@@ -229,7 +257,7 @@ const SiteAnalytics = () => {
             </ResponsiveContainer>
           </div>
 
-          {/* Top pages */}
+          {/* First entry pages and traffic sources */}\n          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 12, marginBottom: 16 }}>\n            <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14 }}>\n              <p style={{ fontSize: 12, fontWeight: 800, color: G, margin: "0 0 10px" }}>Where sessions begin</p>\n              {entryPages.map(([path,count]) => <div key={path} style={{ display:"flex", justifyContent:"space-between", gap:8, padding:"6px 0", borderBottom:`1px solid ${BORDER}`, fontSize:12 }}><span style={{fontFamily:"monospace",overflowWrap:"anywhere"}}>{path}</span><b style={{color:TEAL}}>{count}</b></div>)}\n              {!entryPages.length && <span style={{fontSize:12,color:"#9CA3AF"}}>No entry data yet.</span>}\n            </div>\n            <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14 }}>\n              <p style={{ fontSize: 12, fontWeight: 800, color: G, margin: "0 0 10px" }}>Traffic sources / referrers</p>\n              {trafficSources.map(([source,count]) => <div key={source} style={{display:"flex",justifyContent:"space-between",gap:8,padding:"6px 0",borderBottom:`1px solid ${BORDER}`,fontSize:12}}><span style={{overflowWrap:"anywhere"}}>{source}</span><b style={{color:TEAL}}>{count}</b></div>)}\n            </div>\n          </div>\n\n          {/* Top pages */}
           <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14, marginBottom: 16 }}>
             <p style={{ fontSize: 12, fontWeight: 800, color: G, margin: "0 0 10px" }}>Top pages</p>
             {topPages.length === 0 && <p style={{ fontSize: 12, color: "#9CA3AF" }}>No views in this range.</p>}
@@ -331,7 +359,7 @@ const SiteAnalytics = () => {
                 <p style={{ fontSize: 12, color: "#9CA3AF", padding: "10px 0" }}>No page views found.</p>
               )}
               {identityLog.map(r => (
-                <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "8px 0", borderBottom: `1px solid ${BORDER}` }}>
+                <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, padding: "9px 0", borderBottom: `1px solid ${BORDER}` }}>\n                  <div style={{display:"flex",alignItems:"center",gap:8}}>\n                    <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>\n                    <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflowWrap: "anywhere" }}>{r.path}{r.query_string || ""}</span>\n                    <span style={{ color: "#9CA3AF", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(r.created_at)}</span>\n                  </div>\n                  <div style={{fontSize:10,color:"#6B7280",paddingLeft:22,overflowWrap:"anywhere"}}>Session: {r.session_id.slice(0,12)} · {r.page_title || "Untitled page"} · {r.referrer || "Direct entry"} · {r.device_type || "Unknown device"} · {r.platform || "Platform unknown"} · {r.language || "Language unknown"} · {r.screen_width || "?"}×{r.screen_height || "?"}</div>\n                </div>\n                {/* legacy row content replaced */}\n                {false && <div>
                   <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>
                   <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {r.path}
