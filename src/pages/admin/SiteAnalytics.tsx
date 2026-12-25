@@ -359,12 +359,15 @@ const SiteAnalytics = () => {
                 <p style={{ fontSize: 12, color: "#9CA3AF", padding: "10px 0" }}>No page views found.</p>
               )}
               {identityLog.map(r => (
-                <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, padding: "9px 0", borderBottom: `1px solid ${BORDER}` }}>\n                  <div style={{display:"flex",alignItems:"center",gap:8}}>\n                    <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>\n                    <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflowWrap: "anywhere" }}>{r.path}{r.query_string || ""}</span>\n                    <span style={{ color: "#9CA3AF", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(r.created_at)}</span>\n                  </div>\n                  <div style={{fontSize:10,color:"#6B7280",paddingLeft:22,overflowWrap:"anywhere"}}>Session: {r.session_id.slice(0,12)} · {r.page_title || "Untitled page"} · {r.referrer || "Direct entry"} · {r.device_type || "Unknown device"} · {r.platform || "Platform unknown"} · {r.language || "Language unknown"} · {r.screen_width || "?"}×{r.screen_height || "?"}</div>\n                </div>\n                {/* legacy row content replaced */}\n                {false && <div>
-                  <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>
-                  <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {r.path}
-                  </span>
-                  <span style={{ color: "#9CA3AF", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(r.created_at)}</span>
+                <div key={r.id} style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, padding: "9px 0", borderBottom: `1px solid ${BORDER}` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>
+                    <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflowWrap: "anywhere" }}>{r.path}{r.query_string || ""}</span>
+                    <span style={{ color: "#9CA3AF", fontSize: 11, whiteSpace: "nowrap" }}>{fmtDT(r.created_at)}</span>
+                  </div>
+                  <div style={{ fontSize: 10, color: "#6B7280", paddingLeft: 22, overflowWrap: "anywhere" }}>
+                    Session: {r.session_id.slice(0, 12)} · {r.page_title || "Untitled page"} · {r.referrer || "Direct entry"} · {r.device_type || "Unknown device"} · {r.platform || "Platform unknown"} · {r.language || "Language unknown"} · {r.screen_width || "?"}×{r.screen_height || "?"}
+                  </div>
                 </div>
               ))}
             </div>
