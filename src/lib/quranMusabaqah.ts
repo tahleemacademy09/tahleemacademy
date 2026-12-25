@@ -260,8 +260,10 @@ export function buildQuranQuestionRows(opts: {
   });
 }
 
-export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; pool: PoolAyah[]; marks: number; tiles: number; used?: Set<string> }) {
-  const candidates = shuffle(opts.pool.filter(a => !opts.used?.has(`${a.surah}:${a.ayah}`)));
+export function buildTajweedQuestionRows(opts: { eventId: string; stageId: string; pool: PoolAyah[]; marks: number; tiles: number; used?: Set<string>; focusSurah?: number | null }) {
+  const focusedPool = opts.focusSurah ? opts.pool.filter(a => a.surah === opts.focusSurah) : opts.pool;
+  const sourcePool = focusedPool.length ? focusedPool : opts.pool;
+  const candidates = shuffle(sourcePool.filter(a => !opts.used?.has(`${a.surah}:${a.ayah}`)));
   // Short and medium verses first, so the question fits on a phone screen.
   const ordered = [...candidates.filter(a => a.text.split(" ").length <= 20), ...candidates.filter(a => a.text.split(" ").length > 20)];
   const rows: any[] = [];
