@@ -3503,12 +3503,10 @@ export const InClassMaterialViewer=({material,onClose,isTeacher=false,onMinimize
     position: "absolute", inset: 0, zIndex: 55,
   };
   const bodyInsets: React.CSSProperties = {
-    // Keep the viewer inside the live classroom's measured safe content area.
-    // The class header and control bar are fixed overlays; using the actual
-    // measured heights prevents them from covering the document on phones.
-    position: "absolute", left: 0, right: 0,
-    top: "var(--cls-top, calc(56px + env(safe-area-inset-top, 0px)))",
-    bottom: "var(--cls-bottom, 72px)",
+    // Every mount of this viewer is already inside the classroom content area, which
+    // ClassroomView insets below the header and above the control bar. Fill it all;
+    // adding --cls-top/--cls-bottom here again shrank the material twice.
+    position: "absolute", inset: 0,
     minHeight: 0,
     display: "flex", flexDirection: "column", background: "#0f1117",
   };
@@ -5357,7 +5355,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
       <>
         {viewersLayer}
         {renderPip()}
-        {listVisible&&<div style={{position:"absolute",top:"var(--cls-top, calc(56px + env(safe-area-inset-top, 0px)))",bottom:"var(--cls-bottom, 72px)",left:0,right:0,minHeight:0,zIndex:55,background:"#202124",display:"flex",flexDirection:"column"}}>
+        {listVisible&&<div style={{position:"absolute",inset:0,minHeight:0,zIndex:55,background:"#202124",display:"flex",flexDirection:"column"}}>
           <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",background:"#2d2e30",borderBottom:"1px solid rgba(255,255,255,.08)",flexShrink:0,height:46}}>
             <button onClick={()=>{setQuranOpen(false);setQuranMinimized(true);setListVisible(false);}} title="Minimize Qur'an to floating PiP" style={{background:"rgba(255,255,255,.08)",border:"none",color:"rgba(255,255,255,.85)",borderRadius:8,width:30,height:30,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
               <ChevronDown style={{width:14,height:14}}/>
