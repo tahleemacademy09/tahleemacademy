@@ -209,10 +209,10 @@ h1{font:700 clamp(32px,9vw,56px)/1.5 'Noto Sans Arabic',serif;color:var(--gold);
 .sub{direction:ltr;text-align:center;color:var(--dim);margin-top:6px}
 .cover{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;text-align:center}
 .cover .em{font-size:64px}.hint{background:var(--wash);border:1px dashed var(--gold);border-radius:10px;padding:10px 18px;font:700 18px 'Noto Sans Arabic',serif}
-.content{display:flex;flex-direction:column;gap:12px}
+.content{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:space-evenly;gap:clamp(10px,2vh,20px)}
 .content.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:10px}
-.item{opacity:0;transform:translateY(14px) scale(.97);transition:opacity .45s,transform .45s;pointer-events:none;visibility:hidden}
-.item.shown{opacity:1;transform:none;visibility:visible;pointer-events:auto}
+.item{display:none;opacity:0;transform:translateY(14px) scale(.97);transition:opacity .45s,transform .45s;pointer-events:none;visibility:hidden}
+.item.shown{display:block;opacity:1;transform:none;visibility:visible;pointer-events:auto}
 .vc{background:var(--wash);border:1px solid var(--line);border-top:3px solid var(--ph);border-radius:12px;padding:12px 8px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:2px}
 .vc b{font:700 clamp(26px,5.9vw,34px)/1.6 'Noto Sans Arabic',serif;color:var(--ph)}
 .content.lg .vc{padding:10px 16px;text-align:right;align-items:stretch;border-top:1px solid var(--line);border-right:4px solid var(--ph);border-radius:8px;gap:0}
@@ -256,7 +256,7 @@ body.hen .en,body.hen .vc.hasen i{display:none!important}body.hen .item.hasen::a
 /* The page's own script. Plain strings only (no template literals) because it is embedded in a TS string. */
 const RUNTIME = [
 "var DATA=JSON.parse(document.getElementById('tl-data').textContent);",
-"var PH=DATA.phases,S=DATA.slides,si=0,ii=0,EM={};/* Arabic is primary; English follows it by default and the bottom EN control hides/shows it */S.forEach(function(_,i){EM[i]=true});",
+"var PH=DATA.phases,S=DATA.slides,si=0,ii=(S[0]&&S[0].st&&S[0].st.length?1:0),EM={};/* Arabic is primary; English follows it by default and the bottom EN control hides/shows it */S.forEach(function(_,i){EM[i]=true});",
 "function $(id){return document.getElementById(id)}",
 "var stage=$('stage');",
 "function col(p){return p<0?'#0f6b4f':(PH[p]?PH[p].c:'#0f6b4f')}",
@@ -285,9 +285,9 @@ const RUNTIME = [
 "}",
 "function isEn(s,k){return false}",
 "/* with English hidden, English steps are stepped over (the step numbers stay the same, so live-sync still lines up) */",
-"function adv(){var s=S[si],n=steps(s).length,k=ii+1;if(k<=n){ii=k;render()}else if(si<S.length-1){si++;ii=0;render()}}",
+"function adv(){var s=S[si],n=steps(s).length,k=ii+1;if(k<=n){ii=k;render()}else if(si<S.length-1){si++;ii=(steps(S[si]).length?1:0);render()}}",
 "function back(){if(ii>0){ii--;render()}else if(si>0){si--;ii=steps(S[si]).length;render()}}",
-"function go(n){si=n;ii=0;render()}",
+"function go(n){si=n;ii=(steps(S[n]).length?1:0);render()}",
 "/* tap the right half = next step, tap the left half = back one step */",
 "stage.onclick=function(e){",
 " /* taps sent by the live-sync (not a real finger): only take the next step on THIS slide, never change slide */",
