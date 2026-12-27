@@ -4796,7 +4796,7 @@ export const SubjectMaterialsPanel=({subjectId,subject,sessionId,onClose,canStud
   const[confirmDeleteId,setConfirmDeleteId]=useState<string|null>(null);
 
   const reloadMats=()=>{
-    supabase.from("subject_materials" as any).select("*").eq("subject_id",subjectId).order("created_at",{ascending:false})
+    supabase.from("subject_materials" as any).select("*").eq("subject_id",subjectId).order("sort_order").order("created_at",{ascending:false})
       .then(({data})=>{
         setMats(data||[]);setBusy(false);
         // Prewarm any PDFs not already cached — covers materials added/edited
