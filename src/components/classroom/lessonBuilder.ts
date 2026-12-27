@@ -192,7 +192,7 @@ const safeJson = (o: any) => JSON.stringify(o).replace(/</g, "\\u003c").replace(
 
 const CSS = `:root{--bg:#ffffff;--card:#fff;--ink:#182b1d;--dim:rgba(24,43,29,.62);--line:rgba(15,45,31,.16);--gold:#a9791e;--wash:rgba(15,45,31,.05);--ph:#0f6b4f;--bar:rgba(255,255,255,.85);box-sizing:border-box}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,sans-serif}#stage{direction:rtl;text-align:right}.ar{direction:rtl;unicode-bidi:isolate}
 #top{position:fixed;top:0;left:0;right:0;z-index:6;padding-top:env(safe-area-inset-top,0px);background:var(--bar);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 #tabs{display:flex;gap:6px;padding:8px 10px;overflow-x:auto;scrollbar-width:none}
 #tabs button{flex:1 0 auto;font:700 15px 'Noto Sans Arabic',serif;padding:7px 16px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
