@@ -685,7 +685,7 @@ function PreLive({ eventId }: { eventId: string }) {
             <MusabaqahButton variant="primary" accent={GREEN} onClick={goLive}>
               <Mic size={17} /> {isLive ? "View live room" : "Open waiting room"} <ChevronRight size={16} />
             </MusabaqahButton>
-            {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">Finish the items above to unlock Go live.</p>}
+            {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">You can still open the waiting room to monitor preparations.</p>}
             {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Open the waiting room at any time. The competition starts automatically when the scheduled countdown reaches zero.</p>}
           </Card>
 
