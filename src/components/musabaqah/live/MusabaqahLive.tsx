@@ -1001,9 +1001,9 @@ export default function MusabaqahLive() {
 
   // Only the staff device in the room performs the status transition. All viewers
   // independently display the same server-synchronised countdown.
-  const autoStartAttemptRef = { current: false };
+  const autoStartAttemptRef = useRef(false);
   useEffect(() => {
-    if (!isHost || started || !event?.start_time || scheduledStartLeft > 0 || !roster.length || autoStartAttemptRef.current) return;
+    if (!isStaff || started || !event?.start_time || scheduledStartLeft > 0 || !roster.length || autoStartAttemptRef.current) return;
     autoStartAttemptRef.current = true;
     void startCompetition();
   }, [isHost, started, event?.start_time, scheduledStartLeft, roster.length]);
