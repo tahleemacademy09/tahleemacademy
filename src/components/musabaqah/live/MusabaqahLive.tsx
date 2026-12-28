@@ -535,7 +535,6 @@ export default function MusabaqahLive() {
   const cdLeft = live.phase === "countdown" ? remainingSeconds(live.countdown_ends_at, offsetRef.current, now) : 0;
   const scheduledStartLeft = !started && event?.start_time
     ? remainingSeconds(event.start_time, offsetRef.current, now) : 0;
-  const scheduledStartPending = !started && !!event?.start_time && scheduledStartLeft > 0;
   const inCountdown = started && status !== "revealing" && status !== "completed" && live.phase === "countdown" && cdLeft > 0;
 
   const rs = useMemo(() => roundScores(t, stageIds, qStage, answers), [t, stageIds, qStage, answers]);
@@ -992,9 +991,10 @@ export default function MusabaqahLive() {
       phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
       countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
     });
-    const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" })
-      .eq("id", eventId).in("status", ["draft", "registration_open", "registration_closed"]);
+    const { data: changed, error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" })
+      .eq("id", eventId).in("status", ["draft", "registration_open", "registration_closed"]).select("id");
     if (error) throw error;
+    if (!changed?.length) return; // Another staff device already performed the scheduled transition.
     await log("competition_started", "Competition started automatically at its scheduled time");
     toast({ title: "The scheduled competition is live" });
   });
@@ -1006,7 +1006,9 @@ export default function MusabaqahLive() {
     if (!isStaff || started || !event?.start_time || scheduledStartLeft > 0 || !roster.length || autoStartAttemptRef.current) return;
     autoStartAttemptRef.current = true;
     void startCompetition();
-  }, [isHost, started, event?.start_time, scheduledStartLeft, roster.length]);
+    const retry = window.setTimeout(() => { if (!started) autoStartAttemptRef.current = false; }, 12000);
+    return () => window.clearTimeout(retry);
+  }, [isStaff, started, event?.start_time, scheduledStartLeft, roster.length]);
 
   const skipCountdown = () => run("cd", async () => { await patchLive({ phase: "turns", countdown_ends_at: null }); });
 
