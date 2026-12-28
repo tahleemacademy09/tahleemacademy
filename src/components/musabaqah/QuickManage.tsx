@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import type { TournamentSettings } from "@/lib/musabaqahTournament";
 
 export type QuickSection = "questions" | "judges" | "reciters";
 
@@ -10,8 +11,8 @@ const FIELD = "w-full rounded-xl border border-white/15 bg-white/[.06] px-3 py-2
 const BTN = "rounded-lg bg-[#4ade80] px-3 py-1.5 text-xs font-extrabold text-[#0f2d1f] disabled:opacity-40";
 const ROW = "flex items-center gap-2 rounded-lg bg-black/20 px-3 py-2 text-[13px] text-white";
 
-export default function QuickManage({ eventId, section, isLive, onChange }: {
-  eventId: string; section: QuickSection; isLive: boolean; onChange: () => void;
+export default function QuickManage({ eventId, section, isLive, tournament, onChange }: {
+  eventId: string; section: QuickSection; isLive: boolean; tournament: TournamentSettings | null; onChange: () => void;
 }) {
   const { toast } = useToast();
   const [rows, setRows] = useState<any[] | null>(null);
@@ -19,6 +20,7 @@ export default function QuickManage({ eventId, section, isLive, onChange }: {
   const [pick, setPick] = useState("");
   const [open, setOpen] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [activeRound, setActiveRound] = useState(0);
 
   const fail = useCallback((message: string) => toast({ title: "Something went wrong", description: message, variant: "destructive" }), [toast]);
 
@@ -55,10 +57,40 @@ export default function QuickManage({ eventId, section, isLive, onChange }: {
 
   if (!rows) return <div className="flex justify-center py-3"><Loader2 size={18} className="animate-spin text-[#4ade80]" /></div>;
 
-  if (section === "questions") return (
-    <ul className="mt-2 grid max-h-[55vh] gap-1.5 overflow-y-auto">
-      {rows.length === 0 && <li className={ROW}>No questions yet.</li>}
-      {rows.map((q) => (
+  if (section === "questions") {
+    const rounds = tournament?.rounds?.length ? tournament.rounds : [{ key: "round-1", name: "Round 1", stage_count: Number.MAX_SAFE_INTEGER }];
+    const stageOrder = (q: any) => Number(q.general_musabaqah_stages?.stage_order ?? 0);
+    const roundRanges: Array<{ from: number; to: number }> = [];
+    let stageCursor = 0;
+    rounds.forEach((r: any) => {
+      const from = stageCursor;
+      stageCursor += Number(r.stage_count || 0);
+      roundRanges.push({ from, to: stageCursor });
+    });
+    const roundQuestions = rows.filter((q) => {
+      const order = stageOrder(q);
+      const index = order > 0 ? order - 1 : 0;
+      const range = roundRanges[activeRound] || roundRanges[0];
+      return !!range && index >= range.from && index < range.to;
+    });
+    return (
+    <div className="mt-2">
+      <div role="tablist" aria-label="Question rounds" className="mb-2 flex gap-1.5 overflow-x-auto">
+        {rounds.map((r: any, i: number) => {
+          const count = rows.filter((q) => {
+            const order = stageOrder(q); const index = order > 0 ? order - 1 : 0;
+            const range = roundRanges[i]; return !!range && index >= range.from && index < range.to;
+          }).length;
+          return <button key={r.key || i} type="button" role="tab" aria-selected={activeRound === i}
+            onClick={() => setActiveRound(i)}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-bold ${activeRound === i ? "border-emerald-300 bg-emerald-400/20 text-emerald-100" : "border-white/10 bg-white/5 text-white/60"}`}>
+            {r.name} <span className="ml-1 opacity-70">({count})</span>
+          </button>;
+        })}
+      </div>
+      <ul className="grid max-h-[55vh] gap-1.5 overflow-y-auto">
+      {roundQuestions.length === 0 && <li className={ROW}>No approved questions in this round yet.</li>}
+      {roundQuestions.map((q) => (
         <li key={q.id} className="rounded-lg bg-black/20 px-3 py-2 text-white">
           <p className="text-[10px] text-white/45">{q.general_musabaqah_stages?.name || "No stage"}{q.source_reference ? ` · ${q.source_reference}` : ""}</p>
           {open?.id === q.id ? (
@@ -86,8 +118,10 @@ export default function QuickManage({ eventId, section, isLive, onChange }: {
           )}
         </li>
       ))}
-    </ul>
-  );
+      </ul>
+    </div>
+    );
+  }
 
   if (section === "judges") {
     const free = extra.filter((p) => !rows.some((j) => j.user_id === p.user_id));
