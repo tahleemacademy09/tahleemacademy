@@ -533,6 +533,9 @@ export default function MusabaqahLive() {
   const scheduled = status === "paused" && live.phase === "scheduled";
 
   const cdLeft = live.phase === "countdown" ? remainingSeconds(live.countdown_ends_at, offsetRef.current, now) : 0;
+  const scheduledStartLeft = !started && event?.start_time
+    ? remainingSeconds(event.start_time, offsetRef.current, now) : 0;
+  const scheduledStartPending = !started && !!event?.start_time && scheduledStartLeft > 0;
   const inCountdown = started && status !== "revealing" && status !== "completed" && live.phase === "countdown" && cdLeft > 0;
 
   const rs = useMemo(() => roundScores(t, stageIds, qStage, answers), [t, stageIds, qStage, answers]);
@@ -989,11 +992,21 @@ export default function MusabaqahLive() {
       phase: cd > 0 ? "countdown" : "turns", countdown_seconds: cd,
       countdown_ends_at: cd > 0 ? new Date(serverNow() + cd * 1000).toISOString() : null,
     });
-    const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId);
+    const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" })
+      .eq("id", eventId).in("status", ["draft", "registration_open", "registration_closed"]);
     if (error) throw error;
-    await log("competition_started", "Competition started");
-    toast({ title: "Competition is live" });
+    await log("competition_started", "Competition started automatically at its scheduled time");
+    toast({ title: "The scheduled competition is live" });
   });
+
+  // Only the staff device in the room performs the status transition. All viewers
+  // independently display the same server-synchronised countdown.
+  const autoStartAttemptRef = { current: false };
+  useEffect(() => {
+    if (!isHost || started || !event?.start_time || scheduledStartLeft > 0 || !roster.length || autoStartAttemptRef.current) return;
+    autoStartAttemptRef.current = true;
+    void startCompetition();
+  }, [isHost, started, event?.start_time, scheduledStartLeft, roster.length]);
 
   const skipCountdown = () => run("cd", async () => { await patchLive({ phase: "turns", countdown_ends_at: null }); });
 
@@ -1293,7 +1306,7 @@ export default function MusabaqahLive() {
   let dock: Dock | null = null;
   if (isHost) {
     if (!started) {
-      dock = { label: "Start competition", hint: `${roster.length} contestant${roster.length === 1 ? "" : "s"} admitted`, icon: <Play size={18} />, onClick: startCompetition, disabled: roster.length === 0 };
+      dock = null; // Admins can monitor the waiting room; the schedule starts it automatically.
     } else if (scheduled) {
       const left = remainingSeconds(live.scheduled_at, offsetRef.current, now);
       dock = { label: `Start ${round.name}`, hint: live.scheduled_at ? (left > 0 ? `Scheduled for ${new Date(live.scheduled_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "The scheduled time has come") : "No date set — start whenever you are ready", icon: <Play size={18} />, onClick: startScheduledRound };
@@ -1499,7 +1512,20 @@ export default function MusabaqahLive() {
                 <Flag size={30} color={GOLD} className="mx-auto" />
                 <p className="mt-3 text-center text-lg font-extrabold text-white">The competition has not started</p>
                 {event.start_time && <p className="mt-1 text-center text-sm text-white/55">Planned for {new Date(event.start_time).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</p>}
-                <p className="mt-3 text-center text-xs text-white/45">{isHost ? "Press Start when you are ready." : "You can stay on this page — it starts by itself when the judge begins. To talk, tap the microphone and wait to be allowed."}</p>
+                {event.start_time ? (
+                  <div className="mt-4 grid grid-cols-4 gap-2" role="timer" aria-label="Competition countdown">
+                    {[
+                      { label: "Days", value: Math.floor(scheduledStartLeft / 86400) },
+                      { label: "Hours", value: Math.floor((scheduledStartLeft % 86400) / 3600) },
+                      { label: "Minutes", value: Math.floor((scheduledStartLeft % 3600) / 60) },
+                      { label: "Seconds", value: scheduledStartLeft % 60 },
+                    ].map((part) => <div key={part.label} className="rounded-xl border border-white/10 bg-white/[.05] px-1 py-2 text-center">
+                      <span className="block text-xl font-black tabular-nums text-amber-200">{String(part.value).padStart(2, "0")}</span>
+                      <span className="text-[9px] font-bold uppercase tracking-wide text-white/45">{part.label}</span>
+                    </div>)}
+                  </div>
+                ) : <p className="mt-3 text-center text-sm text-amber-100/70">The competition start time has not been set.</p>}
+                <p className="mt-3 text-center text-xs text-white/45">{isHost ? "You can monitor the room here. The competition will start automatically when the countdown reaches zero." : "Stay on this page. The competition will start automatically when the countdown reaches zero."}</p>
               </Panel>
             )}
 
