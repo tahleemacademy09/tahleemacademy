@@ -69,7 +69,7 @@ export default function QuickManage({ eventId, section, isLive, tournament, onCh
     });
     const roundQuestions = rows.filter((q) => {
       const order = stageOrder(q);
-      const index = order > 0 ? order - 1 : 0;
+      const index = Math.max(0, order);
       const range = roundRanges[activeRound] || roundRanges[0];
       return !!range && index >= range.from && index < range.to;
     });
