@@ -619,11 +619,8 @@ function PreLive({ eventId }: { eventId: string }) {
     setBusy(null); load();
   };
 
-  const goLive = async () => {
-    if (!isLive) {
-      const { error } = await supabase.from("general_musabaqah_events").update({ status: "in_progress" }).eq("id", eventId);
-      if (error) { toast({ title: "Could not start", description: error.message, variant: "destructive" }); return; }
-    }
+  const goLive = () => {
+    // Opening the room is only navigation. The saved start_time controls the actual start.
     navigate(`/musabaqah/general/${eventId}/exam`);
   };
 
@@ -681,15 +678,15 @@ function PreLive({ eventId }: { eventId: string }) {
                     </span>
                     <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-300"><span className="hidden sm:inline">Edit</span><ChevronRight size={15} className={section === c.key ? "rotate-90" : ""} /></span>
                   </button>
-                  {section === c.key && <QuickManage eventId={eventId} section={c.key} isLive={isLive} onChange={load} />}
+                  {section === c.key && <QuickManage eventId={eventId} section={c.key} isLive={isLive} tournament={tournament} onChange={load} />}
                 </li>
               ))}
             </ul>
             <MusabaqahButton variant="primary" accent={GREEN} disabled={!ready && !isLive} onClick={goLive}>
-              <Mic size={17} /> {isLive ? "Return to the live room" : "Go live"} <ChevronRight size={16} />
+              <Mic size={17} /> {isLive ? "View live room" : "Open waiting room"} <ChevronRight size={16} />
             </MusabaqahButton>
             {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">Finish the items above to unlock Go live.</p>}
-            {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Admitted reciters are taken into the live room automatically.</p>}
+            {!isLive && ready && <p className="mt-2 text-center text-[11px] text-white/45">Open the waiting room at any time. The competition starts automatically when the scheduled countdown reaches zero.</p>}
           </Card>
 
           <TournamentNextSteps tournament={tournament} accent={GREEN} questions={counts.questions} judges={counts.judges} contestants={counts.admitted} registrationOpen={regOpen} />
