@@ -682,7 +682,7 @@ function PreLive({ eventId }: { eventId: string }) {
                 </li>
               ))}
             </ul>
-            <MusabaqahButton variant="primary" accent={GREEN} disabled={!ready && !isLive} onClick={goLive}>
+            <MusabaqahButton variant="primary" accent={GREEN} onClick={goLive}>
               <Mic size={17} /> {isLive ? "View live room" : "Open waiting room"} <ChevronRight size={16} />
             </MusabaqahButton>
             {!ready && !isLive && <p className="mt-2 text-center text-[11px] text-white/45">Finish the items above to unlock Go live.</p>}
