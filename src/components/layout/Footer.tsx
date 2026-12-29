@@ -58,6 +58,8 @@ const Footer = () => {
               <Link to="/courses" className="flex items-center gap-2 hover:text-gold transition-colors"><BookOpenCheck className="h-3.5 w-3.5" />{t("Courses", "الدورات")}</Link>
               <Link to="/about" className="flex items-center gap-2 hover:text-gold transition-colors"><Info className="h-3.5 w-3.5" />{t("About Us", "عن الأكاديمية")}</Link>
               <Link to="/contact" className="flex items-center gap-2 hover:text-gold transition-colors"><PhoneCall className="h-3.5 w-3.5" />{t("Contact", "اتصل بنا")}</Link>
+              <Link to="/privacy-policy" className="flex items-center gap-2 hover:text-gold transition-colors"><FileText className="h-3.5 w-3.5" />{t("Privacy Policy", "سياسة الخصوصية")}</Link>
+              <Link to="/terms" className="flex items-center gap-2 hover:text-gold transition-colors"><FileText className="h-3.5 w-3.5" />{t("Terms of Service", "شروط الخدمة")}</Link>
             </div>
           </div>
 
