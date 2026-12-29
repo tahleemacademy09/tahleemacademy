@@ -61,6 +61,7 @@ const Contact              = lazy(() => import("./pages/Contact"));
 const RecordingsPage       = lazy(() => import("./pages/RecordingsPage"));
 const LiveQuiz             = lazy(() => import("./pages/LiveQuiz"));
 const Pricing              = lazy(() => import("./pages/Pricing"));
+const LegalPage            = lazy(() => import("./pages/LegalPage"));
 const GuestClassroom       = lazy(() => import("./pages/public/GuestClassroom"));
 const JoinClass            = lazy(() => import("./pages/public/JoinClass"));
 const LiveClasses          = lazy(() => import("./pages/public/LiveClasses"));
@@ -279,6 +280,8 @@ const AppMain = () => (
                     <Route path="/about"          element={<About />} />
                     <Route path="/contact"        element={<Contact />} />
                     <Route path="/pricing"        element={<Pricing />} />
+                    <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
+                    <Route path="/terms"          element={<LegalPage type="terms" />} />
                     <Route path="/login"          element={<Login />} />
                     <Route path="/register"       element={<Register />} />
                     <Route path="/reset-password" element={<ResetPassword />} />
