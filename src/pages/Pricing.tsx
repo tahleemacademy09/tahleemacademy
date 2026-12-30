@@ -419,7 +419,7 @@ const Pricing = () => {
       {/* ── BOTTOM CTA ───────────────────────────────────────── */}
       <div style={{ background: `linear-gradient(135deg, ${G}, ${GM})`, padding: "60px 20px", textAlign: "center" }}>
         <div style={{ maxWidth: 520, margin: "0 auto" }}>
-          <div style={{ fontSize: 14, color: "rgba(255,255,255,.6)", fontFamily: "serif", marginBottom: 10 }}>اطلبوا العلم من المهد إلى اللحد</div>
+          <div lang="ar" dir="rtl" style={{ fontSize: 22, color: "rgba(255,255,255,.75)", fontFamily: "'Aref Ruqaa','Amiri',serif", marginBottom: 10 }}>اطلبوا العلم من المهد إلى اللحد</div>
           <h2 style={{ fontSize: 28, fontWeight: 900, color: "#fff", marginBottom: 12 }}>
             Begin Your Learning Journey Today
           </h2>
