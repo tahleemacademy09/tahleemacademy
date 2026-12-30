@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom";
 import PageFallback from "./PageFallback";
 import PublicNav from "./PublicNav";
 import Footer from "./Footer";
+import VisitorChat from "./VisitorChat";
 
 const PublicLayout = () => (
   <div className="flex min-h-screen flex-col">
@@ -11,8 +12,8 @@ const PublicLayout = () => (
       <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
     </main>
     <Footer />
+    <VisitorChat />
   </div>
 );
 
 export default PublicLayout;
-
