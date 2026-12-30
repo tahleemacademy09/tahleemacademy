@@ -118,7 +118,7 @@ const VisitorChat = () => {
         <section aria-label="Tahleem Academy chat" className="flex h-[min(560px,calc(100dvh-110px))] w-[min(360px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl">
           <header className="flex items-center gap-3 bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15"><Headset className="h-5 w-5" /></div>
-            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Tahleem Academy</p><p className="text-[11px] opacity-80">Ask about courses and enrolment</p></div>
+            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Tahleem Academy</p><p className="text-[11px] opacity-80">How can we help you?</p></div>
             <button aria-label="Close chat" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-white/10"><X className="h-4 w-4" /></button>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto bg-muted/30 p-3">
