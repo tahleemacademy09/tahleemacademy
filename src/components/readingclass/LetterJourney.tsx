@@ -9,7 +9,7 @@ const FORMS = { start: (l: string) => l + Z, middle: (l: string) => Z + l + Z, e
 const WORDS = ["كتب", "قلم", "بيت", "علم", "جلس", "فتح", "خلق", "نصر", "سمع", "حمد"];
 const ar = { fontFamily: "Amiri, 'Noto Naskh Arabic', serif" };
 const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-const primary = "min-h-12 w-full rounded-xl bg-emerald-800 px-4 text-base font-bold text-white";
+const primary = "min-h-10 w-full rounded-xl bg-emerald-800 px-3 text-sm font-bold text-white";
 const tile = "rounded-2xl border-2 border-emerald-900/10 bg-white p-3 text-center";
 
 type Q = { prompt: string; answer: string; options: string[]; ask: string; arabicOptions?: boolean };
@@ -43,12 +43,12 @@ function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-600">{total - queue.length} / {total}</p>
-      <p className="text-center font-bold text-gray-900">{q.ask}</p>
-      <div dir="rtl" className={`${tile} py-8 text-7xl text-emerald-950`} style={ar}>{q.prompt}</div>
+      <p className="text-center text-sm font-bold text-gray-900">{q.ask}</p>
+      <div dir="rtl" className={`${tile} py-4 text-5xl text-emerald-950`} style={ar}>{q.prompt}</div>
       <div className="grid grid-cols-2 gap-2">
         {q.options.map((o) => (
           <button key={o} dir={q.arabicOptions ? "rtl" : "ltr"} onClick={() => choose(o)} style={q.arabicOptions ? ar : undefined}
-            className={`min-h-16 rounded-xl border-2 font-bold ${q.arabicOptions ? "text-3xl" : "text-lg"} ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
+            className={`min-h-16 rounded-xl border-2 font-bold ${q.arabicOptions ? "text-2xl" : "text-sm"} ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
         ))}
       </div>
       {wrong && <button className={primary} onClick={() => { setQueue([...queue.slice(1), q]); setWrong(""); }}>{t("Try it again later", "أعده لاحقًا")}</button>}
@@ -66,7 +66,7 @@ export default function LetterJourney({ stage, onPass }: { stage: number; onPass
   const studying = practising !== stage && stage !== 1 && stage !== 5;
   return (
     <section className="space-y-3">
-      <h2 className="text-lg font-black text-gray-900">{t("Step", "الخطوة")} {stage + 1} / 6: {TITLES[stage]}</h2>
+      <h2 className="text-base font-bold text-gray-900">{t("Step", "الخطوة")} {stage + 1} / 6: {TITLES[stage]}</h2>
       {studying ? (
         <>
           {form && <p className="text-sm text-gray-600">Each card shows the normal shape, then the new shape.{stage < 4 && " ا د ذ ر ز و never join to the letter after them."}</p>}
@@ -74,8 +74,8 @@ export default function LetterJourney({ stage, onPass }: { stage: number; onPass
             {LETTERS.map(([l, n]) => (
               <div key={l} className={tile}>
                 <div className="flex items-center justify-around text-emerald-950" style={ar}>
-                  <span className={form ? "text-4xl text-gray-400" : "text-7xl leading-normal"}>{l}</span>
-                  {form && <span className="text-6xl leading-normal">{form(l)}</span>}
+                  <span className={form ? "text-3xl text-gray-400" : "text-5xl leading-normal"}>{l}</span>
+                  {form && <span className="text-4xl leading-normal">{form(l)}</span>}
                 </div>
                 <div dir="ltr" className="text-sm font-bold text-gray-600">{n}</div>
               </div>
