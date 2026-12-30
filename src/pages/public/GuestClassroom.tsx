@@ -1102,7 +1102,7 @@ const GuestClassroom = () => {
               Get notified about upcoming classes, new courses, and announcements directly on WhatsApp.
             </p>
             <a
-              href="https://wa.me/2348163310471"
+              href={`https://wa.me/2348168184730?text=${encodeURIComponent("As-salamu alaykum wa rahmatullahi wa barakatuh. Welcome to Tahleem Academy. Jazakumullahu khayran for contacting us. How may we assist you today?")}`}
               target="_blank"
               rel="noopener noreferrer"
               className="gc-cta-btn"
