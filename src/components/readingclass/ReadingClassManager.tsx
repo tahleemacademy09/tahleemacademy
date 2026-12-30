@@ -48,12 +48,16 @@ export default function ReadingClassManager() {
 
   const isAbort = (error: any) => error?.name === "AbortError" || /abort/i.test(String(error?.message ?? error ?? ""));
   const retryRead = async <T,>(request: () => PromiseLike<T>): Promise<T> => {
+    const withTimeout = (promise: PromiseLike<T>) => Promise.race([
+      Promise.resolve(promise),
+      new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Supabase request timed out after 15 seconds. Check your connection and admin access.")), 15000)),
+    ]);
     try {
-      const first = await request();
-      if ((first as any)?.error && isAbort((first as any).error)) return await request();
+      const first = await withTimeout(request());
+      if ((first as any)?.error && isAbort((first as any).error)) return await withTimeout(request());
       return first;
     } catch (error) {
-      if (isAbort(error)) return await request();
+      if (isAbort(error)) return await withTimeout(request());
       throw error;
     }
   };
