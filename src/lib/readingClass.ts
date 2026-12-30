@@ -73,11 +73,11 @@ export function countdownParts(ms: number) {
 }
 
 export const fmtLagos = (iso: string, lang: "en" | "ar" = "en") =>
-  new Intl.DateTimeFormat(lang === "ar" ? "ar-NG" : "en-GB", {
-    timeZone: CLASS_TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+  new Intl.DateTimeFormat(lang === "ar" ? "ar-NG" : "en-NG", {
+    timeZone: CLASS_TZ, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
   }).format(new Date(iso));
 
 export const fmtLocal = (iso: string) =>
-  new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(iso));
+  new Intl.DateTimeFormat("en-NG", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZoneName: "short" }).format(new Date(iso));
 
 export const JOIN_OPENS_MIN_BEFORE = 15;
