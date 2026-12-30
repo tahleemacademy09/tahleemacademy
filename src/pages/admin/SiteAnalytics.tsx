@@ -37,8 +37,8 @@ const fmtDT = (d: string) => new Date(d).toLocaleString("en-NG", { hour12: true,
 });
 
 const routeUrl = (path: string) => window.location.origin + (path.startsWith("/") ? path : "/" + path);
-const sourceLabel = (referrer: string | null) => { if (!referrer) return "Direct / unknown"; try { return new URL(referrer).hostname.replace(/^www\\./, ""); } catch { return referrer.slice(0, 60); } };
-const browserLabel = (ua: string | null) => { if (!ua) return "Unknown browser"; const b = /Edg\\//.test(ua) ? "Edge" : /Firefox\\//.test(ua) ? "Firefox" : /Chrome\\//.test(ua) ? "Chrome" : /Safari\\//.test(ua) ? "Safari" : "Other browser"; const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Other device"; return b + " · " + os; };
+const sourceLabel = (referrer: string | null) => { if (!referrer) return "Direct / unknown"; try { return new URL(referrer).hostname.replace("www.", ""); } catch { return referrer.slice(0, 60); } };
+const browserLabel = (ua: string | null) => { if (!ua) return "Unknown browser"; const b = ua.includes("Edg/") ? "Edge" : ua.includes("Firefox/") ? "Firefox" : ua.includes("Chrome/") ? "Chrome" : ua.includes("Safari/") ? "Safari" : "Other browser"; const os = ua.includes("Android") ? "Android" : (ua.includes("iPhone") || ua.includes("iPad")) ? "iOS" : ua.includes("Windows") ? "Windows" : ua.includes("Mac OS") ? "macOS" : ua.includes("Linux") ? "Linux" : "Other device"; return b + " · " + os; };
 const deviceIcon = (d: string | null) => {
   if (d === "mobile") return <Smartphone size={13} />;
   if (d === "tablet")  return <Tablet size={13} />;
