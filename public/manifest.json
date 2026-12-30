@@ -20,7 +20,7 @@
   "related_applications": [
     {
       "platform": "webapp",
-      "url": "https://tahleemacademy.vercel.app/manifest.json",
+      "url": "https://www.tahleemacademy.com/manifest.json",
       "id": "tahleem-academy-pwa"
     }
   ],
