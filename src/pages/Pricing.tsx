@@ -96,7 +96,7 @@ const FAQS = [
   },
   {
     q: "How is my level determined?",
-    a: "Your level is determined through a 3-stage process: (1) You submit an audio recording of your Quran recitation, (2) our AI system scores your accuracy, (3) a teacher conducts a short live session to evaluate your Tajweed. The admin then assigns you to the appropriate level based on all three stages."
+    a: "Your level is determined through a 3-stage process: (1) You submit an audio recording of your Quran recitation, (2) Tahleem scores your accuracy, (3) a teacher conducts a short live session to evaluate your Tajweed. The admin then assigns you to the appropriate level based on all three stages."
   },
   {
     q: "Can I switch levels?",
@@ -251,7 +251,7 @@ const Pricing = () => {
             {[
               { icon: <Shield size={26} color={GM} />, step: "1", title: "Pay Registration", desc: "One-time ₦5,000 to unlock your entrance process", color: GOLD },
               { icon: <FileText size={26} color={GM} />, step: "2", title: "Fill Form & Exam", desc: "Complete onboarding form + written entrance exam", color: "#3B82F6" },
-              { icon: <Mic size={26} color={GM} />, step: "3", title: "Recitation Test", desc: "3-stage proficiency test: audio → AI score → live session", color: "#8B5CF6" },
+              { icon: <Mic size={26} color={GM} />, step: "3", title: "Recitation Test", desc: "3-stage proficiency test: audio → Tahleem score → live session", color: "#8B5CF6" },
               { icon: <Trophy size={26} color={GM} />, step: "4", title: "Level Assigned", desc: "Admin reviews all results and assigns your level", color: "#16A34A" },
             ].map((s, i) => (
               <div key={i} style={{ background: "#fff", borderRadius: 16, padding: "22px 18px", textAlign: "center", border: "1px solid #e5e7eb", boxShadow: "0 2px 8px rgba(0,0,0,.05)", animation: `fadeUp ${.3 + i * .1}s ease` }}>
@@ -287,8 +287,8 @@ const Pricing = () => {
               stage: "Stage 2",
               icon: <Sparkles size={22} color="#fff" />,
               bg:   "#2563EB",
-              title: "AI Accuracy Score",
-              desc:  "Our AI (Groq Whisper) automatically transcribes your recitation and compares it to the correct text. You receive an instant word-accuracy percentage score.",
+              title: "Tahleem Accuracy Score",
+              desc:  "Tahleem automatically transcribes your recitation and compares it to the correct text. You receive an instant word-accuracy percentage score.",
               time:  "Instant result",
             },
             {
@@ -321,7 +321,7 @@ const Pricing = () => {
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" as const }}>
             {[
               { label: "Entrance Exam", pct: "40%", color: GOLD },
-              { label: "AI Accuracy",   pct: "20%", color: "#2563EB" },
+              { label: "Tahleem Accuracy",   pct: "20%", color: "#2563EB" },
               { label: "Teacher Eval",  pct: "40%", color: "#16A34A" },
             ].map(s => (
               <div key={s.label} style={{ flex: 1, minWidth: 120, background: "#fff", borderRadius: 10, padding: "12px 14px", textAlign: "center", border: "1px solid #e5e7eb" }}>
