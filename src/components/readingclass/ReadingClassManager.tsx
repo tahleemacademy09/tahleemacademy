@@ -66,7 +66,9 @@ export default function ReadingClassManager() {
       setCohorts(data ?? []);
       if (!cohortId && data?.[0]) setCohortId(data[0].id);
     } catch (error: any) {
-      setMsg(isAbort(error) ? "Connection interrupted. Please refresh to try again." : (error?.message ?? "Unable to load reading classes."));
+      setMsg(isAbort(error) ? "Connection interrupted. Tap Refresh to try again." : (error?.message ?? "Unable to load reading classes."));
+    } finally {
+      setLoading(false);
     }
   };
   const loadDetail = async (id: string) => {
@@ -186,18 +188,14 @@ export default function ReadingClassManager() {
 
       {!workspaceOpen && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")}`}</span>
+          <span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")} · ${sessions.length} ${t("sessions", "حصص")}`}</span>
           <button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button>
         </div>
         {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}
         {!loading && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If classes exist in Supabase, check the admin role and reading_class_cohorts access policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
-        <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")} · ${sessions.length} ${t("sessions", "حصص")}`}</span><button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button></div>
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }} className="text-left text-xs font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</button>
-
         </div>
-        {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}
-        {!loading && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If you know classes exist in Supabase, check the admin role and reading_class_cohorts RLS policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
         {cohorts.length > 0 && (
           <select className={input} value={cohortId} onChange={(e) => { setCohortId(e.target.value); setWorkspaceOpen(false); }}>
             {cohorts.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
