@@ -4,6 +4,9 @@ import { useLanguage } from "@/contexts/LanguageContext";
 const LETTERS: [string, string][] = "ا Alif,ب Ba,ت Ta,ث Tha,ج Jim,ح Ha,خ Kha,د Dal,ذ Dhal,ر Ra,ز Zay,س Sin,ش Shin,ص Sad,ض Dad,ط Taa,ظ Zaa,ع Ayn,غ Ghayn,ف Fa,ق Qaf,ك Kaf,ل Lam,م Mim,ن Nun,ه Haa,و Waw,ي Ya"
   .split(",").map((x) => x.split(" ") as [string, string]);
 const NO_JOIN = "ادذرزو"; // these never connect to the letter after them
+const LETTER_NAME = new Map(LETTERS.map(([letter, name]) => [letter, name]));
+const transliterate = (word: string) => word.split("").map((letter) => LETTER_NAME.get(letter) ?? letter).join(" · ");
+
 const Z = "\u200D";
 const FORMS = { start: (l: string) => l + Z, middle: (l: string) => Z + l + Z, end: (l: string) => Z + l };
 const WORDS = ["كتب", "قلم", "بيت", "علم", "جلس", "فتح", "خلق", "نصر", "سمع", "حمد"];
@@ -20,12 +23,17 @@ function questions(stage: number): Q[] {
   if (stage < 5) {
     const form = stage === 2 ? FORMS.start : stage === 3 ? FORMS.middle : FORMS.end;
     const pool = LETTERS.map((x) => x[0]).filter((l) => stage === 4 || !NO_JOIN.includes(l));
-    return shuffle(pool).map((l) => ({ prompt: form(l), answer: l, ask: "Which letter is this in its normal shape?", options: pick(l, pool), arabicOptions: true }));
+    const name = (letter: string) => LETTER_NAME.get(letter) ?? letter;
+    return shuffle(pool).map((l) => ({
+      prompt: form(l), answer: name(l), ask: "Which letter is this in its normal shape?",
+      options: pick(name(l), pool.map(name)),
+    }));
   }
   const split = (w: string) => w.split("").join("  ");
+  const wordNames = WORDS.map(transliterate);
   return shuffle(WORDS).map((w, i) => i % 2
-    ? { prompt: split(w), answer: w, ask: "Join these letters. Which word do they make?", options: pick(w, WORDS), arabicOptions: true }
-    : { prompt: w, answer: split(w), ask: "Split this word. Which letters are in it?", options: pick(split(w), WORDS.map(split)), arabicOptions: true });
+    ? { prompt: split(w), answer: transliterate(w), ask: "Join these letters. Which word do they make?", options: pick(transliterate(w), wordNames) }
+    : { prompt: w, answer: transliterate(w), ask: "Split this word. Which letters are in it?", options: pick(transliterate(w), wordNames) });
 }
 
 function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
@@ -47,8 +55,8 @@ function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
       <div dir="rtl" className={`${tile} shrink-0 py-2 text-4xl text-emerald-950`} style={ar}>{q.prompt}</div>
       <div className="grid grid-cols-2 gap-1.5">
         {q.options.map((o) => (
-          <button key={o} dir={q.arabicOptions ? "rtl" : "ltr"} onClick={() => choose(o)} style={q.arabicOptions ? ar : undefined}
-            className={`min-h-12 rounded-xl border-2 px-2 py-1 font-bold ${q.arabicOptions ? "text-xl" : "text-sm"} ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
+          <button key={o} dir="ltr" onClick={() => choose(o)}
+            className={`min-h-12 rounded-xl border-2 px-2 py-1 font-bold text-sm ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
         ))}
       </div>
       {wrong && <button className={primary} onClick={() => { setQueue([...queue.slice(1), q]); setWrong(""); }}>{t("Try it again later", "أعده لاحقًا")}</button>}
