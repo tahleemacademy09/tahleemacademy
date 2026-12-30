@@ -15,7 +15,7 @@ const BADGE      = "/icons/icon-96x96.png";
 const NOTIFICATION_IMAGE = "/icons/icon-512x512.png";
 
 // ⚠️  HARDCODED — do NOT change to self.location.origin.
-const APP_URL = "https://tahleemacademy.vercel.app";
+const APP_URL = "https://www.tahleemacademy.com";
 
 // Strips any non-production host from an absolute URL, or prepends APP_URL to a
 // relative path. Also strips dedup query params (class=...&t=...) added by scheduler.
