@@ -13,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { applyRegistrationPayment, getRegistrationFeeKobo, isRegistrationPayment } from "./registration.ts";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin":  "https://tahleemacademy.vercel.app",
+  "Access-Control-Allow-Origin":  "https://www.tahleemacademy.com",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 const json = (body: unknown, status = 200) =>
