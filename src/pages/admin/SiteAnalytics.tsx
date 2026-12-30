@@ -32,10 +32,13 @@ type PageViewRow = {
   device_type: string | null; user_agent: string | null;
 };
 
-const fmtDT = (d: string) => new Date(d).toLocaleString("en-US", { hour12: true,
+const fmtDT = (d: string) => new Date(d).toLocaleString("en-NG", { hour12: true,
   day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit",
 });
 
+const routeUrl = (path: string) => window.location.origin + (path.startsWith("/") ? path : "/" + path);
+const sourceLabel = (referrer: string | null) => { if (!referrer) return "Direct / unknown"; try { return new URL(referrer).hostname.replace(/^www\\./, ""); } catch { return referrer.slice(0, 60); } };
+const browserLabel = (ua: string | null) => { if (!ua) return "Unknown browser"; const b = /Edg\\//.test(ua) ? "Edge" : /Firefox\\//.test(ua) ? "Firefox" : /Chrome\\//.test(ua) ? "Chrome" : /Safari\\//.test(ua) ? "Safari" : "Other browser"; const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iOS" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "Other device"; return b + " · " + os; };
 const deviceIcon = (d: string | null) => {
   if (d === "mobile") return <Smartphone size={13} />;
   if (d === "tablet")  return <Tablet size={13} />;
@@ -73,7 +76,7 @@ const SiteAnalytics = () => {
     queryKey: ["admin-page-views", range],
     // Keep the dashboard live while it is open; React Query deduplicates
     // in-flight requests so slow responses do not create overlapping polls.
-    refetchInterval: 1000,
+    refetchInterval: 30000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     queryFn: async () => {
@@ -125,6 +128,10 @@ const SiteAnalytics = () => {
     return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 8)
       .map(([path, count]) => ({ path, count }));
   }, [activeRows]);
+
+  const uniqueSessions = useMemo(() => new Set(activeRows.map(r => r.session_id).filter(Boolean)).size, [activeRows]);
+  const sourceStats = useMemo(() => { const counts: Record<string, number> = {}; activeRows.forEach(r => { const k = sourceLabel(r.referrer); counts[k] = (counts[k] || 0) + 1; }); return Object.entries(counts).sort((a,b) => b[1]-a[1]).slice(0,6); }, [activeRows]);
+  const deviceStats = useMemo(() => { const counts: Record<string, number> = {}; activeRows.forEach(r => { const k = r.device_type || "unknown"; counts[k] = (counts[k] || 0) + 1; }); return Object.entries(counts).sort((a,b) => b[1]-a[1]); }, [activeRows]);
 
   const viewsByDay = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -214,6 +221,7 @@ const SiteAnalytics = () => {
             <StatCard icon={<Eye size={14} />} label="Total views" value={activeRows.length} />
             <StatCard icon={<Users size={14} />} label={tab === "public" ? "Unique visitors" : "Unique users"} value={uniqueVisitors} />
             <StatCard icon={<Globe size={14} />} label="Pages viewed" value={topPages.length} />
+            <StatCard icon={<Monitor size={14} />} label="Sessions" value={uniqueSessions} />
           </div>
 
           {/* Views over time */}
@@ -235,7 +243,7 @@ const SiteAnalytics = () => {
             {topPages.length === 0 && <p style={{ fontSize: 12, color: "#9CA3AF" }}>No views in this range.</p>}
             {topPages.map(p => (
               <div key={p.path} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${BORDER}`, fontSize: 12 }}>
-                <span style={{ color: "#111", fontFamily: "monospace" }}>{p.path}</span>
+                <a href={routeUrl(p.path)} target="_blank" rel="noopener noreferrer" style={{ color:G, fontFamily:"monospace", flex:1, overflowWrap:"anywhere" }}>{p.path} ↗</a>
                 <span style={{ color: TEAL, fontWeight: 800 }}>{p.count}</span>
               </div>
             ))}
@@ -263,9 +271,7 @@ const SiteAnalytics = () => {
                   }}
                 >
                   <span style={{ color: "#9CA3AF" }}>{deviceIcon(r.device_type)}</span>
-                  <span style={{ fontFamily: "monospace", color: "#111", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {r.path}
-                  </span>
+                  <a href={routeUrl(r.path)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ fontFamily:"monospace", color:G, flex:1, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r.path} ↗</a>
                   {tab === "loggedin" && r.user_id && (
                     <span style={{ color: G, fontWeight: 700, fontSize: 11 }}>{profileMap[r.user_id] || "…"}</span>
                   )}
