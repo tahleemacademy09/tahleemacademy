@@ -46,6 +46,12 @@ const JoinClass = () => {
   // Restore saved name from localStorage for this room
   useEffect(() => {
     if (!roomCode) return;
+    const registeredName = new URLSearchParams(window.location.search).get("name")?.trim();
+    if (registeredName) {
+      setGuestName(registeredName);
+      setEditingName(false);
+      return;
+    }
     try {
       const saved = localStorage.getItem(`tahleem_guest_name_${roomCode}`);
       if (saved) { setGuestName(saved); setEditingName(false); }
