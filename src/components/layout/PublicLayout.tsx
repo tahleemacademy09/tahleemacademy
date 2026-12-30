@@ -12,11 +12,11 @@ const PublicLayout = () => {
   return (
   <div className="flex min-h-screen flex-col">
     <PublicNav />
-    <main className="flex-1">
+    <main className={pathname === "/reading-class" ? "min-h-0 flex-1 overflow-hidden" : "flex-1"}>
       <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
     </main>
     {showFooter && <Footer />}
-    <VisitorChat />
+    {pathname !== "/reading-class" && <VisitorChat />}
   </div>
   );
 };
