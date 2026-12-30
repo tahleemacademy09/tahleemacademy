@@ -63,7 +63,7 @@ export default function RamadanParticipantExperience() {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [completed, setCompleted] = useState<Set<string>>(new Set());
   const [linkedLiveSessions, setLinkedLiveSessions] = useState<Record<string, { subject_id: string; status: string | null }>>({});
-  const [activeDay, setActiveDay] = useState<string>("");
+  const [activeDay, setActiveDay] = useState<string>(() => localStorage.getItem("tahleem:ramadan:participant:day") || "");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
@@ -113,6 +113,7 @@ export default function RamadanParticipantExperience() {
   };
 
   useEffect(() => { void load(); }, [user?.id]);
+  useEffect(() => { if (activeDay) localStorage.setItem("tahleem:ramadan:participant:day", activeDay); }, [activeDay]);
 
   const selectedDay = days.find((d) => d.id === activeDay);
   const dayActivities = useMemo(() => activities.filter((a: any) => a.day_id === activeDay), [activities, activeDay]);
