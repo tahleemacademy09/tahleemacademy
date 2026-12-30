@@ -26,15 +26,15 @@ const VisitorChat = () => {
 
   const validContact = () => !!name.trim();
 
-  const forwardToAdmin = async (conversation: ChatMessage[]) => {
-    if (!validContact()) {
+  const forwardToAdmin = async (conversation: ChatMessage[], contactName = name) => {
+    if (!contactName.trim()) {
       setEscalationPending(true);
       setError("Please enter your name so our admin knows who to respond to.");
       return false;
     }
     const transcript = conversation.map(m => `${m.role === "visitor" ? "Visitor" : "Tahleem Assistant"}: ${m.text}`).join("\n\n");
     const { error: failed } = await (supabase as any).from("contact_messages").insert({
-      name: name.trim(),
+      name: contactName.trim(),
       email: null,
       subject: "Website chat — admin follow-up requested",
       message: transcript,
@@ -54,15 +54,17 @@ const VisitorChat = () => {
   const requestAdmin = async () => {
     if (sending || enquirySent) return;
     setError("");
-    if (!name.trim()) {
+    let contactName = name.trim();
+    if (!contactName) {
       const enteredName = window.prompt("What is your name? Our admin will use it to identify your enquiry.");
       if (!enteredName?.trim()) return;
-      setName(enteredName.trim());
+      contactName = enteredName.trim();
+      setName(contactName);
     }
     setEscalationPending(true);
     if (validContact()) {
       setSending(true);
-      await forwardToAdmin(messages);
+      await forwardToAdmin(messages, contactName);
       setSending(false);
     } else {
       setMessages(prev => [...prev, { role: "academy", text: "I'm the Tahleem Assistant. I can pass this conversation to our admin team. Please enter your name below so the admin can get back to you shortly." }]);
@@ -73,10 +75,12 @@ const VisitorChat = () => {
     e.preventDefault();
     const message = draft.trim();
     if (!message || sending || enquirySent) return;
-    if (!name.trim()) {
+    let contactName = name.trim();
+    if (!contactName) {
       const enteredName = window.prompt("Before sending your message, what is your name?");
       if (!enteredName?.trim()) return;
-      setName(enteredName.trim());
+      contactName = enteredName.trim();
+      setName(contactName);
     }
     setError("");
     const nextMessages: ChatMessage[] = [...messages, { role: "visitor", text: message }];
@@ -85,7 +89,7 @@ const VisitorChat = () => {
     setSending(true);
 
     if (escalationPending) {
-      const ok = await forwardToAdmin(nextMessages);
+      const ok = await forwardToAdmin(nextMessages, contactName);
       if (!ok) setMessages(nextMessages);
       setSending(false);
       return;
@@ -109,7 +113,7 @@ const VisitorChat = () => {
       if (data?.escalate === true) {
         setEscalationPending(true);
         if (validContact()) {
-          const ok = await forwardToAdmin(updated);
+          const ok = await forwardToAdmin(updated, contactName);
           if (!ok) setMessages(updated);
         } else {
           setMessages([...updated, { role: "academy", text: "Please enter your name below so our admin can follow up shortly." }]);
