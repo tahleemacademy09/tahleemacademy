@@ -25,7 +25,7 @@ import {
   Menu, Video, Mic, Layers, UserCheck, BookMarked, Settings,
   CreditCard, Calendar, ChevronDown, ChevronRight, Wallet, Bell,
   BookOpenCheck, RefreshCw, Headphones, Trophy, X, Lock, Clock, FolderOpen,
-  Activity, BookText, LifeBuoy, Eye, Sparkles, Smartphone,
+  Activity, BookText, LifeBuoy, Eye, Sparkles, Smartphone, Mail,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -354,6 +354,7 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
       { to:"/admin/majlis-moderation", icon:MessageCircle, label:t("Al-Majlis Moderation","إدارة المجلس") },
       { to:"/admin/notifications", icon:Bell, label:t("Notifications","الإشعارات") },
       { to:"/admin/support-tickets", icon:LifeBuoy, label:t("Support Tickets","طلبات المساعدة والدعم"), badge: supportBadge },
+      { to:"/admin/contact-inbox", icon:Mail, label:t("Website Enquiries","استفسارات الموقع") },
     ]},
 
     { type:"group", key:"programmes", icon:Trophy, label:t("Programmes","البرامج والمسابقات"), children:[
