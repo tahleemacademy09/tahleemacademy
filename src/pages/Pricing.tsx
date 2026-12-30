@@ -27,8 +27,8 @@ const LEVELS = [
     color:   "#B45309",
     bg:      "#FFFBEB",
     border:  "#FCD34D",
-    monthly: 5000,
-    term:    15000,
+    monthly: 10000,
+    term: 30000,
     badge:   null,
     desc:    "Build a sound foundation in reading, writing and understanding simple Arabic. Students begin with short, accessible hadith and essential Islamic teachings, developing the language and knowledge needed for everyday practice.",
     suits:   "Complete beginners",
@@ -51,8 +51,8 @@ const LEVELS = [
     color:   "#16A34A",
     bg:      "#F0FDF4",
     border:  "#86EFAC",
-    monthly: 7000,
-    term:    21000,
+    monthly: 10000,
+    term: 30000,
     badge:   null,
     desc:    "Develop confident Qur'an reading while building essential Arabic and Islamic knowledge through short hadith, selected surahs, daily worship and the foundations of good character.",
     suits:   "New students, ages 8+",
@@ -74,8 +74,8 @@ const LEVELS = [
     color:   "#2563EB",
     bg:      "#EFF6FF",
     border:  "#93C5FD",
-    monthly: 8000,
-    term:    24000,
+    monthly: 10000,
+    term: 30000,
     badge:   "Most Popular",
     desc:    "Strengthen fluent Qur'an recitation and memorisation while progressing into structured Arabic grammar, hadith studies, Fiqh, Aqeedah and Seerah.",
     suits:   "Students who completed beginner or equivalent",
@@ -98,7 +98,7 @@ const LEVELS = [
     bg:      "#F5F3FF",
     border:  "#C4B5FD",
     monthly: 10000,
-    term:    30000,
+    term: 30000,
     badge:   null,
     desc:    "Advance towards independent and precise Qur'an recitation while deepening your study of Arabic language, hadith, Tafseer, Fiqh, Aqeedah and classical Islamic texts.",
     suits:   "Students with strong Quran & Arabic foundation",
@@ -242,6 +242,9 @@ const Pricing = () => {
                     /{billing === "monthly" ? "month" : "term"}
                   </span>
                 </div>
+                <div style={{ fontSize: 12, color: "#777", marginTop: 5 }}>
+                  International students: ${billing === "monthly" ? "10" : "30"} USD/{billing === "monthly" ? "month" : "term"}
+                </div>
                 {billing === "term" && (
                   <div style={{ fontSize: 12, color: "#888" }}>
                     = {fmt(lv.monthly)}/month × 3 months
@@ -277,10 +280,8 @@ const Pricing = () => {
         <h2 style={{ fontSize: 26, fontWeight: 900, color: G, textAlign: "center", marginBottom: 20 }}>Qur'an Programmes</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 20 }}>
           {[
-            { name: "Full Recitation Fluency", nameAr: "إتقان التلاوة", monthly: 20000, desc: "Develop accurate, confident and fluent recitation of the entire Qur'an with guided teacher support, consistent correction and a structured reading plan.",
-              items: ["Makharij and Tajweed in practice", "Guided reading from cover to cover", "Teacher correction in live sessions", "Fluency assessment on completion"] },
-            { name: "Complete Qur'an Hifdh", nameAr: "حفظ القرآن الكريم كاملاً", monthly: 20000, desc: "A structured, teacher-guided programme for memorising the entire Qur'an, with a manageable new-memorisation target and a strong system for daily, weekly and cumulative revision.",
-              items: ["New memorization at a set pace", "Daily and weekly revision", "Listening sessions with a teacher", "Progress tracking by juz"] },
+            { name: "Qur'an Recitation Fluency & Complete Hifdh", nameAr: "إتقان التلاوة وحفظ القرآن الكريم كاملاً", monthly: 10000, desc: "A complete Qur'an programme combining accurate, fluent recitation with memorisation of the entire Qur'an. Students strengthen their Makharij and Tajweed, build reading fluency from cover to cover, memorise progressively and maintain their memorisation through a structured revision plan under teacher guidance.",
+              items: ["Makharij, Sifaat and practical Tajweed correction", "Guided, fluent recitation of the entire Qur'an", "Progressive memorisation of the complete Qur'an", "Daily, weekly and cumulative Hifdh revision", "Teacher listening, correction and assessment", "Personal progress tracking by surah and juz"] },
           ].map(pr => (
             <div key={pr.name} style={{ border: "1px solid #e5e7eb", borderRadius: 18, padding: 24, background: "#fff" }}>
               <div style={{ fontWeight: 800, fontSize: 19, color: G }}>{pr.name}</div>
@@ -290,6 +291,7 @@ const Pricing = () => {
                 <strong style={{ fontSize: 28, color: G }}>{fmt(pr.monthly)}</strong>
                 <span style={{ fontSize: 13, color: "#8a6a14" }}>/ month</span>
               </div>
+              <div style={{ fontSize: 12, color: "#777", margin: "-8px 0 14px" }}>International students: $10 USD/month</div>
               {pr.items.map(item => (
                 <div key={item} style={{ display: "flex", gap: 10, marginBottom: 9 }}>
                   <CheckCircle2 style={{ width: 16, height: 16, color: G, flexShrink: 0, marginTop: 1 }} />
