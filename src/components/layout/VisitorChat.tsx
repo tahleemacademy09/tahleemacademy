@@ -24,8 +24,6 @@ const VisitorChat = () => {
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, open, escalationPending]);
 
-  const validContact = () => !!name.trim();
-
   const forwardToAdmin = async (conversation: ChatMessage[], contactName = name) => {
     if (!contactName.trim()) {
       setEscalationPending(true);
@@ -62,7 +60,7 @@ const VisitorChat = () => {
       setName(contactName);
     }
     setEscalationPending(true);
-    if (validContact()) {
+    if (contactName) {
       setSending(true);
       await forwardToAdmin(messages, contactName);
       setSending(false);
@@ -112,7 +110,7 @@ const VisitorChat = () => {
       setMessages(updated);
       if (data?.escalate === true) {
         setEscalationPending(true);
-        if (validContact()) {
+        if (contactName) {
           const ok = await forwardToAdmin(updated, contactName);
           if (!ok) setMessages(updated);
         } else {
@@ -121,7 +119,7 @@ const VisitorChat = () => {
       }
     } catch (err) {
       console.error("Tahleem public chat error:", err);
-      setMessages(prev => [...prev, { role: "academy", text: "I couldn't get a reliable answer just now. You can ask our admin to follow up using the button below, or contact us on WhatsApp." }]);
+      setMessages(prev => [...prev, { role: "academy", text: "I couldn't get a reliable answer just now. You can ask our admin to follow up using the admin icon in the header, or contact us on WhatsApp." }]);
     } finally {
       setSending(false);
     }
