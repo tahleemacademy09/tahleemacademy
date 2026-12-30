@@ -83,7 +83,9 @@ const VisitorChat = () => {
     }
 
     try {
-      const history = nextMessages.map(m => ({
+      // Keep the request lightweight as conversations grow. The latest six
+      // messages are enough context for a public enquiry and reduce latency.
+      const history = nextMessages.slice(-6).map(m => ({
         role: m.role === "visitor" ? "user" : "assistant",
         content: m.text,
       }));
