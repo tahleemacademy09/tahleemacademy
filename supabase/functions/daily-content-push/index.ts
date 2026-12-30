@@ -45,7 +45,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const APP_BASE_URL = "https://tahleemacademy.vercel.app";
+const APP_BASE_URL = "https://www.tahleemacademy.com";
 
 // ── Daily content pool ────────────────────────────────────────────────────────
 // These rotate by day-of-year so each day gets different content.
