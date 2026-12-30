@@ -280,7 +280,7 @@ const Pricing = () => {
         <h2 style={{ fontSize: 26, fontWeight: 900, color: G, textAlign: "center", marginBottom: 20 }}>Qur'an Programmes</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 20 }}>
           {[
-            { name: "Qur'an Recitation Fluency & Complete Hifdh", nameAr: "إتقان التلاوة وحفظ القرآن الكريم كاملاً", monthly: 10000, desc: "A complete Qur'an programme combining accurate, fluent recitation with memorisation of the entire Qur'an. Students strengthen their Makharij and Tajweed, build reading fluency from cover to cover, memorise progressively and maintain their memorisation through a structured revision plan under teacher guidance.",
+            { name: "Qur'an Recitation Fluency & Complete Hifdh", nameAr: "إتقان التلاوة وحفظ القرآن الكريم كاملاً", monthly: 20000, desc: "A complete Qur'an programme combining accurate, fluent recitation with memorisation of the entire Qur'an. Students strengthen their Makharij and Tajweed, build reading fluency from cover to cover, memorise progressively and maintain their memorisation through a structured revision plan under teacher guidance.",
               items: ["Makharij, Sifaat and practical Tajweed correction", "Guided, fluent recitation of the entire Qur'an", "Progressive memorisation of the complete Qur'an", "Daily, weekly and cumulative Hifdh revision", "Teacher listening, correction and assessment", "Personal progress tracking by surah and juz"] },
           ].map(pr => (
             <div key={pr.name} style={{ border: "1px solid #e5e7eb", borderRadius: 18, padding: 24, background: "#fff" }}>
@@ -291,7 +291,7 @@ const Pricing = () => {
                 <strong style={{ fontSize: 28, color: G }}>{fmt(pr.monthly)}</strong>
                 <span style={{ fontSize: 13, color: "#8a6a14" }}>/ month</span>
               </div>
-              <div style={{ fontSize: 12, color: "#777", margin: "-8px 0 14px" }}>International students: $10 USD/month</div>
+              <div style={{ fontSize: 12, color: "#777", margin: "-8px 0 14px" }}>International students: $20 USD/month</div>
               {pr.items.map(item => (
                 <div key={item} style={{ display: "flex", gap: 10, marginBottom: 9 }}>
                   <CheckCircle2 style={{ width: 16, height: 16, color: G, flexShrink: 0, marginTop: 1 }} />
