@@ -258,33 +258,35 @@ const Register = () => {
 
   // ── WELCOME SPLASH ─────────────────────────────────────────────────────────
   if (showWelcome) {
+    const steps = buildSteps();
+    const calligraphy = "'Aref Ruqaa','Amiri',serif";
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Cairo',sans-serif", background: `linear-gradient(160deg,${G} 0%,${GM} 50%,#0a1f12 100%)`, position: "relative", overflow: "hidden" }}>
-        <style>{`@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}} @keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}} @keyframes spin{to{transform:rotate(360deg)}} .welcome-ring{position:absolute;border-radius:50%;border:1px solid rgba(201,168,76,.15);}`}</style>
-        {[200, 320, 440, 560].map((sz, i) => <div key={i} className="welcome-ring" style={{ width: sz, height: sz, top: "50%", left: "50%", transform: "translate(-50%,-50%)" }} />)}
-        <div style={{ position: "absolute", inset: 0, opacity: .05, backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpolygon points='30,2 58,16 58,44 30,58 2,44 2,16' fill='none' stroke='%23c9a84c' stroke-width='1'/%3E%3C/svg%3E")` }} />
-        <div style={{ position: "relative", zIndex: 2, textAlign: "center", padding: "40px 28px", maxWidth: 520, animation: "fadeUp .8s ease" }}>
-          <p style={{ fontFamily: "'Amiri',serif", fontSize: 26, color: "rgba(201,168,76,.9)", margin: "0 0 24px", direction: "rtl", letterSpacing: 2 }}>بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ</p>
-          <div style={{ width: 80, height: 80, borderRadius: 24, background: "rgba(201,168,76,.15)", border: "2px solid rgba(201,168,76,.3)", display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto 28px" }}>
-            <img src="/brand-logo.png" alt="Tahleem Academy logo" style={{ width: 54, height: 54, objectFit: "contain" }} />
-          </div>
-          <h1 style={{ fontSize: 28, fontWeight: 900, color: "#fff", margin: "0 0 6px", lineHeight: 1.3 }}>Welcome to Tahleem Academy</h1>
-          <p style={{ fontSize: 16, color: GOLD, fontFamily: "'Amiri',serif", margin: "0 0 28px", direction: "rtl" }}>مرحباً بك في رحلة طلب العلم</p>
-          <div style={{ background: "rgba(255,255,255,.07)", border: "1px solid rgba(201,168,76,.25)", borderRadius: 18, padding: "24px 28px", marginBottom: 28, textAlign: "left" }}>
-            <p style={{ fontSize: 14, color: "rgba(255,255,255,.85)", lineHeight: 1.7, margin: "0 0 12px" }}>
-              Your registration journey:
-            </p>
-            {buildSteps().map((s, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: i < buildSteps().length - 1 ? 8 : 0 }}>
-                <div style={{ width: 22, height: 22, borderRadius: "50%", background: "rgba(201,168,76,.2)", border: "1px solid rgba(201,168,76,.3)", color: GOLD, fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i + 1}</div>
-                <span style={{ fontSize: 13, color: "rgba(255,255,255,.75)" }}>{s}</span>
-              </div>
-            ))}
-          </div>
-          <button onClick={() => setShowWelcome(false)} style={{ width: "100%", padding: "16px 32px", borderRadius: 14, border: "none", background: `linear-gradient(135deg,${GOLD},#b8902a)`, color: "#fff", fontSize: 16, fontWeight: 800, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, boxShadow: "0 8px 32px rgba(201,168,76,.4)" }}>
+      <div style={{ minHeight: "100vh", background: "#fff", fontFamily: "'Cairo',sans-serif", display: "flex", justifyContent: "center", padding: "32px 24px 48px" }}>
+        <div style={{ width: "100%", maxWidth: 440 }}>
+          <header style={{ textAlign: "center", marginBottom: 32 }}>
+            <p lang="ar" dir="rtl" style={{ fontFamily: calligraphy, fontSize: 34, lineHeight: 1.7, color: G, margin: "0 0 4px" }}>بسم الله الرحمن الرحيم</p>
+            <div aria-hidden="true" style={{ width: 72, height: 2, background: GOLD, margin: "0 auto 24px" }} />
+            <h1 style={{ fontFamily: "'Playfair Display',serif", fontSize: 32, fontWeight: 700, color: G, lineHeight: 1.25, margin: "0 0 8px" }}>Welcome to Tahleem Academy</h1>
+            <p lang="ar" dir="rtl" style={{ fontFamily: calligraphy, fontSize: 22, color: "#8a6a14", margin: 0 }}>مرحبا بك في رحلة طلب العلم</p>
+          </header>
+
+          <section style={{ marginBottom: 32 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: G, margin: "0 0 16px" }}>Your registration journey</h2>
+            <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {steps.map((s, i) => (
+                <li key={i} style={{ display: "flex", gap: 14, position: "relative", paddingBottom: i < steps.length - 1 ? 18 : 0 }}>
+                  {i < steps.length - 1 && <span aria-hidden="true" style={{ position: "absolute", left: 15, top: 32, bottom: 0, width: 2, background: "rgba(201,168,76,.45)" }} />}
+                  <span style={{ width: 32, height: 32, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700, background: i === 0 ? G : "#fff", color: i === 0 ? "#fff" : G, border: `2px solid ${i === 0 ? G : GOLD}` }}>{i + 1}</span>
+                  <span style={{ fontSize: 15, lineHeight: "32px", color: "#1f2a24", fontWeight: i === 0 ? 700 : 500 }}>{s}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+
+          <button onClick={() => setShowWelcome(false)} style={{ width: "100%", padding: "16px 32px", borderRadius: 12, border: "none", background: G, color: "#fff", fontSize: 16, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
             Begin Your Journey <ArrowRight size={18} />
           </button>
-          <p style={{ fontSize: 12, color: "rgba(255,255,255,.4)", marginTop: 14 }}>Already have an account? <Link to="/login" style={{ color: GOLD, fontWeight: 700 }}>Sign In</Link></p>
+          <p style={{ fontSize: 14, color: "#5f6b65", textAlign: "center", marginTop: 16 }}>Already have an account? <Link to="/login" style={{ color: G, fontWeight: 700 }}>Sign In</Link></p>
         </div>
       </div>
     );
