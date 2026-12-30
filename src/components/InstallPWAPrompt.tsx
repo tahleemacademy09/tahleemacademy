@@ -201,7 +201,7 @@ export default function InstallPWAPrompt() {
               <div style={{ fontSize:13, color:"#6B7280" }}>
                 {realApp && latest
                   ? `Android app · v${latest.version_name}${latest.file_size ? ` · ${formatBytes(latest.file_size)}` : ""}`
-                  : "tahleemacademy.vercel.app"}
+                  : "www.tahleemacademy.com"}
               </div>
             </div>
           </div>
