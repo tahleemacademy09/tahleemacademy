@@ -83,7 +83,8 @@ const Contact = () => {
         <div className="space-y-4">
           {[
             { icon: Mail, label: t("Email", "البريد"), value: "Tahleemacademy09@gmail.com" },
-            { icon: Phone, label: t("Phone / WhatsApp", "الهاتف"), value: "+2348163310471" },
+            { icon: Phone, label: t("Phone", "الهاتف"), value: "+234 816 331 0471" },
+            { icon: Phone, label: t("Phone / WhatsApp", "الهاتف / واتساب"), value: "+234 816 818 4730" },
             { icon: MapPin, label: t("Location", "الموقع"), value: t("Online — Worldwide", "عبر الإنترنت — دولياً") },
           ].map((item, i) => (
             <Card key={i}>
