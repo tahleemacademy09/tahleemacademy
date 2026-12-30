@@ -15,9 +15,9 @@ const buttonClass = btnPrimary;
 export default function RamadanProgrammeManager() {
   const { t, dir } = useLanguage();
   const [programmes, setProgrammes] = useState<Programme[]>([]);
-  const [programmeId, setProgrammeId] = useState("");
+  const [programmeId, setProgrammeId] = useState(() => localStorage.getItem("tahleem:ramadan:admin:programme") || "");
   const [days, setDays] = useState<Day[]>([]);
-  const [dayId, setDayId] = useState("");
+  const [dayId, setDayId] = useState(() => localStorage.getItem("tahleem:ramadan:admin:day") || "");
   const [activities, setActivities] = useState<Activity[]>([]);
   const [season, setSeason] = useState("1448");
   const [title, setTitle] = useState("Ramadan Live");
@@ -80,6 +80,8 @@ export default function RamadanProgrammeManager() {
   };
 
   useEffect(() => { void loadProgrammes(); }, []);
+  useEffect(() => { if (programmeId) localStorage.setItem("tahleem:ramadan:admin:programme", programmeId); }, [programmeId]);
+  useEffect(() => { if (dayId) localStorage.setItem("tahleem:ramadan:admin:day", dayId); }, [dayId]);
   useEffect(() => { (async () => { const { data, error } = await (supabase as any).from("live_sessions").select("id,subject_id,topic,topic_ar,status,scheduled_at").in("status", ["scheduled", "live", "active"]).order("scheduled_at", { ascending: true }); if (!error) setLiveSessions((data || []) as LiveSessionOption[]); })(); }, []);
   useEffect(() => { void loadDays(programmeId); }, [programmeId]);
   useEffect(() => { void loadActivities(dayId); }, [dayId]);
