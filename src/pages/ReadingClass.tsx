@@ -151,7 +151,9 @@ export default function ReadingClass() {
       return;
     }
     setJoinSession(null);
-    window.open(data as string, "_blank", "noopener");
+    const destination = new URL(data as string, window.location.origin);
+    destination.searchParams.set("name", student.full_name);
+    window.open(destination.toString(), "_blank", "noopener");
   };
 
   const copyCode = () => { void navigator.clipboard?.writeText(code3); };
