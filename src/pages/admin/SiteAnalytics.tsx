@@ -249,6 +249,17 @@ const SiteAnalytics = () => {
             ))}
           </div>
 
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))", gap:10, marginBottom:16 }}>
+            <div style={{ background:"#fff", border:"1px solid " + BORDER, borderRadius:12, padding:12 }}>
+              <p style={{ margin:"0 0 8px", color:G, fontSize:12, fontWeight:800 }}>Traffic sources</p>
+              {sourceStats.length ? sourceStats.map(([name,count]) => <div key={name} style={{ display:"flex", justifyContent:"space-between", gap:6, fontSize:11, padding:"4px 0" }}><span style={{overflowWrap:"anywhere"}}>{name}</span><b style={{ color:TEAL }}>{count}</b></div>) : <span style={{fontSize:11,color:"#9CA3AF"}}>No source data</span>}
+            </div>
+            <div style={{ background:"#fff", border:"1px solid " + BORDER, borderRadius:12, padding:12 }}>
+              <p style={{ margin:"0 0 8px", color:G, fontSize:12, fontWeight:800 }}>Devices</p>
+              {deviceStats.map(([name,count]) => <div key={name} style={{ display:"flex", justifyContent:"space-between", gap:6, fontSize:11, padding:"4px 0" }}><span style={{textTransform:"capitalize"}}>{name}</span><b style={{ color:TEAL }}>{count}</b></div>)}
+            </div>
+          </div>
+
           {/* Recent visits — each row now opens that visitor's/user's full
               log (see the drawer below); rows were previously inert. */}
           <div style={{ background: "#fff", border: `1px solid ${BORDER}`, borderRadius: 12, padding: 14 }}>
