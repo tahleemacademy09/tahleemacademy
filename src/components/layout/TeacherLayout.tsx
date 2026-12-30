@@ -508,7 +508,7 @@ const TeacherLayout = () => {
   );
 
   return (
-    <div className="flex min-h-screen bg-muted/40">
+    <div className="flex h-dvh overflow-hidden bg-muted/40">
       {/* Desktop sidebar */}
       {!isMobile && (
         <aside className="sticky top-0 h-screen w-[248px] flex-shrink-0">
@@ -533,7 +533,7 @@ const TeacherLayout = () => {
       )}
 
       {/* Main area */}
-      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Mobile top bar */}
         {isMobile && (
           <div className="sticky top-0 z-30 flex h-14 flex-shrink-0 items-center gap-2.5 border-b-[3px] border-primary bg-card px-3.5">
@@ -672,7 +672,7 @@ const TeacherLayout = () => {
           </div>
         )}
 
-        <main className="flex-1 overflow-auto pb-24 md:pb-0">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
           <NotificationPermissionBanner />
           {viewingPastTerm && (
             <div style={{ background: "#FFFBEB", borderBottom: "1px solid #FDE68A", padding: "8px 14px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 12, color: "#92400E", fontWeight: 600 }}>
