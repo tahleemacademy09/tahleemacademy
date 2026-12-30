@@ -58,6 +58,7 @@ const ForceChangePassword  = lazy(() => import("./pages/ForceChangePassword"));
 const About                = lazy(() => import("./pages/About"));
 const Courses              = lazy(() => import("./pages/Courses"));
 const Contact              = lazy(() => import("./pages/Contact"));
+const ContactInbox         = lazy(() => import("./pages/admin/ContactInbox"));
 const RecordingsPage       = lazy(() => import("./pages/RecordingsPage"));
 const LiveQuiz             = lazy(() => import("./pages/LiveQuiz"));
 const Pricing              = lazy(() => import("./pages/Pricing"));
@@ -481,6 +482,7 @@ const AppMain = () => (
                     <Route path="/admin/transcripts"                 element={<StudentsHub />} />
                     <Route path="/admin/attendance"                  element={<StudentsHub />} />
                     <Route path="/admin/support-tickets"             element={<SupportTickets />} />
+                    <Route path="/admin/contact-inbox"              element={<ContactInbox />} />
                     <Route path="/admin/analytics"                   element={<SiteAnalytics />} />
                     <Route path="/admin/payments"                    element={<PaymentManagement />} />
                     <Route path="/admin/teacher-payments"            element={<TeacherPayments />} />
