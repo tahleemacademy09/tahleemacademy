@@ -219,7 +219,7 @@ const TasjeelAwaitingLevel = () => {
         {/* AI score */}
         {aiScore !== null && aiScore !== undefined && (
           <div style={{ width: "100%", maxWidth: 460, background: "#FFFBEB", borderRadius: 16, border: "1px solid #FDE68A", padding: "14px 20px", marginBottom: 16 }}>
-            <p style={{ fontSize: 11, fontWeight: 700, color: "#92400e", margin: "0 0 4px", textTransform: "uppercase", letterSpacing: 1 }}>🎙️ Recitation AI Score</p>
+            <p style={{ fontSize: 11, fontWeight: 700, color: "#92400e", margin: "0 0 4px", textTransform: "uppercase", letterSpacing: 1 }}>🎙️ Tahleem Recitation Score</p>
             <p style={{ fontSize: 24, fontWeight: 900, color: "#b45309", margin: 0 }}>{aiScore}%</p>
             <p style={{ fontSize: 11, color: "#92400E", margin: "4px 0 0" }}>
               {aiScore >= 75 ? "Excellent — well done!" : aiScore >= 50 ? "Good — keep practicing!" : "Instructor will evaluate during live session"}
