@@ -15,4 +15,4 @@ Disallow: /onboarding
 Disallow: /reset-password
 Disallow: /recordings
 
-Sitemap: https://tahleemacademy.vercel.app/sitemap.xml
+Sitemap: https://www.tahleemacademy.com/sitemap.xml
