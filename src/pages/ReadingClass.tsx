@@ -38,6 +38,7 @@ export default function ReadingClass() {
   const [joinSession, setJoinSession] = useState<Session | null>(null);
   const [joinCode, setJoinCode] = useState("");
   const [joinBusy, setJoinBusy] = useState(false);
+  const [showClassWorkspace, setShowClassWorkspace] = useState(false);
   const [showProcess, setShowProcess] = useState(false);
   const [authTab, setAuthTab] = useState<"register" | "signin">("register");
 
@@ -170,6 +171,38 @@ export default function ReadingClass() {
   const labels: [string, string, string, string] = [t("Days", "أيام"), t("Hours", "ساعات"), t("Min", "دقائق"), t("Sec", "ثوان")];
   const canJoin = (s: Session, st: string) => s.has_link && (st === "live" || (st === "next" && new Date(s.starts_at).getTime() - now <= JOIN_OPENS_MIN_BEFORE * 60_000));
 
+  if (showClassWorkspace && passed && regStatus?.status === "approved") {
+    return (
+      <div dir={dir} className="fixed inset-0 z-[90] overflow-y-auto bg-[#f7f6f1]">
+        <div className="sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-emerald-900/10 bg-white px-4 shadow-sm">
+          <button type="button" onClick={() => setShowClassWorkspace(false)} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-emerald-50 px-4 text-sm font-bold text-emerald-900">← {t("Back", "رجوع")}</button>
+          <span className="flex-1 text-center text-sm font-black text-emerald-950">{t("Quran Reading Class", "دورة القراءة القرآنية")}</span>
+          <span className="w-12" />
+        </div>
+        <main className="mx-auto min-h-[calc(100dvh-3.5rem)] w-full max-w-3xl p-3 sm:p-5">
+          <ClassLibrary cohortId={cohort.id} code={code} sessions={sessions} states={states} lang={lang} onJoin={(s) => void join(s)} canJoin={(s, st) => canJoin(s, st) && !!code && regStatus.status === "approved" && passed} joinMsg={joinMsg} />
+        </main>
+        {joinSession && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="join-class-title">
+            <form onSubmit={confirmJoin} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+              <div className="text-center">
+                <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><Radio size={22}/></div>
+                <h2 id="join-class-title" className="text-lg font-black text-emerald-950">{t("Enter your class access code", "أدخل رمز دخول الحصة")}</h2>
+                <p className="mt-1 text-xs text-gray-500">{t("Use the access code given when you registered. Your registered name will be used to identify your place.", "استخدم رمز الدخول الذي حصلت عليه عند التسجيل. سيُستخدم اسمك المسجل للتعرّف على مقعدك.")}</p>
+              </div>
+              <input autoFocus required autoCapitalize="characters" className={input} placeholder="TAH-RAM-001" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
+              {joinMsg && <p role="alert" className="text-sm text-rose-700">{joinMsg}</p>}
+              <div className="flex gap-2">
+                <button type="button" onClick={() => { setJoinSession(null); setJoinMsg(""); }} className="min-h-11 flex-1 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-700">{t("Cancel", "إلغاء")}</button>
+                <button type="submit" disabled={joinBusy || !joinCode.trim()} className={`${btn} flex-1`}>{joinBusy ? <Loader2 size={16} className="animate-spin"/> : t("Verify & join", "تحقق وانضم")}</button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div dir={dir} className={`mx-auto flex w-full max-w-2xl flex-col gap-2 p-2 ${journeyActive ? "h-[calc(100dvh-4.5rem)] overflow-hidden" : "min-h-0 space-y-3 pb-8"}`}>
       {!journeyActive && <section className="overflow-hidden rounded-2xl p-4 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
@@ -185,7 +218,11 @@ export default function ReadingClass() {
           </div>
         )}
         <div className="mt-3">
-          {live ? (
+          {live && regStatus?.status === "approved" && passed ? (
+            <button type="button" onClick={() => setShowClassWorkspace(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 py-4 text-lg font-black text-emerald-950 shadow-lg shadow-amber-900/20">
+              <BookOpen size={20} /> {t("Start Class", "ابدأ الحصة")}
+            </button>
+          ) : live ? (
             <p className="flex items-center justify-center gap-2 rounded-2xl bg-rose-500/90 py-4 text-lg font-black"><Radio size={20} /> {t("Class is live now", "الحصة مباشرة الآن")}</p>
           ) : focus ? (
             <>
@@ -307,7 +344,6 @@ export default function ReadingClass() {
       {journeyActive && <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>}
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       {passed && regStatus.status !== "approved" && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
-      {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} sessions={sessions} states={states} lang={lang} onJoin={(s) => void join(s)} canJoin={(s, st) => canJoin(s, st) && !!code && regStatus.status === "approved" && passed} joinMsg={joinMsg} />}
       {joinSession && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="join-class-title">
           <form onSubmit={confirmJoin} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
