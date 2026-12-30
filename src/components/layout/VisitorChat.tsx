@@ -128,6 +128,28 @@ const VisitorChat = () => {
                 <div className={`max-w-[88%] rounded-2xl px-3 py-2 text-sm leading-6 shadow-sm ${item.role === "visitor" ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm border border-border bg-background text-foreground"}`}>{item.text}</div>
               </div>
             ))}
+            {messages.length === 1 && !sending && !enquirySent && (
+              <div className="space-y-2">
+                <p className="px-1 text-xs font-medium text-muted-foreground">You might like to ask:</p>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    "What courses do you offer?",
+                    "What are the fees?",
+                    "How do I register?",
+                    "Which level is right for me?",
+                  ].map(question => (
+                    <button
+                      key={question}
+                      type="button"
+                      onClick={() => setDraft(question)}
+                      className="rounded-full border border-primary/25 bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-primary/5"
+                    >
+                      {question}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {sending && <div className="w-fit rounded-2xl rounded-bl-sm border border-border bg-background px-3 py-2 text-xs text-muted-foreground">Typing…</div>}
             <div ref={endRef} />
           </div>
