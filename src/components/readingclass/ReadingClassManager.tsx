@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CLASS_TZ, generateSessions } from "@/lib/readingClass";
 
-type Cohort = { id: string; title: string; status: string; capacity: number | null; registration_deadline: string | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
+type Cohort = { id: string; title: string; title_ar?: string | null; description?: string | null; description_ar?: string | null; status: string; capacity: number | null; registration_deadline: string | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
 type Session = { id: string; session_number: number; title: string; starts_at: string; duration_minutes: number; join_url: string | null };
 type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string; reg_no: number; stage: number };
 
@@ -30,7 +30,7 @@ export default function ReadingClassManager() {
   const { t, dir } = useLanguage();
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
-  const [activeSection, setActiveSection] = useState<"schedule" | "syllabus" | "materials" | "recordings" | "assignments">("schedule");
+  const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "syllabus" | "materials" | "recordings" | "assignments">("settings");
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
@@ -46,7 +46,7 @@ export default function ReadingClassManager() {
   const cohort = cohorts.find((c) => c.id === cohortId);
 
   const loadCohorts = async () => {
-    const { data, error } = await db.from("reading_class_cohorts").select("id,title,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false });
+    const { data, error } = await db.from("reading_class_cohorts").select("id,title,title_ar,description,description_ar,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false });
     if (error) { setMsg(error.message); return; }
     setCohorts(data ?? []);
     if (!cohortId && data?.[0]) setCohortId(data[0].id);
@@ -186,6 +186,7 @@ export default function ReadingClassManager() {
             <>
               <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-emerald-900/10 bg-[#f8faf7] p-1.5 shadow-sm">
                 {([
+                  ["settings", ClipboardList, "Settings"],
                   ["schedule", CalendarDays, "Schedule"],
                   ["syllabus", BookOpen, "Syllabus & lessons"],
                   ["materials", FolderOpen, "Materials"],
@@ -207,6 +208,42 @@ export default function ReadingClassManager() {
           ) : (
             <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{t("This class needs a linked subject workspace before learning sections can be managed.", "تحتاج هذه الدورة إلى ربط مادة قبل إدارة أقسام التعلم.")}</p>
           )}
+          {activeSection === "settings" && <section className={card}>
+            <h2 className="text-sm font-extrabold text-gray-900">{t("Programme settings", "إعدادات البرنامج")}</h2>
+            <p className="text-xs text-gray-500">{t("Control registration, countdown and student access from here.", "تحكم في التسجيل والعد التنازلي ودخول الطلاب من هنا.")}</p>
+            <label className="block text-xs font-bold text-gray-700">{t("Course title", "عنوان الدورة")}
+              <input className={input} key={cohort.id + cohort.title} defaultValue={cohort.title} onBlur={(e) => { const v=e.target.value.trim(); if(v && v!==cohort.title) void saveLimits({title:v}); }} />
+            </label>
+            <label className="block text-xs font-bold text-gray-700">{t("Arabic title", "العنوان بالعربية")}
+              <input dir="rtl" className={input} key={cohort.id + (cohort.title_ar ?? "")} defaultValue={cohort.title_ar ?? ""} onBlur={(e) => { const v=e.target.value.trim(); if(v!==(cohort.title_ar ?? "")) void saveLimits({title_ar:v || null} as any); }} />
+            </label>
+            <label className="block text-xs font-bold text-gray-700">{t("Course description", "وصف الدورة")}
+              <textarea className={input + " min-h-16 py-2"} key={cohort.id + (cohort.description ?? "")} defaultValue={cohort.description ?? ""} onBlur={(e) => { const v=e.target.value.trim(); if(v!==(cohort.description ?? "")) void saveLimits({description:v || null} as any); }} />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-bold text-gray-700">{t("Countdown / start date", "تاريخ العد التنازلي / البداية")}
+                <input className={input} type="date" key={cohort.id + (cohort.starts_on ?? "")} defaultValue={cohort.starts_on ?? ""} onBlur={(e) => void saveLimits({starts_on:e.target.value || null})} />
+              </label>
+              <label className="text-xs font-bold text-gray-700">{t("Registration deadline (Lagos)", "موعد إغلاق التسجيل")}
+                <input className={input} type="datetime-local" key={cohort.id + (cohort.registration_deadline ?? "")} defaultValue={cohort.registration_deadline ? `${lagosParts(cohort.registration_deadline).date}T${lagosParts(cohort.registration_deadline).time}` : ""} onBlur={(e) => void saveLimits({registration_deadline:e.target.value ? new Date(`${e.target.value}:00+01:00`).toISOString() : null})} />
+              </label>
+            </div>
+            <label className="flex items-center justify-between gap-3 rounded-lg bg-emerald-50 p-3 text-xs font-bold text-emerald-950">
+              <span><span className="block">{t("Automatic approval", "الموافقة التلقائية")}</span><span className="mt-0.5 block font-normal text-emerald-800">{t("Approve new registrations immediately.", "الموافقة على التسجيلات الجديدة فورًا.")}</span></span>
+              <input type="checkbox" className="h-5 w-5 accent-emerald-800" checked={cohort.auto_approve} disabled={busy} onChange={(e) => void saveLimits({auto_approve:e.target.checked})} />
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-bold text-gray-700">{t("Student capacity", "سعة الطلاب")}
+                <input className={input} type="number" min={1} key={cohort.id + String(cohort.capacity ?? 30)} defaultValue={cohort.capacity ?? 30} onBlur={(e) => void saveLimits({capacity:Number(e.target.value) || 30})} />
+              </label>
+              <div className="text-xs font-bold text-gray-700">{t("Programme status", "حالة البرنامج")}
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {(["draft","open","closed"] as const).map((s) => <button key={s} disabled={busy} onClick={() => void setStatus(s)} className="min-h-8 rounded-lg px-2.5 text-[11px] font-bold" style={cohort.status===s?{background:"#064E3B",color:"#fff"}:{background:"#f3f4f6",color:"#374151"}}>{s}</button>)}
+                </div>
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-500">{t("Closing registration does not remove approved students or their learning progress. Draft hides the programme from students.", "إغلاق التسجيل لا يحذف الطلاب المقبولين أو تقدمهم التعليمي. المسودة تخفي البرنامج عن الطلاب.")}</p>
+          </section>}
           {activeSection === "schedule" && <section className={card}>
             <h2 className="text-sm font-extrabold text-gray-900">{t("Generate the schedule", "إنشاء الجدول")}</h2>
             <p className="text-xs text-gray-500">{t("Creates the 12-session curriculum. Time is Lagos time (WAT). Re-running keeps join links.", "ينشئ 12 حصة حسب المنهج. الوقت بتوقيت لاغوس، وإعادة التنفيذ تحفظ الروابط.")}</p>
