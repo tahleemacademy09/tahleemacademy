@@ -176,6 +176,35 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
     })();
   }, [user, role, location.pathname]);
 
+  // Live alert for a new anonymous visitor on the public website.
+  // One alert per visitor session avoids a toast for every page they open.
+  const [visitorAlert, setVisitorAlert] = useState<{ path: string; at: string } | null>(null);
+  const seenWebsiteVisitors = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!user || role !== "admin") return;
+    const channel = supabase
+      .channel("admin-public-website-visitors")
+      .on("postgres_changes", {
+        event: "INSERT",
+        schema: "public",
+        table: "page_views",
+      }, (payload: any) => {
+        const visit = payload.new as { visitor_id?: string; user_id?: string | null; path?: string; created_at?: string };
+        if (visit.user_id || !visit.visitor_id || visit.path?.startsWith("/admin")) return;
+        if (seenWebsiteVisitors.current.has(visit.visitor_id)) return;
+        seenWebsiteVisitors.current.add(visit.visitor_id);
+        setVisitorAlert({ path: visit.path || "/", at: visit.created_at || new Date().toISOString() });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [user, role]);
+
+  useEffect(() => {
+    if (!visitorAlert) return;
+    const timer = window.setTimeout(() => setVisitorAlert(null), 10000);
+    return () => window.clearTimeout(timer);
+  }, [visitorAlert]);
+
   // ── Murājaʿah badge (student) ────────────────────────────────
   // Number of today's revision assignments still waiting. Re-checked on every
   // route change so it clears right after the student finishes the session.
@@ -1103,6 +1132,31 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
           );
         })()}
 
+        {role === "admin" && visitorAlert && (
+          <div role="status" aria-live="polite" style={{
+            position:"fixed", top:"max(14px, env(safe-area-inset-top))", right:14, zIndex:260,
+            width:"min(360px, calc(100vw - 28px))", padding:"13px 14px",
+            borderRadius:14, background:"#fff", color:"#123326",
+            border:"1px solid #d8e7df", boxShadow:"0 12px 36px rgba(0,0,0,.18)",
+            display:"flex", alignItems:"center", gap:10,
+          }}>
+            <span style={{ width:34, height:34, flexShrink:0, borderRadius:11, background:"#e8f4ed", color:"#08734d", display:"grid", placeItems:"center" }}>
+              <Eye size={17}/>
+            </span>
+            <div style={{ minWidth:0, flex:1 }}>
+              <p style={{ margin:0, fontSize:12, fontWeight:800 }}>New website visitor</p>
+              <p style={{ margin:"3px 0 0", fontSize:11, color:"#64756b" }}>
+                Someone just opened <b>{visitorAlert.path}</b> · {new Date(visitorAlert.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}
+              </p>
+              <button onClick={() => { setVisitorAlert(null); navigate("/admin/analytics"); }}
+                style={{ marginTop:6, padding:0, border:0, background:"none", color:"#08734d", fontSize:11, fontWeight:800, cursor:"pointer" }}>
+                View visitor activity →
+              </button>
+            </div>
+            <button aria-label="Dismiss visitor alert" onClick={() => setVisitorAlert(null)}
+              style={{ border:0, background:"none", color:"#7b8981", fontSize:18, cursor:"pointer", alignSelf:"flex-start" }}>×</button>
+          </div>
+        )}
         <main className={cn("flex-1 min-h-0", isQuranReader ? "overflow-hidden pb-0" : hideQuickNav ? "overflow-auto pb-0" : "overflow-auto pb-24 md:pb-0")}>
           {/* ── Payment lock screen for gated routes ── */}
           {isPaymentLocked && PAYMENT_GATED_ROUTES.has(location.pathname) ? (
