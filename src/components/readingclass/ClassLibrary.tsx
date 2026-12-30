@@ -30,8 +30,25 @@ export default function ClassLibrary({ cohortId, code, sessions = [], states = [
   if (!lib) return <div className="h-20 animate-pulse rounded-2xl bg-emerald-50" />;
   const href = (u: string) => (u.startsWith("http") ? u : supabase.storage.from("subject-materials").getPublicUrl(u).data.publicUrl);
   const items = active === "schedule" ? [] : lib[active];
+  const currentIndex = sessions.findIndex((s, i) => canJoin?.(s, states[i] || "upcoming"));
+  const currentSession = currentIndex >= 0 ? sessions[currentIndex] : null;
   return (
     <section className="overflow-hidden rounded-2xl border border-emerald-900/10 bg-white shadow-sm">
+      <header className="relative overflow-hidden bg-emerald-950 px-4 pb-5 pt-5 text-center text-white">
+        <p className="text-xs font-semibold tracking-wide text-emerald-100">{lang === "ar" ? "أكاديمية التعليم" : "TAHLEEM ACADEMY"}</p>
+        <h2 className="mt-2 text-2xl font-black">{lang === "ar" ? "دورة القراءة القرآنية" : "Quran Reading Class"}</h2>
+        <p className="mt-1 text-xs text-emerald-100/80">{lang === "ar" ? "تعلّم القراءة خطوة بخطوة" : "Learn to read the Qur’an step by step"}</p>
+        {currentSession ? (
+          <button type="button" onClick={() => onJoin?.(currentSession)} className="mx-auto mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-7 text-sm font-black text-emerald-950 shadow-lg shadow-amber-500/20">
+            <PlayCircle size={17}/>{lang === "ar" ? "انضم إلى الحصة" : "Join Class"}
+          </button>
+        ) : (
+          <div className="mx-auto mt-4 inline-flex min-h-10 items-center rounded-xl bg-white/10 px-5 text-xs font-semibold text-emerald-50">
+            {lang === "ar" ? "ستظهر أزرار الانضمام عند فتح الحصة" : "The Join Class button appears when the session opens"}
+          </div>
+        )}
+        {currentSession && <p className="mt-2 text-[11px] text-emerald-100">{lang === "ar" ? (currentSession.title_ar || currentSession.title) : currentSession.title}</p>}
+      </header>
       <div className="grid grid-cols-4 border-b border-emerald-100 bg-emerald-950 text-white" role="tablist" aria-label="Class resources and schedule">
         {tabs.map(({ id, label, Icon }) => (
           <button key={id} type="button" role="tab" aria-selected={active === id} onClick={() => setActive(id)}
