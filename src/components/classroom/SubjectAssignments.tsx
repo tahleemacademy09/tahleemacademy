@@ -217,25 +217,24 @@ function AssignmentManager({ subjectId, onSyncWork }: { subjectId?: string; onSy
         .eq("subject_id", subjectId);
       if (liveTermId) aq = aq.or(`term_id.eq.${liveTermId},term_id.is.null`);
       const { data: asgn } = await aq.order("created_at", { ascending: false });
-      setAssignments(asgn || []);
+      const rows = asgn || [];
+      setAssignments(rows);
 
-      const roster = await fetchSubjectRoster(subjectId);
-      setRosterCount(roster.length);
-
-      if (asgn && asgn.length > 0) {
-        const ids = asgn.map((a: any) => a.id);
-        const { data: subs } = await supabase
-          .from("assignment_submissions").select("assignment_id, status").in("assignment_id", ids);
-        const s: Record<string, { submitted: number; graded: number }> = {};
-        (subs || []).forEach((row: any) => {
-          if (!s[row.assignment_id]) s[row.assignment_id] = { submitted: 0, graded: 0 };
-          s[row.assignment_id].submitted += 1;
-          if (row.status === "graded") s[row.assignment_id].graded += 1;
-        });
-        setStats(s);
-      } else {
-        setStats({});
-      }
+      // Keep the first render fast: roster counts are not needed to open classwork.
+      const statsResult = rows.length
+        ? await supabase.from("assignment_submissions").select("assignment_id, status").in("assignment_id", rows.map((a: any) => a.id))
+        : { data: [] as any[] };
+      const nextStats: Record<string, { submitted: number; graded: number }> = {};
+      (statsResult.data || []).forEach((row: any) => {
+        if (!nextStats[row.assignment_id]) nextStats[row.assignment_id] = { submitted: 0, graded: 0 };
+        nextStats[row.assignment_id].submitted += 1;
+        if (row.status === "graded") nextStats[row.assignment_id].graded += 1;
+      });
+      setStats(nextStats);
+      setLoading(false);
+      fetchSubjectRoster(subjectId).then(roster => setRosterCount(roster.length)).catch(err => {
+        console.warn("Could not refresh class roster count:", err);
+      });
     } catch (err) {
       console.error("Failed to load assignments:", err);
     }
@@ -655,9 +654,9 @@ export function AssignmentFormModal({
   };
 
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 70, background: "rgba(0,0,0,.5)", backdropFilter: "blur(6px)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+    <div style={{ position: "fixed", inset: 0, zIndex: 30000, background: "rgba(0,0,0,.58)", backdropFilter: "blur(6px)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
       onClick={onClose}>
-      <div style={{ width: "100%", maxWidth: 600, background: "#fff", borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "92vh", display: "flex", flexDirection: "column", overflow: "hidden" }}
+      <div style={{ width: "100%", maxWidth: 600, background: "#fff", borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: "min(94dvh, 900px)", display: "flex", flexDirection: "column", overflow: "hidden", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         onClick={e => e.stopPropagation()}>
         <div style={{ display: "flex", justifyContent: "center", padding: "10px 0 4px" }}>
           <div style={{ width: 36, height: 4, borderRadius: 2, background: "#ddd" }} />
@@ -673,7 +672,7 @@ export function AssignmentFormModal({
           </button>
         </div>
 
-        <div style={{ flex: 1, overflowY: "auto", padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", padding: "20px 20px 12px", display: "flex", flexDirection: "column", gap: 14 }}>
           <Field label={t("Title", "العنوان")}>
             <input value={title} onChange={e => setTitle(e.target.value)} placeholder={isClasswork ? t("e.g. Khat and imla class exercise", "مثال: تمرين الخط والإملاء") : t("e.g. Tajweed Chapter 3 Exercises", "مثال: تمارين التجويد الفصل 3")} style={inputStyle} />
           </Field>
@@ -738,7 +737,7 @@ export function AssignmentFormModal({
           )}
 
           <button onClick={handleSave} disabled={saving} className="asm-btn"
-            style={{ width: "100%", padding: 14, borderRadius: 14, border: "none", background: saving ? "#ccc" : `linear-gradient(135deg, ${G}, ${MG})`, color: "#fff", fontSize: 14, fontWeight: 800, cursor: saving ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            style={{ position: "sticky", bottom: 0, zIndex: 3, flexShrink: 0, width: "100%", padding: 15, marginTop: 4, marginBottom: 4, borderRadius: 14, border: "none", boxShadow: "0 -8px 18px rgba(255,255,255,.96)", background: saving ? "#9ca3af" : `linear-gradient(135deg, ${G}, ${MG})`, color: "#fff", fontSize: 14, fontWeight: 800, cursor: saving ? "not-allowed" : "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
             {saving ? <Loader2 style={{ width: 16, height: 16, animation: "spin .7s linear infinite" }} /> : <Save style={{ width: 15, height: 15 }} />}
             {saving ? t("Saving…", "جارٍ الحفظ…") : isEdit ? t("Save Changes", "حفظ التغييرات") : isClasswork ? t("Create Classwork", "إنشاء العمل الصفّي") : t("Create Assignment", "إنشاء الواجب")}
           </button>
@@ -1555,9 +1554,10 @@ function AssignmentModal({
       if (files.length > 0) {
         setUploading(true);
         for (const f of files) {
-          const ext  = f.name.split(".").pop();
-          const path = `${userId}/${a.id}/file_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
-          const res  = await uploadStorageFile("subject-materials" as any, path, f, { upsert: true, contentType: contentTypeForClasswork(f) });
+          const uploadFile = await compressClassworkImage(f);
+          const ext = uploadFile.type === "image/webp" ? "webp" : (uploadFile.name.split(".").pop() || "bin");
+          const path = userId + "/" + a.id + "/file_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8) + "." + ext;
+          const res = await uploadStorageFile("subject-materials" as any, path, uploadFile, { upsert: true, contentType: uploadFile.type || contentTypeForClasswork(uploadFile) });
           if (!res.success) { setError(res.error || "Upload failed"); setSubmitting(false); setUploading(false); return; }
           uploadedFileUrls.push(res.path!);
         }
@@ -1980,6 +1980,31 @@ export const CLASSWORK_ACCEPT = [
   ".heic", ".heif", ".webp", ".svg", ".m4a", ".mp3", ".wav", ".ogg", ".opus", ".aac", ".mp4", ".mov", ".webm", ".mkv",
   "application/*", "text/*",
 ].join(",");
+// Compress photos before uploading student work. Documents, PDFs, audio and video
+// stay in their original format; images are resized and converted to WebP.
+async function compressClassworkImage(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml" || file.type === "image/gif") return file;
+  if (typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const maxEdge = 1800;
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) { bitmap.close(); return file; }
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", 0.78));
+    if (!blob || blob.size >= file.size) return file;
+    const base = file.name.replace(/\\.[^.]+$/, "") || "classwork-image";
+    return new File([blob], base + ".webp", { type: "image/webp", lastModified: Date.now() });
+  } catch (err) {
+    console.warn("Image compression skipped; uploading original file:", err);
+    return file;
+  }
+}
 export const CLASSWORK_MAX_MB = 50;
 const contentTypeForClasswork = (f: File): string => {
   const ext = (f.name.split(".").pop() || "").toLowerCase();
