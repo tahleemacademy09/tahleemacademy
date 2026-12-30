@@ -177,7 +177,7 @@ export default function ReadingClass() {
           <button type="button" onClick={signOut} className="shrink-0 underline">{t("Sign out", "خروج")}</button>
         </div>
       )}
-      {code && regStatus && !journeyActive ? (
+      {journeyActive ? null : code && regStatus ? (
         <section className="rounded-2xl border border-emerald-900/10 bg-white p-3 shadow-sm">
           <div className="flex items-center gap-2 text-sm font-bold text-emerald-900"><CheckCircle2 size={18} /> {t("You're registered", "تم تسجيلك")}, {regStatus.full_name}</div>
           <p className="mt-1 text-sm text-gray-600">
