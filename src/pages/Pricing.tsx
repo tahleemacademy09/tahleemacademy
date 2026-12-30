@@ -30,14 +30,18 @@ const LEVELS = [
     monthly: 5000,
     term:    15000,
     badge:   null,
-    desc:    "Start from the Arabic letters and learn to read and write with confidence.",
+    desc:    "Build a sound foundation in reading, writing and understanding simple Arabic. Students begin with short, accessible hadith and essential Islamic teachings, developing the language and knowledge needed for everyday practice.",
     suits:   "Complete beginners",
     includes: [
       "Arabic letters and their sounds",
       "Short vowels, sukun, shaddah and tanwin",
       "Joining letters and first words",
-      "Short surahs and daily duas",
-      "Live classes and materials",
+      "Reading and understanding short hadith from selected beginner collections",
+      "Basic hadith vocabulary and simple explanations of their meanings",
+      "Daily duas, Islamic manners (Adab) and practical etiquettes",
+      "Short surahs, stories from the Seerah and essential beliefs",
+      "Guided reading, pronunciation and writing practice",
+      "Live classes and learning materials",
     ],
   },
   {
@@ -50,13 +54,15 @@ const LEVELS = [
     monthly: 7000,
     term:    21000,
     badge:   null,
-    desc:    "Build correct Qur'an reading, basic Tajweed and the essentials of Arabic and Islamic studies.",
+    desc:    "Develop confident Qur'an reading while building essential Arabic and Islamic knowledge through short hadith, selected surahs, daily worship and the foundations of good character.",
     suits:   "New students, ages 8+",
     includes: [
       "Quran reading from scratch (Noorani Qaida)",
       "Basic Tajweed rules",
       "Arabic alphabet & beginner vocabulary",
-      "Foundational Islamic Studies",
+      "Selected short hadith: reading, memorisation and simple meanings",
+      "Seerah highlights, Islamic manners and daily worship",
+      "Foundational Aqeedah and Fiqh for everyday practice",
       "Weekly live class sessions",
       "Course materials & recordings",
     ],
@@ -71,13 +77,14 @@ const LEVELS = [
     monthly: 8000,
     term:    24000,
     badge:   "Most Popular",
-    desc:    "Apply Tajweed, grow your memorization and study Arabic grammar, Fiqh and Aqeedah.",
+    desc:    "Strengthen fluent Qur'an recitation and memorisation while progressing into structured Arabic grammar, hadith studies, Fiqh, Aqeedah and Seerah.",
     suits:   "Students who completed beginner or equivalent",
     includes: [
       "Full Tajweed rules with practice",
       "Surah memorization (Al-Hifdh)",
       "Arabic grammar (Nahw & Sarf basics)",
-      "Fiqh & Aqeedah studies",
+      "Selected hadith study with meanings and lessons",
+      "Fiqh, Aqeedah and Seerah with practical applications",
       "Bi-weekly live sessions",
       "Assignments & progress tracking",
       "Access to recordings library",
@@ -93,13 +100,15 @@ const LEVELS = [
     monthly: 10000,
     term:    30000,
     badge:   null,
-    desc:    "Deeper study of Tajweed, Arabic, Fiqh, Aqeedah and Tafseer for strong students.",
+    desc:    "Advance towards independent and precise Qur'an recitation while deepening your study of Arabic language, hadith, Tafseer, Fiqh, Aqeedah and classical Islamic texts.",
     suits:   "Students with strong Quran & Arabic foundation",
     includes: [
       "Advanced Tajweed & Qira'at",
       "Quran memorization (Hifdh) with revision",
       "Advanced Arabic language & literature",
-      "Detailed Fiqh, Aqeedah & Tafseer",
+      "Hadith study: meanings, benefits and introductory terminology",
+      "Detailed Fiqh, Aqeedah, Tafseer and Seerah",
+      "Advanced reading and comprehension of selected Arabic texts",
       "Weekly live sessions + private sessions",
       "Direct teacher access",
       "Transcripts & certificates",
@@ -161,7 +170,8 @@ const Pricing = () => {
         {/* Islamic pattern overlay */}
         <div style={{ position: "absolute", inset: 0, opacity: .04, backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23fff'%3E%3Cpath d='M30 0l30 30-30 30L0 30z'/%3E%3C/g%3E%3C/svg%3E")`, backgroundSize: "60px 60px" }} />
         <div style={{ position: "relative", maxWidth: 620, margin: "0 auto" }}>
-          <div style={{ fontSize: 15, color: "rgba(255,255,255,.6)", fontFamily: "serif", marginBottom: 12 }}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+          <p lang="ar" dir="rtl" style={{ fontFamily: "'Aref Ruqaa','Amiri',serif", fontSize: 34, lineHeight: 1.7, color: "#fff", margin: "0 0 4px" }}>بسم الله الرحمن الرحيم</p>
+          <div aria-hidden="true" style={{ width: 72, height: 2, background: GOLD, margin: "0 auto 24px" }} />
           <h1 style={{ fontSize: 36, fontWeight: 900, color: "#fff", margin: "0 0 14px", lineHeight: 1.15 }}>
             Simple, Transparent Pricing
           </h1>
@@ -267,15 +277,19 @@ const Pricing = () => {
         <h2 style={{ fontSize: 26, fontWeight: 900, color: G, textAlign: "center", marginBottom: 20 }}>Qur'an Programmes</h2>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 20 }}>
           {[
-            { name: "Full Recitation Fluency", nameAr: "إتقان التلاوة", desc: "Read the whole Qur'an accurately and smoothly.",
+            { name: "Full Recitation Fluency", nameAr: "إتقان التلاوة", monthly: 20000, desc: "Develop accurate, confident and fluent recitation of the entire Qur'an with guided teacher support, consistent correction and a structured reading plan.",
               items: ["Makharij and Tajweed in practice", "Guided reading from cover to cover", "Teacher correction in live sessions", "Fluency assessment on completion"] },
-            { name: "Full Qur'an Memorization", nameAr: "حفظ القرآن الكريم كاملاً", desc: "A structured path to memorizing the whole Qur'an.",
+            { name: "Complete Qur'an Hifdh", nameAr: "حفظ القرآن الكريم كاملاً", monthly: 20000, desc: "A structured, teacher-guided programme for memorising the entire Qur'an, with a manageable new-memorisation target and a strong system for daily, weekly and cumulative revision.",
               items: ["New memorization at a set pace", "Daily and weekly revision", "Listening sessions with a teacher", "Progress tracking by juz"] },
           ].map(pr => (
             <div key={pr.name} style={{ border: "1px solid #e5e7eb", borderRadius: 18, padding: 24, background: "#fff" }}>
               <div style={{ fontWeight: 800, fontSize: 19, color: G }}>{pr.name}</div>
               <div dir="rtl" lang="ar" style={{ fontFamily: "'Amiri',serif", fontSize: 18, color: "#8a6a14", textAlign: "left" }}>{pr.nameAr}</div>
               <p style={{ fontSize: 14, color: "#555", lineHeight: 1.6 }}>{pr.desc}</p>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 6, margin: "14px 0 18px", padding: "12px 14px", borderRadius: 12, background: GOLDBG, border: `1px solid ${GOLD}` }}>
+                <strong style={{ fontSize: 28, color: G }}>{fmt(pr.monthly)}</strong>
+                <span style={{ fontSize: 13, color: "#8a6a14" }}>/ month</span>
+              </div>
               {pr.items.map(item => (
                 <div key={item} style={{ display: "flex", gap: 10, marginBottom: 9 }}>
                   <CheckCircle2 style={{ width: 16, height: 16, color: G, flexShrink: 0, marginTop: 1 }} />
