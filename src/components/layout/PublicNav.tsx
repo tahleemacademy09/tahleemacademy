@@ -191,6 +191,7 @@ const PublicNav = () => {
     path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
   const close = () => { setPanel(null); setEnrollOpen(false); };
+  const loginTo = location.pathname === "/reading-class" ? "/login?returnTo=/reading-class" : "/login";
 
   return (
     <>
@@ -232,7 +233,7 @@ const PublicNav = () => {
               style={{ padding:"8px 18px", borderRadius:10, fontSize:13, fontWeight:700, color:"#fff", background:`linear-gradient(135deg,${GOLD},#B8860B)`, border:"none", cursor:"pointer", display:"flex", alignItems:"center", gap:6, boxShadow:"0 2px 8px rgba(212,168,67,.3)", animation:"glow 3s infinite" }}>
               <Star size={13} fill="currentColor" /> How to Enroll
             </button>
-            <Link to="/login" style={{ padding:"8px 16px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:600, color:G, border:`1.5px solid rgba(6,78,59,.2)`, display:"flex", alignItems:"center", gap:6 }}>
+            <Link to={loginTo} style={{ padding:"8px 16px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:600, color:G, border:`1.5px solid rgba(6,78,59,.2)`, display:"flex", alignItems:"center", gap:6 }}>
               <LogIn size={14} /> Sign In
             </Link>
             <Link to="/register" style={{ padding:"8px 18px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:700, color:"#fff", background:`linear-gradient(135deg,${G},${GM})`, display:"flex", alignItems:"center", gap:6, boxShadow:"0 2px 8px rgba(6,78,59,.25)" }}>
@@ -331,7 +332,7 @@ const PublicNav = () => {
 
             {/* Auth buttons */}
             <div style={{ display:"flex", flexDirection:"column", gap:10, padding:"0 16px 24px" }}>
-              <Link to="/login" onClick={close}
+              <Link to={loginTo} onClick={close}
                 style={{ padding:"13px", borderRadius:12, textDecoration:"none", fontSize:14, fontWeight:600, color:G, border:`1.5px solid rgba(6,78,59,.2)`, textAlign:"center", display:"flex", alignItems:"center", justifyContent:"center", gap:8 }}>
                 <LogIn size={16} /> Sign In to Existing Account
               </Link>
