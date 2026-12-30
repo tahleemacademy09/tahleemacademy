@@ -22,7 +22,7 @@ jobs:
       VITE_DASHSCOPE_API_KEY: ${{ secrets.VITE_DASHSCOPE_API_KEY }}
       VITE_PAYSTACK_PUBLIC_KEY: ${{ secrets.VITE_PAYSTACK_PUBLIC_KEY }}
       VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
-      OTA_BASE_URL: ${{ secrets.OTA_BASE_URL }}
+      OTA_BASE_URL: https://www.tahleemacademy.com
       OTA_BUCKET: ${{ secrets.OTA_BUCKET || 'tahleem-mushaf' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
