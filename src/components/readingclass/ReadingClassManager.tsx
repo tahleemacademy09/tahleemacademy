@@ -34,7 +34,8 @@ export default function ReadingClassManager() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
-  const [busy, setBusy] = useState(false);\n  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
   const [newTitle, setNewTitle] = useState("Basic Quran Reading: Pre-Ramadan");
   const [newTitleAr, setNewTitleAr] = useState("دورة القراءة الأساسية للقرآن قبل رمضان");
@@ -58,6 +59,7 @@ export default function ReadingClassManager() {
   };
 
   const loadCohorts = async () => {
+    setLoading(true);
     try {
       const { data, error } = await retryRead(() => db.from("reading_class_cohorts").select("id,title,title_ar,description,description_ar,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false }));
       if (error) { setMsg(isAbort(error) ? "Connection interrupted. Tap Refresh to try again." : `Could not load reading classes: ${error.message}`); return; }
@@ -92,7 +94,13 @@ export default function ReadingClassManager() {
 
   const run = async (fn: () => Promise<{ error: any } | void>, ok: string) => {
     setBusy(true); setMsg("");
-    const res = await fn();
+    let res: { error: any } | void;
+    try { res = await fn(); }
+    catch (error: any) {
+      setMsg(isAbort(error) ? "Connection interrupted. Please refresh and try again." : (error?.message ?? "The action could not be completed."));
+      setBusy(false);
+      return false;
+    }
     setBusy(false);
     if (res && (res as any).error) { setMsg((res as any).error.message); return false; }
     // Keep the workspace clean; successful actions do not need a banner.
@@ -145,7 +153,16 @@ export default function ReadingClassManager() {
     return { error };
   }, t(`Session ${s.session_number} saved.`, `تم حفظ الحصة ${s.session_number}.`));
 
-  const deleteSession = (s: Session) => {\n    if (!window.confirm(`Delete session ${s.session_number}: ${s.title}?`)) return;\n    void run(async () => {\n      const { error } = await db.from("reading_class_sessions").delete().eq("id", s.id);\n      await loadDetail(cohortId);\n      return { error };\n    }, t("Session deleted.", "تم حذف الحصة."));\n  };\n\n  const setRegStatus = (id: string, status: string) => run(async () => {
+  const deleteSession = (s: Session) => {
+    if (!window.confirm(`Delete session ${s.session_number}: ${s.title}?`)) return;
+    void run(async () => {
+      const { error } = await db.from("reading_class_sessions").delete().eq("id", s.id);
+      await loadDetail(cohortId);
+      return { error };
+    }, t("Session deleted.", "تم حذف الحصة."));
+  };
+
+  const setRegStatus = (id: string, status: string) => run(async () => {
     const { error } = await db.from("reading_class_registrations").update({ status }).eq("id", id);
     await loadDetail(cohortId);
     return { error };
@@ -167,12 +184,21 @@ export default function ReadingClassManager() {
     <div dir={dir} className="mx-auto max-w-2xl space-y-2.5 px-2.5 py-2.5">
       {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{msg}</p>}
 
-      {!workspaceOpen && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">\n        <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")} · ${sessions.length} ${t("sessions", "حصص")}`}</span><button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button></div>
+      {!workspaceOpen && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")}`}</span>
+          <button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button>
+        </div>
+        {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}
+        {!loading && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If classes exist in Supabase, check the admin role and reading_class_cohorts access policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
+        <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")} · ${sessions.length} ${t("sessions", "حصص")}`}</span><button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button></div>
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }} className="text-left text-xs font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</button>
 
         </div>
-        {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}\n        {!loading && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If you know classes exist in Supabase, check the admin role and reading_class_cohorts RLS policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}\n        {cohorts.length > 0 && (
+        {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}
+        {!loading && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If you know classes exist in Supabase, check the admin role and reading_class_cohorts RLS policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
+        {cohorts.length > 0 && (
           <select className={input} value={cohortId} onChange={(e) => { setCohortId(e.target.value); setWorkspaceOpen(false); }}>
             {cohorts.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
           </select>
@@ -301,7 +327,7 @@ export default function ReadingClassManager() {
                       <input className={input} type="time" value={d.time} onChange={(e) => set({ time: e.target.value })} />
                     </div>
                     <input className={input} placeholder={t("Join link (Zoom / Meet / LiveKit)", "رابط الدخول (زوم / ميت)")} value={d.url} onChange={(e) => set({ url: e.target.value })} />
-                    <button className={btn} disabled={busy} onClick={() => void saveSession(s)}>{t("Save", "حفظ")}</button>
+                    <div className="flex items-center gap-2"><button className={btn} disabled={busy} onClick={() => void saveSession(s)}>{t("Save date & link", "حفظ الموعد والرابط")}</button><button type="button" disabled={busy} onClick={() => deleteSession(s)} className="inline-flex min-h-9 items-center gap-1 rounded-lg bg-red-50 px-3 text-xs font-bold text-red-700"><Trash2 size={14}/>{t("Delete", "حذف")}</button></div>
                   </div>
                 );
               })}
