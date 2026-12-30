@@ -152,6 +152,7 @@ const FAQS = [
 const Pricing = () => {
   const navigate = useNavigate();
   const [billing, setBilling] = useState<"monthly"|"fatrah">("monthly");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
@@ -166,23 +167,19 @@ const Pricing = () => {
       `}</style>
 
       {/* ── HERO ─────────────────────────────────────────────── */}
-      <div style={{ background: `linear-gradient(135deg, ${G} 0%, ${GM} 60%, #047857 100%)`, padding: "80px 20px 60px", textAlign: "center", position: "relative", overflow: "hidden" }}>
+      <div style={{ background: `linear-gradient(135deg, ${G} 0%, ${GM} 60%, #047857 100%)`, padding: "24px 20px", textAlign: "center", position: "relative", overflow: "hidden" }}>
         {/* Islamic pattern overlay */}
         <div style={{ position: "absolute", inset: 0, opacity: .04, backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23fff'%3E%3Cpath d='M30 0l30 30-30 30L0 30z'/%3E%3C/g%3E%3C/svg%3E")`, backgroundSize: "60px 60px" }} />
         <div style={{ position: "relative", maxWidth: 620, margin: "0 auto" }}>
-          <p lang="ar" dir="rtl" style={{ fontFamily: "'Aref Ruqaa','Amiri',serif", fontSize: 34, lineHeight: 1.7, color: "#fff", margin: "0 0 4px" }}>بسم الله الرحمن الرحيم</p>
-          <div aria-hidden="true" style={{ width: 72, height: 2, background: GOLD, margin: "0 auto 24px" }} />
-          <h1 style={{ fontSize: 36, fontWeight: 900, color: "#fff", margin: "0 0 14px", lineHeight: 1.15 }}>
+          <p lang="ar" dir="rtl" style={{ fontFamily: "'Aref Ruqaa','Amiri',serif", fontSize: 20, lineHeight: 1.7, color: "#fff", margin: "0 0 4px" }}>بسم الله الرحمن الرحيم</p>
+          <h1 style={{ fontSize: 24, fontWeight: 800, color: "#fff", margin: "0 0 14px", lineHeight: 1.15 }}>
             Simple, Transparent Pricing
           </h1>
-          <p style={{ fontSize: 17, color: "rgba(255,255,255,.75)", margin: "0 0 32px", lineHeight: 1.6 }}>
-            One registration fee. Then choose the plan that fits your level and commitment.
-          </p>
           {/* Billing toggle */}
           <div style={{ display: "inline-flex", background: "rgba(255,255,255,.12)", borderRadius: 40, padding: 4, gap: 2 }}>
             {(["monthly","fatrah"] as const).map(b => (
               <button key={b} onClick={() => setBilling(b)}
-                style={{ padding: "10px 28px", borderRadius: 36, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 700, transition: "all .2s",
+                style={{ padding: "8px 16px", borderRadius: 36, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 700, transition: "all .2s",
                   background: billing === b ? "#fff" : "transparent",
                   color: billing === b ? G : "rgba(255,255,255,.75)",
                 }}>
@@ -206,7 +203,7 @@ const Pricing = () => {
             </div>
           </div>
           <button onClick={() => navigate("/register")} style={{ background: GOLD, color: "#fff", border: "none", borderRadius: 12, padding: "12px 22px", fontWeight: 800, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            Register & Pay ₦5,000 <ArrowRight size={16} />
+            Register <ArrowRight size={16} />
           </button>
         </div>
       </div>
@@ -258,16 +255,22 @@ const Pricing = () => {
               <div style={{ padding: "20px 24px 24px" }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: "#999", textTransform: "uppercase" as const, letterSpacing: .5, marginBottom: 12 }}>What's Included</div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
-                  {lv.includes.map((item, j) => (
+                  {(expanded[lv.id] ? lv.includes : lv.includes.slice(0, 3)).map((item, j) => (
                     <div key={j} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                       <CheckCircle2 style={{ width: 16, height: 16, color: lv.color, flexShrink: 0, marginTop: 1 }} />
                       <span style={{ fontSize: 13, color: "#374151", lineHeight: 1.4 }}>{item}</span>
                     </div>
                   ))}
                 </div>
+                {lv.includes.length > 3 && (
+                  <button type="button" aria-expanded={!!expanded[lv.id]} onClick={() => setExpanded(x => ({ ...x, [lv.id]: !x[lv.id] }))}
+                    style={{ marginTop: 12, padding: 0, border: "none", background: "none", color: lv.color, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                    {expanded[lv.id] ? "Read less" : "Read more"}
+                  </button>
+                )}
                 <button onClick={() => navigate("/register")}
                   style={{ marginTop: 24, width: "100%", padding: "13px", borderRadius: 12, border: `2px solid ${lv.color}`, background: lv.id === "intermediate" ? lv.color : "transparent", color: lv.id === "intermediate" ? "#fff" : lv.color, fontWeight: 700, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, transition: "all .2s" }}>
-                  Register & Pay ₦5,000 <ArrowRight size={15} />
+                  Register <ArrowRight size={15} />
                 </button>
               </div>
             </div>
@@ -429,7 +432,7 @@ const Pricing = () => {
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" as const }}>
             <button onClick={() => navigate("/register")}
               style={{ background: GOLD, color: "#fff", border: "none", borderRadius: 14, padding: "14px 28px", fontWeight: 800, fontSize: 15, cursor: "pointer", display: "flex", alignItems: "center", gap: 8 }}>
-              Register & Pay ₦5,000 Registration Fee <ArrowRight size={17} />
+              Register <ArrowRight size={17} />
             </button>
             <button onClick={() => navigate("/login")}
               style={{ background: "rgba(255,255,255,.12)", color: "#fff", border: "2px solid rgba(255,255,255,.3)", borderRadius: 14, padding: "14px 28px", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>
