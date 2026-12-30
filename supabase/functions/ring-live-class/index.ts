@@ -5,7 +5,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
 };
 
-const APP_BASE_URL = "https://tahleemacademy.vercel.app";
+const APP_BASE_URL = "https://www.tahleemacademy.com";
 
 const RING_WINDOW_MINUTES = 2;
 
