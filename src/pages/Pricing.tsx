@@ -129,7 +129,7 @@ const FAQS = [
   },
   {
     q: "Can I switch levels?",
-    a: "Yes. After each term, the admin reviews your progress and can promote you to the next level. Your fees will be adjusted accordingly."
+    a: "Yes. After each fatrah, the admin reviews your progress and can promote you to the next level. Your fees will be adjusted accordingly."
   },
   {
     q: "What payment methods are accepted?",
@@ -137,7 +137,7 @@ const FAQS = [
   },
   {
     q: "What is the difference between monthly and fatrah payment?",
-    a: "Monthly payment gives you access for one month. Fatrah payment (3 months) gives you the same access for the full term — the fee is simply 3× the monthly rate. There is no discount, but it avoids re-paying every month."
+    a: "Monthly payment gives you access for one month. Fatrah payment (3 months) gives you the same access for the full fatrah — the fee is simply 3× the monthly rate. There is no discount, but it avoids re-paying every month."
   },
   {
     q: "Is there a free trial?",
