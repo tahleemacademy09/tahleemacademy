@@ -280,12 +280,12 @@ export default function ReadingClass() {
 
       {sessions.length > 0 && passed && (
         <section className="space-y-2">
-          <h2 className="px-1 font-black text-gray-900">{t("Class schedule", "جدول الحصص")}</h2>
+          <div className="rounded-t-2xl bg-emerald-950 px-4 py-3 text-white"><h2 className="font-black">{t("Class schedule", "جدول الحصص")}</h2><p className="mt-1 text-xs text-emerald-100">{t("Follow each session in order", "تابع الحصص بالترتيب")}</p></div>
           <p className="px-1 text-xs text-gray-500">{t("Times shown in Lagos time (WAT); your local time is underneath.", "الأوقات بتوقيت لاغوس، ووقتك المحلي تحتها.")}</p>
           {sessions.map((s, i) => {
             const st = states[i];
             return (
-              <article key={s.id} className={`rounded-2xl border bg-white p-4 shadow-sm ${st === "done" ? "opacity-60" : ""} ${st === "next" || st === "live" ? "border-emerald-600" : "border-emerald-900/10"}`}>
+              <article key={s.id} className={`rounded-2xl border p-4 shadow-sm ${st === "done" ? "opacity-60" : ""} ${["border-blue-200 bg-blue-50/70", "border-emerald-200 bg-emerald-50/70", "border-violet-200 bg-violet-50/70", "border-amber-200 bg-amber-50/70", "border-rose-200 bg-rose-50/70"][i % 5]} ${st === "next" || st === "live" ? "ring-1 ring-emerald-600" : ""}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-black uppercase tracking-wide text-emerald-700">{t("Session", "الحصة")} {s.session_number}</div>
