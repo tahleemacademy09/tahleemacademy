@@ -986,7 +986,7 @@ Make questions educational, clearly worded, and accurate.`
                   </button>
                 </div>
                 <p style={{fontSize:10,color:"rgba(255,255,255,0.3)",margin:"6px 0 0"}}>
-                  Students enter this at tahleemacademy.vercel.app · tap 🔄 to change
+                  Students enter this at www.tahleemacademy.com · tap 🔄 to change
                 </p>
               </div>
 
@@ -1724,7 +1724,7 @@ Note: The Quran has 114 Surahs.
           <div style={{background:`rgba(201,146,42,0.12)`,border:`2px solid ${GOLD}`,borderRadius:22,padding:"20px 36px",display:"inline-block",boxShadow:`0 8px 32px rgba(201,146,42,0.25)`}}>
             <span style={{fontSize:52,fontWeight:900,color:GOLD,letterSpacing:10,fontFamily:"'Courier New',monospace"}}>{room.code}</span>
           </div>
-          <p style={{fontSize:12,color:"rgba(255,255,255,0.4)",marginTop:8,marginBottom:12}}>Students enter this at tahleemacademy.vercel.app</p>
+          <p style={{fontSize:12,color:"rgba(255,255,255,0.4)",marginTop:8,marginBottom:12}}>Students enter this at www.tahleemacademy.com</p>
           {/* Copy + Share buttons */}
           <div style={{display:"flex",gap:10,justifyContent:"center"}}>
             <button
@@ -1742,7 +1742,7 @@ Note: The Quran has 114 Surahs.
                   navigator.share({
                     title:"Join Al-Musabaqah Quiz!",
                     text:`Join my Tahleem Academy quiz! Room code: ${room.code}
-Go to: tahleemacademy.vercel.app/live-quiz`,
+Go to: www.tahleemacademy.com/live-quiz`,
                     url:`${window.location.origin}/live-quiz`,
                   }).catch(()=>{});
                 }}
