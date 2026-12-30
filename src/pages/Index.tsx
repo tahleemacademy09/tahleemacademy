@@ -596,7 +596,7 @@ const Index = () => {
             {[
               { img:"https://images.unsplash.com/photo-1585036156171-384164a8c675?w=700&q=80", badge:"Most Popular",      ar:"القرآن والتجويد",  en:"Quran & Tajweed",   desc:"Perfect your recitation with certified Huffadh — from beginner Qa'ida to advanced Tajweed rules and Hifdh support.", level:"All Levels" },
               { img:"https://images.unsplash.com/photo-1519817650390-64a93db51149?w=700&q=80", badge:"Beginner Friendly", ar:"اللغة العربية",    en:"Arabic Language",   desc:"From Iqra to advanced grammar — reading, writing, Nahw, Sarf and spoken Arabic in a structured bilingual setting.", level:"All Levels" },
-              { img:"https://images.unsplash.com/photo-1609599006353-e629aaabfeae?w=700&q=80", badge:"Certified",         ar:"العلوم الإسلامية", en:"Islamic Sciences",  desc:"Fiqh, Aqeedah, Seerah, Hadith — comprehensive Islamic education delivered by qualified scholars.", level:"Intermediate+" },
+              { img:"https://images.unsplash.com/photo-1609599006353-e629aaabfeae?w=700&q=80", badge:"Certified",         ar:"الدراسات الإسلامية", en:"Islamic Studies",  desc:"Aqeedah, Fiqh, Hadith, Tafseer, Seerah and Mutun, taught by qualified teachers.", level:"Intermediate+" },
             ].map(c => (
               <div className="ta-card" key={c.en}>
                 <div className="ta-card-img">
@@ -616,6 +616,9 @@ const Index = () => {
                 </div>
               </div>
             ))}
+          </div>
+          <div style={{ textAlign:"center", marginTop:32 }}>
+            <button className="ta-courses-link" style={{ background:"transparent" }} onClick={() => navigate("/courses")}>More courses →</button>
           </div>
         </div>
       </section>
