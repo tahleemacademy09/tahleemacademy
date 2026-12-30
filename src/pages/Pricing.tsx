@@ -21,16 +21,36 @@ const fmt = (n: number) => `₦${n.toLocaleString()}`;
 
 const LEVELS = [
   {
+    id:      "tamhidi",
+    name:    "Foundation (Tamhidi)",
+    nameAr:  "التمهيدي",
+    color:   "#B45309",
+    bg:      "#FFFBEB",
+    border:  "#FCD34D",
+    monthly: 5000,
+    term:    15000,
+    badge:   null,
+    desc:    "Start from the Arabic letters and learn to read and write with confidence.",
+    suits:   "Complete beginners",
+    includes: [
+      "Arabic letters and their sounds",
+      "Short vowels, sukun, shaddah and tanwin",
+      "Joining letters and first words",
+      "Short surahs and daily duas",
+      "Live classes and materials",
+    ],
+  },
+  {
     id:      "beginner",
     name:    "Beginner",
     nameAr:  "المبتدئ",
     color:   "#16A34A",
     bg:      "#F0FDF4",
     border:  "#86EFAC",
-    monthly: 5000,
-    term:    15000,
+    monthly: 7000,
+    term:    21000,
     badge:   null,
-    desc:    "Perfect for those starting their Quran & Islamic studies journey",
+    desc:    "Build correct Qur'an reading, basic Tajweed and the essentials of Arabic and Islamic studies.",
     suits:   "New students, ages 8+",
     includes: [
       "Quran reading from scratch (Noorani Qaida)",
@@ -48,10 +68,10 @@ const LEVELS = [
     color:   "#2563EB",
     bg:      "#EFF6FF",
     border:  "#93C5FD",
-    monthly: 6000,
-    term:    18000,
+    monthly: 8000,
+    term:    24000,
     badge:   "Most Popular",
-    desc:    "For students who can read Quran and want to deepen their knowledge",
+    desc:    "Apply Tajweed, grow your memorization and study Arabic grammar, Fiqh and Aqeedah.",
     suits:   "Students who completed beginner or equivalent",
     includes: [
       "Full Tajweed rules with practice",
@@ -70,14 +90,14 @@ const LEVELS = [
     color:   "#7C3AED",
     bg:      "#F5F3FF",
     border:  "#C4B5FD",
-    monthly: 7000,
-    term:    21000,
-    badge:   "Full Program",
-    desc:    "Comprehensive program for serious students of Islamic knowledge",
+    monthly: 10000,
+    term:    30000,
+    badge:   null,
+    desc:    "Deeper study of Tajweed, Arabic, Fiqh, Aqeedah and Tafseer for strong students.",
     suits:   "Students with strong Quran & Arabic foundation",
     includes: [
       "Advanced Tajweed & Qira'at",
-      "Full Quran memorization program",
+      "Quran memorization (Hifdh) with revision",
       "Advanced Arabic language & literature",
       "Detailed Fiqh, Aqeedah & Tafseer",
       "Weekly live sessions + private sessions",
@@ -183,7 +203,7 @@ const Pricing = () => {
 
       {/* ── LEVEL CARDS ──────────────────────────────────────── */}
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "32px 20px 20px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 20 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 250px), 1fr))", gap: 20 }}>
           {LEVELS.map((lv, i) => (
             <div key={lv.id} className="price-card"
               style={{ border: `2px solid ${lv.id === "intermediate" ? lv.color : lv.border}`, borderRadius: 20, overflow: "hidden", background: "#fff", boxShadow: lv.id === "intermediate" ? `0 12px 40px rgba(37,99,235,.15)` : "0 2px 12px rgba(0,0,0,.06)", position: "relative", animation: `fadeUp ${.3 + i * .1}s ease` }}>
@@ -237,6 +257,31 @@ const Pricing = () => {
                   Register & Pay ₦5,000 <ArrowRight size={15} />
                 </button>
               </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ── QURAN PROGRAMMES ─────────────────────────────────── */}
+      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "32px 20px 12px" }}>
+        <h2 style={{ fontSize: 26, fontWeight: 900, color: G, textAlign: "center", marginBottom: 20 }}>Qur'an Programmes</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: 20 }}>
+          {[
+            { name: "Full Recitation Fluency", nameAr: "إتقان التلاوة", desc: "Read the whole Qur'an accurately and smoothly.",
+              items: ["Makharij and Tajweed in practice", "Guided reading from cover to cover", "Teacher correction in live sessions", "Fluency assessment on completion"] },
+            { name: "Full Qur'an Memorization", nameAr: "حفظ القرآن الكريم كاملاً", desc: "A structured path to memorizing the whole Qur'an.",
+              items: ["New memorization at a set pace", "Daily and weekly revision", "Listening sessions with a teacher", "Progress tracking by juz"] },
+          ].map(pr => (
+            <div key={pr.name} style={{ border: "1px solid #e5e7eb", borderRadius: 18, padding: 24, background: "#fff" }}>
+              <div style={{ fontWeight: 800, fontSize: 19, color: G }}>{pr.name}</div>
+              <div dir="rtl" lang="ar" style={{ fontFamily: "'Amiri',serif", fontSize: 18, color: "#8a6a14", textAlign: "left" }}>{pr.nameAr}</div>
+              <p style={{ fontSize: 14, color: "#555", lineHeight: 1.6 }}>{pr.desc}</p>
+              {pr.items.map(item => (
+                <div key={item} style={{ display: "flex", gap: 10, marginBottom: 9 }}>
+                  <CheckCircle2 style={{ width: 16, height: 16, color: G, flexShrink: 0, marginTop: 1 }} />
+                  <span style={{ fontSize: 13, color: "#374151" }}>{item}</span>
+                </div>
+              ))}
             </div>
           ))}
         </div>
