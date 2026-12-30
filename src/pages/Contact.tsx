@@ -3,10 +3,9 @@ import { Helmet } from "react-helmet-async";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useToast } from "@/hooks/use-toast";
-import { Mail, Phone, MapPin, Send, Loader2, MessageCircle, Clock3, BookOpen, ArrowUpRight } from "lucide-react";
+import { Mail, Phone, Loader2, MessageCircle } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -21,6 +20,7 @@ const numbers = [
   { display: "+234 816 331 0471", link: "2348163310471" },
   { display: "+234 816 818 4730", link: "2348168184730" },
 ];
+const EMAIL = "Tahleemacademy09@gmail.com";
 const waText = encodeURIComponent("As-salamu alaykum wa rahmatullahi wa barakatuh. I would like to make an enquiry about Tahleem Academy.");
 
 const Contact = () => {
@@ -57,58 +57,53 @@ const Contact = () => {
     } finally { setSubmitting(false); }
   };
 
+  const methods = [
+    ...numbers.map((n, i) => ({ icon: i ? Phone : MessageCircle, label: i ? t("Call", "اتصال") : "WhatsApp", value: n.display, href: i ? `tel:+${n.link}` : `https://wa.me/${n.link}?text=${waText}` })),
+    { icon: Mail, label: t("Email", "البريد"), value: EMAIL, href: `mailto:${EMAIL}` },
+  ];
+  const fields = [
+    ["name", t("Name", "الاسم"), "text"],
+    ["email", t("Email", "البريد الإلكتروني"), "email"],
+    ["subject", t("Subject", "الموضوع"), "text"],
+  ] as const;
+
   return (
-    <div className="min-h-full">
+    <div className="min-h-full bg-white text-slate-800">
       <Helmet>
-        <title>Contact Tahleem Academy | We're Here to Help</title>
-        <meta name="description" content="Contact Tahleem Academy for enquiries about Qur'an, Arabic and Islamic studies, registration, payments and learning support." />
+        <title>Contact Tahleem Academy</title>
+        <meta name="description" content="Contact Tahleem Academy about courses, registration and fees." />
       </Helmet>
-      <section className="bg-accent geometric-pattern">
-        <div className="container mx-auto px-4 py-14 text-center md:py-16">
-          <p className="mb-3 text-sm font-semibold tracking-widest text-primary">{t("WE ARE HERE TO HELP", "نسعد بخدمتكم")}</p>
-          <h1 className="mb-4 text-3xl font-bold md:text-5xl">{t("Get in touch with us", "تواصل مع أكاديمية التعليم")}</h1>
-          <p className="mx-auto max-w-2xl text-base leading-8 text-muted-foreground">
-            {t("Assalamu alaikum wa rahmatullahi wa barakatuh. Whether you are considering enrolment, need help with your account or have a question about our programmes, our team will be glad to assist.", "السلام عليكم ورحمة الله وبركاته. سواء كنت تفكر في التسجيل، أو تحتاج إلى مساعدة في حسابك، أو لديك سؤال عن برامجنا، فسيسعد فريقنا بخدمتك.")}
-          </p>
-        </div>
-      </section>
+      <div className="mx-auto max-w-md px-5 py-10">
+        <h1 className="text-center text-3xl font-bold text-primary">{t("Contact us", "تواصل معنا")}</h1>
+        <p className="mt-2 text-center text-sm text-slate-500">{t("Questions about courses, registration or fees.", "للاستفسار عن الدروس والتسجيل والرسوم")}</p>
 
-      <section className="container mx-auto px-4 py-12 md:py-16">
-        <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="space-y-5">
-            <div>
-              <h2 className="mb-2 text-2xl font-bold">{t("Let's talk", "يسعدنا تواصلك")}</h2>
-              <p className="text-sm leading-7 text-muted-foreground">{t("Choose the contact method that is easiest for you. For a quick response, WhatsApp is a convenient option.", "اختر وسيلة التواصل الأنسب لك. وللحصول على رد سريع، يمكنك التواصل معنا عبر واتساب.")}</p>
+        <div className="mt-8 divide-y divide-slate-100 rounded-2xl border border-slate-200">
+          {methods.map(m => (
+            <a key={m.href} href={m.href} className="flex items-center gap-4 px-4 py-3.5">
+              <m.icon className="h-5 w-5 text-primary" />
+              <span className="flex-1 text-sm font-medium">{m.label}</span>
+              <span dir="ltr" className="text-sm text-slate-500">{m.value}</span>
+            </a>
+          ))}
+        </div>
+
+        <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-4">
+          <h2 className="text-lg font-semibold text-primary">{t("Send a message", "أرسل رسالة")}</h2>
+          {fields.map(([key, label, type]) => (
+            <div key={key}>
+              <Input type={type} aria-label={label} placeholder={label} value={form[key]} onChange={e => setForm({ ...form, [key]: e.target.value })} className="h-11 rounded-xl bg-white" />
+              {errors[key] && <p className="mt-1 text-xs text-destructive">{errors[key]}</p>}
             </div>
-            <Card className="border-primary/15 shadow-sm">
-              <CardContent className="space-y-4 p-5">
-                <div className="flex items-center gap-3"><div className="rounded-xl bg-primary/10 p-3 text-primary"><Phone className="h-5 w-5" /></div><div><p className="font-semibold">{t("Call or WhatsApp", "اتصال أو واتساب")}</p><p className="text-xs text-muted-foreground">{t("Our contact numbers", "أرقام التواصل")}</p></div></div>
-                {numbers.map((n) => <div key={n.link} className="flex items-center justify-between gap-3 rounded-xl bg-muted/50 px-3 py-3"><a className="font-semibold tracking-wide hover:text-primary" href={`tel:+${n.link}`}>{n.display}</a><a className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground" href={`https://wa.me/${n.link}?text=${waText}`} target="_blank" rel="noreferrer"><MessageCircle className="h-3.5 w-3.5" /> WhatsApp</a></div>)}
-              </CardContent>
-            </Card>
-            <Card className="shadow-sm"><CardContent className="flex items-center gap-3 p-5"><div className="rounded-xl bg-primary/10 p-3 text-primary"><Mail className="h-5 w-5" /></div><div className="min-w-0"><p className="text-sm text-muted-foreground">{t("Email us", "راسلنا")}</p><a className="break-all font-semibold hover:text-primary" href="mailto:Tahleemacademy09@gmail.com">Tahleemacademy09@gmail.com</a></div></CardContent></Card>
-            <Card className="shadow-sm"><CardContent className="flex items-center gap-3 p-5"><div className="rounded-xl bg-primary/10 p-3 text-primary"><MapPin className="h-5 w-5" /></div><div><p className="font-semibold">{t("Learn from anywhere", "تعلم من أي مكان")}</p><p className="text-sm text-muted-foreground">{t("Online — serving learners worldwide", "تعليم إلكتروني للمتعلمين حول العالم")}</p></div></CardContent></Card>
-            <div className="rounded-xl border border-primary/15 bg-primary/5 p-4"><div className="flex items-center gap-2 font-semibold"><Clock3 className="h-4 w-4 text-primary" />{t("Response and support", "الرد والدعم")}</div><p className="mt-2 text-sm leading-6 text-muted-foreground">{t("Send us your question at any time. We will respond as soon as a member of our team is available.", "أرسل سؤالك في أي وقت، وسنرد عليك بمجرد توفر أحد أعضاء فريقنا.")}</p></div>
+          ))}
+          <div>
+            <Textarea rows={4} aria-label={t("Message", "الرسالة")} placeholder={t("Message", "الرسالة")} value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} className="rounded-xl bg-white" />
+            {errors.message && <p className="mt-1 text-xs text-destructive">{errors.message}</p>}
           </div>
-
-          <Card className="h-fit shadow-md">
-            <CardHeader className="pb-3"><CardTitle className="text-2xl">{t("Send us a message", "أرسل إلينا رسالة")}</CardTitle><p className="text-sm leading-6 text-muted-foreground">{t("Please include enough detail so we can direct your enquiry to the right team.", "يرجى توضيح سؤالك بما يكفي حتى نوجهه إلى الفريق المختص.")}</p></CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div><label className="mb-1.5 block text-sm font-medium">{t("Your name", "اسمك")}</label><Input value={form.name} onChange={e => setForm({...form,name:e.target.value})} disabled={submitting} placeholder={t("Full name","الاسم الكامل")} />{errors.name && <p className="mt-1 text-xs text-destructive">{errors.name}</p>}</div>
-                  <div><label className="mb-1.5 block text-sm font-medium">{t("Email address", "البريد الإلكتروني")}</label><Input type="email" value={form.email} onChange={e => setForm({...form,email:e.target.value})} disabled={submitting} placeholder="name@example.com" />{errors.email && <p className="mt-1 text-xs text-destructive">{errors.email}</p>}</div>
-                </div>
-                <div><label className="mb-1.5 block text-sm font-medium">{t("What is your enquiry about?", "ما موضوع استفسارك؟")}</label><Input value={form.subject} onChange={e => setForm({...form,subject:e.target.value})} disabled={submitting} placeholder={t("Registration, courses, payment, technical help…","التسجيل، الدورات، الدفع، الدعم الفني…")} />{errors.subject && <p className="mt-1 text-xs text-destructive">{errors.subject}</p>}</div>
-                <div><label className="mb-1.5 block text-sm font-medium">{t("Your message", "رسالتك")}</label><Textarea value={form.message} onChange={e => setForm({...form,message:e.target.value})} rows={7} disabled={submitting} placeholder={t("Tell us how we can help…","أخبرنا كيف يمكننا مساعدتك…")} />{errors.message && <p className="mt-1 text-xs text-destructive">{errors.message}</p>}</div>
-                <Button type="submit" className="w-full sm:w-auto" disabled={submitting}>{submitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("Sending…","جارٍ الإرسال…")}</> : <><Send className="mr-2 h-4 w-4" />{t("Send enquiry","إرسال الاستفسار")}</>}</Button>
-                <p className="text-xs text-muted-foreground">{t("By sending this message, you agree that our team may contact you about your enquiry.", "بإرسال هذه الرسالة، فإنك توافق على تواصل فريقنا معك بخصوص استفسارك.")}</p>
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-        <div className="mx-auto mt-10 flex max-w-6xl items-center gap-3 rounded-2xl border bg-card p-5"><BookOpen className="h-6 w-6 shrink-0 text-primary" /><p className="flex-1 text-sm leading-6 text-muted-foreground">{t("Want to learn more before contacting us? Explore our programmes and find a learning path that suits your goals.", "هل ترغب في معرفة المزيد قبل التواصل معنا؟ استكشف برامجنا واختر المسار التعليمي المناسب لأهدافك.")}</p><a href="/courses" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-primary">{t("Courses","الدورات")} <ArrowUpRight className="h-4 w-4" /></a></div>
-      </section>
+          <Button type="submit" disabled={submitting} className="h-11 w-full rounded-xl">
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : t("Send", "إرسال")}
+          </Button>
+        </form>
+      </div>
     </div>
   );
 };
