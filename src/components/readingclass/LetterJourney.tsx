@@ -58,6 +58,7 @@ function Quiz({ stage, onPass, progressKey }: { stage: number; onPass: () => voi
     try { localStorage.setItem(storageKey, JSON.stringify({ queue, wrong })); } catch { /* storage may be unavailable */ }
   }, [storageKey, queue, wrong]);
   const q = queue[0];
+  const progress = Math.min(100, Math.round(((stage + (total - queue.length) / Math.max(total, 1)) / 6) * 100));
   if (!q) return <button className={primary} onClick={() => { try { localStorage.removeItem(storageKey); } catch { /* ignore */ } onPass(); }}>{t("Save and continue", "احفظ وتابع")}</button>;
   const choose = (o: string) => {
     if (wrong) return;
@@ -66,7 +67,16 @@ function Quiz({ stage, onPass, progressKey }: { stage: number; onPass: () => voi
   };
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
-      <p className="text-sm text-gray-600">{total - queue.length} / {total}</p>
+      <div className="shrink-0 space-y-1">
+        <div className="flex items-center justify-between gap-2 text-xs font-bold text-emerald-900">
+          <span>{t("Registration progress", "تقدم التسجيل")}</span>
+          <span>{progress}%</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-emerald-100" role="progressbar" aria-label={t("Registration progress", "تقدم التسجيل")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+          <div className="h-full rounded-full bg-emerald-700 transition-all duration-300" style={{ width: progress + "%" }} />
+        </div>
+      </div>
+      <p className="text-sm text-gray-600">{total - queue.length} / {total} {t("questions completed in this stage", "سؤالًا أُنجز في هذه المرحلة")}</p>
       <p className="text-center text-sm font-bold text-gray-900">{q.ask}</p>
       <div dir="rtl" className={`${tile} shrink-0 py-2 text-4xl text-emerald-950`} style={ar}>{q.prompt}</div>
       <div className="grid grid-cols-2 gap-1.5">
@@ -97,6 +107,16 @@ export default function LetterJourney({ stage, onPass, progressKey }: { stage: n
   return (
     <section className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
       <h2 className="text-base font-bold text-gray-900">{t("Step", "الخطوة")} {stage + 1} / 6: {TITLES[stage]}</h2>
+      {studying && (
+        <div className="shrink-0 space-y-1">
+          <div className="flex items-center justify-between text-xs font-bold text-emerald-900">
+            <span>{t("Registration progress", "تقدم التسجيل")}</span><span>{Math.round((stage / 6) * 100)}%</span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-emerald-100">
+            <div className="h-full rounded-full bg-emerald-700" style={{ width: (stage / 6) * 100 + "%" }} />
+          </div>
+        </div>
+      )}
       {studying ? (
         <>
           {form && <p className="text-sm text-gray-600">Each card shows the normal shape, then the new shape.{stage < 4 && " ا د ذ ر ز و never join to the letter after them."}</p>}
