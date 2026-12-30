@@ -25,6 +25,7 @@ const Login = () => {
   const location = useLocation();
   // If ProtectedRoute sent us here from a protected page (e.g. on refresh), restore it after login
   const fromPath: string | undefined = (location.state as any)?.from?.pathname;
+  const returnToReadingClass = new URLSearchParams(location.search).get("returnTo") === "/reading-class";
 
   const [email, setEmail]           = useState("");
   const [password, setPassword]     = useState("");
@@ -62,6 +63,7 @@ const Login = () => {
   // so they always agree and only one navigation ever happens.
   useEffect(() => {
     if (!user || authLoading) return;
+    if (returnToReadingClass) { navigate("/reading-class", { replace: true }); return; }
     const isAdmin   = roles.includes("admin");
     const isTeacher = roles.includes("teacher");
     // FIX (admin/teacher shows wrong interface after switching accounts):
@@ -93,7 +95,7 @@ const Login = () => {
         navigate(fromPath?.startsWith("/student") ? fromPath : "/student", { replace: true });
       }
     })();
-  }, [user, roles, authLoading, navigate]);
+  }, [user, roles, authLoading, navigate, returnToReadingClass]);
 
   const validateEmail = (val: string) => {
     if (!val) { setEmailValid(null); return; }
