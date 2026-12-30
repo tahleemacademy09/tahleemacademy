@@ -138,12 +138,12 @@ export default function ReadingClass() {
   const canJoin = (s: Session, st: string) => s.has_link && (st === "live" || (st === "next" && new Date(s.starts_at).getTime() - now <= JOIN_OPENS_MIN_BEFORE * 60_000));
 
   return (
-    <div dir={dir} className="mx-auto max-w-2xl space-y-4 p-4 pb-10">
-      <section className="overflow-hidden rounded-3xl p-5 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
+    <div dir={dir} className="mx-auto max-w-2xl space-y-3 p-3 pb-8">
+      <section className="overflow-hidden rounded-2xl p-4 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
         <span className="inline-block rounded-full bg-amber-200 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-950">
           {t("Before Ramadan", "قبل رمضان")}
         </span>
-        <h1 className="mt-3 text-2xl font-black">{t(cohort.title, cohort.title_ar || cohort.title)}</h1>
+        <h1 className="mt-2 text-xl font-black leading-snug">{t(cohort.title, cohort.title_ar || cohort.title)}</h1>
         {(cohort.description || cohort.description_ar) && <p className="mt-2 text-sm leading-relaxed text-white/85">{t(cohort.description || "", cohort.description_ar || cohort.description || "")}</p>}
         {seats && cohort.status === "open" && !regStatus && (
           <div className="mt-4 rounded-2xl bg-black/25 p-3 text-center">
@@ -151,7 +151,7 @@ export default function ReadingClass() {
             {open && deadlineMs && <><p className="my-2 text-sm">{t("Registration closes in", "يُغلق التسجيل بعد")}</p><ClassCountdown targetMs={deadlineMs} labels={labels} /></>}
           </div>
         )}
-        <div className="mt-5">
+        <div className="mt-3">
           {live ? (
             <p className="flex items-center justify-center gap-2 rounded-2xl bg-rose-500/90 py-4 text-lg font-black"><Radio size={20} /> {t("Class is live now", "الحصة مباشرة الآن")}</p>
           ) : focus ? (
@@ -170,15 +170,15 @@ export default function ReadingClass() {
       </section>
 
       {code && regStatus ? (
-        <section className="rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
-          <div className="flex items-center gap-2 font-black text-emerald-900"><CheckCircle2 size={18} /> {t("You're registered", "تم تسجيلك")}, {regStatus.full_name}</div>
+        <section className="rounded-2xl border border-emerald-900/10 bg-white p-3 shadow-sm">
+          <div className="flex items-center gap-2 text-sm font-bold text-emerald-900"><CheckCircle2 size={18} /> {t("You're registered", "تم تسجيلك")}, {regStatus.full_name}</div>
           <p className="mt-1 text-sm text-gray-600">
             {regStatus.status === "approved" ? t("Your place is confirmed.", "تم تأكيد مقعدك.")
               : regStatus.status === "pending" ? t("Awaiting approval. We'll contact you.", "بانتظار الموافقة وسنتواصل معك.")
               : t("Your registration wasn't accepted. Please contact us.", "لم يتم قبول التسجيل. تواصل معنا.")}
           </p>
-          <div className="mt-3 flex items-center justify-between rounded-xl bg-emerald-50 px-4 py-3">
-            <div><div className="text-[11px] font-bold uppercase text-emerald-800">{t("Your access code", "رمز الدخول")}</div><div className="font-mono text-xl font-black tracking-widest text-emerald-950">{code3}</div></div>
+          <div className="mt-2 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2">
+            <div><div className="text-[11px] font-bold uppercase text-emerald-800">{t("Your access code", "رمز الدخول")}</div><div className="font-mono text-lg font-black tracking-widest text-emerald-950">{code3}</div></div>
             <button type="button" onClick={copyCode} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-bold text-emerald-900"><Copy size={14} /> {t("Copy", "نسخ")}</button>
           </div>
           <button type="button" onClick={signOut} className="mt-2 text-xs font-bold text-emerald-800 underline">{t("Sign out", "خروج")}</button>
@@ -232,7 +232,7 @@ export default function ReadingClass() {
 
       {regStatus && !passed && <LetterJourney stage={stage} onPass={() => void passStage()} />}
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-      {passed && <h2 className="text-lg font-black text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
+      {passed && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
       {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} />}
 
       {sessions.length > 0 && passed && (
