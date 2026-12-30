@@ -2,7 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 
 // ── CORS is computed per-request (req is available inside the handler) ────────
 const ALLOWED_ORIGINS = [
-  "https://tahleemacademy.vercel.app",
+  "https://www.tahleemacademy.com",
   "http://localhost:5173",
   "http://localhost:3000",
 ];
@@ -11,7 +11,7 @@ function corsHeaders(origin: string | null) {
   const allowed =
     origin && ALLOWED_ORIGINS.includes(origin)
       ? origin
-      : "https://tahleemacademy.vercel.app";
+      : "https://www.tahleemacademy.com";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Headers":
