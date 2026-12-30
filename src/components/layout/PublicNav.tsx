@@ -96,7 +96,7 @@ const EnrollPanel = ({ onClose, onRegister, mobile }: { onClose: () => void; onR
           bg:    "#ECFDF5",
           step:  "Step 4",
           title: "Recitation Audio Test",
-          desc:  "Record yourself reciting Surah Al-Fatiha. AI scores your word accuracy instantly. Admin also reviews.",
+          desc:  "Record yourself reciting Surah Al-Fatiha. Tahleem scores your word accuracy instantly. Admin also reviews.",
           color: "#064E3B",
           time:  "~5 min",
         },
@@ -135,7 +135,7 @@ const EnrollPanel = ({ onClose, onRegister, mobile }: { onClose: () => void; onR
       <div style={{ display:"flex", gap:8 }}>
         {[
           { label:"Entrance Exam", pct:"40%", color:GOLD, bg:"#FFFBEB" },
-          { label:"AI Recitation", pct:"20%", color:"#2563EB", bg:"#EFF6FF" },
+          { label:"Tahleem Score", pct:"20%", color:"#2563EB", bg:"#EFF6FF" },
           { label:"Teacher Eval",  pct:"40%", color:"#059669", bg:"#ECFDF5" },
         ].map(s => (
           <div key={s.label} style={{ flex:1, background:s.bg, borderRadius:10, padding:"10px 8px", textAlign:"center" }}>
