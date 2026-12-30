@@ -70,7 +70,7 @@ const Footer = () => {
             </h4>
             <div className="flex flex-col gap-3 text-sm text-white/50">
               <span>🔤 {t("Arabic Language", "اللغة العربية")}</span>
-              <span>🎵 {t("Tajweed", "التجويد")}</span>
+              <span>🗣️ {t("Tajweed", "التجويد")}</span>
               <span>📖 {t("Quran Memorisation", "حفظ القرآن")}</span>
               <span>⚖️ {t("Islamic Fiqh", "الفقه الإسلامي")}</span>
               <span>🕌 {t("Islamic Sciences", "العلوم الإسلامية")}</span>
