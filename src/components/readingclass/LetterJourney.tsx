@@ -9,7 +9,7 @@ const FORMS = { start: (l: string) => l + Z, middle: (l: string) => Z + l + Z, e
 const WORDS = ["كتب", "قلم", "بيت", "علم", "جلس", "فتح", "خلق", "نصر", "سمع", "حمد"];
 const ar = { fontFamily: "Amiri, 'Noto Naskh Arabic', serif" };
 const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-const primary = "min-h-10 w-full rounded-xl bg-emerald-800 px-3 text-sm font-bold text-white";
+const primary = "min-h-9 w-full shrink-0 rounded-xl bg-emerald-800 px-3 text-sm font-bold text-white";
 const tile = "rounded-2xl border-2 border-emerald-900/10 bg-white p-3 text-center";
 
 type Q = { prompt: string; answer: string; options: string[]; ask: string; arabicOptions?: boolean };
@@ -41,14 +41,14 @@ function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
     else setWrong(o);
   };
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
       <p className="text-sm text-gray-600">{total - queue.length} / {total}</p>
       <p className="text-center text-sm font-bold text-gray-900">{q.ask}</p>
-      <div dir="rtl" className={`${tile} py-4 text-5xl text-emerald-950`} style={ar}>{q.prompt}</div>
-      <div className="grid grid-cols-2 gap-2">
+      <div dir="rtl" className={`${tile} shrink-0 py-2 text-4xl text-emerald-950`} style={ar}>{q.prompt}</div>
+      <div className="grid grid-cols-2 gap-1.5">
         {q.options.map((o) => (
           <button key={o} dir={q.arabicOptions ? "rtl" : "ltr"} onClick={() => choose(o)} style={q.arabicOptions ? ar : undefined}
-            className={`min-h-16 rounded-xl border-2 font-bold ${q.arabicOptions ? "text-2xl" : "text-sm"} ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
+            className={`min-h-12 rounded-xl border-2 px-2 py-1 font-bold ${q.arabicOptions ? "text-xl" : "text-sm"} ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
         ))}
       </div>
       {wrong && <button className={primary} onClick={() => { setQueue([...queue.slice(1), q]); setWrong(""); }}>{t("Try it again later", "أعده لاحقًا")}</button>}
@@ -65,19 +65,19 @@ export default function LetterJourney({ stage, onPass }: { stage: number; onPass
   const form = useMemo(() => (stage === 2 ? FORMS.start : stage === 3 ? FORMS.middle : stage === 4 ? FORMS.end : null), [stage]);
   const studying = practising !== stage && stage !== 1 && stage !== 5;
   return (
-    <section className="space-y-3">
+    <section className="flex h-full min-h-0 flex-col gap-2 overflow-hidden">
       <h2 className="text-base font-bold text-gray-900">{t("Step", "الخطوة")} {stage + 1} / 6: {TITLES[stage]}</h2>
       {studying ? (
         <>
           {form && <p className="text-sm text-gray-600">Each card shows the normal shape, then the new shape.{stage < 4 && " ا د ذ ر ز و never join to the letter after them."}</p>}
-          <div dir="rtl" className="grid grid-cols-2 gap-3">
+          <div dir="rtl" className="grid min-h-0 flex-1 grid-cols-4 content-start gap-1 overflow-hidden">
             {LETTERS.map(([l, n]) => (
-              <div key={l} className={tile}>
-                <div className="flex items-center justify-around text-emerald-950" style={ar}>
-                  <span className={form ? "text-3xl text-gray-400" : "text-5xl leading-normal"}>{l}</span>
-                  {form && <span className="text-4xl leading-normal">{form(l)}</span>}
+              <div key={l} className="rounded-lg border border-emerald-900/10 bg-white px-1 py-1 text-center">
+                <div className="flex items-center justify-center gap-1 text-emerald-950" style={ar}>
+                  <span className={form ? "text-xl text-gray-400" : "text-3xl leading-tight"}>{l}</span>
+                  {form && <span className="text-2xl leading-tight">{form(l)}</span>}
                 </div>
-                <div dir="ltr" className="text-sm font-bold text-gray-600">{n}</div>
+                <div dir="ltr" className="text-[9px] font-bold leading-tight text-gray-600">{n}</div>
               </div>
             ))}
           </div>
