@@ -138,8 +138,8 @@ const GeneralMusabaqahEventDetail = lazyRoute("admin", () => import("./pages/adm
 const GeneralMusabaqahRegister    = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahRegister"));
 const GeneralMusabaqahWaitingRoom = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahWaitingRoom"));
 const GeneralMusabaqahResult      = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahResult"));
-const GeneralMusabaqahEventLeaderboard = lazyRoute("student", () => import("./pages/student/GeneralMusabaqahEventLeaderboard"));
-const MusabaqahOverallLeaderboard      = lazyRoute("student", () => import("./pages/student/MusabaqahOverallLeaderboard"));
+const GeneralMusabaqahEventLeaderboard = lazy(() => import("./pages/student/GeneralMusabaqahEventLeaderboard"));
+const MusabaqahOverallLeaderboard      = lazy(() => import("./pages/student/MusabaqahOverallLeaderboard"));
 const GeneralMusabaqahExamRoom    = lazy(() => import("./pages/GeneralMusabaqahExamRoom"));
 const MusabaqahLive               = lazy(() => import("./pages/live/MusabaqahLive"));
 
