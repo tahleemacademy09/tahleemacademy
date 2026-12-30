@@ -48,7 +48,7 @@ const VisitorChat = () => {
     setEscalationPending(false);
     setEnquirySent(true);
     setError("");
-    setMessages(prev => [...prev, { role: "academy", text: "I'm the Tahleem Assistant. Your conversation has been forwarded to our admin team, and an admin will get back to you shortly, in shaa Allah." }]);
+    setMessages(prev => [...prev, { role: "academy", text: "I'm the Tahleem Assistant. Your conversation has been forwarded to our admin team. An admin will get back to you shortly, in shaa Allah." }]);
     return true;
   };
 
