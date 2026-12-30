@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 const LETTERS: [string, string][] = "ا Alif,ب Ba,ت Ta,ث Tha,ج Jim,ح Ha,خ Kha,د Dal,ذ Dhal,ر Ra,ز Zay,س Sin,ش Shin,ص Sad,ض Dad,ط Taa,ظ Zaa,ع Ayn,غ Ghayn,ف Fa,ق Qaf,ك Kaf,ل Lam,م Mim,ن Nun,ه Haa,و Waw,ي Ya"
@@ -36,16 +36,32 @@ function questions(stage: number): Q[] {
     : { prompt: w, answer: transliterate(w), ask: "Split this word. Which letters are in it?", options: pick(transliterate(w), wordNames) });
 }
 
-function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
+function Quiz({ stage, onPass, progressKey }: { stage: number; onPass: () => void; progressKey: string }) {
   const { t } = useLanguage();
-  const [queue, setQueue] = useState(() => questions(stage));
-  const [total] = useState(queue.length);
-  const [wrong, setWrong] = useState("");
+  const storageKey = "reading-class-progress:" + progressKey + ":" + stage;
+  const [initial] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { queue?: Q[]; wrong?: string };
+        if (Array.isArray(parsed.queue) && parsed.queue.every((q) => q && typeof q.prompt === "string" && typeof q.answer === "string" && Array.isArray(q.options))) {
+          return { queue: parsed.queue, wrong: typeof parsed.wrong === "string" ? parsed.wrong : "" };
+        }
+      }
+    } catch { /* use a fresh exercise if saved progress is unavailable */ }
+    return { queue: questions(stage), wrong: "" };
+  });
+  const [queue, setQueue] = useState<Q[]>(initial.queue);
+  const [total] = useState(() => initial.queue.length);
+  const [wrong, setWrong] = useState(initial.wrong);
+  useEffect(() => {
+    try { localStorage.setItem(storageKey, JSON.stringify({ queue, wrong })); } catch { /* storage may be unavailable */ }
+  }, [storageKey, queue, wrong]);
   const q = queue[0];
-  if (!q) return <button className={primary} onClick={onPass}>{t("Save and continue", "احفظ وتابع")}</button>;
+  if (!q) return <button className={primary} onClick={() => { try { localStorage.removeItem(storageKey); } catch { /* ignore */ } onPass(); }}>{t("Save and continue", "احفظ وتابع")}</button>;
   const choose = (o: string) => {
     if (wrong) return;
-    if (o === q.answer) { setQueue(queue.slice(1)); if (queue.length === 1) onPass(); }
+    if (o === q.answer) { setQueue(queue.slice(1)); if (queue.length === 1) { try { localStorage.removeItem(storageKey); } catch { /* ignore */ } onPass(); } }
     else setWrong(o);
   };
   return (
@@ -67,9 +83,15 @@ function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
 const TITLES = ["Meet the 28 letters", "Name each letter", "Beginning shapes", "Middle shapes", "End shapes", "Join and split words"];
 
 /** stage = number of exercises already passed (0-5). */
-export default function LetterJourney({ stage, onPass }: { stage: number; onPass: () => void }) {
+export default function LetterJourney({ stage, onPass, progressKey }: { stage: number; onPass: () => void; progressKey: string }) {
   const { t } = useLanguage();
-  const [practising, setPractising] = useState(-1);
+  const practiceKey = "reading-class-practising:" + progressKey + ":" + stage;
+  const [practising, setPractising] = useState(() => {
+    try { return localStorage.getItem(practiceKey) === "yes" ? stage : -1; } catch { return -1; }
+  });
+  useEffect(() => {
+    try { if (practising === stage) localStorage.setItem(practiceKey, "yes"); else localStorage.removeItem(practiceKey); } catch { /* storage may be unavailable */ }
+  }, [practiceKey, practising, stage]);
   const form = useMemo(() => (stage === 2 ? FORMS.start : stage === 3 ? FORMS.middle : stage === 4 ? FORMS.end : null), [stage]);
   const studying = practising !== stage && stage !== 1 && stage !== 5;
   return (
@@ -93,7 +115,7 @@ export default function LetterJourney({ stage, onPass }: { stage: number; onPass
             {stage === 0 ? t("Next: I know these letters", "التالي: عرفت الحروف") : t("Start the exercise", "ابدأ التمرين")}
           </button>
         </>
-      ) : <Quiz key={stage} stage={stage} onPass={onPass} />}
+      ) : <Quiz key={progressKey + ":" + stage} stage={stage} progressKey={progressKey} onPass={onPass} />}
     </section>
   );
 }
