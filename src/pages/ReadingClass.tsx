@@ -35,6 +35,9 @@ export default function ReadingClass() {
   const [login, setLogin] = useState({ id: "", last4: "" });
   const [loginMsg, setLoginMsg] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
+  const [joinSession, setJoinSession] = useState<Session | null>(null);
+  const [joinCode, setJoinCode] = useState("");
+  const [joinBusy, setJoinBusy] = useState(false);
   const [showProcess, setShowProcess] = useState(false);
   const [authTab, setAuthTab] = useState<"register" | "signin">("register");
 
@@ -120,9 +123,35 @@ export default function ReadingClass() {
 
   const join = async (s: Session) => {
     setJoinMsg("");
-    const { data } = await (supabase as any).rpc("get_reading_class_join_url", { p_session_id: s.id, p_code: code });
-    if (data) window.open(data as string, "_blank", "noopener");
-    else setJoinMsg(t("The class link isn't available yet, or your registration isn't approved.", "رابط الحصة غير متاح بعد أو لم يتم قبول تسجيلك."));
+    setJoinCode("");
+    setJoinSession(s);
+  };
+
+  const confirmJoin = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!cohort || !joinSession || joinBusy) return;
+    setJoinBusy(true);
+    setJoinMsg("");
+    const entered = joinCode.trim().toUpperCase();
+    const { data: verified, error: verifyError } = await (supabase as any).rpc("check_reading_class_registration", {
+      p_cohort_id: cohort.id, p_code: entered,
+    });
+    const student = verified?.[0];
+    if (verifyError || !student || student.status !== "approved" || Number(student.stage) < 6) {
+      setJoinBusy(false);
+      setJoinMsg(t("That access code is incorrect or is not approved for class entry.", "رمز الدخول غير صحيح أو لم تتم الموافقة عليه لدخول الحصة."));
+      return;
+    }
+    const { data, error: linkError } = await (supabase as any).rpc("get_reading_class_join_url", {
+      p_session_id: joinSession.id, p_code: entered,
+    });
+    setJoinBusy(false);
+    if (linkError || !data) {
+      setJoinMsg(t("The class link isn't available yet. Please try again when the session opens.", "رابط الحصة غير متاح الآن. حاول مرة أخرى عند بدء الحصة."));
+      return;
+    }
+    setJoinSession(null);
+    window.open(data as string, "_blank", "noopener");
   };
 
   const copyCode = () => { void navigator.clipboard?.writeText(code3); };
@@ -277,6 +306,23 @@ export default function ReadingClass() {
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       {passed && regStatus.status !== "approved" && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
       {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} sessions={sessions} states={states} lang={lang} onJoin={(s) => void join(s)} canJoin={(s, st) => canJoin(s, st) && !!code && regStatus.status === "approved" && passed} joinMsg={joinMsg} />}
+      {joinSession && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="join-class-title">
+          <form onSubmit={confirmJoin} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="text-center">
+              <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><Radio size={22}/></div>
+              <h2 id="join-class-title" className="text-lg font-black text-emerald-950">{t("Enter your class access code", "أدخل رمز دخول الحصة")}</h2>
+              <p className="mt-1 text-xs text-gray-500">{t("Use the access code given when you registered. Your registered name will be used to identify your place.", "استخدم رمز الدخول الذي حصلت عليه عند التسجيل. سيُستخدم اسمك المسجل للتعرّف على مقعدك.")}</p>
+            </div>
+            <input autoFocus required autoCapitalize="characters" className={input} placeholder="TAH-RAM-001" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
+            {joinMsg && <p role="alert" className="text-sm text-rose-700">{joinMsg}</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => { setJoinSession(null); setJoinMsg(""); }} className="min-h-11 flex-1 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-700">{t("Cancel", "إلغاء")}</button>
+              <button type="submit" disabled={joinBusy || !joinCode.trim()} className={`${btn} flex-1`}>{joinBusy ? <Loader2 size={16} className="animate-spin"/> : t("Verify & join", "تحقق وانضم")}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
