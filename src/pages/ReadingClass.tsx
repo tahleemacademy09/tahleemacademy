@@ -275,7 +275,7 @@ export default function ReadingClass() {
 
       {journeyActive && <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>}
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-      {passed && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
+      {passed && regStatus.status !== "approved" && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
       {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} sessions={sessions} states={states} lang={lang} onJoin={(s) => void join(s)} canJoin={(s, st) => canJoin(s, st) && !!code && regStatus.status === "approved" && passed} joinMsg={joinMsg} />}
     </div>
   );
