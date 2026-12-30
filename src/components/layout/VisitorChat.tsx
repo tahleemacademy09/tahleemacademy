@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { MessageCircle, X, Send, Headset, UserRound } from "lucide-react";
+import { MessageCircle, X, Send, Headset, UserRound, Phone } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 type ChatMessage = { role: "visitor" | "academy"; text: string };
@@ -14,7 +14,6 @@ const VisitorChat = () => {
     { role: "academy", text: "As-salamu alaykum! Welcome to Tahleem Academy. How can we help you today?" },
   ]);
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -25,18 +24,18 @@ const VisitorChat = () => {
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messages, open, escalationPending]);
 
-  const validContact = () => !!name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const validContact = () => !!name.trim();
 
   const forwardToAdmin = async (conversation: ChatMessage[]) => {
     if (!validContact()) {
       setEscalationPending(true);
-      setError("Please enter your name and a valid email so our admin can get back to you.");
+      setError("Please enter your name so our admin knows who to respond to.");
       return false;
     }
     const transcript = conversation.map(m => `${m.role === "visitor" ? "Visitor" : "Tahleem Assistant"}: ${m.text}`).join("\n\n");
     const { error: failed } = await (supabase as any).from("contact_messages").insert({
       name: name.trim(),
-      email: email.trim(),
+      email: null,
       subject: "Website chat — admin follow-up requested",
       message: transcript,
       created_at: new Date().toISOString(),
@@ -55,13 +54,18 @@ const VisitorChat = () => {
   const requestAdmin = async () => {
     if (sending || enquirySent) return;
     setError("");
+    if (!name.trim()) {
+      const enteredName = window.prompt("What is your name? Our admin will use it to identify your enquiry.");
+      if (!enteredName?.trim()) return;
+      setName(enteredName.trim());
+    }
     setEscalationPending(true);
     if (validContact()) {
       setSending(true);
       await forwardToAdmin(messages);
       setSending(false);
     } else {
-      setMessages(prev => [...prev, { role: "academy", text: "I'm the Tahleem Assistant. I can pass this conversation to our admin team. Please enter your name and email below so the admin can get back to you shortly." }]);
+      setMessages(prev => [...prev, { role: "academy", text: "I'm the Tahleem Assistant. I can pass this conversation to our admin team. Please enter your name below so the admin can get back to you shortly." }]);
     }
   };
 
@@ -69,6 +73,11 @@ const VisitorChat = () => {
     e.preventDefault();
     const message = draft.trim();
     if (!message || sending || enquirySent) return;
+    if (!name.trim()) {
+      const enteredName = window.prompt("Before sending your message, what is your name?");
+      if (!enteredName?.trim()) return;
+      setName(enteredName.trim());
+    }
     setError("");
     const nextMessages: ChatMessage[] = [...messages, { role: "visitor", text: message }];
     setMessages(nextMessages);
@@ -103,7 +112,7 @@ const VisitorChat = () => {
           const ok = await forwardToAdmin(updated);
           if (!ok) setMessages(updated);
         } else {
-          setMessages([...updated, { role: "academy", text: "Please enter your name and email below so our admin can follow up shortly." }]);
+          setMessages([...updated, { role: "academy", text: "Please enter your name below so our admin can follow up shortly." }]);
         }
       }
     } catch (err) {
@@ -121,7 +130,9 @@ const VisitorChat = () => {
           <header className="flex items-center gap-3 bg-primary px-4 py-3 text-primary-foreground">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15"><Headset className="h-5 w-5" /></div>
             <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Tahleem Academy</p><p className="text-[11px] opacity-80">How can we help you?</p></div>
-            <button aria-label="Close chat" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-white/10"><X className="h-4 w-4" /></button>
+            <button type="button" aria-label="Talk to an admin" title="Talk to an admin" onClick={requestAdmin} disabled={sending} className="rounded-full p-2 hover:bg-white/10 disabled:opacity-50"><UserRound className="h-4 w-4" /></button>
+          <a href={wa} target="_blank" rel="noreferrer" aria-label="WhatsApp" title="WhatsApp" className="rounded-full p-2 hover:bg-white/10"><Phone className="h-4 w-4" /></a>
+          <button aria-label="Close chat" onClick={() => setOpen(false)} className="rounded-full p-2 hover:bg-white/10"><X className="h-4 w-4" /></button>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto bg-muted/30 p-3">
             <div className="mx-auto mb-2 w-fit rounded-full bg-background px-3 py-1 text-[10px] text-muted-foreground shadow-sm">Tahleem Academy enquiries</div>
@@ -156,19 +167,11 @@ const VisitorChat = () => {
             <div ref={endRef} />
           </div>
           <form onSubmit={sendMessage} className="space-y-2 border-t border-border bg-background p-3">
-            {!enquirySent && (
-              <div className="grid grid-cols-2 gap-2">
-                <input className={field} placeholder="Your name" aria-label="Your name" maxLength={100} value={name} onChange={e => setName(e.target.value)} />
-                <input className={field} type="email" placeholder="Email for reply" aria-label="Email for reply" value={email} onChange={e => setEmail(e.target.value)} />
-              </div>
-            )}
             {!enquirySent && <div className="flex items-end gap-2">
               <textarea className={field + " min-h-[44px] max-h-28 flex-1 resize-y"} rows={1} placeholder="Write your message…" aria-label="Write your message" maxLength={2000} value={draft} onChange={e => setDraft(e.target.value)} />
               <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground disabled:opacity-50">{sending ? <span className="text-xs">…</span> : <Send className="h-4 w-4" />}</button>
             </div>}
             {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-            {!enquirySent && <button type="button" onClick={requestAdmin} disabled={sending} className="flex w-full items-center justify-center gap-2 rounded-xl border border-primary/25 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50"><UserRound className="h-3.5 w-3.5" /> Talk to an admin</button>}
-            <a href={wa} target="_blank" rel="noreferrer" className="block text-center text-xs font-medium text-primary underline">Prefer WhatsApp? Chat with us</a>
           </form>
         </section>
       )}
