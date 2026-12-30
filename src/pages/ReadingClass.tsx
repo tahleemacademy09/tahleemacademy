@@ -70,6 +70,7 @@ export default function ReadingClass() {
   const open = cohort?.status === "open" && !full && (!deadlineMs || now < deadlineMs);
   const stage = regStatus?.stage ?? 0;
   const passed = !!regStatus && stage >= 6;
+  const journeyActive = !!regStatus && !passed;
   const code3 = regStatus ? `TAH-RAM-${String(regStatus.reg_no).padStart(3, "0")}` : "";
 
   const passStage = async () => {
@@ -78,7 +79,6 @@ export default function ReadingClass() {
     const { error: err } = await (supabase as any).rpc("save_reading_class_stage", { p_cohort_id: cohort.id, p_code: code, p_stage: stage + 1 });
     if (err) { setError(err.message); return; }
     setRegStatus((r) => r && { ...r, stage: stage + 1 });
-    window.scrollTo({ top: 0 });
   };
 
   const signIn = async (e: FormEvent) => {
@@ -139,8 +139,8 @@ export default function ReadingClass() {
   const canJoin = (s: Session, st: string) => s.has_link && (st === "live" || (st === "next" && new Date(s.starts_at).getTime() - now <= JOIN_OPENS_MIN_BEFORE * 60_000));
 
   return (
-    <div dir={dir} className="mx-auto max-w-2xl space-y-3 p-3 pb-8">
-      <section className="overflow-hidden rounded-2xl p-4 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
+    <div dir={dir} className={`mx-auto flex w-full max-w-2xl flex-col gap-2 p-2 ${journeyActive ? "h-[calc(100dvh-4.5rem)] overflow-hidden" : "min-h-0 space-y-3 pb-8"}`}>
+      {!journeyActive && <section className="overflow-hidden rounded-2xl p-4 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
         <span className="inline-block rounded-full bg-amber-200 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-950">
           {t("Before Ramadan", "قبل رمضان")}
         </span>
@@ -168,9 +168,16 @@ export default function ReadingClass() {
             <p className="py-3 text-center font-bold">{t("The schedule will be announced soon.", "سيُعلن الجدول قريبًا.")}</p>
           )}
         </div>
-      </section>
+      </section>}
 
-      {code && regStatus ? (
+      {journeyActive && (
+        <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
+          <span className="min-w-0 truncate">{regStatus?.full_name}</span>
+          <span className="shrink-0 font-mono">{code3}</span>
+          <button type="button" onClick={signOut} className="shrink-0 underline">{t("Sign out", "خروج")}</button>
+        </div>
+      )}
+      {code && regStatus && !journeyActive ? (
         <section className="rounded-2xl border border-emerald-900/10 bg-white p-3 shadow-sm">
           <div className="flex items-center gap-2 text-sm font-bold text-emerald-900"><CheckCircle2 size={18} /> {t("You're registered", "تم تسجيلك")}, {regStatus.full_name}</div>
           <p className="mt-1 text-sm text-gray-600">
@@ -253,7 +260,7 @@ export default function ReadingClass() {
         </>
       )}
 
-      {regStatus && !passed && <LetterJourney stage={stage} onPass={() => void passStage()} />}
+      {journeyActive && <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} onPass={() => void passStage()} /></div>}
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       {passed && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
       {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} />}
