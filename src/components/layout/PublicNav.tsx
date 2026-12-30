@@ -151,14 +151,14 @@ const EnrollPanel = ({ onClose, onRegister, mobile }: { onClose: () => void; onR
     <div style={{ padding:"12px 18px", borderBottom:"1px solid #f0f0f0" }}>
       <div style={{ fontSize:11, fontWeight:800, color:"#9ca3af", textTransform:"uppercase" as const, letterSpacing:.6, marginBottom:10 }}>💰 Monthly Subscription Fees (After Level Assignment)</div>
       {[
-        { level:"Beginner",     monthly:"₦5,000", term:"₦15,000", color:"#16A34A", bg:"#F0FDF4" },
-        { level:"Intermediate", monthly:"₦6,000", term:"₦18,000", color:"#2563EB", bg:"#EFF6FF" },
-        { level:"Advanced",     monthly:"₦7,000", term:"₦21,000", color:"#7C3AED", bg:"#F5F3FF" },
+        { level:"Beginner",     monthly:"₦5,000", fatrah:"₦15,000", color:"#16A34A", bg:"#F0FDF4" },
+        { level:"Intermediate", monthly:"₦6,000", fatrah:"₦18,000", color:"#2563EB", bg:"#EFF6FF" },
+        { level:"Advanced",     monthly:"₦7,000", fatrah:"₦21,000", color:"#7C3AED", bg:"#F5F3FF" },
       ].map(f => (
         <div key={f.level} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 12px", background:f.bg, borderRadius:10, marginBottom:6 }}>
           <span style={{ fontSize:12, fontWeight:700, color:f.color, flex:1 }}>{f.level}</span>
           <span style={{ fontSize:12, color:"#333" }}>{f.monthly}<span style={{ color:"#9ca3af" }}>/mo</span></span>
-          <span style={{ fontSize:11, color:"#9ca3af" }}>or {f.term}/term</span>
+          <span style={{ fontSize:11, color:"#9ca3af" }}>or {f.fatrah}/fatrah</span>
         </div>
       ))}
     </div>
