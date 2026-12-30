@@ -106,7 +106,7 @@ const EnrollmentPayment = () => {
   const [paying, setPaying]               = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [selectedTerms, setSelectedTerms]   = useState<Record<string,number>>({});
-  const [billingMode, setBillingMode]       = useState<"monthly"|"term">("monthly");
+  const [billingMode, setBillingMode]       = useState<"monthly"|"fatrah">("monthly");
 
   const isAdmin   = hasRole("admin");
   const accStatus = getAccessStatus(profile);
@@ -544,7 +544,7 @@ const EnrollmentPayment = () => {
 
                   {/* Billing mode toggle */}
                   <div style={{ display:"flex", background:"#f0f0f0", borderRadius:10, padding:3, gap:3 }}>
-                    {(["monthly","term"] as const).map(mode => (
+                    {(["monthly","fatrah"] as const).map(mode => (
                       <button key={mode} type="button"
                         onClick={() => setBillingMode(mode)}
                         style={{ flex:1, padding:"8px 0", borderRadius:8, border:"none", fontWeight:700, fontSize:13, cursor:"pointer", transition:"all .15s",
@@ -561,9 +561,9 @@ const EnrollmentPayment = () => {
                     const baseAmount = plan.amount; // monthly rate
                     const currency   = plan.currency || "NGN";
                     const terms = [
-                      { n:1, label:"1 Term",  months:3,  amount: baseAmount * 3,                    save: 0 },
-                      { n:2, label:"2 Terms", months:6,  amount: baseAmount * 6,                    save: 0 },
-                      { n:3, label:"3 Terms", months:9,  amount: Math.round(baseAmount * 9 * 0.9), save: Math.round(baseAmount * 9 * 0.1) },
+                      { n:1, label:"1 Fatrah",  months:3,  amount: baseAmount * 3,                    save: 0 },
+                      { n:2, label:"2 Fatrahs", months:6,  amount: baseAmount * 6,                    save: 0 },
+                      { n:3, label:"3 Fatrahs", months:9,  amount: Math.round(baseAmount * 9 * 0.9), save: Math.round(baseAmount * 9 * 0.1) },
                     ];
                     const activeTerm = selectedTerms[plan.id] ?? 1;
                     const chosen = terms.find(t => t.n === activeTerm) || terms[0];
@@ -574,7 +574,7 @@ const EnrollmentPayment = () => {
                         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start" }}>
                           <div>
                             <p style={{ fontWeight:800, fontSize:16, color:"#111", margin:"0 0 2px" }}>{plan.name}</p>
-                            <p style={{ fontSize:12, color:"#aaa", margin:0, fontFamily:"serif" }}>رسوم الفصل الدراسي</p>
+                            <p style={{ fontSize:12, color:"#aaa", margin:0, fontFamily:"serif" }}>رسوم الفترة الدراسية</p>
                           </div>
                           <div style={{ textAlign:"right" as const }}>
                             <p style={{ fontSize:26, fontWeight:900, color:"#064E3B", margin:"0 0 2px" }}>{fmt(displayAmount, currency)}</p>
@@ -584,10 +584,10 @@ const EnrollmentPayment = () => {
                           </div>
                         </div>
 
-                        {/* Term selector — only shown in term mode */}
-                        {billingMode === "term" && (
+                        {/* Fatrah selector — only shown in fatrah mode */}
+                        {billingMode === "fatrah" && (
                           <div>
-                            <p style={{ fontSize:11, fontWeight:700, color:"#aaa", textTransform:"uppercase" as const, letterSpacing:.5, margin:"0 0 8px" }}>How many terms?</p>
+                            <p style={{ fontSize:11, fontWeight:700, color:"#aaa", textTransform:"uppercase" as const, letterSpacing:.5, margin:"0 0 8px" }}>How many fatrahs?</p>
                             <div style={{ display:"flex", gap:8 }}>
                               {terms.map(t => (
                                 <button key={t.n} type="button"
