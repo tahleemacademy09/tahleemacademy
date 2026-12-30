@@ -192,7 +192,8 @@ export default function ReadingClass() {
         </section>
       ) : (
         <>
-          <form onSubmit={signIn} className="space-y-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+          <section className="space-y-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+          <form onSubmit={signIn} className="space-y-3">
             <h2 className="font-black text-gray-900">{t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}</h2>
             <input className={input} required autoCapitalize="characters" placeholder="TAH-RAM-001" value={login.id} onChange={(e) => setLogin({ ...login, id: e.target.value })} />
             <input className={input} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder={t("Last 4 digits of your WhatsApp number", "آخر ٤ أرقام من الواتساب")} value={login.last4} onChange={(e) => setLogin({ ...login, last4: e.target.value })} />
@@ -201,7 +202,8 @@ export default function ReadingClass() {
           </form>
           {!open && <p className="rounded-2xl bg-amber-50 p-4 text-center text-sm font-semibold text-amber-900">{full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")} {t("Already registered? Sign in with your student ID.", "مسجّل من قبل؟ ادخل برقمك التعريفي.")}</p>}
           {open && (
-        <form onSubmit={register} className="space-y-3 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+        <div className="border-t border-gray-100 pt-4">
+        <form onSubmit={register} className="space-y-3">
           <h2 className="flex items-center gap-2 font-black text-gray-900"><Users size={18} color="#064E3B" /> {t("Register", "سجّل الآن")}</h2>
           <input className={input} required minLength={2} placeholder={t("Full name", "الاسم الكامل")} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
           <input className={input} required inputMode="tel" placeholder={t("WhatsApp number (with country code)", "رقم الواتساب (مع رمز الدولة)")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
@@ -222,7 +224,9 @@ export default function ReadingClass() {
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
           <button className={`${btn} w-full`} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : t("Register for the class", "سجّل في الدورة")}</button>
         </form>
+        </div>
           )}
+          </section>
         </>
       )}
 
@@ -231,7 +235,7 @@ export default function ReadingClass() {
       {passed && <h2 className="text-lg font-black text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
       {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} />}
 
-      {sessions.length > 0 && (!regStatus || passed) && (
+      {sessions.length > 0 && passed && (
         <section className="space-y-2">
           <h2 className="px-1 font-black text-gray-900">{t("Class schedule", "جدول الحصص")}</h2>
           <p className="px-1 text-xs text-gray-500">{t("Times shown in Lagos time (WAT); your local time is underneath.", "الأوقات بتوقيت لاغوس، ووقتك المحلي تحتها.")}</p>
