@@ -18,7 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { storageSupabase } from "../integrations/supabase/storageClient";
 import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
-import { BookOpen, Plus, Edit, Trash2, EyeOff, GraduationCap, Star, Search } from "lucide-react";
+import { BookOpen, Plus, Edit, Trash2, EyeOff, GraduationCap, Search } from "lucide-react";
 
 
 const LEVEL_CONFIG: Record<string, { color: string; bg: string; label: string; icon: string }> = {
@@ -68,6 +68,8 @@ const CourseImage = ({ url, title, index }: { url: string | null; title: string;
     />
   );
 };
+
+const isQuran = (c: any) => /qur|قرآن|قرءان|القرآن/i.test(`${c.title || ""} ${c.title_ar || ""} ${c.category || ""}`);
 
 const Courses = () => {
   const { t, language } = useLanguage();
@@ -133,7 +135,7 @@ const Courses = () => {
     const matchLevel = filter === "all" || c.level === filter;
     const matchSearch = !search || (c.title || "").toLowerCase().includes(search.toLowerCase()) || (c.description || "").toLowerCase().includes(search.toLowerCase());
     return matchLevel && matchSearch;
-  });
+  }).sort((a: any, b: any) => Number(isQuran(b)) - Number(isQuran(a)));
 
   const closeDialog = () => { setDialogOpen(false); setEditId(null); setForm(emptyCourseForm); };
   const openEdit = (c: any) => {
@@ -168,29 +170,15 @@ const Courses = () => {
         <meta name="description" content="Browse Islamic courses offered by Tahleem Academy" />
       </Helmet>
 
-      {/* HERO */}
-      <div style={{ background: "linear-gradient(135deg, #064E3B 0%, #065F46 60%, #047857 100%)", padding: "48px 24px 40px", textAlign: "center", position: "relative", overflow: "hidden" }}>
-        <div style={{ position: "absolute", inset: 0, opacity: 0.06, backgroundImage: "url(\"data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0l8.66 5v10L30 20l-8.66-5V5z' fill='%23D4A843'/%3E%3C/svg%3E\")" }} />
-        <div style={{ position: "relative", zIndex: 1 }}>
-          <div style={{ display: "inline-block", background: "rgba(212,168,67,0.15)", border: "1px solid rgba(212,168,67,0.4)", borderRadius: 30, padding: "4px 18px", fontSize: 11, color: "#D4A843", letterSpacing: 2, textTransform: "uppercase", marginBottom: 14, fontWeight: 700 }}>
-            ✦ Islamic Learning Excellence ✦
-          </div>
-          <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: "clamp(28px,5vw,44px)", fontWeight: 700, color: "#fff", marginBottom: 8, lineHeight: 1.2 }}>
-            {t("Our Courses", "دوراتنا")}
-          </h1>
-          <p style={{ color: "rgba(255,255,255,0.65)", fontSize: 15, maxWidth: 480, margin: "0 auto" }}>
-            {t("Structured Islamic learning for every level — from beginner to advanced", "تعليم إسلامي منظم لكل مستوى")}
-          </p>
-          <div style={{ display: "flex", justifyContent: "center", gap: 32, marginTop: 28, flexWrap: "wrap" }}>
-            {[["4", "Programs"], [String(academicLevels.length || "—"), "Levels"], ["Live", "Classes"]].map(([n, l]) => (
-              <div key={l} style={{ textAlign: "center" }}>
-                <div style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 26, fontWeight: 700, color: "#D4A843", lineHeight: 1 }}>{n}</div>
-                <div style={{ fontSize: 11, color: "rgba(255,255,255,0.55)", marginTop: 2, letterSpacing: 0.5 }}>{l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <header style={{ background: "#fff", textAlign: "center", padding: "40px 24px 8px" }}>
+        <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: "clamp(34px,6vw,48px)", fontWeight: 700, color: "#064E3B", margin: "0 0 8px", lineHeight: 1.2 }}>
+          {t("Our Courses", "دوراتنا")}
+        </h1>
+        <div aria-hidden="true" style={{ width: 64, height: 2, background: "#D4A843", margin: "0 auto 14px" }} />
+        <p style={{ color: "#4b5563", fontSize: 15, lineHeight: 1.6, maxWidth: 460, margin: "0 auto" }}>
+          {t("Live Islamic classes, beginning with the Qur'an.", "دروس إسلامية مباشرة، تبدأ بالقرآن الكريم")}
+        </p>
+      </header>
 
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 20px 60px" }}>
 
@@ -199,7 +187,7 @@ const Courses = () => {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {[
               { key: "all", label: t("All", "الكل"), icon: "📚" },
-              ...academicLevels.map(l => { const cfg = getLevelConfig(l.slug, academicLevels); return { key: l.slug, label: l.name_en, icon: cfg.emoji }; })
+              ...academicLevels.filter(l => visibleCourses.some((c: any) => c.level === l.slug)).map(l => { const cfg = getLevelConfig(l.slug, academicLevels); return { key: l.slug, label: l.name_en, icon: cfg.emoji }; })
             ].map(({ key, label, icon }) => (
               <button key={key} className={`filter-pill ${filter === key ? "active" : ""}`} onClick={() => setFilter(key)}>
                 <span>{icon}</span> {label}
@@ -230,20 +218,19 @@ const Courses = () => {
 
         {/* COURSE LIST — horizontal cards */}
         {!isLoading && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 300px), 1fr))", gap: 24 }}>
             {filtered.map((course: any, i: number) => {
               const imgUrl = resolveImageUrl(course.image_url);
               const lvl = LEVEL_CONFIG[course.level] ?? { color: "#374151", bg: "#F3F4F6", label: course.level || "", icon: "📚" };
               return (
                 <motion.div key={course.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}
-                  style={{ background: "#fff", borderRadius: 18, border: "1px solid #e5e7eb", overflow: "hidden", display: "flex", minHeight: 130, boxShadow: "0 2px 10px rgba(0,0,0,0.06)", transition: "box-shadow .2s, transform .2s" }}
+                  style={{ background: "#fff", borderRadius: 18, border: "1px solid #e5e7eb", overflow: "hidden", display: "flex", flexDirection: "column", boxShadow: "0 2px 10px rgba(0,0,0,0.06)", transition: "box-shadow .2s, transform .2s" }}
                   onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "0 8px 28px rgba(6,78,59,0.13)"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(-2px)"; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.boxShadow = "0 2px 10px rgba(0,0,0,0.06)"; (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)"; }}
                 >
                   {/* Image panel */}
-                  <div className="c-img" style={{ position: "relative", width: 150, flexShrink: 0, overflow: "hidden" }}>
+                  <div className="c-img" style={{ position: "relative", width: "100%", aspectRatio: "4 / 3", overflow: "hidden" }}>
                     <CourseImage url={imgUrl} title={course.title || ""} index={i} />
-                    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to right, transparent 55%, rgba(255,255,255,0.92))", pointerEvents: "none" }} />
                     {!course.is_published && isAdmin && (
                       <div style={{ position: "absolute", top: 8, left: 7, background: "#F59E0B", color: "#fff", fontSize: 9, fontWeight: 700, padding: "2px 8px", borderRadius: 20 }}>
                         <EyeOff style={{ width: 9, height: 9, display: "inline", marginRight: 3 }} />DRAFT
@@ -257,18 +244,18 @@ const Courses = () => {
                   </div>
 
                   {/* Content panel */}
-                  <div style={{ flex: 1, minWidth: 0, padding: "14px 16px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                  <div style={{ flex: 1, minWidth: 0, padding: "18px 20px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
                     <div>
                       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 3 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           {course.title_ar && (
-                            <p style={{ fontFamily: "'Cairo',sans-serif", fontSize: 14, color: "#D4A843", direction: "rtl", margin: "0 0 2px", lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{course.title_ar}</p>
+                            <p style={{ fontFamily: "'Cairo',sans-serif", fontSize: 17, color: "#8a6a14", direction: "rtl", margin: "0 0 4px", lineHeight: 1.6 }}>{course.title_ar}</p>
                           )}
-                          <h3 style={{ fontSize: 15, fontWeight: 700, color: "#064E3B", margin: 0, lineHeight: 1.3, fontFamily: "'Cormorant Garamond',serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <h3 style={{ fontSize: 22, fontWeight: 700, color: "#064E3B", margin: "0 0 6px", lineHeight: 1.25, fontFamily: "'Cormorant Garamond',serif" }}>
                             {language === "ar" ? (course.title_ar || course.title) : course.title}
                           </h3>
                         </div>
-                        {course.level && (
+                        {course.level && course.level !== "all" && (
                           <span style={{ flexShrink: 0, background: lvl.bg, color: lvl.color, fontSize: 10, fontWeight: 700, padding: "3px 10px", borderRadius: 20, whiteSpace: "nowrap" }}>
                             {lvl.icon} {lvl.label}
                           </span>
@@ -279,15 +266,12 @@ const Courses = () => {
                           <GraduationCap style={{ width: 11, height: 11 }} />{course.instructor_name}
                         </div>
                       )}
-                      <p style={{ fontSize: 12, color: "#6b7280", lineHeight: 1.55, margin: 0, display: "-webkit-box" as any, WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as any, overflow: "hidden" }}>
+                      <p style={{ fontSize: 14, color: "#4b5563", lineHeight: 1.6, margin: 0, display: "-webkit-box" as any, WebkitLineClamp: 3, WebkitBoxOrient: "vertical" as any, overflow: "hidden" }}>
                         {language === "ar" ? (course.description_ar || course.description || "") : (course.description || "")}
                       </p>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <Star style={{ width: 11, height: 11, color: "#D4A843", fill: "#D4A843" }} />
-                        <span style={{ fontSize: 10, color: "#9ca3af" }}>All Levels Welcome</span>
-                      </div>
+                      <span />
                       {isAdmin ? (
                         <div style={{ display: "flex", gap: 5 }}>
                           <button onClick={() => openEdit(course)} style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid #e5e7eb", background: "#F0FDF4", fontSize: 11, cursor: "pointer", display: "flex", alignItems: "center", gap: 3, color: "#064E3B", fontWeight: 600 }}>
