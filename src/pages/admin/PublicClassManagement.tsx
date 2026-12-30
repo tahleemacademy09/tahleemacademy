@@ -24,7 +24,7 @@ const GOLD = "#C9A84C";
 
 // FIX: Always use production domain — never APP_BASE_URL
 // (may be a dev/preview URL during development).
-const APP_BASE_URL = "https://tahleemacademy.vercel.app";
+const APP_BASE_URL = "https://www.tahleemacademy.com";
 
 const REMINDER_OPTIONS = [
   { label: "15 min before",  value: 15   },
@@ -243,7 +243,7 @@ const PublicClassManagement = () => {
       description: form.description || null, description_ar: form.description_ar || null,
       scheduled_at: form.scheduled_at ? new Date(form.scheduled_at + ':00+01:00').toISOString() : null, room_code: roomCode,
       livekit_room_name: `public-${roomCode}`,
-      join_url: `https://tahleemacademy.vercel.app/live/${roomCode}`,
+      join_url: `https://www.tahleemacademy.com/live/${roomCode}`,
       host_id: user!.id, password_enabled: form.password_enabled,
       password: form.password_enabled ? form.password : null,
       max_guests: form.max_guests, require_name: form.require_name,
