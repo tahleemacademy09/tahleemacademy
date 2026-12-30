@@ -37,7 +37,7 @@ const Footer = () => {
                 {t("Email Us", "راسلنا")}
               </a>
               <a
-                href="https://wa.me/2348163310471"
+                href={`https://wa.me/${"2348168184730"}?text=${encodeURIComponent("As-salamu alaykum wa rahmatullahi wa barakatuh. Welcome to Tahleem Academy. Jazakumullahu khayran for contacting us. How may we assist you today?")}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 text-xs border border-gold/40 text-gold px-3 py-2 rounded-lg hover:bg-gold hover:text-gold-foreground transition-colors"
@@ -91,7 +91,11 @@ const Footer = () => {
                 <Phone className="h-3.5 w-3.5 text-gold/60" />
                 +234 816 331 0471
               </a>
-              <a href="https://wa.me/2348163310471" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-gold transition-colors">
+              <a href="tel:+2348168184730" className="flex items-center gap-2 hover:text-gold transition-colors">
+                <Phone className="h-3.5 w-3.5 text-gold/60" />
+                +234 816 818 4730
+              </a>
+              <a href={`https://wa.me/2348168184730?text=${encodeURIComponent("As-salamu alaykum wa rahmatullahi wa barakatuh. Welcome to Tahleem Academy. Jazakumullahu khayran for contacting us. How may we assist you today?")}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-gold transition-colors">
                 <MessageCircle className="h-3.5 w-3.5 text-gold/60" />
                 {t("WhatsApp Us", "واتساب")}
               </a>
