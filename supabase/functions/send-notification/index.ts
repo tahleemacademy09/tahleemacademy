@@ -147,7 +147,7 @@ async function sendFCM(
 }
 
 function absUrl(link: string | null | undefined): string {
-  const base = "https://tahleemacademy.vercel.app";
+  const base = "https://www.tahleemacademy.com";
   if (!link) return base;
   if (link.startsWith("http")) return link;
   return `${base}${link.startsWith("/") ? "" : "/"}${link}`;
