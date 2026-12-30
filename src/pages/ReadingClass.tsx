@@ -36,6 +36,7 @@ export default function ReadingClass() {
   const [loginMsg, setLoginMsg] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
   const [showProcess, setShowProcess] = useState(false);
+  const [authTab, setAuthTab] = useState<"register" | "signin">("register");
 
   useEffect(() => {
     (async () => {
@@ -223,38 +224,50 @@ export default function ReadingClass() {
               </div>
             )}
           </div>
-          <form onSubmit={signIn} className="space-y-3">
-            <h2 className="font-black text-gray-900">{t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}</h2>
-            <input className={input} required autoCapitalize="characters" placeholder="TAH-RAM-001" value={login.id} onChange={(e) => setLogin({ ...login, id: e.target.value })} />
-            <input className={input} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder={t("Last 4 digits of your WhatsApp number", "آخر ٤ أرقام من الواتساب")} value={login.last4} onChange={(e) => setLogin({ ...login, last4: e.target.value })} />
-            {loginMsg && <p role="alert" className="text-sm text-rose-700">{loginMsg}</p>}
-            <button className={`${btn} w-full`} disabled={busy}>{t("Sign in", "دخول")}</button>
-          </form>
-          {!open && <p className="rounded-2xl bg-amber-50 p-4 text-center text-sm font-semibold text-amber-900">{full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")} {t("Already registered? Sign in with your student ID.", "مسجّل من قبل؟ ادخل برقمك التعريفي.")}</p>}
-          {open && (
-        <div className="border-t border-gray-100 pt-4">
-        <form onSubmit={register} className="space-y-3">
-          <h2 className="flex items-center gap-2 font-black text-gray-900"><Users size={18} color="#064E3B" /> {t("Register", "سجّل الآن")}</h2>
-          <input className={input} required minLength={2} placeholder={t("Full name", "الاسم الكامل")} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-          <input className={input} required inputMode="tel" placeholder={t("WhatsApp number (with country code)", "رقم الواتساب (مع رمز الدولة)")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-          <input className={input} type="email" placeholder={t("Email (optional)", "البريد الإلكتروني (اختياري)")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          <select className={input} value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
-            <option value="beginner">{t("I can't read Arabic yet", "لا أقرأ العربية بعد")}</option>
-            <option value="knows_letters">{t("I know the letters", "أعرف الحروف")}</option>
-            <option value="slow_reader">{t("I read slowly and want to improve", "أقرأ ببطء وأريد التحسّن")}</option>
-          </select>
-          <select className={input} value={form.preferred_slot} onChange={(e) => setForm({ ...form, preferred_slot: e.target.value })}>
-            <option value="fajr">{t("Best time: after Fajr", "الوقت الأنسب: بعد الفجر")}</option>
-            <option value="morning">{t("Best time: morning", "الوقت الأنسب: الصباح")}</option>
-            <option value="afternoon">{t("Best time: afternoon", "الوقت الأنسب: بعد الظهر")}</option>
-            <option value="evening">{t("Best time: evening", "الوقت الأنسب: المساء")}</option>
-            <option value="night">{t("Best time: night", "الوقت الأنسب: الليل")}</option>
-          </select>
-          <textarea className="min-h-20 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-emerald-600" maxLength={500} placeholder={t("Anything we should know? (optional)", "هل من ملاحظات؟ (اختياري)")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-          <button className={`${btn} w-full`} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : t("Register for the class", "سجّل في الدورة")}</button>
-        </form>
-        </div>
+          <div className="grid grid-cols-2 rounded-xl bg-gray-100 p-1" role="tablist" aria-label={t("Account access", "الوصول إلى الحساب")}>
+            <button type="button" role="tab" aria-selected={authTab === "register"} onClick={() => setAuthTab("register")}
+              className={`min-h-10 rounded-lg px-3 text-sm font-bold transition-colors ${authTab === "register" ? "bg-emerald-800 text-white shadow-sm" : "text-gray-600"}`}>
+              {t("Register", "التسجيل")}
+            </button>
+            <button type="button" role="tab" aria-selected={authTab === "signin"} onClick={() => setAuthTab("signin")}
+              className={`min-h-10 rounded-lg px-3 text-sm font-bold transition-colors ${authTab === "signin" ? "bg-emerald-800 text-white shadow-sm" : "text-gray-600"}`}>
+              {t("Sign in", "تسجيل الدخول")}
+            </button>
+          </div>
+          {authTab === "signin" ? (
+            <form onSubmit={signIn} className="space-y-3" role="tabpanel">
+              <h2 className="font-black text-gray-900">{t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}</h2>
+              <input className={input} required autoCapitalize="characters" placeholder="TAH-RAM-001" value={login.id} onChange={(e) => setLogin({ ...login, id: e.target.value })} />
+              <input className={input} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder={t("Last 4 digits of your WhatsApp number", "آخر ٤ أرقام من الواتساب")} value={login.last4} onChange={(e) => setLogin({ ...login, last4: e.target.value })} />
+              {loginMsg && <p role="alert" className="text-sm text-rose-700">{loginMsg}</p>}
+              <button className={`${btn} w-full`} disabled={busy}>{t("Sign in", "دخول")}</button>
+            </form>
+          ) : open ? (
+            <form onSubmit={register} className="space-y-3" role="tabpanel">
+              <h2 className="flex items-center gap-2 font-black text-gray-900"><Users size={18} color="#064E3B" /> {t("Register", "سجّل الآن")}</h2>
+              <input className={input} required minLength={2} placeholder={t("Full name", "الاسم الكامل")} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
+              <input className={input} required inputMode="tel" placeholder={t("WhatsApp number (with country code)", "رقم الواتساب (مع رمز الدولة)")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+              <input className={input} type="email" placeholder={t("Email (optional)", "البريد الإلكتروني (اختياري)")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              <select className={input} value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
+                <option value="beginner">{t("I can't read Arabic yet", "لا أقرأ العربية بعد")}</option>
+                <option value="knows_letters">{t("I know the letters", "أعرف الحروف")}</option>
+                <option value="slow_reader">{t("I read slowly and want to improve", "أقرأ ببطء وأريد التحسّن")}</option>
+              </select>
+              <select className={input} value={form.preferred_slot} onChange={(e) => setForm({ ...form, preferred_slot: e.target.value })}>
+                <option value="fajr">{t("Best time: after Fajr", "الوقت الأنسب: بعد الفجر")}</option>
+                <option value="morning">{t("Best time: morning", "الوقت الأنسب: الصباح")}</option>
+                <option value="afternoon">{t("Best time: afternoon", "الوقت الأنسب: بعد الظهر")}</option>
+                <option value="evening">{t("Best time: evening", "الوقت الأنسب: المساء")}</option>
+                <option value="night">{t("Best time: night", "الوقت الأنسب: الليل")}</option>
+              </select>
+              <textarea className="min-h-20 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-emerald-600" maxLength={500} placeholder={t("Anything we should know? (optional)", "هل من ملاحظات؟ (اختياري)")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+              <button className={`${btn} w-full`} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : t("Register for the class", "سجّل في الدورة")}</button>
+            </form>
+          ) : (
+            <p className="rounded-xl bg-amber-50 p-3 text-center text-sm font-semibold text-amber-900">
+              {full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")}
+            </p>
           )}
           </section>
         </>
