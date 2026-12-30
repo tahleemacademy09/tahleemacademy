@@ -682,86 +682,90 @@ export const ReconnectMonitor = ({ onReconnecting, onReconnected, onDisconnected
   onReconnecting: () => void;
   onReconnected:  () => void;
   onDisconnected: () => void;
-  // Called instead of any reconnect attempt when the HOST removed this
-  // participant (LiveKit reason PARTICIPANT_REMOVED). A removal is deliberate,
-  // not a network drop — retrying would just put the student straight back in.
+  // Called instead of any reconnect attempt when the HOST removed this participant.
   onRemoved?: () => void;
 }) => {
   const room = useRoomContext();
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const removedRef = useRef(false);
+  // Keep the latest callbacks without tearing down/re-registering LiveKit listeners
+  // on every parent render. Listener churn can otherwise cancel a pending drop timer.
+  const callbacksRef = useRef({ onReconnecting, onReconnected, onDisconnected, onRemoved });
+  callbacksRef.current = { onReconnecting, onReconnected, onDisconnected, onRemoved };
 
   useEffect(() => {
+    let disposed = false;
     const clearDebounce = () => {
-      if (debounceTimer.current) { clearTimeout(debounceTimer.current); debounceTimer.current = null; }
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current);
+        debounceTimer.current = null;
+      }
     };
-
-    // A drop is confirmed after WS_DROP_DEBOUNCE_MS with no recovery — filters
-    // out a single missed ping/flicker without sitting idle for minutes.
-    // Fires the same whether the tab is visible or hidden: reconnection
-    // should start as soon as we know it's needed, not only once someone is
-    // looking at the screen. autoReconnect's own backoff (and its separate,
-    // more patient budget while backgrounded) takes it from here.
+    const recover = () => {
+      if (disposed || removedRef.current) return;
+      clearDebounce();
+      callbacksRef.current.onReconnected();
+    };
     const handleDisconnect = (reason?: DisconnectReason) => {
-      // FIX ("Remove from call just shows 'Disconnected — reconnecting…'"):
-      // a host removal arrives as a normal Disconnected event, so it used to
-      // fall into the network-drop path below and the app tried to reconnect.
-      // Hand it to onRemoved instead so the student is taken out of the call.
-      if (reason === DisconnectReason.PARTICIPANT_REMOVED && onRemoved) {
+      if (reason === DisconnectReason.PARTICIPANT_REMOVED && callbacksRef.current.onRemoved) {
         removedRef.current = true;
         clearDebounce();
-        onRemoved();
+        callbacksRef.current.onRemoved();
         return;
       }
       clearDebounce();
       debounceTimer.current = setTimeout(() => {
         debounceTimer.current = null;
-        onDisconnected();
+        if (!disposed && !removedRef.current) callbacksRef.current.onDisconnected();
       }, WS_DROP_DEBOUNCE_MS);
     };
 
-    room.on(RoomEvent.Reconnecting, onReconnecting);
-    room.on(RoomEvent.Reconnected,  onReconnected);
+    const onReconnectingEvent = () => {
+      if (!disposed) callbacksRef.current.onReconnecting();
+    };
+    // A freshly remounted LiveKitRoom emits Connected, not Reconnected.
+    // Listen to both so the app-level recovery overlay/lock is always cleared.
+    const onConnectedEvent = () => recover();
+    const onReconnectedEvent = () => recover();
+
+    room.on(RoomEvent.Reconnecting, onReconnectingEvent);
+    room.on(RoomEvent.Connected, onConnectedEvent);
+    room.on(RoomEvent.Reconnected, onReconnectedEvent);
     room.on(RoomEvent.Disconnected, handleDisconnect);
 
+    // Cover the case where the room connected just before listeners attached.
+    if (room.state === ConnectionState.Connected) recover();
+
     const onVis = () => {
-      if (document.visibilityState !== "visible") return;
-      if (removedRef.current) return; // removed by the host — never reconnect on tab focus
-      // Tab coming back to foreground.
+      if (document.visibilityState !== "visible" || removedRef.current) return;
       if (room.state === ConnectionState.Disconnected) {
         clearDebounce();
-        onDisconnected(); // reconnect immediately; don't wait for the debounce
-        return;
-      }
-      if (room.state === ConnectionState.Connected) {
-        clearDebounce(); // we recovered before the debounce fired — cancel it
-        // NOTE: mic restoration is handled by MicKeepAliveFromContext which reads
-        // live mic state from context and never cycles an intentionally-muted mic.
-        onReconnected();
+        callbacksRef.current.onDisconnected();
+      } else if (room.state === ConnectionState.Connected) {
+        recover();
       }
     };
-
-    // The moment the device gets internet back, don't wait for the next backoff
-    // tick: if the room is already dead, rebuild it right now.
     const onOnline = () => {
       if (removedRef.current) return;
       if (room.state === ConnectionState.Disconnected) {
         clearDebounce();
-        onDisconnected();
+        callbacksRef.current.onDisconnected();
       }
     };
 
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("online", onOnline);
     return () => {
+      disposed = true;
       clearDebounce();
       window.removeEventListener("online", onOnline);
-      room.off(RoomEvent.Reconnecting, onReconnecting);
-      room.off(RoomEvent.Reconnected,  onReconnected);
+      room.off(RoomEvent.Reconnecting, onReconnectingEvent);
+      room.off(RoomEvent.Connected, onConnectedEvent);
+      room.off(RoomEvent.Reconnected, onReconnectedEvent);
       room.off(RoomEvent.Disconnected, handleDisconnect);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [room, onReconnecting, onReconnected, onDisconnected, onRemoved]);
+  }, [room]);
   return null;
 };
 
