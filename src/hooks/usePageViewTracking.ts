@@ -45,7 +45,7 @@ export function usePageViewTracking() {
   const { user } = useAuth();
 
   useEffect(() => {
-    const path = location.pathname;
+    const path = location.pathname + location.search + location.hash;
     if (EXCLUDED_PREFIXES.some(p => path.startsWith(p))) return;
 
     const visitorId = getOrCreateId(localStorage, VISITOR_KEY);
