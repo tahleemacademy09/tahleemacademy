@@ -31,7 +31,6 @@ export default function ReadingClassManager() {
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
   const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "syllabus" | "materials" | "recordings" | "assignments">("settings");
-  const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -136,7 +135,7 @@ export default function ReadingClassManager() {
       status: "draft", subject_id: subject.id,
     }).select("id").single();
     if (error) await db.from("subjects").delete().eq("id", subject.id);
-    if (created?.id) { setCohortId(created.id); setActiveSection("schedule"); setWorkspaceOpen(true); }
+    if (created?.id) { setCohortId(created.id); setActiveSection("schedule"); }
     await loadCohorts();
     return { error };
   }, t("Class created with its subject workspace.", "تم إنشاء الدورة وربط مساحة المادة بها."));
@@ -195,7 +194,7 @@ export default function ReadingClassManager() {
     <div dir={dir} className="mx-auto max-w-2xl space-y-2.5 px-2.5 py-2.5">
       {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{msg}</p>}
 
-      {!workspaceOpen && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
+      <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")} · ${sessions.length} ${t("sessions", "حصص")}`}</span>
           <button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button>
@@ -203,10 +202,10 @@ export default function ReadingClassManager() {
         {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}
         {!loading && !loadFailed && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If classes exist in Supabase, check the admin role and reading_class_cohorts access policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }} className="text-left text-xs font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</button>
+          <h2 className=" text-xs font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</h2>
         </div>
         {cohorts.length > 0 && (
-          <select className={input} value={cohortId} onChange={(e) => { setCohortId(e.target.value); setWorkspaceOpen(false); }}>
+          <select className={input} value={cohortId} onChange={(e) => { setCohortId(e.target.value); }}>
             {cohorts.map((c) => <option key={c.id} value={c.id}>{c.title} ({c.status})</option>)}
           </select>
         )}
@@ -217,16 +216,8 @@ export default function ReadingClassManager() {
                 style={cohort.status === s ? { background: "#064E3B", color: "#fff" } : { background: "#f3f4f6", color: "#374151" }}>{s}</button>
             ))}
             <span className="text-[11px] text-gray-500">{t("Public link:", "الرابط العام:")} /reading-class</span>
-            <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }}
-              className="min-h-8 rounded-lg bg-emerald-800 px-3 text-[11px] font-bold text-white">
-              {t("Open class", "فتح الدورة")}
-            </button>
           </div>
         )}
-        {cohort && <div key={cohort.id} className="grid grid-cols-2 gap-2 text-[11px] font-bold text-gray-600">
-          <label>Places<input className={input} type="number" min={1} defaultValue={cohort.capacity ?? 30} onBlur={(e) => void saveLimits({ capacity: Number(e.target.value) || 30 })} /></label>
-          <label>Deadline (Lagos)<input className={input} type="datetime-local" defaultValue={cohort.registration_deadline ? `${lagosParts(cohort.registration_deadline).date}T${lagosParts(cohort.registration_deadline).time}` : ""} onBlur={(e) => void saveLimits({ registration_deadline: e.target.value ? new Date(`${e.target.value}:00+01:00`).toISOString() : null })} /></label>
-        </div>}
         <details>
           <summary className="cursor-pointer text-xs font-bold text-emerald-800">{t("Create a new class", "إنشاء دورة جديدة")}</summary>
           <div className="mt-2 space-y-2">
@@ -236,9 +227,9 @@ export default function ReadingClassManager() {
             <button className={btn} disabled={busy || !newTitle.trim()} onClick={() => void createCohort()}>{t("Create draft", "إنشاء مسودة")}</button>
           </div>
         </details>
-      </section>}
+      </section>
 
-      {cohort && workspaceOpen && (
+      {cohort && (
         <>
           {cohort.subject_id ? (
             <>
