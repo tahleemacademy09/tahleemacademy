@@ -89,6 +89,7 @@ const Courses = () => {
   const [editId, setEditId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyCourseForm);
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<string, boolean>>({});
 
   const { data: courses = [], isLoading } = useQuery({
     queryKey: ["public-courses"],
@@ -266,9 +267,14 @@ const Courses = () => {
                           <GraduationCap style={{ width: 11, height: 11 }} />{course.instructor_name}
                         </div>
                       )}
-                      <p style={{ fontSize: 14, color: "#4b5563", lineHeight: 1.6, margin: 0, display: "-webkit-box" as any, WebkitLineClamp: 3, WebkitBoxOrient: "vertical" as any, overflow: "hidden" }}>
+                      <p style={{ fontSize: 14, color: "#4b5563", lineHeight: 1.6, margin: 0, display: expandedDescriptions[course.id] ? "block" : "-webkit-box", WebkitLineClamp: expandedDescriptions[course.id] ? "unset" : 3, WebkitBoxOrient: "vertical" as any, overflow: expandedDescriptions[course.id] ? "visible" : "hidden", whiteSpace: "pre-line" }}>
                         {language === "ar" ? (course.description_ar || course.description || "") : (course.description || "")}
                       </p>
+                      {(language === "ar" ? (course.description_ar || course.description || "") : (course.description || "")).length > 150 && (
+                        <button type="button" onClick={() => setExpandedDescriptions(prev => ({ ...prev, [course.id]: !prev[course.id] }))} style={{ marginTop: 5, padding: 0, border: 0, background: "transparent", color: "#08745A", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                          {expandedDescriptions[course.id] ? t("Show less", "عرض أقل") : t("Read more", "اقرأ المزيد")}
+                        </button>
+                      )}
                     </div>
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
                       <span />
