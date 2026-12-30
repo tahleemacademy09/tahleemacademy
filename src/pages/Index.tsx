@@ -1,3 +1,4 @@
+import { useLanguage } from "@/contexts/LanguageContext";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,6 +46,7 @@ const SEERAH = [
 ];
 
 const Index = () => {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { user, roles, loading: authLoading } = useAuth();
   const [liveClass, setLiveClass] = useState<{ title: string; room_code: string } | null>(null);
@@ -461,6 +463,13 @@ const Index = () => {
           ))}
         </div>
       </div>
+
+      {/* ══ PRE-RAMADAN READING CLASS ══ */}
+      <section style={{ padding: "24px 16px", background: "#fde68a", color: "#422006", textAlign: "center" }}>
+        <h2 style={{ fontSize: 22, fontWeight: 900 }}>{t("Read the Qur'an before Ramadan", "اقرأ القرآن قبل رمضان")}</h2>
+        <p style={{ margin: "8px auto 14px", maxWidth: 420, fontSize: 14 }}>{t("A beginners' reading class, open to everyone. Places are limited and no account is needed.", "دورة قراءة للمبتدئين، مفتوحة للجميع. المقاعد محدودة ولا تحتاج إلى حساب.")}</p>
+        <button onClick={() => navigate("/reading-class")} style={{ background: "#064E3B", color: "#fff", fontWeight: 800, padding: "12px 24px", borderRadius: 12 }}>{t("Join the reading class", "انضم إلى الدورة")}</button>
+      </section>
 
       {/* ══ DAILY ISLAMIC REFLECTIONS ══ */}
       <section className="ta-daily">
