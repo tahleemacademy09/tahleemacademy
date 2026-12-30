@@ -1,0 +1,91 @@
+import { useMemo, useState } from "react";
+import { useLanguage } from "@/contexts/LanguageContext";
+
+const LETTERS: [string, string][] = "ا Alif,ب Ba,ت Ta,ث Tha,ج Jim,ح Ha,خ Kha,د Dal,ذ Dhal,ر Ra,ز Zay,س Sin,ش Shin,ص Sad,ض Dad,ط Taa,ظ Zaa,ع Ayn,غ Ghayn,ف Fa,ق Qaf,ك Kaf,ل Lam,م Mim,ن Nun,ه Haa,و Waw,ي Ya"
+  .split(",").map((x) => x.split(" ") as [string, string]);
+const NO_JOIN = "ادذرزو"; // these never connect to the letter after them
+const Z = "\u200D";
+const FORMS = { start: (l: string) => l + Z, middle: (l: string) => Z + l + Z, end: (l: string) => Z + l };
+const WORDS = ["كتب", "قلم", "بيت", "علم", "جلس", "فتح", "خلق", "نصر", "سمع", "حمد"];
+const ar = { fontFamily: "Amiri, 'Noto Naskh Arabic', serif" };
+const shuffle = <T,>(a: T[]) => a.map((v) => [Math.random(), v] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+const primary = "min-h-12 w-full rounded-xl bg-emerald-800 px-4 text-base font-bold text-white";
+const tile = "rounded-2xl border-2 border-emerald-900/10 bg-white p-3 text-center";
+
+type Q = { prompt: string; answer: string; options: string[]; ask: string; arabicOptions?: boolean };
+const pick = (answer: string, pool: string[]) => shuffle([answer, ...shuffle(pool.filter((p) => p !== answer)).slice(0, 3)]);
+
+function questions(stage: number): Q[] {
+  if (stage === 1) return shuffle(LETTERS).map(([l, n]) => ({ prompt: l, answer: n, ask: "What is this letter?", options: pick(n, LETTERS.map((x) => x[1])) }));
+  if (stage < 5) {
+    const form = stage === 2 ? FORMS.start : stage === 3 ? FORMS.middle : FORMS.end;
+    const pool = LETTERS.map((x) => x[0]).filter((l) => stage === 4 || !NO_JOIN.includes(l));
+    return shuffle(pool).map((l) => ({ prompt: form(l), answer: l, ask: "Which letter is this in its normal shape?", options: pick(l, pool), arabicOptions: true }));
+  }
+  const split = (w: string) => w.split("").join("  ");
+  return shuffle(WORDS).map((w, i) => i % 2
+    ? { prompt: split(w), answer: w, ask: "Join these letters. Which word do they make?", options: pick(w, WORDS), arabicOptions: true }
+    : { prompt: w, answer: split(w), ask: "Split this word. Which letters are in it?", options: pick(split(w), WORDS.map(split)), arabicOptions: true });
+}
+
+function Quiz({ stage, onPass }: { stage: number; onPass: () => void }) {
+  const { t } = useLanguage();
+  const [queue, setQueue] = useState(() => questions(stage));
+  const [total] = useState(queue.length);
+  const [wrong, setWrong] = useState("");
+  const q = queue[0];
+  if (!q) return <button className={primary} onClick={onPass}>{t("Save and continue", "احفظ وتابع")}</button>;
+  const choose = (o: string) => {
+    if (wrong) return;
+    if (o === q.answer) { setQueue(queue.slice(1)); if (queue.length === 1) onPass(); }
+    else setWrong(o);
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-gray-600">{total - queue.length} / {total}</p>
+      <p className="text-center font-bold text-gray-900">{q.ask}</p>
+      <div dir="rtl" className={`${tile} py-8 text-7xl text-emerald-950`} style={ar}>{q.prompt}</div>
+      <div className="grid grid-cols-2 gap-2">
+        {q.options.map((o) => (
+          <button key={o} dir={q.arabicOptions ? "rtl" : "ltr"} onClick={() => choose(o)} style={q.arabicOptions ? ar : undefined}
+            className={`min-h-16 rounded-xl border-2 font-bold ${q.arabicOptions ? "text-3xl" : "text-lg"} ${wrong && o === q.answer ? "border-emerald-600 bg-emerald-50" : wrong === o ? "border-rose-600 bg-rose-50" : "border-gray-200 bg-white"}`}>{o}</button>
+        ))}
+      </div>
+      {wrong && <button className={primary} onClick={() => { setQueue([...queue.slice(1), q]); setWrong(""); }}>{t("Try it again later", "أعده لاحقًا")}</button>}
+    </div>
+  );
+}
+
+const TITLES = ["Meet the 28 letters", "Name each letter", "Beginning shapes", "Middle shapes", "End shapes", "Join and split words"];
+
+/** stage = number of exercises already passed (0-5). */
+export default function LetterJourney({ stage, onPass }: { stage: number; onPass: () => void }) {
+  const { t } = useLanguage();
+  const [practising, setPractising] = useState(-1);
+  const form = useMemo(() => (stage === 2 ? FORMS.start : stage === 3 ? FORMS.middle : stage === 4 ? FORMS.end : null), [stage]);
+  const studying = practising !== stage && stage !== 1 && stage !== 5;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-black text-gray-900">{t("Step", "الخطوة")} {stage + 1} / 6: {TITLES[stage]}</h2>
+      {studying ? (
+        <>
+          {form && <p className="text-sm text-gray-600">Each card shows the normal shape, then the new shape.{stage < 4 && " ا د ذ ر ز و never join to the letter after them."}</p>}
+          <div dir="rtl" className="grid grid-cols-2 gap-3">
+            {LETTERS.map(([l, n]) => (
+              <div key={l} className={tile}>
+                <div className="flex items-center justify-around text-emerald-950" style={ar}>
+                  <span className={form ? "text-4xl text-gray-400" : "text-7xl leading-normal"}>{l}</span>
+                  {form && <span className="text-6xl leading-normal">{form(l)}</span>}
+                </div>
+                <div dir="ltr" className="text-sm font-bold text-gray-600">{n}</div>
+              </div>
+            ))}
+          </div>
+          <button className={primary} onClick={() => (stage === 0 ? onPass() : setPractising(stage))}>
+            {stage === 0 ? t("Next: I know these letters", "التالي: عرفت الحروف") : t("Start the exercise", "ابدأ التمرين")}
+          </button>
+        </>
+      ) : <Quiz key={stage} stage={stage} onPass={onPass} />}
+    </section>
+  );
+}

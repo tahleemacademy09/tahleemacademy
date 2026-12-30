@@ -8,9 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { CLASS_TZ, generateSessions } from "@/lib/readingClass";
 
-type Cohort = { id: string; title: string; status: string; capacity: number | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
+type Cohort = { id: string; title: string; status: string; capacity: number | null; registration_deadline: string | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
 type Session = { id: string; session_number: number; title: string; starts_at: string; duration_minutes: number; join_url: string | null };
-type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string };
+type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string; reg_no: number; stage: number };
 
 const input = "h-9 w-full min-w-0 rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-emerald-600";
 const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-50";
@@ -46,7 +46,7 @@ export default function ReadingClassManager() {
   const cohort = cohorts.find((c) => c.id === cohortId);
 
   const loadCohorts = async () => {
-    const { data, error } = await db.from("reading_class_cohorts").select("id,title,status,capacity,auto_approve,starts_on,subject_id").order("created_at", { ascending: false });
+    const { data, error } = await db.from("reading_class_cohorts").select("id,title,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false });
     if (error) { setMsg(error.message); return; }
     setCohorts(data ?? []);
     if (!cohortId && data?.[0]) setCohortId(data[0].id);
@@ -55,7 +55,7 @@ export default function ReadingClassManager() {
     if (!id) return;
     const [s, r] = await Promise.all([
       db.from("reading_class_sessions").select("id,session_number,title,starts_at,duration_minutes,join_url").eq("cohort_id", id).order("session_number"),
-      db.from("reading_class_registrations").select("id,full_name,phone,level,preferred_slot,status,created_at").eq("cohort_id", id).order("created_at", { ascending: false }),
+      db.from("reading_class_registrations").select("id,full_name,phone,level,preferred_slot,status,created_at,reg_no,stage").eq("cohort_id", id).order("created_at", { ascending: false }),
     ]);
     const rows = (s.data ?? []) as Session[];
     setSessions(rows);
@@ -126,6 +126,12 @@ export default function ReadingClassManager() {
     return { error };
   }, t("Registration updated.", "تم تحديث التسجيل."));
 
+  const saveLimits = (patch: Partial<Cohort>) => run(async () => {
+    const { error } = await db.from("reading_class_cohorts").update(patch).eq("id", cohortId);
+    if (!error) await loadCohorts();
+    return { error };
+  });
+
   const slotTally = useMemo(() => {
     const m: Record<string, number> = {};
     regs.filter((r) => r.status !== "rejected").forEach((r) => { if (r.preferred_slot) m[r.preferred_slot] = (m[r.preferred_slot] || 0) + 1; });
@@ -159,6 +165,10 @@ export default function ReadingClassManager() {
             </button>
           </div>
         )}
+        {cohort && <div key={cohort.id} className="grid grid-cols-2 gap-2 text-[11px] font-bold text-gray-600">
+          <label>Places<input className={input} type="number" min={1} defaultValue={cohort.capacity ?? 30} onBlur={(e) => void saveLimits({ capacity: Number(e.target.value) || 30 })} /></label>
+          <label>Deadline (Lagos)<input className={input} type="datetime-local" defaultValue={cohort.registration_deadline ? `${lagosParts(cohort.registration_deadline).date}T${lagosParts(cohort.registration_deadline).time}` : ""} onBlur={(e) => void saveLimits({ registration_deadline: e.target.value ? new Date(`${e.target.value}:00+01:00`).toISOString() : null })} /></label>
+        </div>}
         <details>
           <summary className="cursor-pointer text-xs font-bold text-emerald-800">{t("Create a new class", "إنشاء دورة جديدة")}</summary>
           <div className="mt-2 space-y-2">
@@ -242,7 +252,8 @@ export default function ReadingClassManager() {
             {regs.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3">
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-gray-900">{r.full_name}</div>
+                  <div className="truncate text-xs font-bold text-gray-900">TAH-RAM-{String(r.reg_no).padStart(3, "0")} {r.full_name}</div>
+                  <div className="text-xs text-emerald-800">{r.phone} · {r.stage >= 6 ? "Passed all exercises" : `Exercises ${r.stage}/6`}</div>
                   <div className="text-xs text-gray-500">{LEVELS[r.level] ?? r.level} · {SLOTS[r.preferred_slot ?? ""] ?? "-"} · {r.status}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
