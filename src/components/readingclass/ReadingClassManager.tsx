@@ -37,6 +37,7 @@ export default function ReadingClassManager() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const [newTitle, setNewTitle] = useState("Basic Quran Reading: Pre-Ramadan");
   const [newTitleAr, setNewTitleAr] = useState("دورة القراءة الأساسية للقرآن قبل رمضان");
   const [newStart, setNewStart] = useState("2027-01-08");
@@ -50,26 +51,30 @@ export default function ReadingClassManager() {
   const retryRead = async <T,>(request: () => PromiseLike<T>): Promise<T> => {
     const withTimeout = (promise: PromiseLike<T>) => Promise.race([
       Promise.resolve(promise),
-      new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("Supabase request timed out after 15 seconds. Check your connection and admin access.")), 15000)),
+      new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("The connection is slow or was interrupted. Tap Refresh to try again.")), 15000)),
     ]);
     try {
       const first = await withTimeout(request());
       if ((first as any)?.error && isAbort((first as any).error)) return await withTimeout(request());
       return first;
     } catch (error) {
-      if (isAbort(error)) return await withTimeout(request());
+      // One automatic retry: reads are safe to repeat after a stalled or dropped request.
+      if (isAbort(error) || /interrupted|fetch|network/i.test(String((error as any)?.message))) return await withTimeout(request());
       throw error;
     }
   };
 
   const loadCohorts = async () => {
     setLoading(true);
+    setLoadFailed(false);
+    setMsg("");
     try {
       const { data, error } = await retryRead(() => db.from("reading_class_cohorts").select("id,title,title_ar,description,description_ar,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false }));
-      if (error) { setMsg(isAbort(error) ? "Connection interrupted. Tap Refresh to try again." : `Could not load reading classes: ${error.message}`); return; }
+      if (error) { setLoadFailed(true); setMsg(isAbort(error) ? "Connection interrupted. Tap Refresh to try again." : `Could not load reading classes: ${error.message}`); return; }
       setCohorts(data ?? []);
       if (!cohortId && data?.[0]) setCohortId(data[0].id);
     } catch (error: any) {
+      setLoadFailed(true);
       setMsg(isAbort(error) ? "Connection interrupted. Tap Refresh to try again." : (error?.message ?? "Unable to load reading classes."));
     } finally {
       setLoading(false);
@@ -196,7 +201,7 @@ export default function ReadingClassManager() {
           <button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button>
         </div>
         {loading && <div className="flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-900"><Loader2 size={15} className="animate-spin"/>{t("Loading classes and saved settings…", "جارٍ تحميل الدورات والإعدادات المحفوظة…")}</div>}
-        {!loading && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If classes exist in Supabase, check the admin role and reading_class_cohorts access policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
+        {!loading && !loadFailed && cohorts.length === 0 && <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{t("No classes are visible to this admin account. If classes exist in Supabase, check the admin role and reading_class_cohorts access policy.", "لا تظهر دورات لهذا الحساب الإداري. إذا كانت الدورات موجودة في Supabase فتحقق من صلاحية المشرف وسياسة الوصول.")}</p>}
         <div className="flex items-center justify-between gap-2">
           <button type="button" onClick={() => { setActiveSection("schedule"); setWorkspaceOpen(true); }} className="text-left text-xs font-extrabold text-gray-900">{t("Reading class", "دورة القراءة")}</button>
         </div>
