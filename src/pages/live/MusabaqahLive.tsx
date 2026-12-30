@@ -339,10 +339,11 @@ export default function MusabaqahLive() {
         window.setTimeout(() => setFlash(null), 1000);
         if (payload.kind === "error") playRoomAlertTone();
       })
+      .on("presence", { event: "join" }, ({ key }: any) => { if (key && key !== user.id) { const person = people.find(p => p.user_id === key); toast({ title: `${person?.name || "A participant"} joined the Musābaqah`, description: "They are now online." }); } })
       .on("presence", { event: "sync" }, () => { const here = Object.keys(ch.presenceState()); setViewers(here.length); setOnline(new Set(here)); })
       .subscribe(async (status: string) => { if (status === "SUBSCRIBED") { signalChannelRef.current = ch; await ch.track({ at: Date.now() }); } });
     return () => { if (hostReloadRef.current) clearTimeout(hostReloadRef.current); if (signalChannelRef.current === ch) signalChannelRef.current = null; supabase.removeChannel(ch); };
-  }, [eventId, user, isHost, applyEvent, loadHost, loadMine]);
+  }, [eventId, user, isHost, applyEvent, loadHost, loadMine, people, toast]);
 
   /* ── microphones: ask → the judge allows ──────────────────────────── */
   const loadMics = useCallback(async () => {
