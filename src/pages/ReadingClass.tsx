@@ -276,37 +276,7 @@ export default function ReadingClass() {
       {journeyActive && <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>}
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       {passed && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
-      {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} />}
-
-      {sessions.length > 0 && passed && (
-        <section className="space-y-2">
-          <div className="rounded-t-2xl bg-emerald-950 px-4 py-3 text-white"><h2 className="font-black">{t("Class schedule", "جدول الحصص")}</h2><p className="mt-1 text-xs text-emerald-100">{t("Follow each session in order", "تابع الحصص بالترتيب")}</p></div>
-          <p className="px-1 text-xs text-gray-500">{t("Times shown in Lagos time (WAT); your local time is underneath.", "الأوقات بتوقيت لاغوس، ووقتك المحلي تحتها.")}</p>
-          {sessions.map((s, i) => {
-            const st = states[i];
-            return (
-              <article key={s.id} className={`rounded-2xl border p-4 shadow-sm ${st === "done" ? "opacity-60" : ""} ${["border-blue-200 bg-blue-50/70", "border-emerald-200 bg-emerald-50/70", "border-violet-200 bg-violet-50/70", "border-amber-200 bg-amber-50/70", "border-rose-200 bg-rose-50/70"][i % 5]} ${st === "next" || st === "live" ? "ring-1 ring-emerald-600" : ""}`}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-[11px] font-black uppercase tracking-wide text-emerald-700">{t("Session", "الحصة")} {s.session_number}</div>
-                    <h3 className="font-bold text-gray-900">{t(s.title, s.title_ar || s.title)}</h3>
-                    {(s.topic || s.topic_ar) && <p className="mt-0.5 text-sm text-gray-600">{t(s.topic || "", s.topic_ar || s.topic || "")}</p>}
-                  </div>
-                  <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black" style={st === "live" ? { background: "#fee2e2", color: "#b91c1c" } : st === "next" ? { background: "#d1fae5", color: "#065f46" } : st === "done" ? { background: "#f3f4f6", color: "#6b7280" } : { background: "#fef3c7", color: "#92400e" }}>
-                    {st === "live" ? t("Live", "مباشر") : st === "next" ? t("Next", "التالية") : st === "done" ? t("Done", "انتهت") : t("Upcoming", "قادمة")}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-gray-800"><Clock3 size={14} /> {fmtLagos(s.starts_at, lang)} · {s.duration_minutes} {t("min", "د")}</div>
-                <div className="text-xs text-gray-500">{fmtLocal(s.starts_at)}</div>
-                {canJoin(s, st) && code && regStatus?.status === "approved" && passed && (
-                  <button className={`${btn} mt-3 w-full`} onClick={() => void join(s)}>{t("Join class", "ادخل الحصة")}</button>
-                )}
-              </article>
-            );
-          })}
-          {joinMsg && <p role="alert" className="px-1 text-sm text-rose-700">{joinMsg}</p>}
-        </section>
-      )}
+      {passed && regStatus.status === "approved" && <ClassLibrary cohortId={cohort.id} code={code} sessions={sessions} states={states} lang={lang} onJoin={(s) => void join(s)} canJoin={(s, st) => canJoin(s, st) && !!code && regStatus.status === "approved" && passed} joinMsg={joinMsg} />}
     </div>
   );
 }
