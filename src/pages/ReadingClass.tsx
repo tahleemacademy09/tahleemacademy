@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { BookOpen, CheckCircle2, Clock3, Copy, Info, Loader2, Radio, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock3, Copy, Info, Loader2, LogOut, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ClassCountdown, { useNow } from "@/components/readingclass/ClassCountdown";
@@ -258,7 +258,7 @@ export default function ReadingClass() {
             <div><div className="text-[11px] font-bold uppercase text-emerald-800">{t("Your access code", "رمز الدخول")}</div><div className="font-mono text-lg font-black tracking-widest text-emerald-950">{code3}</div></div>
             <button type="button" onClick={copyCode} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-bold text-emerald-900"><Copy size={14} /> {t("Copy", "نسخ")}</button>
           </div>
-          <button type="button" onClick={signOut} className="mt-2 text-xs font-bold text-emerald-800 underline">{t("Sign out", "خروج")}</button>
+          <button type="button" onClick={signOut} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-sm font-extrabold text-rose-800 shadow-sm transition-colors hover:bg-rose-100 active:scale-[0.99]"><LogOut size={17} strokeWidth={2.5} />{t("Sign out", "تسجيل الخروج")}</button>
           <p className="mt-2 text-xs text-gray-500">{t("This is your student ID. Use it with the last 4 digits of your WhatsApp number to sign in.", "هذا رقمك التعريفي. ادخل به مع آخر ٤ أرقام من الواتساب.")}</p>
           {passed && user && regStatus.status === "approved" && cohort.subject_id && (
             <Link to={`/student/subjects/${cohort.subject_id}`}
