@@ -27,7 +27,7 @@ jobs:
       VITE_DASHSCOPE_API_KEY: ${{ secrets.VITE_DASHSCOPE_API_KEY }}
       VITE_PAYSTACK_PUBLIC_KEY: ${{ secrets.VITE_PAYSTACK_PUBLIC_KEY }}
       VITE_VAPID_PUBLIC_KEY: ${{ secrets.VITE_VAPID_PUBLIC_KEY }}
-      VITE_OTA_BASE_URL: ${{ secrets.OTA_BASE_URL }}
+      VITE_OTA_BASE_URL: https://www.tahleemacademy.com
 
     steps:
       - uses: actions/checkout@v4
