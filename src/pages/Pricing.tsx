@@ -1,6 +1,6 @@
 /*  src/pages/Pricing.tsx
     Public Pricing Page — Tahleem Academy
-    Shows registration fee, monthly & term fees per level,
+    Shows registration fee, monthly & fatrah fees per level,
     what's included, FAQ, and CTA to register
 */
 import { useState } from "react";
@@ -28,7 +28,7 @@ const LEVELS = [
     bg:      "#FFFBEB",
     border:  "#FCD34D",
     monthly: 10000,
-    term: 30000,
+    fatrah: 30000,
     badge:   null,
     desc:    "Build a sound foundation in reading, writing and understanding simple Arabic. Students begin with short, accessible hadith and essential Islamic teachings, developing the language and knowledge needed for everyday practice.",
     suits:   "Complete beginners",
@@ -52,7 +52,7 @@ const LEVELS = [
     bg:      "#F0FDF4",
     border:  "#86EFAC",
     monthly: 10000,
-    term: 30000,
+    fatrah: 30000,
     badge:   null,
     desc:    "Develop confident Qur'an reading while building essential Arabic and Islamic knowledge through short hadith, selected surahs, daily worship and the foundations of good character.",
     suits:   "New students, ages 8+",
@@ -75,7 +75,7 @@ const LEVELS = [
     bg:      "#EFF6FF",
     border:  "#93C5FD",
     monthly: 10000,
-    term: 30000,
+    fatrah: 30000,
     badge:   "Most Popular",
     desc:    "Strengthen fluent Qur'an recitation and memorisation while progressing into structured Arabic grammar, hadith studies, Fiqh, Aqeedah and Seerah.",
     suits:   "Students who completed beginner or equivalent",
@@ -98,7 +98,7 @@ const LEVELS = [
     bg:      "#F5F3FF",
     border:  "#C4B5FD",
     monthly: 10000,
-    term: 30000,
+    fatrah: 30000,
     badge:   null,
     desc:    "Advance towards independent and precise Qur'an recitation while deepening your study of Arabic language, hadith, Tafseer, Fiqh, Aqeedah and classical Islamic texts.",
     suits:   "Students with strong Quran & Arabic foundation",
@@ -121,7 +121,7 @@ const LEVELS = [
 const FAQS = [
   {
     q: "What is the registration fee for?",
-    a: "The one-time ₦5,000 registration fee covers your account setup, the entrance examination, and the 3-stage recitation proficiency test. Once you pass and are assigned a level, your monthly or term subscription begins."
+    a: "The one-time ₦5,000 registration fee covers your account setup, the entrance examination, and the 3-stage recitation proficiency test. Once you pass and are assigned a level, your monthly or fatrah subscription begins."
   },
   {
     q: "How is my level determined?",
@@ -136,8 +136,8 @@ const FAQS = [
     a: "We accept all major debit/credit cards and bank transfers through Paystack. All payments are secured and encrypted."
   },
   {
-    q: "What is the difference between monthly and term payment?",
-    a: "Monthly payment gives you access for one month. Term payment (3 months) gives you the same access for the full term — the fee is simply 3× the monthly rate. There is no discount, but it avoids re-paying every month."
+    q: "What is the difference between monthly and fatrah payment?",
+    a: "Monthly payment gives you access for one month. Fatrah payment (3 months) gives you the same access for the full term — the fee is simply 3× the monthly rate. There is no discount, but it avoids re-paying every month."
   },
   {
     q: "Is there a free trial?",
@@ -151,7 +151,7 @@ const FAQS = [
 
 const Pricing = () => {
   const navigate = useNavigate();
-  const [billing, setBilling] = useState<"monthly"|"term">("monthly");
+  const [billing, setBilling] = useState<"monthly"|"fatrah">("monthly");
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   return (
@@ -180,13 +180,13 @@ const Pricing = () => {
           </p>
           {/* Billing toggle */}
           <div style={{ display: "inline-flex", background: "rgba(255,255,255,.12)", borderRadius: 40, padding: 4, gap: 2 }}>
-            {(["monthly","term"] as const).map(b => (
+            {(["monthly","fatrah"] as const).map(b => (
               <button key={b} onClick={() => setBilling(b)}
                 style={{ padding: "10px 28px", borderRadius: 36, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 700, transition: "all .2s",
                   background: billing === b ? "#fff" : "transparent",
                   color: billing === b ? G : "rgba(255,255,255,.75)",
                 }}>
-                {b === "monthly" ? "Monthly" : "Per Term (3 months)"}
+                {b === "monthly" ? "Monthly" : "Per Fatrah (3 months)"}
               </button>
             ))}
           </div>
@@ -236,16 +236,16 @@ const Pricing = () => {
                 {/* Price */}
                 <div style={{ display: "flex", alignItems: "flex-end", gap: 6, marginBottom: 4 }}>
                   <span style={{ fontSize: 38, fontWeight: 900, color: G, lineHeight: 1 }}>
-                    {fmt(billing === "monthly" ? lv.monthly : lv.term)}
+                    {fmt(billing === "monthly" ? lv.monthly : lv.fatrah)}
                   </span>
                   <span style={{ fontSize: 14, color: "#888", marginBottom: 6 }}>
-                    /{billing === "monthly" ? "month" : "term"}
+                    /{billing === "monthly" ? "month" : "fatrah"}
                   </span>
                 </div>
                 <div style={{ fontSize: 12, color: "#777", marginTop: 5 }}>
-                  International students: ${billing === "monthly" ? "10" : "30"} USD/{billing === "monthly" ? "month" : "term"}
+                  International students: ${billing === "monthly" ? "10" : "30"} USD/{billing === "monthly" ? "month" : "fatrah"}
                 </div>
-                {billing === "term" && (
+                {billing === "fatrah" && (
                   <div style={{ fontSize: 12, color: "#888" }}>
                     = {fmt(lv.monthly)}/month × 3 months
                   </div>
