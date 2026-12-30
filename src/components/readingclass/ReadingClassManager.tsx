@@ -45,22 +45,47 @@ export default function ReadingClassManager() {
   const db = supabase as any;
   const cohort = cohorts.find((c) => c.id === cohortId);
 
+  const isAbort = (error: any) => error?.name === "AbortError" || /abort/i.test(String(error?.message ?? error ?? ""));
+  const retryRead = async <T,>(request: () => PromiseLike<T>): Promise<T> => {
+    try {
+      const first = await request();
+      if ((first as any)?.error && isAbort((first as any).error)) return await request();
+      return first;
+    } catch (error) {
+      if (isAbort(error)) return await request();
+      throw error;
+    }
+  };
+
   const loadCohorts = async () => {
-    const { data, error } = await db.from("reading_class_cohorts").select("id,title,title_ar,description,description_ar,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false });
-    if (error) { setMsg(error.message); return; }
-    setCohorts(data ?? []);
-    if (!cohortId && data?.[0]) setCohortId(data[0].id);
+    try {
+      const { data, error } = await retryRead(() => db.from("reading_class_cohorts").select("id,title,title_ar,description,description_ar,status,capacity,registration_deadline,auto_approve,starts_on,subject_id").order("created_at", { ascending: false }));
+      if (error) { setMsg(isAbort(error) ? "Connection interrupted. Please refresh to try again." : error.message); return; }
+      setCohorts(data ?? []);
+      if (!cohortId && data?.[0]) setCohortId(data[0].id);
+    } catch (error: any) {
+      setMsg(isAbort(error) ? "Connection interrupted. Please refresh to try again." : (error?.message ?? "Unable to load reading classes."));
+    }
   };
   const loadDetail = async (id: string) => {
     if (!id) return;
-    const [s, r] = await Promise.all([
-      db.from("reading_class_sessions").select("id,session_number,title,starts_at,duration_minutes,join_url").eq("cohort_id", id).order("session_number"),
-      db.from("reading_class_registrations").select("id,full_name,phone,level,preferred_slot,status,created_at,reg_no,stage").eq("cohort_id", id).order("created_at", { ascending: false }),
-    ]);
-    const rows = (s.data ?? []) as Session[];
-    setSessions(rows);
-    setRegs((r.data ?? []) as Reg[]);
-    setDrafts(Object.fromEntries(rows.map((x) => [x.id, { ...lagosParts(x.starts_at), url: x.join_url ?? "" }])));
+    try {
+      const [s, r] = await Promise.all([
+        retryRead(() => db.from("reading_class_sessions").select("id,session_number,title,starts_at,duration_minutes,join_url").eq("cohort_id", id).order("session_number")),
+        retryRead(() => db.from("reading_class_registrations").select("id,full_name,phone,level,preferred_slot,status,created_at,reg_no,stage").eq("cohort_id", id).order("created_at", { ascending: false })),
+      ]);
+      if (s.error || r.error) {
+        const error = s.error || r.error;
+        setMsg(isAbort(error) ? "Connection interrupted. Please refresh to try again." : error.message);
+        return;
+      }
+      const rows = (s.data ?? []) as Session[];
+      setSessions(rows);
+      setRegs((r.data ?? []) as Reg[]);
+      setDrafts(Object.fromEntries(rows.map((x) => [x.id, { ...lagosParts(x.starts_at), url: x.join_url ?? "" }])));
+    } catch (error: any) {
+      setMsg(isAbort(error) ? "Connection interrupted. Please refresh to try again." : (error?.message ?? "Unable to load class details."));
+    }
   };
   useEffect(() => { void loadCohorts(); }, []);
   useEffect(() => { void loadDetail(cohortId); }, [cohortId]);
