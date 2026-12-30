@@ -8,7 +8,7 @@
 */
 
 const DEFAULT_ORIGINS = [
-  "https://tahleemacademy.vercel.app",
+  "https://www.tahleemacademy.com",
   "https://localhost",            // Capacitor Android
   "capacitor://localhost",        // Capacitor iOS
   "http://localhost:5173",
