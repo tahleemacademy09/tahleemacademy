@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { BookOpen, CheckCircle2, Clock3, Copy, Loader2, Radio, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, Clock3, Copy, Info, Loader2, Radio, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ClassCountdown, { useNow } from "@/components/readingclass/ClassCountdown";
@@ -35,6 +35,7 @@ export default function ReadingClass() {
   const [login, setLogin] = useState({ id: "", last4: "" });
   const [loginMsg, setLoginMsg] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
+  const [showProcess, setShowProcess] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -193,6 +194,28 @@ export default function ReadingClass() {
       ) : (
         <>
           <section className="space-y-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+          <div className="space-y-2">
+            <button type="button" aria-expanded={showProcess} onClick={() => setShowProcess((v) => !v)}
+              className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-left text-sm font-bold text-emerald-900">
+              <Info size={18} />
+              <span className="flex-1">{t("How registration and joining the class work", "كيف يتم التسجيل والانضمام إلى الدورة")}</span>
+              <span aria-hidden="true">{showProcess ? "−" : "+"}</span>
+            </button>
+            {showProcess && (
+              <div className="rounded-xl border border-emerald-100 bg-white p-3 text-sm text-gray-700">
+                <ol className="list-decimal space-y-2 pl-5" dir="ltr">
+                  <li>{t("Fill in the registration form with your full name and WhatsApp number, including the country code. Choose your reading level and preferred class time. Email and notes are optional.", "املأ نموذج التسجيل باسمك الكامل ورقم الواتساب مع رمز الدولة، وحدد مستواك ووقت الحصة المناسب. البريد الإلكتروني والملاحظات اختياريان.")}</li>
+                  <li>{t("After registering, keep your student access code safe. You will need it to sign in again, together with the last four digits of your WhatsApp number.", "بعد التسجيل، احتفظ برمز دخولك. ستحتاج إليه لتسجيل الدخول مرة أخرى مع آخر أربعة أرقام من رقم الواتساب.")}</li>
+                  <li>{t("Complete the six learning and assessment stages in order. Study the letters and their connected forms, then answer the short exercises. Pass each stage to unlock the next one.", "أكمل المراحل التعليمية والاختبارات الست بالترتيب. تعلّم الحروف وأشكالها عند الاتصال، ثم أجب عن التمارين القصيرة. اجتز كل مرحلة للانتقال إلى التالية.")}</li>
+                  <li>{t("When all six stages are completed, you will reach the waiting room. The academy will review your registration and confirm your place.", "بعد إكمال المراحل الست، ستصل إلى غرفة الانتظار. ستراجع الأكاديمية تسجيلك وتؤكد مقعدك.")}</li>
+                  <li>{t("Once approved, open your class workspace to access the learning materials and class information. Join live lessons using the available class link when the session opens.", "بعد الموافقة، افتح مساحة الدورة للوصول إلى المواد التعليمية ومعلومات الحصص. انضم إلى الدروس المباشرة عبر الرابط المتاح عند فتح الحصة.")}</li>
+                </ol>
+                <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-900">
+                  {t("Important: completing the six stages is required, but your place is confirmed only after the academy approves your registration.", "تنبيه: إكمال المراحل الست مطلوب، لكن تأكيد مقعدك يكون بعد موافقة الأكاديمية على تسجيلك.")}
+                </p>
+              </div>
+            )}
+          </div>
           <form onSubmit={signIn} className="space-y-3">
             <h2 className="font-black text-gray-900">{t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}</h2>
             <input className={input} required autoCapitalize="characters" placeholder="TAH-RAM-001" value={login.id} onChange={(e) => setLogin({ ...login, id: e.target.value })} />
