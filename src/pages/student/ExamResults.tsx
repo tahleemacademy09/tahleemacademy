@@ -91,7 +91,7 @@ const ExamResults = () => {
     if (!attemptId || !user) return;
     const load = async () => {
       const { data: attemptData } = await supabase.from("exam_attempts").select("*, exams(*)").eq("id", attemptId).single();
-      if (!attemptData || attemptData.user_id !== user.id) { navigate("/student/exams"); return; }
+      if (!attemptData || attemptData.user_id !== user.id) { navigate(-1); return; }
       setAttempt(attemptData); setExam(attemptData.exams);
       const examData = attemptData.exams as any;
       const allowReview = examData?.allow_review !== false;
