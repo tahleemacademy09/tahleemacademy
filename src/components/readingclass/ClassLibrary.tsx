@@ -25,7 +25,7 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
   const locked = waiting && !staffView; // students see only the chat until the countdown ends
   const [lib, setLib] = useState<Library>({ syllabus: [], materials: [], recordings: [] });
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<Tab>("syllabus");
+  const [tab, setTab] = useState<Tab>(locked ? "chat" : "syllabus");
   const view: Tab = tab;
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
