@@ -38,7 +38,7 @@ export async function ensureServiceWorker(): Promise<ServiceWorkerRegistration |
 
 let _cachedVapid: string | null = null;
 
-async function fetchVapidPublicKey(): Promise<string | null> {
+export async function fetchVapidPublicKey(): Promise<string | null> {
   if (_cachedVapid) return _cachedVapid;
   // Ask the server first: it holds the private key that signs pushes, so its
   // public key is the only one guaranteed to match.
@@ -57,7 +57,7 @@ async function fetchVapidPublicKey(): Promise<string | null> {
   return fromEnv?.trim() || null;
 }
 
-function urlBase64ToUint8Array(base64: string): Uint8Array {
+export function urlBase64ToUint8Array(base64: string): Uint8Array {
   const padding = "=".repeat((4 - (base64.length % 4)) % 4);
   const b64 = (base64 + padding).replace(/-/g, "+").replace(/_/g, "/");
   const raw = atob(b64);
