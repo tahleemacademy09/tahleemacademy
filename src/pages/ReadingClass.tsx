@@ -8,6 +8,7 @@ import LetterJourney from "@/components/readingclass/LetterJourney";
 import { LightCountdown, ProgrammeAccess, ProgrammeWelcome } from "@/components/readingclass/ProgrammeEntry";
 import ClassLibrary from "@/components/readingclass/ClassLibrary";
 import ReadingClassManager from "@/components/readingclass/ReadingClassManager";
+import ReadingPushButton, { removeReadingPush } from "@/components/readingclass/ReadingPushButton";
 import { fmtLagos, sessionStates } from "@/lib/readingClass";
 import { useLiveClass } from "@/contexts/LiveClassContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -39,7 +40,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
   const [joinMsg, setJoinMsg] = useState("");
   const [joinBusy, setJoinBusy] = useState(false);
   const [teacherAt, setTeacherAt] = useState<string | null>(null);
-  const [showProgrammeSettings, setShowProgrammeSettings] = useState(false);
+  const [showProgrammeSettings, setShowProgrammeSettings] = useState(() => new URLSearchParams(window.location.search).get("open") === "registrations");
   // ?step=register | signin keeps the phone's Back button returning to the welcome screen.
   const [params, setParams] = useSearchParams();
   const step = params.get("step");
@@ -156,7 +157,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
     goStep(null, true);
   };
 
-  const signOut = () => { if (cohort) saveCode(cohort.id, ""); setCode(""); setRegStatus(null); setLogin({ id: "", last4: "" }); };
+  const signOut = () => { if (cohort) void removeReadingPush(cohort.id, code); if (cohort) saveCode(cohort.id, ""); setCode(""); setRegStatus(null); setLogin({ id: "", last4: "" }); };
 
   const register = async (e: FormEvent) => {
     e.preventDefault();
@@ -257,16 +258,17 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
   const primary = "flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-900 px-4 text-sm font-bold text-[#FFF8E7] disabled:opacity-60";
 
   if (approved) {
-    return workspace({
+    return <>{<ReadingPushButton popup cohortId={cohort.id} code={code} ar={lang === "ar"} />}{workspace({
       teacherHere,
       footer: (
         <div className="space-y-2 pt-3 text-center text-xs text-gray-500">
+          <ReadingPushButton cohortId={cohort.id} code={code} ar={lang === "ar"} />
           <p>{regStatus.full_name} · <span className="font-mono font-bold text-emerald-900">{code3}</span></p>
           <p>{t("To sign in again, use this ID and the last 4 digits of your WhatsApp number.", "للدخول مرة أخرى استخدم هذا الرقم وآخر ٤ أرقام من الواتساب.")}</p>
           <button type="button" onClick={signOut} className="py-2 font-semibold underline">{t("Sign out", "تسجيل الخروج")}</button>
         </div>
       ),
-    });
+    })}</>;
   }
 
   if (journeyActive) {
@@ -277,6 +279,8 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
           <span className="shrink-0 font-mono">{code3}</span>
           <button type="button" onClick={signOut} className="shrink-0 underline">{t("Sign out", "خروج")}</button>
         </div>
+        <ReadingPushButton popup cohortId={cohort.id} code={code} ar={lang === "ar"} />
+        <div className="shrink-0"><ReadingPushButton cohortId={cohort.id} code={code} ar={lang === "ar"} /></div>
         <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
@@ -310,6 +314,9 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
             : focus ? <p className="text-sm text-gray-700">{t("Next class", "الحصة القادمة")}: <strong>{fmtLagos(focus.starts_at, lang)}</strong></p>
             : <p className="text-sm text-gray-600">{t("The schedule will be announced soon.", "سيُعلن الجدول قريبًا.")}</p>}
         </section>
+
+        {regStatus.status !== "rejected" && <ReadingPushButton popup cohortId={cohort.id} code={code} ar={lang === "ar"} />}
+        {regStatus.status !== "rejected" && <ReadingPushButton cohortId={cohort.id} code={code} ar={lang === "ar"} />}
 
         <button type="button" onClick={() => void refreshStatus()} className={primary}>{t("Check my status", "تحقق من حالتي")}</button>
         <p className="text-center text-xs text-gray-500">{t("To sign in again, use your student ID and the last 4 digits of your WhatsApp number.", "للدخول مرة أخرى استخدم رقمك التعريفي وآخر ٤ أرقام من الواتساب.")}</p>
