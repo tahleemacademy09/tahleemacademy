@@ -115,8 +115,8 @@ const TeacherAdhkaarPage    = lazyRoute("teacher", () => import("./pages/student
 // Page: standalone full-screen route → the actual Qur'an recitation competition
 const MusabaqahHub   = lazyRoute("student", () => import("./pages/student/MusabaqahHub"));
 const QuizMusabaqahHub = lazyRoute("student", () => import("./pages/student/QuizMusabaqahHub"));
-const RamadanPrograms = lazy(() => import("./pages/RamadanPrograms"));
-const ReadingClass = lazy(() => import("./pages/ReadingClass"));
+import RamadanPrograms from "./pages/RamadanPrograms";
+import ReadingClass from "./pages/ReadingClass";
 // The "New registration" notification links here.
 function MusabaqahRegistrationsRedirect() {
   const { id } = useParams<{ id: string }>();
