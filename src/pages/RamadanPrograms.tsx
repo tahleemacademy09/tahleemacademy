@@ -148,16 +148,6 @@ function AdminTools() {
         </div>
       ) : view === "classroom" ? (
         <div dir={dir} className="mx-auto max-w-2xl px-2.5 pb-6 pt-2">
-          <header className="sticky top-0 z-20 mb-2 flex items-center justify-between gap-3 rounded-xl border border-emerald-900/10 bg-[#fffdf7]/95 px-3 py-2 shadow-sm backdrop-blur">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold text-emerald-950">{t("Pre-Ramadan Basic Class", "دورة القراءة الأساسية قبل رمضان")}</p>
-              <p className="text-[11px] text-gray-500">{t("Classroom", "الفصل الدراسي")}</p>
-            </div>
-            <button type="button" onClick={() => setClassSettingsOpen(true)}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-900/15 bg-white px-3 text-xs font-bold text-emerald-900 shadow-sm">
-              <CalendarDays size={15} /> {t("Settings", "الإعدادات")}
-            </button>
-          </header>
           <Suspense fallback={<Spinner />}>
             <ReadingClass staff onBack={() => setView("home")} />
             {classSettingsOpen && (
