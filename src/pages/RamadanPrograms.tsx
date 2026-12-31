@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap, ArrowLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -76,7 +76,8 @@ type View = "home" | "classroom" | "journey" | "manager" | "content" | "reveal" 
 function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
-  const [view, setView] = useState<View>("home");
+  // Notification deep links: ?open=chat | ?open=registrations
+  const [view, setView] = useState<View>(() => (new URLSearchParams(window.location.search).get("open") ? "classroom" : "home"));
   const [viewHistory, setViewHistory] = useState<View[]>([]);
   const [classSettingsOpen, setClassSettingsOpen] = useState(false);
   const openView = (next: View) => {
@@ -193,11 +194,12 @@ function AdminTools() {
 /** Ramadan Live — public-facing placeholder stays closed until the rebuilt programme passes testing. */
 export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
+  const [params] = useSearchParams();
   if (loading) return <div className="min-h-[60vh] bg-[#F8F3E6]" aria-hidden="true" />;
   if (!hasRole("admin")) {
     // Public visitors land directly on the programme countdown and its
     // dedicated registration/sign-up experience. Admin tools remain private.
     return <ReadingClass />;
   }
-  return <AdminTools />;
+  return <AdminTools key={params.get("open") ?? ""} />;
 }
