@@ -57,43 +57,43 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
 
   return (
     <div dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", height: "calc(100dvh - 4.5rem)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 10, flexShrink: 0 }}>
+      <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 6, flexShrink: 0 }}>
         {(onBack || onSettings) && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingInline: 14 }}>
-            <div>{onBack && <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold"><ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}</button>}</div>
-            {onSettings && <button type="button" onClick={onSettings} aria-label={ar ? "إعدادات الفصل" : "Class settings"} title={ar ? "إعدادات الفصل" : "Class settings"} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white"><Settings size={19} /></button>}
+            <div>{onBack && <button type="button" onClick={onBack} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold"><ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}</button>}</div>
+            {onSettings && <button type="button" onClick={onSettings} aria-label={ar ? "إعدادات الفصل" : "Class settings"} title={ar ? "إعدادات الفصل" : "Class settings"} className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white"><Settings size={16} /></button>}
           </div>
         )}
-        <h1 style={{ fontFamily: SERIF, fontSize: 23, fontWeight: 700, margin: "6px 20px 0" }}>{title}</h1>
-        {titleAr && <p dir="rtl" style={{ fontFamily: "'Amiri',serif", color: "#C9A84C", fontSize: 18, margin: "4px 20px 0" }}>{titleAr}</p>}
+        <h1 style={{ fontFamily: SERIF, fontSize: 18, lineHeight: 1.2, fontWeight: 700, margin: "5px 14px 0" }}>{title}</h1>
+        {titleAr && <p dir="rtl" style={{ fontFamily: "'Amiri',serif", color: "#C9A84C", fontSize: 14, lineHeight: 1.25, margin: "3px 14px 0" }}>{titleAr}</p>}
         {waiting && (
-          <div style={{ maxWidth: 340, margin: "8px auto 0", padding: "0 14px" }}>
-            <p style={{ fontSize: 12, opacity: 0.8, marginBottom: 4 }}>{ar ? "تبدأ الحصص بعد" : "Classes begin in"}</p>
+          <div style={{ maxWidth: 340, margin: "5px auto 0", padding: "0 12px" }}>
+            <p style={{ fontSize: 10, opacity: 0.8, marginBottom: 2 }}>{ar ? "تبدأ الحصص بعد" : "Classes begin in"}</p>
             <ClassCountdown targetMs={startMs!} labels={ar ? ["يوم", "ساعة", "دقيقة", "ثانية"] : ["Days", "Hours", "Mins", "Secs"]} />
           </div>
         )}
-        {!waiting && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 14 }}>
-          <div style={{ width: 150, height: 6, borderRadius: 9, background: "rgba(255,255,255,.2)" }}>
+        {!waiting && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 7 }}>
+          <div style={{ width: 110, height: 4, borderRadius: 9, background: "rgba(255,255,255,.2)" }}>
             <div style={{ width: `${sessions.length ? (done / sessions.length) * 100 : 0}%`, height: "100%", borderRadius: 9, background: "#C9A84C" }} />
           </div>
-          <span style={{ fontSize: 13, opacity: 0.8 }}>{done}/{sessions.length}</span>
+          <span style={{ fontSize: 11, opacity: 0.8 }}>{done}/{sessions.length}</span>
         </div>}
-        {teacherHere && <p role="status" style={{ margin: "12px 0 0", fontSize: 13, fontWeight: 700, color: "#86efac" }}>● {ar ? "المعلم في الحصة الآن" : "Your teacher is in class now"}</p>}
-        {(!waiting || staffView || teacherHere) && <button type="button" onClick={onJoin} disabled={joining} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl px-9 text-base font-bold disabled:opacity-60" style={{ background: "#C9A84C", color: "#0f2d1f", boxShadow: "0 8px 24px rgba(201,168,76,.35)" }}>
+        {teacherHere && <p role="status" style={{ margin: "6px 0 0", fontSize: 11, fontWeight: 700, color: "#86efac" }}>● {ar ? "المعلم في الحصة الآن" : "Your teacher is in class now"}</p>}
+        {(!waiting || staffView || teacherHere) && <button type="button" onClick={onJoin} disabled={joining} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-xl px-7 text-sm font-bold disabled:opacity-60" style={{ background: "#C9A84C", color: "#0f2d1f", boxShadow: "0 8px 24px rgba(201,168,76,.35)" }}>
           {joining ? <Loader2 size={18} className="animate-spin" /> : <Video size={18} />} {ar ? "الحصة" : "Class"}
         </button>}
         {joinMsg && <p role="alert" style={{ color: "#fecaca", fontSize: 13, margin: "8px 16px 0" }}>{joinMsg}</p>}
-        <div role="tablist" style={{ display: "flex", marginTop: 10, overflowX: "auto" }}>
+        <div role="tablist" style={{ display: "flex", marginTop: 5, overflowX: "auto" }}>
           {tabs.map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => { setTab(id); setOpen(null); }}
-              style={{ flex: "1 1 20%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: "10px 3px 9px", background: "none", border: 0, borderBottom: `3px solid ${view === id ? "#fff" : "transparent"}`, color: view === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 11, lineHeight: 1.2, fontWeight: 700 }}>
+              style={{ flex: "1 1 20%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, padding: "6px 2px 6px", background: "none", border: 0, borderBottom: `3px solid ${view === id ? "#fff" : "transparent"}`, color: view === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 10, lineHeight: 1.15, fontWeight: 700 }}>
               <span>{locked && id !== "chat" ? <Lock size={12} /> : <Icon size={15} />}{id === "chat" && unread > 0 && <b style={{ marginLeft: 4, borderRadius: 20, background: "#dc2626", color: "#fff", padding: "1px 5px", fontSize: 10 }}>{unread > 99 ? "99+" : unread}</b>}</span><span>{label}</span>
             </button>
           ))}
         </div>
       </header>
 
-      <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: view === "chat" ? "hidden" : "auto", width: "100%", maxWidth: 672, margin: "0 auto", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: view === "chat" ? "hidden" : "auto", width: "100%", maxWidth: 672, margin: "0 auto", padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
         {locked && view !== "chat" && <p style={{ flexShrink: 0, textAlign: "center", padding: 24, borderRadius: 16, background: "#fffdf7", color: "#52605a", fontSize: 13 }}><Lock size={20} style={{ margin: "0 auto 8px" }} />{ar ? "هذا القسم مقفل مؤقتًا. سيظهر المحتوى عند انتهاء العد التنازلي." : "This section is locked for now. Its content will appear when the countdown ends."}</p>}
         {view === "chat" && <div style={{ display: view === "chat" ? "flex" : "none", flex: 1, minHeight: 0, flexDirection: "column" }}><RoomChat cohortId={cohortId} code={code} ar={ar} active={view === "chat"} onUnreadChange={setUnread} /></div>}
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
@@ -102,14 +102,14 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
           const [fg, bg, border] = HUES[i % HUES.length];
           return (
             <div key={c.id} style={{ flexShrink: 0, display: "flex", gap: 12, alignItems: "flex-start" }}>
-              <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: "50%", background: fg, color: "#fff", display: "grid", placeItems: "center", fontSize: 12, fontWeight: 800, marginTop: 8 }}>{i + 1}</span>
-              <article style={{ flex: 1, minWidth: 0, background: bg, border: `1px solid ${border}`, borderRadius: 18, padding: "12px 14px" }}>
+              <span style={{ width: 32, height: 32, flexShrink: 0, borderRadius: "50%", background: fg, color: "#fff", display: "grid", placeItems: "center", fontSize: 11, fontWeight: 800, marginTop: 6 }}>{i + 1}</span>
+              <article style={{ flex: 1, minWidth: 0, background: bg, border: `1px solid ${border}`, borderRadius: 15, padding: "9px 11px" }}>
                 <button type="button" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)} style={{ display: "flex", width: "100%", gap: 8, alignItems: "center", background: "none", border: 0, textAlign: "start", color: fg, padding: 0 }}>
                   <span style={{ flex: 1 }}>
-                    <span style={{ display: "block", fontSize: 14, fontWeight: 800 }}>{c.title}</span>
-                    {c.sub && <span style={{ display: "block", fontSize: 12, opacity: 0.75 }}>{c.sub}</span>}
+                    <span style={{ display: "block", fontSize: 12, fontWeight: 800 }}>{c.title}</span>
+                    {c.sub && <span style={{ display: "block", fontSize: 10, opacity: 0.75 }}>{c.sub}</span>}
                   </span>
-                  <ChevronDown size={18} style={{ transform: open === c.id ? "rotate(180deg)" : undefined }} />
+                  <ChevronDown size={16} style={{ transform: open === c.id ? "rotate(180deg)" : undefined }} />
                 </button>
                 {open === c.id && (
                   <div style={{ marginTop: 8, fontSize: 13, color: "#374151", whiteSpace: "pre-line" }}>
