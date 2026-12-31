@@ -28,6 +28,24 @@ const CSS = `
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 const linkStyle: CSSProperties = { background: "none", border: 0, cursor: "pointer", fontSize: 14, fontWeight: 600, padding: 10 };
 
+/** Compact countdown used on the student's waiting screen. */
+export function LightCountdown({ targetMs }: { targetMs: number }) {
+  const now = useNow();
+  const p = countdownParts(targetMs - now);
+  const values = [p.d, p.h, p.m, p.s];
+  const labels = ["D", "H", "M", "S"];
+  return (
+    <div dir="ltr" role="timer" aria-live="off" style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 6 }}>
+      {values.map((value, index) => (
+        <div key={labels[index]} style={{ border: "1px solid #E9DFC4", borderRadius: 10, padding: "8px 2px", background: "#FFFDF7" }}>
+          <div style={{ fontFamily: SERIF, fontSize: 22, lineHeight: 1.2, fontWeight: 700, fontVariantNumeric: "tabular-nums", color: DEEP }}>{String(value).padStart(2, "0")}</div>
+          <div style={{ marginTop: 2, fontSize: 9, fontWeight: 800, color: MUTED }}>{labels[index]}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type Welcome = {
   title: string; now: number; open: boolean; full: boolean; placesLeft: number | null;
   deadlineMs: number | null; startMs: number | null; live: boolean;
