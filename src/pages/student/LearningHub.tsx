@@ -652,7 +652,7 @@ const LearningHub = ({ defaultTab = "courses", scope }: Props) => {
         <div style={{ fontFamily:"'Cairo',sans-serif", background:"#f8fafb", minHeight:"100vh" }}>
           <style>{`@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');@keyframes spin{to{transform:rotate(360deg)}}`}</style>
           <div style={{ background:`linear-gradient(135deg,${G},${GM})`, padding:"14px 16px 20px" }}>
-            <button onClick={() => navigate("/student/courses")} style={{ display:"flex", alignItems:"center", gap:6, color:"rgba(255,255,255,.8)", background:"rgba(255,255,255,.12)", border:"none", borderRadius:20, padding:"6px 14px", cursor:"pointer", fontSize:12, marginBottom:14, fontFamily:"'Cairo',sans-serif" }}>
+            <button onClick={() => navigate(-1)} style={{ display:"flex", alignItems:"center", gap:6, color:"rgba(255,255,255,.8)", background:"rgba(255,255,255,.12)", border:"none", borderRadius:20, padding:"6px 14px", cursor:"pointer", fontSize:12, marginBottom:14, fontFamily:"'Cairo',sans-serif" }}>
               <ArrowLeft style={{ width:13, height:13 }} />{t("Back", "رجوع")}
             </button>
             <h1 style={{ fontSize:20, fontWeight:900, color:"#fff", margin:"0 0 4px" }}>{language === "ar" ? urlCourse.title_ar || urlCourse.title : urlCourse.title}</h1>
