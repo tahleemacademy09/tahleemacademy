@@ -1,27 +1,23 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { BookOpen, CheckCircle2, Copy, Loader2, LogOut, Radio } from "lucide-react";
+import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { BookOpen, Copy, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
-import ClassCountdown, { useNow } from "@/components/readingclass/ClassCountdown";
+import { useNow } from "@/components/readingclass/ClassCountdown";
 import LetterJourney from "@/components/readingclass/LetterJourney";
-import { ProgrammeAccess, ProgrammeWelcome } from "@/components/readingclass/ProgrammeEntry";
+import { LightCountdown, ProgrammeAccess, ProgrammeWelcome } from "@/components/readingclass/ProgrammeEntry";
 import ClassLibrary from "@/components/readingclass/ClassLibrary";
-import { JOIN_OPENS_MIN_BEFORE, fmtLagos, fmtLocal, sessionStates } from "@/lib/readingClass";
+import { fmtLagos, sessionStates } from "@/lib/readingClass";
 
 type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null; starts_on: string | null };
 type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
 
-const input = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
-const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white disabled:opacity-50";
 const keyFor = (id: string) => `reading-class-code:${id}`;
 const readCode = (id: string) => { try { return localStorage.getItem(keyFor(id)) || ""; } catch { return ""; } };
 const saveCode = (id: string, code: string) => { try { localStorage.setItem(keyFor(id), code); } catch { /* storage unavailable */ } };
 
-export default function ReadingClass() {
+export default function ReadingClass({ staff = false, onBack }: { staff?: boolean; onBack?: () => void } = {}) {
   const { t, dir, language } = useLanguage();
-  const { user } = useAuth();
   const lang = language === "ar" ? "ar" : "en";
   const now = useNow(15000);
   const [cohort, setCohort] = useState<Cohort | null>(null);
@@ -36,10 +32,8 @@ export default function ReadingClass() {
   const [login, setLogin] = useState({ id: "", last4: "" });
   const [loginMsg, setLoginMsg] = useState("");
   const [joinMsg, setJoinMsg] = useState("");
-  const [joinSession, setJoinSession] = useState<Session | null>(null);
-  const [joinCode, setJoinCode] = useState("");
   const [joinBusy, setJoinBusy] = useState(false);
-  const [showClassWorkspace, setShowClassWorkspace] = useState(false);
+  const [teacherAt, setTeacherAt] = useState<string | null>(null);
   // ?step=register | signin keeps the phone's Back button returning to the welcome screen.
   const [params, setParams] = useSearchParams();
   const step = params.get("step");
@@ -70,6 +64,16 @@ export default function ReadingClass() {
       setLoading(false);
     })();
   }, []);
+
+  // Show "teacher is in class" to students who have the page open.
+  useEffect(() => {
+    if (!cohort) return;
+    const check = () => void (supabase as any).from("reading_class_cohorts").select("teacher_joined_at").eq("id", cohort.id)
+      .maybeSingle().then(({ data }: any) => setTeacherAt(data?.teacher_joined_at ?? null));
+    check();
+    const id = setInterval(check, 30000);
+    return () => clearInterval(id);
+  }, [cohort]);
 
   const states = useMemo(() => sessionStates(sessions, now), [sessions, now]);
   const focusIdx = states.findIndex((s) => s === "live" || s === "next");
@@ -145,39 +149,28 @@ export default function ReadingClass() {
     goStep(null, true);
   };
 
-  const join = async (s: Session) => {
-    setJoinMsg("");
-    setJoinCode("");
-    setJoinSession(s);
-  };
-
-  const confirmJoin = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!cohort || !joinSession || joinBusy) return;
+  // Opens the live classroom straight away; nobody has to start it first.
+  const join = async () => {
+    if (joinBusy || !cohort) return;
     setJoinBusy(true);
     setJoinMsg("");
-    const entered = joinCode.trim().toUpperCase();
-    const { data: verified, error: verifyError } = await (supabase as any).rpc("check_reading_class_registration", {
-      p_cohort_id: cohort.id, p_code: entered,
-    });
-    const student = verified?.[0];
-    if (verifyError || !student || student.status !== "approved" || Number(student.stage) < 6) {
-      setJoinBusy(false);
-      setJoinMsg(t("That access code is incorrect or is not approved for class entry.", "رمز الدخول غير صحيح أو لم تتم الموافقة عليه لدخول الحصة."));
-      return;
-    }
-    const { data, error: linkError } = await (supabase as any).rpc("get_reading_class_join_url", {
-      p_session_id: joinSession.id, p_code: entered,
-    });
-    setJoinBusy(false);
+    const { data, error: linkError } = await (supabase as any).rpc("join_reading_class_room", { p_cohort_id: cohort.id, p_code: code });
     if (linkError || !data) {
-      setJoinMsg(t("The class link isn't available yet. Please try again when the session opens.", "رابط الحصة غير متاح الآن. حاول مرة أخرى عند بدء الحصة."));
+      setJoinBusy(false);
+      setJoinMsg(linkError?.message ?? t("The class room isn't ready yet.", "الفصل غير جاهز بعد."));
       return;
     }
-    setJoinSession(null);
     const destination = new URL(data as string, window.location.origin);
-    destination.searchParams.set("name", student.full_name);
-    window.open(destination.toString(), "_blank", "noopener");
+    destination.searchParams.set("name", regStatus?.full_name ?? "Teacher");
+    setJoinBusy(false);
+    window.location.assign(destination.toString());
+  };
+
+  // Pull the latest approval status without signing in again.
+  const refreshStatus = async () => {
+    if (!cohort) return;
+    const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: cohort.id, p_code: code });
+    if (r?.[0]) setRegStatus(r[0]);
   };
 
   const copyCode = () => { void navigator.clipboard?.writeText(code3); };
@@ -191,8 +184,13 @@ export default function ReadingClass() {
     </div>
   );
 
-  const labels: [string, string, string, string] = [t("Days", "أيام"), t("Hours", "ساعات"), t("Min", "دقائق"), t("Sec", "ثوان")];
-  const canJoin = (s: Session, st: string) => s.has_link && (st === "live" || (st === "next" && new Date(s.starts_at).getTime() - now <= JOIN_OPENS_MIN_BEFORE * 60_000));
+
+  const teacherHere = !!teacherAt && now - new Date(teacherAt).getTime() < 90 * 60_000;
+  const workspace = (extra: { onBack?: () => void; footer?: ReactNode; teacherHere?: boolean }) => (
+    <ClassLibrary cohortId={cohort.id} code={code} title={cohort.title} titleAr={cohort.title_ar} sessions={sessions} states={states}
+      lang={lang} onJoin={() => void join()} joining={joinBusy} joinMsg={joinMsg} {...extra} />
+  );
+  if (staff) return workspace({ onBack });
 
   // Visitors see the welcome first; the forms only appear after they tap a button.
   if (!regStatus) {
@@ -207,117 +205,70 @@ export default function ReadingClass() {
     );
   }
 
-  if (showClassWorkspace && passed && regStatus?.status === "approved") {
-    return (
-      <div dir={dir} className="fixed inset-0 z-[90] overflow-y-auto bg-[#f7f6f1]">
-        <div className="sticky top-0 z-10 flex min-h-14 items-center gap-3 border-b border-emerald-900/10 bg-white px-4 shadow-sm">
-          <button type="button" onClick={() => setShowClassWorkspace(false)} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-emerald-50 px-4 text-sm font-bold text-emerald-900">← {t("Back", "رجوع")}</button>
-          <span className="flex-1 text-center text-sm font-black text-emerald-950">{t("Quran Reading Class", "دورة القراءة القرآنية")}</span>
-          <span className="w-12" />
+  const approved = passed && regStatus.status === "approved";
+  const card = "rounded-2xl border border-[#E9DFC4] bg-[#FFFDF7] p-4";
+  const primary = "flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-900 px-4 text-sm font-bold text-[#FFF8E7] disabled:opacity-60";
+
+  if (approved) {
+    return workspace({
+      teacherHere,
+      footer: (
+        <div className="space-y-2 pt-3 text-center text-xs text-gray-500">
+          <p>{regStatus.full_name} · <span className="font-mono font-bold text-emerald-900">{code3}</span></p>
+          <p>{t("To sign in again, use this ID and the last 4 digits of your WhatsApp number.", "للدخول مرة أخرى استخدم هذا الرقم وآخر ٤ أرقام من الواتساب.")}</p>
+          <button type="button" onClick={signOut} className="py-2 font-semibold underline">{t("Sign out", "تسجيل الخروج")}</button>
         </div>
-        <main className="mx-auto min-h-[calc(100dvh-3.5rem)] w-full max-w-3xl p-3 sm:p-5">
-          <ClassLibrary cohortId={cohort.id} code={code} sessions={sessions} states={states} lang={lang} onJoin={(s) => void join(s)} canJoin={(s, st) => canJoin(s, st) && !!code && regStatus.status === "approved" && passed} joinMsg={joinMsg} />
-        </main>
-        {joinSession && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="join-class-title">
-            <form onSubmit={confirmJoin} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
-              <div className="text-center">
-                <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><Radio size={22}/></div>
-                <h2 id="join-class-title" className="text-lg font-black text-emerald-950">{t("Enter your class access code", "أدخل رمز دخول الحصة")}</h2>
-                <p className="mt-1 text-xs text-gray-500">{t("Use the access code given when you registered. Your registered name will be used to identify your place.", "استخدم رمز الدخول الذي حصلت عليه عند التسجيل. سيُستخدم اسمك المسجل للتعرّف على مقعدك.")}</p>
-              </div>
-              <input autoFocus required autoCapitalize="characters" className={input} placeholder="TAH-RAM-001" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
-              {joinMsg && <p role="alert" className="text-sm text-rose-700">{joinMsg}</p>}
-              <div className="flex gap-2">
-                <button type="button" onClick={() => { setJoinSession(null); setJoinMsg(""); }} className="min-h-11 flex-1 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-700">{t("Cancel", "إلغاء")}</button>
-                <button type="submit" disabled={joinBusy || !joinCode.trim()} className={`${btn} flex-1`}>{joinBusy ? <Loader2 size={16} className="animate-spin"/> : t("Verify & join", "تحقق وانضم")}</button>
-              </div>
-            </form>
-          </div>
-        )}
+      ),
+    });
+  }
+
+  if (journeyActive) {
+    return (
+      <div dir={dir} className="mx-auto flex h-[calc(100dvh-4.5rem)] w-full max-w-2xl flex-col gap-2 overflow-hidden bg-[#F8F3E6] p-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 text-xs text-emerald-900">
+          <span className="min-w-0 truncate font-bold">{regStatus.full_name}</span>
+          <span className="shrink-0 font-mono">{code3}</span>
+          <button type="button" onClick={signOut} className="shrink-0 underline">{t("Sign out", "خروج")}</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
       </div>
     );
   }
 
   return (
-    <div dir={dir} className={`mx-auto flex w-full max-w-2xl flex-col gap-2 p-2 ${journeyActive ? "h-[calc(100dvh-4.5rem)] overflow-hidden" : "min-h-0 space-y-3 pb-8"}`}>
-      {!journeyActive && <section className="overflow-hidden rounded-2xl p-4 text-white shadow-sm" style={{ background: "linear-gradient(160deg,#052e16,#14532d)" }}>
-        <span className="inline-block rounded-full bg-amber-200 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-amber-950">
-          {t("Before Ramadan", "قبل رمضان")}
-        </span>
-        <h1 className="mt-2 text-xl font-black leading-snug">{t(cohort.title, cohort.title_ar || cohort.title)}</h1>
-        {(cohort.description || cohort.description_ar) && <p className="mt-2 text-sm leading-relaxed text-white/85">{t(cohort.description || "", cohort.description_ar || cohort.description || "")}</p>}
-        <div className="mt-3">
-          {live && regStatus?.status === "approved" && passed ? (
-            <button type="button" onClick={() => setShowClassWorkspace(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 py-4 text-lg font-black text-emerald-950 shadow-lg shadow-amber-900/20">
-              <BookOpen size={20} /> {t("Start Class", "ابدأ الحصة")}
-            </button>
-          ) : live ? (
-            <p className="flex items-center justify-center gap-2 rounded-2xl bg-rose-500/90 py-4 text-lg font-black"><Radio size={20} /> {t("Class is live now", "الحصة مباشرة الآن")}</p>
-          ) : classStartMs !== null ? (
-            <>
-              <p className="mb-2 text-center text-sm font-semibold text-emerald-100">
-                {t("Classes start in", "تبدأ الحصص بعد")}
-              </p>
-              <ClassCountdown targetMs={classStartMs} labels={labels} />
-            </>
-          ) : sessions.length ? (
-            <p className="py-3 text-center font-bold">{t("This class has finished. Jazākum Allāhu khayran!", "انتهت الدورة. جزاكم الله خيرًا!")}</p>
-          ) : (
-            <p className="py-3 text-center font-bold">{t("The schedule will be announced soon.", "سيُعلن الجدول قريبًا.")}</p>
-          )}
-        </div>
-      </section>}
-      {journeyActive && (
-        <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
-          <span className="min-w-0 truncate">{regStatus?.full_name}</span>
-          <span className="shrink-0 font-mono">{code3}</span>
-          <button type="button" onClick={signOut} className="shrink-0 underline">{t("Sign out", "خروج")}</button>
-        </div>
-      )}
-      {journeyActive ? null : code && regStatus ? (
-        <section className="rounded-2xl border border-emerald-900/10 bg-white p-3 shadow-sm">
-          <div className="flex items-center gap-2 text-sm font-bold text-emerald-900"><CheckCircle2 size={18} /> {t("You're registered", "تم تسجيلك")}, {regStatus.full_name}</div>
+    <div dir={dir} className="min-h-[calc(100dvh-4.2rem)] bg-[#F8F3E6]">
+      <div className="mx-auto w-full max-w-md space-y-3 px-4 py-6">
+        <header className="text-center">
+          <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8a6a1f]">{t(cohort.title, cohort.title_ar || cohort.title)}</p>
+          <h1 className="mt-2 font-serif text-2xl font-bold text-emerald-950">
+            {regStatus.status === "rejected" ? t("Please contact us", "تواصل معنا") : t("You are in the waiting room", "أنت في غرفة الانتظار")}
+          </h1>
           <p className="mt-1 text-sm text-gray-600">
-            {regStatus.status === "approved" ? t("Your place is confirmed.", "تم تأكيد مقعدك.")
-              : regStatus.status === "pending" ? t("Awaiting approval. We'll contact you.", "بانتظار الموافقة وسنتواصل معك.")
-              : t("Your registration wasn't accepted. Please contact us.", "لم يتم قبول التسجيل. تواصل معنا.")}
+            {regStatus.status === "rejected" ? t("Your registration wasn't accepted.", "لم يتم قبول التسجيل.") : t("The academy is reviewing your registration.", "الأكاديمية تراجع تسجيلك.")}
           </p>
-          <div className="mt-2 flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-2">
-            <div><div className="text-[11px] font-bold uppercase text-emerald-800">{t("Your access code", "رمز الدخول")}</div><div className="font-mono text-lg font-black tracking-widest text-emerald-950">{code3}</div></div>
-            <button type="button" onClick={copyCode} className="inline-flex h-10 items-center gap-1 rounded-lg border border-emerald-200 bg-white px-3 text-xs font-bold text-emerald-900"><Copy size={14} /> {t("Copy", "نسخ")}</button>
-          </div>
-          <button type="button" onClick={signOut} className="mt-3 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl border-2 border-emerald-950 bg-emerald-950 px-4 py-3 text-base font-black text-white shadow-md transition-all hover:bg-emerald-900 active:scale-[0.99]"><LogOut size={19} strokeWidth={3} />{t("SIGN OUT", "تسجيل الخروج")}</button>
-          <p className="mt-2 text-xs text-gray-500">{t("This is your student ID. Use it with the last 4 digits of your WhatsApp number to sign in.", "هذا رقمك التعريفي. ادخل به مع آخر ٤ أرقام من الواتساب.")}</p>
-          {passed && user && regStatus.status === "approved" && cohort.subject_id && (
-            <Link to={`/student/subjects/${cohort.subject_id}`}
-              className="mt-4 flex min-h-11 items-center justify-center rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white">
-              {t("Open your class workspace", "افتح مساحة الدورة")}
-            </Link>
-          )}
-        </section>
-      ) : null}
+        </header>
 
-      {journeyActive && <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>}
-      {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-      {passed && regStatus.status !== "approved" && <h2 className="text-base font-bold text-emerald-900">{t("Welcome to the waiting room", "أهلًا بك في غرفة الانتظار")}</h2>}
-      {joinSession && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="join-class-title">
-          <form onSubmit={confirmJoin} className="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="text-center">
-              <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-emerald-50 text-emerald-800"><Radio size={22}/></div>
-              <h2 id="join-class-title" className="text-lg font-black text-emerald-950">{t("Enter your class access code", "أدخل رمز دخول الحصة")}</h2>
-              <p className="mt-1 text-xs text-gray-500">{t("Use the access code given when you registered. Your registered name will be used to identify your place.", "استخدم رمز الدخول الذي حصلت عليه عند التسجيل. سيُستخدم اسمك المسجل للتعرّف على مقعدك.")}</p>
-            </div>
-            <input autoFocus required autoCapitalize="characters" className={input} placeholder="TAH-RAM-001" value={joinCode} onChange={(e) => setJoinCode(e.target.value)} />
-            {joinMsg && <p role="alert" className="text-sm text-rose-700">{joinMsg}</p>}
-            <div className="flex gap-2">
-              <button type="button" onClick={() => { setJoinSession(null); setJoinMsg(""); }} className="min-h-11 flex-1 rounded-xl border border-gray-200 px-3 text-sm font-bold text-gray-700">{t("Cancel", "إلغاء")}</button>
-              <button type="submit" disabled={joinBusy || !joinCode.trim()} className={`${btn} flex-1`}>{joinBusy ? <Loader2 size={16} className="animate-spin"/> : t("Verify & join", "تحقق وانضم")}</button>
-            </div>
-          </form>
-        </div>
-      )}
+        <section className={`${card} flex items-center justify-between gap-3`}>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-emerald-950">{regStatus.full_name}</p>
+            <p className="text-xs text-gray-500">{t("Student ID", "الرقم التعريفي")} · <span className="font-mono font-bold text-emerald-900">{code3}</span></p>
+          </div>
+          <button type="button" onClick={copyCode} aria-label={t("Copy student ID", "نسخ الرقم")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E9DFC4] text-emerald-900"><Copy size={16} /></button>
+        </section>
+
+        <section className={`${card} space-y-3 text-center`}>
+          {live ? <p className="font-bold text-emerald-900">{t("Class is live now", "الحصة مباشرة الآن")}</p>
+            : classStartMs !== null && classStartMs > now ? <><p className="text-sm text-gray-600">{t("Classes begin in", "تبدأ الحصص بعد")}</p><LightCountdown targetMs={classStartMs} /></>
+            : focus ? <p className="text-sm text-gray-700">{t("Next class", "الحصة القادمة")}: <strong>{fmtLagos(focus.starts_at, lang)}</strong></p>
+            : <p className="text-sm text-gray-600">{t("The schedule will be announced soon.", "سيُعلن الجدول قريبًا.")}</p>}
+        </section>
+
+        <button type="button" onClick={() => void refreshStatus()} className={primary}>{t("Check my status", "تحقق من حالتي")}</button>
+        <p className="text-center text-xs text-gray-500">{t("To sign in again, use your student ID and the last 4 digits of your WhatsApp number.", "للدخول مرة أخرى استخدم رقمك التعريفي وآخر ٤ أرقام من الواتساب.")}</p>
+        <button type="button" onClick={signOut} className="block w-full py-2 text-center text-sm font-semibold text-gray-500 underline">{t("Sign out", "تسجيل الخروج")}</button>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+      </div>
     </div>
   );
 }
