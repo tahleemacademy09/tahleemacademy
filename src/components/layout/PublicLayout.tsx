@@ -16,7 +16,7 @@ const PublicLayout = () => {
       <Suspense fallback={<PageFallback />}><Outlet /></Suspense>
     </main>
     {showFooter && <Footer />}
-    {pathname !== "/reading-class" && <VisitorChat />}
+    {pathname !== "/reading-class" && pathname !== "/ramadan" && <VisitorChat />}
   </div>
   );
 };
