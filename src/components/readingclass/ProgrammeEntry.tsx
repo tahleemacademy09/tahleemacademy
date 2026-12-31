@@ -47,12 +47,12 @@ export function LightCountdown({ targetMs }: { targetMs: number }) {
 }
 
 type Welcome = {
-  title: string; now: number; open: boolean; full: boolean; placesLeft: number | null;
+  title: string; now: number; open: boolean; full: boolean; placesLeft: number | null; totalPlaces: number | null;
   deadlineMs: number | null; startMs: number | null; live: boolean;
   onRegister: () => void; onSignIn: () => void;
 };
 
-export function ProgrammeWelcome({ title, open, full, placesLeft, deadlineMs, startMs, live, onRegister, onSignIn }: Welcome) {
+export function ProgrammeWelcome({ title, open, full, placesLeft, totalPlaces, deadlineMs, startMs, live, onRegister, onSignIn }: Welcome) {
   const { t, dir } = useLanguage();
   const now = useNow();
   const box = useRef<HTMLDivElement>(null);
@@ -115,7 +115,7 @@ export function ProgrammeWelcome({ title, open, full, placesLeft, deadlineMs, st
           )}
           {open && (
             <p style={{ fontSize: 12, margin: "1dvh 0 0", color: MUTED }}>
-              {placesLeft !== null && <strong style={{ color: GREEN }}>{t(`${placesLeft} places left`, `بقي ${placesLeft} مقعدًا`)}</strong>}
+              {placesLeft !== null && <strong style={{ color: GREEN }}>{t(`${placesLeft}/${totalPlaces ?? "—"} places left`, `بقي ${placesLeft}/${totalPlaces ?? "—"} مقعدًا`)}</strong>}
               {deadlineMs && deadlineMs > now && <> · {t(`registration closes in ${closes.d}d ${closes.h}h ${closes.m}m`, `يغلق التسجيل بعد ${closes.d} يوم ${closes.h} ساعة ${closes.m} دقيقة`)}</>}
             </p>
           )}
