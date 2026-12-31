@@ -190,6 +190,18 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
     return { error };
   }, t("Registration updated.", "تم تحديث التسجيل."));
 
+  const readyIds = regs.filter((r) => r.status === "pending" && r.stage >= 6).map((r) => r.id);
+  const confirmAll = readyIds.length > 0 && (
+    <button type="button" disabled={busy} className="mb-2 min-h-10 w-full rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-50"
+      onClick={() => void run(async () => {
+        const { error } = await db.from("reading_class_registrations").update({ status: "approved" }).in("id", readyIds);
+        await loadDetail(cohortId);
+        return { error };
+      }, t("Students confirmed.", "تم تأكيد الطلاب."))}>
+      {t("Confirm all who finished the exercise", "تأكيد كل من أكمل التمرين")} ({readyIds.length})
+    </button>
+  );
+
   const saveLimits = (patch: Partial<Cohort>) => run(async () => {
     const { error } = await db.from("reading_class_cohorts").update(patch).eq("id", cohortId);
     if (!error) await loadCohorts();
@@ -316,6 +328,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
                 <div className="rounded-lg bg-emerald-50 p-2"><div className="text-lg font-black text-emerald-800">{regs.filter(r => r.status === "approved").length}</div><div className="text-[10px] font-bold text-emerald-900">{t("Confirmed", "مؤكد")}</div></div>
                 <div className="rounded-lg bg-gray-100 p-2"><div className="text-lg font-black text-gray-800">{regs.length}</div><div className="text-[10px] font-bold text-gray-700">{t("Total", "الإجمالي")}</div></div>
               </div>
+              {confirmAll}
               {regs.length === 0 ? <p className="rounded-lg bg-gray-50 p-4 text-center text-xs text-gray-500">{t("No students have registered yet.", "لم يسجل أي طالب بعد.")}</p> : regs.map((r) => {
                 const pct = Math.min(100, Math.round((Number(r.stage || 0) / 6) * 100));
                 return <div key={r.id} className="mb-2 rounded-xl border border-gray-100 bg-gray-50 p-3">
@@ -380,6 +393,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
               <div className="rounded-lg bg-emerald-50 p-2"><div className="text-lg font-black text-emerald-800">{regs.filter(r => r.status === "approved").length}</div><div className="text-[10px] font-bold text-emerald-900">{t("Confirmed", "مؤكد")}</div></div>
               <div className="rounded-lg bg-gray-100 p-2"><div className="text-lg font-black text-gray-800">{regs.length}</div><div className="text-[10px] font-bold text-gray-700">{t("Total registered", "إجمالي المسجلين")}</div></div>
             </div>
+            {confirmAll}
             {regs.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3">
                 <div className="min-w-0">
