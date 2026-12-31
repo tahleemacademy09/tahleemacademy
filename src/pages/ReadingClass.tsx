@@ -7,6 +7,7 @@ import { useNow } from "@/components/readingclass/ClassCountdown";
 import LetterJourney from "@/components/readingclass/LetterJourney";
 import { LightCountdown, ProgrammeAccess, ProgrammeWelcome } from "@/components/readingclass/ProgrammeEntry";
 import ClassLibrary from "@/components/readingclass/ClassLibrary";
+import ReadingClassManager from "@/components/readingclass/ReadingClassManager";
 import { fmtLagos, sessionStates } from "@/lib/readingClass";
 
 type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null; starts_on: string | null };
@@ -34,6 +35,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
   const [joinMsg, setJoinMsg] = useState("");
   const [joinBusy, setJoinBusy] = useState(false);
   const [teacherAt, setTeacherAt] = useState<string | null>(null);
+  const [showProgrammeSettings, setShowProgrammeSettings] = useState(false);
   // ?step=register | signin keeps the phone's Back button returning to the welcome screen.
   const [params, setParams] = useSearchParams();
   const step = params.get("step");
@@ -190,7 +192,10 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
     <ClassLibrary cohortId={cohort.id} code={code} title={cohort.title} titleAr={cohort.title_ar} sessions={sessions} states={states}
       lang={lang} onJoin={() => void join()} joining={joinBusy} joinMsg={joinMsg} {...extra} />
   );
-  if (staff) return workspace({ onBack });
+  if (staff) {
+    if (showProgrammeSettings) return <ReadingClassManager settingsOnly onClose={() => setShowProgrammeSettings(false)} />;
+    return workspace({ onBack, onSettings: () => setShowProgrammeSettings(true) });
+  }
 
   // Visitors see the welcome first; the forms only appear after they tap a button.
   if (!regStatus) {
