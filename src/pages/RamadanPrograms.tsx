@@ -72,7 +72,7 @@ const Spinner = () => (
   </div>
 );
 
-type View = "home" | "reading" | "journey" | "manager" | "content" | "reveal" | "check";
+type View = "home" | "classroom" | "reading" | "journey" | "manager" | "content" | "reveal" | "check";
 
 /** Two big cards (pre-Ramadan class, Ramadan journey); the older admin tools sit in a small row underneath. */
 function AdminTools() {
@@ -80,6 +80,8 @@ function AdminTools() {
   const navigate = useNavigate();
   const [view, setView] = useState<View>("home");
   const cards = [
+    { id: "classroom" as const, icon: Users, en: "Class Room", ar: "الفصل", tagEn: "Live", tagAr: "مباشر",
+      subEn: "The students' class page: join the live class", subAr: "صفحة الطلاب والانضمام للحصة", bg: "linear-gradient(150deg,#0f2d1f,#1a4731)" },
     { id: "reading" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان", tagEn: "Class", tagAr: "دورة",
       subEn: "Learn to read the Qur'an before the month starts", subAr: "تعلّم قراءة القرآن قبل بدء الشهر", bg: "linear-gradient(150deg,#052e16 0%,#0f4a2a 60%,#16613a 100%)" },
     { id: "journey" as const, icon: MapIcon, en: "Ramadan Journey", ar: "رحلة رمضان", tagEn: "30 days", tagAr: "٣٠ يومًا",
@@ -92,7 +94,7 @@ function AdminTools() {
     { id: "check" as const, icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل", dEn: "Check a recitation recording", dAr: "افحص تسجيل تلاوة" },
   ];
   const labels: Record<View, [string, string]> = {
-    home: ["", ""], reading: ["Pre-Ramadan Basic Class", "دورة القراءة قبل رمضان"], journey: ["Ramadan Journey", "رحلة رمضان"],
+    home: ["", ""], classroom: ["", ""], reading: ["Pre-Ramadan Basic Class", "دورة القراءة قبل رمضان"], journey: ["Ramadan Journey", "رحلة رمضان"],
     content: ["Memorisation Content", "محتوى الحفظ"], manager: ["Programme Manager", "إدارة البرنامج"], reveal: ["Read & Reveal", "اقرأ وستظهر"], check: ["Recording Check", "فحص التسجيل"],
   };
   return (
@@ -145,6 +147,8 @@ function AdminTools() {
             <ChevronRight size={18} className="text-gray-400" style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />
           </button>
         </div>
+      ) : view === "classroom" ? (
+        <Suspense fallback={<Spinner />}><ReadingClass staff onBack={() => setView("home")} /></Suspense>
       ) : (
         <>
           {view !== "reading" && (
