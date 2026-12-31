@@ -91,7 +91,7 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
 
       <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: view === "chat" ? "hidden" : "auto", width: "100%", maxWidth: 672, margin: "0 auto", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
         {locked && view !== "chat" && <p style={{ flexShrink: 0, textAlign: "center", padding: 24, borderRadius: 16, background: "#fffdf7", color: "#52605a", fontSize: 13 }}><Lock size={20} style={{ margin: "0 auto 8px" }} />{ar ? "هذا القسم مقفل مؤقتًا. سيظهر المحتوى عند انتهاء العد التنازلي." : "This section is locked for now. Its content will appear when the countdown ends."}</p>}
-        {view === "chat" && <RoomChat cohortId={cohortId} code={code} ar={ar} active={view === "chat"} onUnreadChange={setUnread} />}
+        {view === "chat" && <div style={{ display: view === "chat" ? "flex" : "none", flex: 1, minHeight: 0, flexDirection: "column" }}><RoomChat cohortId={cohortId} code={code} ar={ar} active={view === "chat"} onUnreadChange={setUnread} /></div>}
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         {!locked && view !== "chat" && !cards.length && <p style={{ textAlign: "center", color: "#6b7280", padding: 32, fontSize: 14 }}>{ar ? "لم تُضف مواد بعد." : "Nothing added yet."}</p>}
         {!locked && cards.map((c, i) => {
