@@ -68,7 +68,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   }, [cohortId, room?.current_reg_id]);
 
   const lastId = room?.messages[room.messages.length - 1]?.id;
-  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lastId]);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lastId, active]);
 
   // Grow the message box with the text, like WhatsApp; it scrolls once it reaches max height.
   useEffect(() => {

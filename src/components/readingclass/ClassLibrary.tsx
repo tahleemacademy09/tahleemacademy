@@ -1,9 +1,10 @@
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, MessageCircle, Lock, FileText, Loader2, Video, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ClassCountdown, { useNow } from "./ClassCountdown";
 import RoomChat from "./RoomChat";
+import ReadingPushButton from "./ReadingPushButton";
 import { fmtLagos } from "@/lib/readingClass";
 
 type Item = { id: string; title: string; note?: string | null; url?: string | null };
@@ -33,6 +34,13 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
   const view: Tab = tab;
   const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
+  // Fill exactly the space below the site's top bar, whatever its height.
+  const root = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(72);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (el) setTop(Math.max(0, el.getBoundingClientRect().top + window.scrollY));
+  }, []);
   useEffect(() => {
     if (locked) return;
     void (supabase as any).rpc("get_reading_class_library", { p_cohort_id: cohortId, p_code: code })
@@ -56,46 +64,50 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
         : view === "chat" ? [] : lib[view].map((x) => ({ id: x.id, title: x.title, sub: "", body: x.note?.trim().startsWith("<") ? "" : x.note, url: x.url }));
 
   return (
-    <div dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", height: "calc(100dvh - 4.5rem)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 6, flexShrink: 0 }}>
+    <div ref={root} dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", height: `calc(100dvh - ${top}px)`, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 3, flexShrink: 0 }}>
         {(onBack || onSettings) && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingInline: 14 }}>
             <div>{onBack && <button type="button" onClick={onBack} className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold"><ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}</button>}</div>
             {onSettings && <button type="button" onClick={onSettings} aria-label={ar ? "إعدادات الفصل" : "Class settings"} title={ar ? "إعدادات الفصل" : "Class settings"} className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white"><Settings size={16} /></button>}
           </div>
         )}
-        <h1 style={{ fontFamily: SERIF, fontSize: 18, lineHeight: 1.2, fontWeight: 700, margin: "5px 14px 0" }}>{title}</h1>
-        {titleAr && <p dir="rtl" style={{ fontFamily: "'Amiri',serif", color: "#C9A84C", fontSize: 14, lineHeight: 1.25, margin: "3px 14px 0" }}>{titleAr}</p>}
+        <h1 style={{ fontFamily: SERIF, fontSize: 14, lineHeight: 1.2, fontWeight: 700, margin: "2px 14px 0" }}>{title}</h1>
+        {titleAr && <p dir="rtl" style={{ fontFamily: "'Amiri',serif", color: "#C9A84C", fontSize: 11, lineHeight: 1.2, margin: "1px 14px 0" }}>{titleAr}</p>}
         {waiting && (
-          <div style={{ maxWidth: 340, margin: "5px auto 0", padding: "0 12px" }}>
-            <p style={{ fontSize: 10, opacity: 0.8, marginBottom: 2 }}>{ar ? "تبدأ الحصص بعد" : "Classes begin in"}</p>
-            <ClassCountdown targetMs={startMs!} labels={ar ? ["يوم", "ساعة", "دقيقة", "ثانية"] : ["Days", "Hours", "Mins", "Secs"]} />
+          <div style={{ maxWidth: 260, margin: "3px auto 0", padding: "0 12px" }}>
+            <p style={{ fontSize: 9, opacity: 0.8, marginBottom: 2 }}>{ar ? "تبدأ الحصص بعد" : "Classes begin in"}</p>
+            <ClassCountdown compact targetMs={startMs!} labels={ar ? ["يوم", "ساعة", "دقيقة", "ثانية"] : ["Days", "Hours", "Mins", "Secs"]} />
           </div>
         )}
-        {!waiting && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 7 }}>
+        {!waiting && <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 3 }}>
           <div style={{ width: 110, height: 4, borderRadius: 9, background: "rgba(255,255,255,.2)" }}>
             <div style={{ width: `${sessions.length ? (done / sessions.length) * 100 : 0}%`, height: "100%", borderRadius: 9, background: "#C9A84C" }} />
           </div>
           <span style={{ fontSize: 11, opacity: 0.8 }}>{done}/{sessions.length}</span>
         </div>}
-        {teacherHere && <p role="status" style={{ margin: "6px 0 0", fontSize: 11, fontWeight: 700, color: "#86efac" }}>● {ar ? "المعلم في الحصة الآن" : "Your teacher is in class now"}</p>}
-        {(!waiting || staffView || teacherHere) && <button type="button" onClick={onJoin} disabled={joining} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-xl px-7 text-sm font-bold disabled:opacity-60" style={{ background: "#C9A84C", color: "#0f2d1f", boxShadow: "0 8px 24px rgba(201,168,76,.35)" }}>
-          {joining ? <Loader2 size={18} className="animate-spin" /> : <Video size={18} />} {ar ? "الحصة" : "Class"}
-        </button>}
-        {joinMsg && <p role="alert" style={{ color: "#fecaca", fontSize: 13, margin: "8px 16px 0" }}>{joinMsg}</p>}
-        <div role="tablist" style={{ display: "flex", marginTop: 5, overflowX: "auto" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 4 }}>
+          {teacherHere && <p role="status" style={{ margin: 0, fontSize: 10, fontWeight: 700, color: "#86efac" }}>● {ar ? "المعلم في الحصة الآن" : "Your teacher is in class now"}</p>}
+          {/* Grey until the countdown ends; only the admin can enter early. */}
+          <button type="button" onClick={onJoin} disabled={locked || joining} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-4 text-xs font-bold disabled:cursor-not-allowed" style={locked ? { background: "#9ca3af", color: "#374151" } : { background: "#C9A84C", color: "#0f2d1f" }}>
+            {joining ? <Loader2 size={14} className="animate-spin" /> : locked ? <Lock size={14} /> : <Video size={14} />} {ar ? "الحصة" : "Class"}
+          </button>
+        </div>
+        {joinMsg && <p role="alert" style={{ color: "#fecaca", fontSize: 11, margin: "3px 16px 0" }}>{joinMsg}</p>}
+        <div role="tablist" style={{ display: "flex", marginTop: 2, overflowX: "auto" }}>
           {tabs.map(([id, label, Icon]) => (
             <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => { setTab(id); setOpen(null); }}
-              style={{ flex: "1 1 20%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, padding: "6px 2px 6px", background: "none", border: 0, borderBottom: `3px solid ${view === id ? "#fff" : "transparent"}`, color: view === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 10, lineHeight: 1.15, fontWeight: 700 }}>
+              style={{ flex: "1 1 20%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 1, padding: "3px 2px", background: "none", border: 0, borderBottom: `3px solid ${view === id ? "#fff" : "transparent"}`, color: view === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 10, lineHeight: 1.15, fontWeight: 700 }}>
               <span>{locked && id !== "chat" ? <Lock size={12} /> : <Icon size={15} />}{id === "chat" && unread > 0 && <b style={{ marginLeft: 4, borderRadius: 20, background: "#dc2626", color: "#fff", padding: "1px 5px", fontSize: 10 }}>{unread > 99 ? "99+" : unread}</b>}</span><span>{label}</span>
             </button>
           ))}
         </div>
       </header>
 
-      <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: view === "chat" ? "hidden" : "auto", width: "100%", maxWidth: 672, margin: "0 auto", padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: view === "chat" ? "hidden" : "auto", width: "100%", maxWidth: 672, margin: "0 auto", padding: 6, display: "flex", flexDirection: "column", gap: 6 }}>
         {locked && view !== "chat" && <p style={{ flexShrink: 0, textAlign: "center", padding: 24, borderRadius: 16, background: "#fffdf7", color: "#52605a", fontSize: 13 }}><Lock size={20} style={{ margin: "0 auto 8px" }} />{ar ? "هذا القسم مقفل مؤقتًا. سيظهر المحتوى عند انتهاء العد التنازلي." : "This section is locked for now. Its content will appear when the countdown ends."}</p>}
-        {view === "chat" && <div style={{ display: view === "chat" ? "flex" : "none", flex: 1, minHeight: 0, flexDirection: "column" }}><RoomChat cohortId={cohortId} code={code} ar={ar} active={view === "chat"} onUnreadChange={setUnread} /></div>}
+        {view === "chat" && !staffView && <ReadingPushButton compact cohortId={cohortId} code={code} ar={ar} />}
+        <div style={{ display: view === "chat" ? "flex" : "none", flex: 1, minHeight: 0, flexDirection: "column" }}><RoomChat cohortId={cohortId} code={code} ar={ar} active={view === "chat"} onUnreadChange={setUnread} /></div>
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
         {!locked && view !== "chat" && !cards.length && <p style={{ textAlign: "center", color: "#6b7280", padding: 32, fontSize: 14 }}>{ar ? "لم تُضف مواد بعد." : "Nothing added yet."}</p>}
         {!locked && cards.map((c, i) => {

@@ -42,7 +42,7 @@ const ON_EVENT = "reading-push-on"; // keeps the pop-up and the inline button in
 const askedRecently = () => { try { return Date.now() - Number(localStorage.getItem(LATER) || 0) < 20 * 60 * 60 * 1000; } catch { return false; } };
 
 /** `popup` renders the on-arrival prompt instead of the inline button. */
-export default function ReadingPushButton({ cohortId, code, ar, popup = false }: { cohortId: string; code: string; ar: boolean; popup?: boolean }) {
+export default function ReadingPushButton({ cohortId, code, ar, popup = false, compact = false }: { cohortId: string; code: string; ar: boolean; popup?: boolean; compact?: boolean }) {
   const [on, setOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
@@ -60,7 +60,7 @@ export default function ReadingPushButton({ cohortId, code, ar, popup = false }:
     if (supported() && Notification.permission === "granted") void save(cohortId, code).then(setOn).catch(() => {});
   }, [cohortId, code]);
 
-  if (on) return popup ? null : <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-900"><BellRing size={14} /> {ar ? "التذكيرات مفعّلة" : "Reminders are on"}</p>;
+  if (on) return popup || compact ? null : <p className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-900"><BellRing size={14} /> {ar ? "التذكيرات مفعّلة" : "Reminders are on"}</p>;
 
   const enable = async () => {
     setNote("");
