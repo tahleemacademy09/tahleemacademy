@@ -205,23 +205,39 @@ const PublicNav = () => {
         .mob-row:hover { background:rgba(6,78,59,.04) !important; }
         .enroll-step { transition: background .15s; }
         .enroll-step:hover { background: rgba(6,78,59,.03); }
+        .public-nav-inner { width:100%; box-sizing:border-box; }
+        .public-nav-links { flex:1 1 auto; min-width:0; justify-content:center; }
+        .public-nav-link { white-space:nowrap; flex:0 0 auto; }
+        .public-nav-actions { flex:0 0 auto; white-space:nowrap; }
+        .public-nav-action { white-space:nowrap; flex:0 0 auto; }
+        @media(min-width:769px) and (max-width:1100px) {
+          .public-nav-inner { padding-left:10px!important; padding-right:10px!important; gap:7px!important; }
+          .public-nav-logo { gap:6px!important; }
+          .public-nav-logo img { width:32px!important; height:32px!important; }
+          .public-nav-logo-name { font-size:13px!important; }
+          .public-nav-links { gap:0!important; }
+          .public-nav-link { padding:6px 7px!important; font-size:11px!important; }
+          .public-nav-actions { gap:5px!important; }
+          .public-nav-action { padding:7px 9px!important; font-size:10px!important; gap:4px!important; border-radius:8px!important; }
+          .public-nav-action svg { width:12px!important; height:12px!important; }
+        }
         @media(min-width:769px){ .mobile-only{ display:none!important } }
         @media(max-width:768px){ .desktop-only{ display:none!important } }
       `}</style>
 
       <header style={{ position:"sticky", top:0, zIndex:200, background:"#fff", borderBottom:"1px solid rgba(6,78,59,.1)", boxShadow:"0 1px 8px rgba(6,78,59,.06)" }}>
-        <div style={{ maxWidth:1200, margin:"0 auto", padding:"0 20px", height:64, display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
+        <div className="public-nav-inner" style={{ maxWidth:1200, margin:"0 auto", padding:"0 20px", height:64, display:"flex", alignItems:"center", justifyContent:"space-between", gap:16 }}>
 
           {/* Logo */}
-          <Link to="/" onClick={close} style={{ textDecoration:"none", display:"flex", alignItems:"center", gap:10, flexShrink:0 }}>
+          <Link to="/" onClick={close} className="public-nav-logo" style={{ textDecoration:"none", display:"flex", alignItems:"center", gap:10, flexShrink:0, whiteSpace:"nowrap" }}>
             <img src="/brand-logo.png" alt="Tahleem Academy" style={{ width:40, height:40, borderRadius:10, objectFit:"contain", flexShrink:0 }} />
-            <div style={{ fontSize:16, fontWeight:900, color:G, lineHeight:1 }}>Tahleem <span style={{ color:GOLD }}>Academy</span></div>
+            <div className="public-nav-logo-name" style={{ fontSize:16, fontWeight:900, color:G, lineHeight:1, whiteSpace:"nowrap" }}>Tahleem <span style={{ color:GOLD }}>Academy</span></div>
           </Link>
 
           {/* Desktop nav */}
-          <nav className="desktop-only" style={{ display:"flex", alignItems:"center", gap:2 }}>
+          <nav className="desktop-only public-nav-links" style={{ display:"flex", alignItems:"center", gap:2 }}>
             {NAV_LINKS.map(link => (
-              <Link key={link.to} to={link.to} className="nav-link-desktop"
+              <Link key={link.to} to={link.to} className="nav-link-desktop public-nav-link"
                 style={{ padding:"6px 14px", borderRadius:8, textDecoration:"none", fontSize:14, fontWeight:isActive(link.to)?700:500, color:isActive(link.to)?G:"#555", background:isActive(link.to)?"#F0FDF4":"transparent", transition:"color .15s" }}>
                 {link.label}
               </Link>
@@ -229,15 +245,15 @@ const PublicNav = () => {
           </nav>
 
           {/* Desktop CTAs */}
-          <div className="desktop-only" style={{ display:"flex", alignItems:"center", gap:8 }}>
-            <button onClick={() => setPanel(p => p === "enroll" ? null : "enroll")}
+          <div className="desktop-only public-nav-actions" style={{ display:"flex", alignItems:"center", gap:8 }}>
+            <button className="public-nav-action" onClick={() => setPanel(p => p === "enroll" ? null : "enroll")}
               style={{ padding:"8px 18px", borderRadius:10, fontSize:13, fontWeight:700, color:"#fff", background:`linear-gradient(135deg,${GOLD},#B8860B)`, border:"none", cursor:"pointer", display:"flex", alignItems:"center", gap:6, boxShadow:"0 2px 8px rgba(212,168,67,.3)", animation:"glow 3s infinite" }}>
               <Star size={13} fill="currentColor" /> How to Enroll
             </button>
-            <Link to={loginTo} style={{ padding:"8px 16px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:600, color:G, border:`1.5px solid rgba(6,78,59,.2)`, display:"flex", alignItems:"center", gap:6 }}>
+            <Link to={loginTo} className="public-nav-action" style={{ padding:"8px 16px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:600, color:G, border:`1.5px solid rgba(6,78,59,.2)`, display:"flex", alignItems:"center", gap:6 }}>
               <LogIn size={14} /> Sign In
             </Link>
-            <Link to="/register" style={{ padding:"8px 18px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:700, color:"#fff", background:`linear-gradient(135deg,${G},${GM})`, display:"flex", alignItems:"center", gap:6, boxShadow:"0 2px 8px rgba(6,78,59,.25)" }}>
+            <Link to="/register" className="public-nav-action" style={{ padding:"8px 18px", borderRadius:10, textDecoration:"none", fontSize:13, fontWeight:700, color:"#fff", background:`linear-gradient(135deg,${G},${GM})`, display:"flex", alignItems:"center", gap:6, boxShadow:"0 2px 8px rgba(6,78,59,.25)" }}>
               <UserPlus size={14} /> Register
             </Link>
           </div>
