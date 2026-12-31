@@ -105,9 +105,11 @@ const JoinClass = () => {
     try {
       const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || "https://zqniborlnbpkjdmyssnl.supabase.co";
       const supabaseKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+      // Signed-in admins and teachers need their token to get host controls.
+      const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(`${supabaseUrl}/functions/v1/public-class-token`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "apikey": supabaseKey },
+        headers: { "Content-Type": "application/json", "apikey": supabaseKey, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) },
         body: JSON.stringify({
           room_code: roomCode,
           guest_name: guestName.trim(),
