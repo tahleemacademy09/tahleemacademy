@@ -579,6 +579,7 @@ function AppStateRestorer() {
   useEffect(() => {
     if (ignoreNextRouteRef.current) {
       ignoreNextRouteRef.current = false;
+      lastRouteRef.current = { pathname: location.pathname, search: location.search, hash: location.hash };
       return;
     }
     const current = { pathname: location.pathname, search: location.search, hash: location.hash };
@@ -598,7 +599,7 @@ function AppStateRestorer() {
       }
     }
     lastRouteRef.current = current;
-  }, [location.pathname, location.search, location.key]);
+  }, [location.pathname, location.search, location.hash, location.key]);
 
   // Central Android system-back handling for normal app navigation.
   // The live-class overlay keeps ownership during a connected call.
