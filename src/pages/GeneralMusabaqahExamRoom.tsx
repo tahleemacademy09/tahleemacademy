@@ -1521,7 +1521,7 @@ export default function GeneralMusabaqahExamRoom() {
           scrolling strip, so they can't drift or get pushed off-screen). Everything else lives
           in the info strip underneath. */}
       <div style={{ position: "relative", display: "grid", gridTemplateColumns: "32px minmax(0,1fr) auto 32px 32px 32px", alignItems: "center", gap: 8, padding: "7px 12px", minHeight: 54, background: "rgba(4,12,6,0.98)", borderBottom: "1px solid rgba(201,168,76,0.18)" }}>
-        <button onClick={() => navigate(isJudge ? judgeHome : studentHome)} aria-label="Back" style={HEADER_BTN}><ArrowLeft size={16} /></button>
+        <button onClick={() => navigate(-1)} aria-label="Back" style={HEADER_BTN}><ArrowLeft size={16} /></button>
         <div style={{ minWidth: 0 }}>
           <div style={{ color: "#fff", fontWeight: 800, fontSize: 13, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{event?.title}</div>
           <div style={{ color: "rgba(255,255,255,0.52)", fontSize: 10, marginTop: 1 }}>{stages.length > 0 && stageProgress?.activeStage ? `Stage ${stageProgress.activeIndex + 1}/${stages.length}` : (isJudge ? "Judge" : isOnStage ? "Participant" : "Watching")}</div>
