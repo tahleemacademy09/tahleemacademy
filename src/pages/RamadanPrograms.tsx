@@ -12,7 +12,6 @@ const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanP
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
 const RamadanJourneyAdmin = lazy(() => import("@/components/ramadan/RamadanJourneyAdmin"));
 const ReadingClass = lazy(() => import("@/pages/ReadingClass"));
-const ReadingClassManager = lazy(() => import("@/components/readingclass/ReadingClassManager"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
 const JOURNEY_PUBLIC = false;
@@ -72,7 +71,7 @@ const Spinner = () => (
   </div>
 );
 
-type View = "home" | "classroom" | "reading" | "journey" | "manager" | "content" | "reveal" | "check";
+type View = "home" | "classroom" | "journey" | "manager" | "content" | "reveal" | "check";
 
 /** Two big cards (pre-Ramadan class, Ramadan journey); the older admin tools sit in a small row underneath. */
 function AdminTools() {
@@ -80,10 +79,8 @@ function AdminTools() {
   const navigate = useNavigate();
   const [view, setView] = useState<View>("home");
   const cards = [
-    { id: "classroom" as const, icon: Users, en: "Class Room", ar: "الفصل", tagEn: "Live", tagAr: "مباشر",
-      subEn: "The students' class page: join the live class", subAr: "صفحة الطلاب والانضمام للحصة", bg: "linear-gradient(150deg,#0f2d1f,#1a4731)" },
-    { id: "reading" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان", tagEn: "Class", tagAr: "دورة",
-      subEn: "Learn to read the Qur'an before the month starts", subAr: "تعلّم قراءة القرآن قبل بدء الشهر", bg: "linear-gradient(150deg,#052e16 0%,#0f4a2a 60%,#16613a 100%)" },
+    { id: "classroom" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان", tagEn: "Classroom", tagAr: "الفصل",
+      subEn: "Classroom, schedule, lessons and programme settings in one place", subAr: "الفصل والجدول والدروس وإعدادات البرنامج في مكان واحد", bg: "linear-gradient(150deg,#0f2d1f,#1a4731)" },
     { id: "journey" as const, icon: MapIcon, en: "Ramadan Journey", ar: "رحلة رمضان", tagEn: "30 days", tagAr: "٣٠ يومًا",
       subEn: "Story, Qur'an, hadith & mutun — with a class every 3 days", subAr: "قصة وقرآن وحديث ومتون — وحصة كل ٣ أيام", bg: "linear-gradient(150deg,#0a2f3a 0%,#0e4a45 60%,#14634f 100%)" },
   ];
@@ -94,7 +91,7 @@ function AdminTools() {
     { id: "check" as const, icon: FileAudio, en: "Recording Check", ar: "فحص التسجيل", dEn: "Check a recitation recording", dAr: "افحص تسجيل تلاوة" },
   ];
   const labels: Record<View, [string, string]> = {
-    home: ["", ""], classroom: ["", ""], reading: ["Pre-Ramadan Basic Class", "دورة القراءة قبل رمضان"], journey: ["Ramadan Journey", "رحلة رمضان"],
+    home: ["", ""], classroom: ["", ""], journey: ["Ramadan Journey", "رحلة رمضان"],
     content: ["Memorisation Content", "محتوى الحفظ"], manager: ["Programme Manager", "إدارة البرنامج"], reveal: ["Read & Reveal", "اقرأ وستظهر"], check: ["Recording Check", "فحص التسجيل"],
   };
   return (
@@ -151,7 +148,7 @@ function AdminTools() {
         <Suspense fallback={<Spinner />}><ReadingClass staff onBack={() => setView("home")} /></Suspense>
       ) : (
         <>
-          {view !== "reading" && (
+          {(
             <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 pt-4">
               <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-bold text-gray-800 shadow-sm" style={{ borderColor: "#e7dfc8" }}>
                 <ArrowLeft size={16} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
@@ -160,7 +157,7 @@ function AdminTools() {
             </div>
           )}
           <Suspense fallback={<Spinner />}>
-            {view === "reading" ? <ReadingClassManager /> : view === "journey" ? <RamadanJourney /> : view === "content" ? <RamadanJourneyAdmin />
+            {view === "journey" ? <RamadanJourney /> : view === "content" ? <RamadanJourneyAdmin />
               : view === "manager" ? <RamadanProgrammeManager /> : view === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
           </Suspense>
         </>
