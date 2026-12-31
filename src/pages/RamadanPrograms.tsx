@@ -79,7 +79,20 @@ function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
   const [view, setView] = useState<View>("home");
+  const [viewHistory, setViewHistory] = useState<View[]>([]);
   const [classSettingsOpen, setClassSettingsOpen] = useState(false);
+  const openView = (next: View) => {
+    setViewHistory((history) => [...history, view]);
+    setView(next);
+  };
+  const goBack = () => {
+    setClassSettingsOpen(false);
+    setViewHistory((history) => {
+      const previous = history[history.length - 1] ?? "home";
+      setView(previous);
+      return history.slice(0, -1);
+    });
+  };
   const cards = [
     { id: "classroom" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان", tagEn: "Classroom", tagAr: "الفصل",
       subEn: "Classroom, schedule, lessons and programme settings in one place", subAr: "الفصل والجدول والدروس وإعدادات البرنامج في مكان واحد", bg: "linear-gradient(150deg,#0f2d1f,#1a4731)" },
@@ -108,7 +121,7 @@ function AdminTools() {
 
           <div className="space-y-3">
             {cards.map(({ id, icon: Icon, en, ar, tagEn, tagAr, subEn, subAr, bg }) => (
-              <button key={id} onClick={() => setView(id)} className="group relative flex w-full items-center gap-4 overflow-hidden rounded-3xl p-5 text-start text-white transition active:scale-[0.99]" style={{ background: bg, boxShadow: "0 12px 28px rgba(6,60,40,.25)" }}>
+              <button key={id} onClick={() => openView(id)} className="group relative flex w-full items-center gap-4 overflow-hidden rounded-3xl p-5 text-start text-white transition active:scale-[0.99]" style={{ background: bg, boxShadow: "0 12px 28px rgba(6,60,40,.25)" }}>
                 <span aria-hidden className="pointer-events-none absolute -end-8 -top-10 h-36 w-36 rounded-full" style={{ border: "22px solid rgba(253,230,138,.09)" }} />
                 <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.18)" }}><Icon size={27} color="#fde68a" /></span>
                 <span className="relative min-w-0 flex-1">
@@ -149,7 +162,7 @@ function AdminTools() {
       ) : view === "classroom" ? (
         <div dir={dir} className="mx-auto max-w-2xl px-2.5 pb-6 pt-2">
           <Suspense fallback={<Spinner />}>
-            <ReadingClass staff onBack={() => setView("home")} />
+            <ReadingClass staff onBack={goBack} />
             {classSettingsOpen && (
               <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/40 p-2.5" role="dialog" aria-modal="true" aria-label={t("Pre-Ramadan Basic Class settings", "إعدادات دورة القراءة قبل رمضان")}>
                 <div className="mx-auto min-h-full max-w-2xl rounded-2xl bg-[#f8faf7] py-2 shadow-2xl">
@@ -163,7 +176,7 @@ function AdminTools() {
         <>
           {(
             <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 pt-4">
-              <button onClick={() => setView("home")} className="inline-flex h-10 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-bold text-gray-800 shadow-sm" style={{ borderColor: "#e7dfc8" }}>
+              <button onClick={goBack} className="inline-flex h-10 items-center gap-1.5 rounded-full border bg-white px-3.5 text-sm font-bold text-gray-800 shadow-sm" style={{ borderColor: "#e7dfc8" }}>
                 <ArrowLeft size={16} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
               </button>
               <span className="truncate text-[17px] font-bold" style={{ color: "#12372a", fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(labels[view][0], labels[view][1])}</span>
