@@ -9,6 +9,7 @@ import { LightCountdown, ProgrammeAccess, ProgrammeWelcome } from "@/components/
 import ClassLibrary from "@/components/readingclass/ClassLibrary";
 import ReadingClassManager from "@/components/readingclass/ReadingClassManager";
 import { fmtLagos, sessionStates } from "@/lib/readingClass";
+import { useLiveClass } from "@/contexts/LiveClassContext";
 
 type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null; starts_on: string | null };
 type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
@@ -19,6 +20,7 @@ const saveCode = (id: string, code: string) => { try { localStorage.setItem(keyF
 
 export default function ReadingClass({ staff = false, onBack }: { staff?: boolean; onBack?: () => void } = {}) {
   const { t, dir, language } = useLanguage();
+  const { joinClass, inCall, activeSubject } = useLiveClass();
   const lang = language === "ar" ? "ar" : "en";
   const now = useNow(15000);
   const [cohort, setCohort] = useState<Cohort | null>(null);
@@ -170,10 +172,27 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
       setJoinMsg(linkError?.message ?? t("The class room isn't ready yet.", "الفصل غير جاهز بعد."));
       return;
     }
-    const destination = new URL(data as string, window.location.origin);
-    destination.searchParams.set("name", regStatus?.full_name ?? "Teacher");
+    // Keep the existing Ramadan registration check above, but enter through
+    // Tahleem's authenticated classroom overlay instead of the standalone guest room.
+    if (!cohort.subject_id) {
+      setJoinBusy(false);
+      setJoinMsg(t("The normal classroom has not been linked to this programme yet.", "لم يتم ربط الفصل المعتاد بهذا البرنامج بعد."));
+      return;
+    }
+    const { data: subject, error: subjectError } = await (supabase as any)
+      .from("subjects").select("*").eq("id", cohort.subject_id).maybeSingle();
+    if (subjectError || !subject) {
+      setJoinBusy(false);
+      setJoinMsg(subjectError?.message ?? t("The linked classroom could not be found.", "تعذر العثور على الفصل المرتبط."));
+      return;
+    }
+    if (inCall && activeSubject?.id !== subject.id) {
+      setJoinBusy(false);
+      setJoinMsg(t("Please leave your current live class before joining the Ramadan class.", "يرجى مغادرة الفصل المباشر الحالي قبل دخول فصل رمضان."));
+      return;
+    }
+    if (!inCall) joinClass(subject);
     setJoinBusy(false);
-    window.location.assign(destination.toString());
   };
 
   // Pull the latest approval status without signing in again.
