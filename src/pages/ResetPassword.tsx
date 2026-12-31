@@ -22,34 +22,63 @@ const ResetPassword = () => {
   const [tokenError, setTokenError] = useState(false);
 
   useEffect(() => {
+    let active = true;
+    let redirectTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const fail = () => {
+      if (!active) return;
+      setTokenError(true);
+      redirectTimer = setTimeout(() => {
+        if (active) navigate("/login", { replace: true });
+      }, 5000);
+    };
+
     const init = async () => {
-      // Modern Supabase PKCE flow: token arrives as ?code= query param
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get("code");
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+        const code = params.get("code");
+        const tokenHash = params.get("token_hash") || hashParams.get("token_hash");
+        const type = params.get("type") || hashParams.get("type");
+        const accessToken = hashParams.get("access_token");
+        const refreshToken = hashParams.get("refresh_token");
 
-      // Legacy implicit flow: token arrives as #type=recovery in hash
-      const hash = window.location.hash;
-      const isLegacyRecovery = hash.includes("type=recovery");
-
-      if (code) {
-        // Exchange the one-time code for a session
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) {
-          setTokenError(true);
-          setTimeout(() => navigate("/login", { replace: true }), 3000);
+        // Supabase email templates may use either PKCE code or token_hash links.
+        if (code) {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (error) throw error;
+        } else if (tokenHash && type === "recovery") {
+          const { error } = await supabase.auth.verifyOtp({
+            token_hash: tokenHash,
+            type: "recovery",
+          });
+          if (error) throw error;
+        } else if (type === "recovery" && accessToken && refreshToken) {
+          const { error } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (error) throw error;
         } else {
-          setSessionReady(true);
+          // Allow the Supabase client a moment to restore an implicit-flow session.
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          if (!data.session) throw new Error("This password reset link is invalid or has expired. Request a new link.");
         }
-      } else if (isLegacyRecovery) {
-        // Legacy hash-based flow — session is set automatically by Supabase
-        setSessionReady(true);
-      } else {
-        // No valid recovery token at all — redirect to login
-        navigate("/login", { replace: true });
+
+        const { data, error } = await supabase.auth.getSession();
+        if (error || !data.session) throw error || new Error("Recovery session was not created.");
+        if (active) setSessionReady(true);
+      } catch {
+        fail();
       }
     };
 
     init();
+    return () => {
+      active = false;
+      if (redirectTimer) clearTimeout(redirectTimer);
+    };
   }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -72,13 +101,20 @@ const ResetPassword = () => {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    setLoading(false);
-    if (error) {
-      toast({ title: t("Error", "خطأ"), description: error.message, variant: "destructive" });
-    } else {
+    try {
+      const { data, error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      if (!data.user) throw new Error("Password update could not be confirmed. Please request a new reset link.");
       setSuccess(true);
       setTimeout(() => navigate("/login", { replace: true }), 3000);
+    } catch (err: any) {
+      toast({
+        title: t("Unable to update password", "تعذّر تحديث كلمة المرور"),
+        description: err?.message || t("Please request a new reset link.", "يرجى طلب رابط جديد."),
+        variant: "destructive",
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
