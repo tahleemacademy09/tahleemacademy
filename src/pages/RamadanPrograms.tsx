@@ -11,6 +11,7 @@ const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"))
 const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanProgrammeManager"));
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
 const RamadanJourneyAdmin = lazy(() => import("@/components/ramadan/RamadanJourneyAdmin"));
+const ReadingClass = lazy(() => import("@/pages/ReadingClass"));
 const ReadingClassManager = lazy(() => import("@/components/readingclass/ReadingClassManager"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
@@ -169,9 +170,9 @@ export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
   if (loading) return <Spinner />;
   if (!hasRole("admin")) {
-    return JOURNEY_PUBLIC
-      ? <Suspense fallback={<Spinner />}><RamadanParticipantExperience /></Suspense>
-      : <ComingSoon />;
+    // Public visitors land directly on the programme countdown and its
+    // dedicated registration/sign-up experience. Admin tools remain private.
+    return <Suspense fallback={<Spinner />}><ReadingClass /></Suspense>;
   }
   return <AdminTools />;
 }
