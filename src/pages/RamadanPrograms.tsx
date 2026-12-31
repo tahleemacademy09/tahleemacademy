@@ -12,6 +12,7 @@ const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanP
 const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
 const RamadanJourneyAdmin = lazy(() => import("@/components/ramadan/RamadanJourneyAdmin"));
 const ReadingClass = lazy(() => import("@/pages/ReadingClass"));
+const ReadingClassManager = lazy(() => import("@/components/readingclass/ReadingClassManager"));
 
 /** Flip to true to open the Journey to every student (admins always see it). */
 const JOURNEY_PUBLIC = false;
@@ -78,6 +79,7 @@ function AdminTools() {
   const { t, dir } = useLanguage();
   const navigate = useNavigate();
   const [view, setView] = useState<View>("home");
+  const [classSettingsOpen, setClassSettingsOpen] = useState(false);
   const cards = [
     { id: "classroom" as const, icon: GraduationCap, en: "Pre-Ramadan Basic Class", ar: "دورة القراءة قبل رمضان", tagEn: "Classroom", tagAr: "الفصل",
       subEn: "Classroom, schedule, lessons and programme settings in one place", subAr: "الفصل والجدول والدروس وإعدادات البرنامج في مكان واحد", bg: "linear-gradient(150deg,#0f2d1f,#1a4731)" },
@@ -145,7 +147,28 @@ function AdminTools() {
           </button>
         </div>
       ) : view === "classroom" ? (
-        <Suspense fallback={<Spinner />}><ReadingClass staff onBack={() => setView("home")} /></Suspense>
+        <div dir={dir} className="mx-auto max-w-2xl px-2.5 pb-6 pt-2">
+          <header className="sticky top-0 z-20 mb-2 flex items-center justify-between gap-3 rounded-xl border border-emerald-900/10 bg-[#fffdf7]/95 px-3 py-2 shadow-sm backdrop-blur">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold text-emerald-950">{t("Pre-Ramadan Basic Class", "دورة القراءة الأساسية قبل رمضان")}</p>
+              <p className="text-[11px] text-gray-500">{t("Classroom", "الفصل الدراسي")}</p>
+            </div>
+            <button type="button" onClick={() => setClassSettingsOpen(true)}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-emerald-900/15 bg-white px-3 text-xs font-bold text-emerald-900 shadow-sm">
+              <CalendarDays size={15} /> {t("Settings", "الإعدادات")}
+            </button>
+          </header>
+          <Suspense fallback={<Spinner />}>
+            <ReadingClass staff onBack={() => setView("home")} />
+            {classSettingsOpen && (
+              <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/40 p-2.5" role="dialog" aria-modal="true" aria-label={t("Pre-Ramadan Basic Class settings", "إعدادات دورة القراءة قبل رمضان")}>
+                <div className="mx-auto min-h-full max-w-2xl rounded-2xl bg-[#f8faf7] py-2 shadow-2xl">
+                  <ReadingClassManager settingsOnly onClose={() => setClassSettingsOpen(false)} />
+                </div>
+              </div>
+            )}
+          </Suspense>
+        </div>
       ) : (
         <>
           {(
