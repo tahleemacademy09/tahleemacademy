@@ -325,7 +325,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
                   <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-gray-600"><span>{t("Registration progress", "تقدم التسجيل")} · {r.stage}/6</span><span>{pct}%</span></div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-200"><div className="h-full rounded-full bg-emerald-600" style={{ width: pct + "%" }} /></div>
                   {r.notes && <p className="mt-2 text-[11px] text-gray-600">{t("Notes:", "ملاحظات:")} {r.notes}</p>}
-                  <div className="mt-2 flex flex-wrap gap-2"><a href={"https://wa.me/" + r.phone.replace(/\\D/g, "")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center rounded-lg bg-emerald-100 px-3 text-[11px] font-bold text-emerald-900">{t("WhatsApp", "واتساب")}</a>
+                  <div className="mt-2 flex flex-wrap gap-2"><a href={"https://wa.me/" + r.phone.replace(/\D/g, "")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center rounded-lg bg-emerald-100 px-3 text-[11px] font-bold text-emerald-900">{t("WhatsApp", "واتساب")}</a>
                     {r.status !== "approved" && <button disabled={busy} onClick={() => void setRegStatus(r.id, "approved")} className="min-h-8 rounded-lg bg-emerald-800 px-3 text-[11px] font-bold text-white disabled:opacity-50">{t("Confirm student", "تأكيد الطالب")}</button>}
                     {r.status !== "rejected" && <button disabled={busy} onClick={() => void setRegStatus(r.id, "rejected")} className="min-h-8 rounded-lg bg-gray-200 px-3 text-[11px] font-bold text-gray-800 disabled:opacity-50">{t("Reject", "رفض")}</button>}
                   </div>
