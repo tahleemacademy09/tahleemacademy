@@ -8,7 +8,7 @@ import { useNavigate } from "react-router-dom";
 import {
   CheckCircle2, Star, BookOpen, Mic, Video, MessageCircle,
   FileText, GraduationCap, Shield, ChevronDown, ChevronUp,
-  ArrowRight, Sparkles, Clock, Users, Trophy
+  ArrowRight, Users, Trophy
 } from "lucide-react";
 
 const G      = "#064E3B";
@@ -331,72 +331,6 @@ const Pricing = () => {
         </div>
       </div>
 
-      {/* ── RECITATION TEST STAGES ───────────────────────────── */}
-      <div style={{ maxWidth: 800, margin: "0 auto", padding: "52px 20px" }}>
-        <h2 style={{ fontSize: 28, fontWeight: 900, color: G, textAlign: "center", marginBottom: 8 }}>3-Stage Recitation Test</h2>
-        <p style={{ textAlign: "center", color: "#666", fontSize: 15, marginBottom: 36 }}>
-          Our unique proficiency evaluation ensures every student is placed at the right level
-        </p>
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {[
-            {
-              stage: "Stage 1",
-              icon: <Mic size={22} color="#fff" />,
-              bg:   "#7C3AED",
-              title: "Audio Submission",
-              desc:  "You record yourself reciting Surah Al-Fatiha (or assigned Surah). The audio is uploaded securely to our system for evaluation.",
-              time:  "Takes ~5 minutes",
-            },
-            {
-              stage: "Stage 2",
-              icon: <Sparkles size={22} color="#fff" />,
-              bg:   "#2563EB",
-              title: "Tahleem Accuracy Score",
-              desc:  "Tahleem automatically transcribes your recitation and compares it to the correct text. You receive an instant word-accuracy percentage score.",
-              time:  "Instant result",
-            },
-            {
-              stage: "Stage 3",
-              icon: <Video size={22} color="#fff" />,
-              bg:   "#16A34A",
-              title: "Live Teacher Session",
-              desc:  "A teacher schedules a short 10–15 minute live session with you to evaluate Tajweed, Makharij, and fluency in real time. This is the most important stage.",
-              time:  "Scheduled within 48hrs",
-            },
-          ].map((s, i) => (
-            <div key={i} style={{ display: "flex", gap: 16, background: "#fff", borderRadius: 16, padding: "20px", border: "1px solid #e5e7eb", boxShadow: "0 2px 8px rgba(0,0,0,.05)" }}>
-              <div style={{ width: 46, height: 46, borderRadius: "50%", background: s.bg, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                {s.icon}
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: s.bg, textTransform: "uppercase" as const, letterSpacing: 1 }}>{s.stage}</span>
-                  <span style={{ fontSize: 11, color: "#999", display: "flex", alignItems: "center", gap: 4 }}><Clock size={11} />{s.time}</span>
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 16, color: G, marginBottom: 4 }}>{s.title}</div>
-                <div style={{ fontSize: 13, color: "#555", lineHeight: 1.6 }}>{s.desc}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        {/* Final scoring breakdown */}
-        <div style={{ marginTop: 20, background: LIGHT, borderRadius: 16, padding: "18px 20px", border: `1px solid #86EFAC` }}>
-          <div style={{ fontWeight: 700, color: G, fontSize: 14, marginBottom: 10 }}>Final Level Score Breakdown</div>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" as const }}>
-            {[
-              { label: "Entrance Exam", pct: "40%", color: GOLD },
-              { label: "Tahleem Accuracy",   pct: "20%", color: "#2563EB" },
-              { label: "Teacher Eval",  pct: "40%", color: "#16A34A" },
-            ].map(s => (
-              <div key={s.label} style={{ flex: 1, minWidth: 120, background: "#fff", borderRadius: 10, padding: "12px 14px", textAlign: "center", border: "1px solid #e5e7eb" }}>
-                <div style={{ fontSize: 24, fontWeight: 900, color: s.color }}>{s.pct}</div>
-                <div style={{ fontSize: 12, color: "#666", marginTop: 2 }}>{s.label}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{ fontSize: 12, color: "#666", marginTop: 10 }}>+ Admin final approval to confirm level assignment</div>
-        </div>
-      </div>
 
       {/* ── FAQ ──────────────────────────────────────────────── */}
       <div style={{ background: LIGHT, padding: "52px 20px" }}>
