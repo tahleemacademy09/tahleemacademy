@@ -18,11 +18,11 @@ export default function ClassCountdown({ targetMs, labels }: { targetMs: number;
   const p = countdownParts(targetMs - now);
   const vals = [p.d, p.h, p.m, p.s];
   return (
-    <div className="grid grid-cols-4 gap-1.5 text-center" dir="ltr" role="timer" aria-live="off">
+    <div className="grid grid-cols-4 gap-1 text-center" dir="ltr" role="timer" aria-live="off">
       {vals.map((v, i) => (
-        <div key={i} className="rounded-xl px-1 py-2" style={{ background: "rgba(0,0,0,.28)", border: "1px solid rgba(255,255,255,.14)" }}>
-          <div className="font-mono text-2xl font-black text-amber-200 sm:text-3xl">{i === 0 ? v : pad(v)}</div>
-          <div className="mt-1 text-[11px] font-bold uppercase tracking-wide text-emerald-100/80">{labels[i]}</div>
+        <div key={i} className="rounded-lg px-1 py-1.5" style={{ background: "rgba(0,0,0,.28)", border: "1px solid rgba(255,255,255,.14)" }}>
+          <div className="font-mono text-xl font-black text-amber-200 sm:text-2xl">{i === 0 ? v : pad(v)}</div>
+          <div className="mt-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-100/80">{labels[i]}</div>
         </div>
       ))}
     </div>
