@@ -248,7 +248,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
         onMode={(m) => goStep(m, true)} onBack={() => goStep(null)} />
     ) : (
       <ProgrammeWelcome title={t(cohort.title, cohort.title_ar || cohort.title)} now={now} open={open} full={full}
-        placesLeft={seats ? Math.max(0, seats.capacity - seats.taken) : null} deadlineMs={deadlineMs} startMs={classStartMs}
+        placesLeft={seats ? Math.max(0, seats.capacity - seats.taken) : null} totalPlaces={seats?.capacity ?? null} deadlineMs={deadlineMs} startMs={classStartMs}
         live={!!live} onRegister={() => goStep("register")} onSignIn={() => goStep("signin")} />
     );
   }
