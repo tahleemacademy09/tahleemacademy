@@ -87,8 +87,7 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
           <span style={{ fontSize: 11, opacity: 0.8 }}>{done}/{sessions.length}</span>
         </div>}
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 4 }}>
-          {teacherHere && <p role="status" style={{ margin: 0, fontSize: 10, fontWeight: 700, color: "#86efac" }}>● {ar ? "المعلم في الحصة الآن" : "Your teacher is in class now"}</p>}
-          {/* Grey until the countdown ends; only the admin can enter early. */}
+          {/* The teacher-presence notice is intentionally hidden from the countdown header. */}
           <button type="button" onClick={onJoin} disabled={locked || joining} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-4 text-xs font-bold disabled:cursor-not-allowed" style={locked ? { background: "#9ca3af", color: "#374151" } : { background: "#C9A84C", color: "#0f2d1f" }}>
             {joining ? <Loader2 size={14} className="animate-spin" /> : locked ? <Lock size={14} /> : <Video size={14} />} {ar ? "الحصة" : "Class"}
           </button>
