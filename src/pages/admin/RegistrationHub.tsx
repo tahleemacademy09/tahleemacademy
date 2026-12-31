@@ -52,7 +52,7 @@ export default function RegistrationHub() {
 
   const tabs: HubTab[] = [
     { key: "new", path: "/admin/level-assignment", label: t("New", "الجدد"), icon: GraduationCap, component: NewRegistrationsTab },
-    { key: "pipeline", path: "/admin/tasjeel", label: t("Pipeline", "المتابعة"), icon: ClipboardList, component: PipelineTrackerTab },
+    { key: "pipeline", path: "/admin/tasjeel", label: t("Progress", "متابعة التسجيل"), icon: ClipboardList, component: PipelineTrackerTab },
     { key: "settings", path: "/admin/registration-settings", label: t("Settings", "الإعدادات"), icon: Settings, component: RegistrationSettingsTab },
     { key: "recitation", path: "/admin/recitation-test-settings", label: t("Recitation", "التلاوة"), icon: Mic, component: RecitationSettingsTab },
     { key: "diagnostics", path: "/admin/registration-diagnostics", label: t("Diagnostics", "التشخيص"), icon: Activity, component: DiagnosticsTab },
