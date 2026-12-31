@@ -202,15 +202,6 @@ const Login = () => {
     } finally {
       setResetLoading(false);
     }
-
-    // Rate-limit: 60-second cooldown before another request can be sent
-    setResetCooldown(60);
-    const interval = setInterval(() => {
-      setResetCooldown(prev => {
-        if (prev <= 1) { clearInterval(interval); return 0; }
-        return prev - 1;
-      });
-    }, 1000);
   };
 
   return (
