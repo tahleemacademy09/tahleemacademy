@@ -5,18 +5,31 @@ import { supabase } from "@/integrations/supabase/client";
 type Msg = { id: string; admin: boolean; mine: boolean; name: string; code: string | null; body: string; at: string };
 type Room = { locked: boolean; admin: boolean; messages: Msg[] };
 
-export default function RoomChat({ cohortId, code, ar }: { cohortId: string; code: string; ar: boolean }) {
+export default function RoomChat({ cohortId, code, ar, active = true, onUnreadChange }: { cohortId: string; code: string; ar: boolean; active?: boolean; onUnreadChange?: (count: number) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const readAt = useRef(0);
+  const initialized = useRef(false);
+  const readKey = "reading-chat-read:" + cohortId + ":" + (code || "staff");
 
   const call = useCallback(async (extra: Record<string, unknown> = {}) => {
     const { data, error } = await (supabase as any).rpc("reading_chat", { p_cohort_id: cohortId, p_code: code, ...extra });
     if (error) { setError(error.message); return false; }
+    const messages = (data?.messages ?? []) as Msg[];
+    if (!initialized.current) {
+      try { readAt.current = Number(localStorage.getItem(readKey) || 0); } catch { readAt.current = 0; }
+      initialized.current = true;
+    }
+    onUnreadChange?.(active ? 0 : messages.filter((m) => !m.mine && new Date(m.at).getTime() > readAt.current).length);
+    if (active && messages.length) {
+      readAt.current = Math.max(readAt.current, ...messages.map((m) => new Date(m.at).getTime()));
+      try { localStorage.setItem(readKey, String(readAt.current)); } catch { /* storage unavailable */ }
+    }
     setRoom(data); return true;
-  }, [cohortId, code]);
+  }, [cohortId, code, active, onUnreadChange, readKey]);
 
   useEffect(() => {
     void call();
