@@ -22,7 +22,6 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   const [onlineIds, setOnlineIds] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const touchStart = useRef<number | null>(null);
   const readAt = useRef(0);
   const initialized = useRef(false);
   const readKey = "reading-chat-read:" + cohortId + ":" + (code || "staff");
