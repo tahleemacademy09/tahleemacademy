@@ -95,6 +95,17 @@
   }
 }
 
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 320px;
+  margin: 0;
+}
+
+body {
+  overflow-x: hidden;
+}
+
 @layer base {
   * {
     @apply border-border;  }
