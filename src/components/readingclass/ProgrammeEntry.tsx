@@ -62,7 +62,7 @@ export function ProgrammeWelcome({ title, open, full, placesLeft, deadlineMs, st
 
         <div>
           <h1 style={{ fontFamily: SERIF, fontSize: "clamp(22px,3.9dvh,32px)", lineHeight: 1.2, fontWeight: 700, margin: 0 }}>
-            {t("Draw closer to the Qur’an this Ramadan", "اقترب من القرآن في رمضان")}
+            {t("Draw closer to Allah through reciting the Qur’an this Ramadan", "تقرّب إلى الله بتلاوة القرآن في رمضان")}
           </h1>
           <p className="rp-extra" style={{ fontSize: "clamp(12.5px,1.85dvh,15px)", lineHeight: 1.55, color: MUTED, margin: "1dvh 0 0" }}>
             {t("Begin gently, one letter at a time, at your own pace.", "ابدأ بهدوء، حرفًا حرفًا، على قدر استطاعتك.")}
