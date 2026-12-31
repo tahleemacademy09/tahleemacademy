@@ -10,7 +10,7 @@ import { CLASS_TZ, generateSessions } from "@/lib/readingClass";
 
 type Cohort = { id: string; title: string; title_ar?: string | null; description?: string | null; description_ar?: string | null; status: string; capacity: number | null; registration_deadline: string | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
 type Session = { id: string; session_number: number; title: string; title_ar?: string | null; topic?: string | null; topic_ar?: string | null; starts_at: string; duration_minutes: number; join_url: string | null };
-type Reg = { id: string; full_name: string; phone: string; level: string; preferred_slot: string | null; status: string; created_at: string; reg_no: number; stage: number };
+type Reg = { id: string; full_name: string; phone: string; email?: string | null; notes?: string | null; level: string; preferred_slot: string | null; status: string; created_at: string; reg_no: number; stage: number };
 
 const input = "h-9 w-full min-w-0 rounded-lg border border-gray-200 bg-white px-2.5 text-xs outline-none focus:border-emerald-600";
 const btn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-50";
@@ -30,7 +30,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
   const { t, dir } = useLanguage();
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
-  const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "syllabus" | "materials" | "recordings" | "assignments">("settings");
+  const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "registrations" | "syllabus" | "materials" | "recordings" | "assignments">("settings");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
   const [busy, setBusy] = useState(false);
@@ -84,7 +84,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
     try {
       const [s, r] = await Promise.all([
         retryRead(() => db.from("reading_class_sessions").select("id,session_number,title,title_ar,topic,topic_ar,starts_at,duration_minutes,join_url").eq("cohort_id", id).order("session_number")),
-        retryRead(() => db.from("reading_class_registrations").select("id,full_name,phone,level,preferred_slot,status,created_at,reg_no,stage").eq("cohort_id", id).order("created_at", { ascending: false })),
+        retryRead(() => db.from("reading_class_registrations").select("id,full_name,phone,email,notes,level,preferred_slot,status,created_at,reg_no,stage").eq("cohort_id", id).order("created_at", { ascending: false })),
       ]);
       if (s.error || r.error) {
         const error = s.error || r.error;
@@ -242,6 +242,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
                   ["materials", FolderOpen, "Materials"],
                   ["recordings", Mic, "Recordings"],
                   ["assignments", ClipboardList, "Assignments"],
+                  ["registrations", UserCheck, "Registrations"],
                 ] as const).map(([id, Icon, label]) => (
                   <button key={id} type="button" onClick={() => setActiveSection(id)}
                     className="flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[11px] font-bold transition-colors"
@@ -333,20 +334,31 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
             </section>
           )}
 
-          {activeSection === "schedule" && <section className={card}>
-            <h2 className="text-sm font-extrabold text-gray-900">{t("Registrations", "التسجيلات")} ({regs.length}{cohort.capacity ? ` / ${cohort.capacity}` : ""})</h2>
+          {activeSection === "registrations" && <section className={card}>
+            <h2 className="text-sm font-extrabold text-gray-900">{t("Reading class registrations", "تسجيلات دورة القراءة")} ({regs.length}{cohort.capacity ? ` / ${cohort.capacity}` : ""})</h2>
             {slotTally.length > 0 && <p className="text-xs text-gray-600">{t("Preferred times:", "الأوقات المفضلة:")} {slotTally.map(([k, n]) => `${SLOTS[k] ?? k} ${n}`).join(" · ")}</p>}
+            <div className="grid grid-cols-3 gap-2">
+              <div className="rounded-lg bg-amber-50 p-2"><div className="text-lg font-black text-amber-800">{regs.filter(r => r.status === "pending").length}</div><div className="text-[10px] font-bold text-amber-900">{t("Awaiting review", "بانتظار المراجعة")}</div></div>
+              <div className="rounded-lg bg-emerald-50 p-2"><div className="text-lg font-black text-emerald-800">{regs.filter(r => r.status === "approved").length}</div><div className="text-[10px] font-bold text-emerald-900">{t("Confirmed", "مؤكد")}</div></div>
+              <div className="rounded-lg bg-gray-100 p-2"><div className="text-lg font-black text-gray-800">{regs.length}</div><div className="text-[10px] font-bold text-gray-700">{t("Total registered", "إجمالي المسجلين")}</div></div>
+            </div>
             {regs.map((r) => (
               <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl bg-gray-50 p-3">
                 <div className="min-w-0">
                   <div className="truncate text-xs font-bold text-gray-900">TAH-RAM-{String(r.reg_no).padStart(3, "0")} {r.full_name}</div>
-                  <div className="text-xs text-emerald-800">{r.phone} · {r.stage >= 6 ? "Passed all exercises" : `Exercises ${r.stage}/6`}</div>
-                  <div className="text-xs text-gray-500">{LEVELS[r.level] ?? r.level} · {SLOTS[r.preferred_slot ?? ""] ?? "-"} · {r.status}</div>
+                  <div className="text-xs text-emerald-800">{r.phone}{r.email ? ` · ${r.email}` : ""}</div>
+                  <div className="text-xs text-gray-500">{LEVELS[r.level] ?? r.level} · {SLOTS[r.preferred_slot ?? ""] ?? "-"} · {new Date(r.created_at).toLocaleDateString("en-NG")}</div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-gray-600">{t("Practice progress", "تقدم التمارين")}: {Math.min(100, Math.round((r.stage / 6) * 100))}%</span>
+                    <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-gray-200"><div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, Math.round((r.stage / 6) * 100))}%` }} /></div>
+                  </div>
+                  {r.notes && <p className="text-[11px] text-gray-600">{t("Notes:", "ملاحظات:")} {r.notes}</p>}
+                  <div className="text-[10px] font-extrabold uppercase tracking-wide" style={{ color: r.status === "approved" ? "#047857" : r.status === "rejected" ? "#b91c1c" : "#b45309" }}>{r.status === "approved" ? t("Confirmed", "مؤكد") : r.status === "rejected" ? t("Rejected", "مرفوض") : t("Awaiting confirmation", "بانتظار التأكيد")}</div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   <a aria-label="WhatsApp" href={`https://wa.me/${r.phone.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800"><MessageCircle size={16} /></a>
-                  {r.status !== "approved" && <button className="h-9 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white" onClick={() => void setRegStatus(r.id, "approved")}>{t("Approve", "قبول")}</button>}
-                  {r.status !== "rejected" && <button className="h-9 rounded-lg bg-gray-200 px-3 text-xs font-bold text-gray-800" onClick={() => void setRegStatus(r.id, "rejected")}>{t("Reject", "رفض")}</button>}
+                  {r.status !== "approved" && <button disabled={busy} className="h-9 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-50" onClick={() => void setRegStatus(r.id, "approved")}>{t("Confirm", "تأكيد")}</button>}
+                  {r.status !== "rejected" && <button disabled={busy} className="h-9 rounded-lg bg-gray-200 px-3 text-xs font-bold text-gray-800 disabled:opacity-50" onClick={() => void setRegStatus(r.id, "rejected")}>{t("Reject", "رفض")}</button>}
                 </div>
               </div>
             ))}
