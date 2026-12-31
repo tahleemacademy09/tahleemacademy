@@ -1,8 +1,8 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Info, Lock, Reply, Send, Trash2, Unlock, X, Users } from "lucide-react";
+import { Info, Lock, Reply, Send, Trash2, Unlock, X, Users, Pencil } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-type Msg = { id: string; admin: boolean; mine: boolean; name: string; code: string | null; body: string; at: string; reply_to_id?: string | null; reply_name?: string | null; reply_body?: string | null };
+type Msg = { id: string; admin: boolean; mine: boolean; name: string; code: string | null; body: string; at: string; edited_at?: string | null; read_count?: number; readers?: {name:string;read_at:string}[]; reply_to_id?: string | null; reply_name?: string | null; reply_body?: string | null };
 type Participant = { id: string; user_id: string | null; name: string; code: string };
 type Room = { locked: boolean; admin: boolean; current_reg_id?: string | null; messages: Msg[]; participants: Participant[] };
 
@@ -11,7 +11,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [reply, setReply] = useState<Msg | null>(null);
+  const [reply, setReply] = useState<Msg | null>(null);\n  const [editing, setEditing] = useState<Msg | null>(null);\n  const [menuId, setMenuId] = useState<string | null>(null);\n  const [infoMessage, setInfoMessage] = useState<Msg | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [onlineIds, setOnlineIds] = useState<string[]>([]);
@@ -23,7 +23,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   const readKey = "reading-chat-read:" + cohortId + ":" + (code || "staff");
 
   const call = useCallback(async (extra: Record<string, unknown> = {}) => {
-    const { data, error } = await (supabase as any).rpc("reading_chat", { p_cohort_id: cohortId, p_code: code, ...extra });
+    const { data, error } = await (supabase as any).rpc("reading_chat", { p_cohort_id: cohortId, p_code: code, p_mark_read: active && !extra.p_body && !extra.p_edit && !extra.p_delete, ...extra });
     if (error) { setError(error.message); return false; }
     const messages = (data?.messages ?? []) as Msg[];
     if (!initialized.current) {
@@ -91,7 +91,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
     setDeleteId(null);
     await call({ p_delete: id });
   };
-  const closed = !!room?.locked && !room.admin;
+  const closed = !!room?.locked && !room.admin;\n  const longPress = useRef<ReturnType<typeof setTimeout> | null>(null);\n  const startHold = (id: string) => { if (longPress.current) clearTimeout(longPress.current); longPress.current = setTimeout(() => setMenuId(id), 550); };\n  const stopHold = () => { if (longPress.current) clearTimeout(longPress.current); longPress.current = null; };\n  const remove = async (id: string) => { setDeleteId(null); setMenuId(null); await call({ p_delete: id }); };
   const participants = room?.participants ?? [];
 
   return (
@@ -109,7 +109,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
 
       {infoOpen && (
         <section className="shrink-0 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm">
-          <div className="mb-2 flex items-center gap-2 text-sm font-extrabold text-emerald-950"><Users size={16} />{ar ? "المسجلون والجاهزون للفصل" : "Registered and ready for class"}</div>
+          <div className="mb-2 flex items-center gap-2 text-sm font-extrabold text-emerald-950"><Users size={16} />{infoMessage ? (ar ? "من قرأ الرسالة" : "Message readers") : (ar ? "اختر رسالة لمعرفة من قرأها" : "Choose a message to see who read it")}</div>{infoMessage ? <><p className="mb-2 text-xs text-gray-600">{infoMessage.body}</p><b className="text-xs text-emerald-800">{infoMessage.read_count ?? 0} {ar ? "قرأوا الرسالة" : "read"}</b>{(infoMessage.readers ?? []).map((r,i) => <p key={i} className="text-xs text-gray-600">{r.name}</p>)}</> : <div className="mb-2 max-h-24 overflow-y-auto">{(room?.messages ?? []).filter(m=>m.mine).map(m=><button key={m.id} type="button" onClick={()=>setInfoMessage(m)} className="block w-full truncate py-1 text-left text-xs">{m.body} · {m.read_count ?? 0} ✓</button>)}</div>}
           <div className="max-h-44 space-y-2 overflow-y-auto">
             {participants.map((p) => {
               const online = onlineIds.includes(p.id);
@@ -150,16 +150,16 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
                   {(m.mine || room.admin) && <button type="button" onClick={() => setDeleteId(m.id)} aria-label={ar ? "حذف الرسالة" : "Delete message"} className="p-1 text-rose-600"><Trash2 size={13} /></button>}
                 </div>
               </div>
-              {deleteId === m.id && <div className="mt-2 flex items-center justify-end gap-2 rounded-lg bg-rose-50 p-2 text-xs"><span className="me-auto text-rose-800">{ar ? "حذف هذه الرسالة؟" : "Delete this message?"}</span><button type="button" onClick={() => setDeleteId(null)} className="font-semibold text-gray-600">{ar ? "إلغاء" : "Cancel"}</button><button type="button" onClick={() => void remove(m.id)} className="font-extrabold text-rose-700">{ar ? "حذف" : "Delete"}</button></div>}
+              {menuId === m.id && <div className="absolute bottom-full z-20 mb-1 flex gap-1 rounded-xl border bg-white p-1.5 shadow-lg" onClick={(e)=>e.stopPropagation()}><button type="button" onClick={()=>{setReply(m);setEditing(null);setText("");setMenuId(null);}} className="rounded-lg px-2 py-1 text-xs"><Reply size={13}/>{ar?"رد":"Reply"}</button>{m.mine && <button type="button" onClick={()=>{setEditing(m);setReply(null);setText(m.body);setMenuId(null);}} className="rounded-lg px-2 py-1 text-xs"><Pencil size={13}/>{ar?"تعديل":"Edit"}</button>}{m.mine && <button type="button" onClick={()=>{setDeleteId(m.id);setMenuId(null);}} className="rounded-lg px-2 py-1 text-xs text-rose-700"><Trash2 size={13}/>{ar?"حذف":"Delete"}</button>}{m.mine && <button type="button" onClick={()=>{setInfoMessage(m);setInfoOpen(true);setMenuId(null);}} className="rounded-lg px-2 py-1 text-xs"><Info size={13}/>{ar?"معلومات":"Info"}</button>}</div>}\n              {deleteId === m.id && <div className="mt-2 flex items-center justify-end gap-2 rounded-lg bg-rose-50 p-2 text-xs"><span className="me-auto text-rose-800">{ar ? "حذف هذه الرسالة؟" : "Delete this message?"}</span><button type="button" onClick={() => setDeleteId(null)} className="font-semibold text-gray-600">{ar ? "إلغاء" : "Cancel"}</button><button type="button" onClick={() => void remove(m.id)} className="font-extrabold text-rose-700">{ar ? "حذف" : "Delete"}</button></div>}
             </div>
           </div>
         ))}
       </div>
       {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
-      {reply && <div className="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs"><Reply size={14} className="text-emerald-800" /><div className="min-w-0 flex-1"><b>{ar ? "الرد على" : "Replying to"} {reply.name}</b><p className="truncate text-gray-600">{reply.body}</p></div><button type="button" onClick={() => setReply(null)} aria-label="Cancel reply"><X size={15} /></button></div>}
+      {(reply || editing) && <div className="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs"><Reply size={14} className="text-emerald-800" /><div className="min-w-0 flex-1"><b>{editing ? (ar ? "تعديل الرسالة" : "Editing message") : (ar ? "الرد على" : "Replying to") + " " + reply?.name}</b><p className="truncate text-gray-600">{editing?.body ?? reply?.body}</p></div><button type="button" onClick={() => {setReply(null);setEditing(null);setText("");}} aria-label="Cancel"><X size={15} /></button></div>}
       <form onSubmit={send} className="flex shrink-0 items-end gap-2">
         <textarea ref={box} rows={1} dir="auto" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={closed} aria-label={ar ? "رسالة" : "Message"}
-          placeholder={closed ? (ar ? "المحادثة مغلقة" : "Chat is closed") : ar ? "اكتب رسالة" : "Write a message"}
+          placeholder={closed ? (ar ? "المحادثة مغلقة" : "Chat is closed") : editing ? (ar ? "عدّل رسالتك" : "Edit your message") : ar ? "اكتب رسالة" : "Write a message"}
           className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded-3xl border border-gray-300 bg-white px-4 py-2.5 text-base leading-6 text-gray-900" />
         <button type="submit" disabled={busy || closed || !text.trim()} aria-label={ar ? "إرسال" : "Send"} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-900 text-white disabled:opacity-50"><Send size={17} /></button>
       </form>
