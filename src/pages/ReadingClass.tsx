@@ -185,7 +185,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
 
   const copyCode = () => { void navigator.clipboard?.writeText(code3); };
 
-  if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader2 className="animate-spin" color="#064E3B" /></div>;
+  if (loading) return <div dir={dir} className="mx-auto min-h-[55vh] w-full max-w-xl bg-[#F8F3E6] px-4 py-10 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-900"><BookOpen size={26} color="#FDE68A" /></div><h1 className="text-xl font-black text-emerald-950">{t("Quran Reading Class", "دورة تعلّم القراءة")}</h1><p className="mt-2 text-sm text-gray-600">{t("Read the Qur’an before Ramadan", "اقرأ القرآن قبل رمضان")}</p></div>;
   if (!cohort) return (
     <div dir={dir} className="mx-auto max-w-xl p-6 text-center">
       <BookOpen className="mx-auto mb-3" size={36} color="#064E3B" />
