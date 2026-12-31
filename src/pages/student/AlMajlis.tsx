@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft, Search, Plus, Users, MessageCircle, Send, Paperclip, X, Pencil, Trash2, Reply,
@@ -124,6 +125,14 @@ const AlMajlis: React.FC<MajlisProps> = ({ adminMode = false }) => {
   const [activeId, setActiveId] = useState<string | null>(() => {
     try { return localStorage.getItem("majlis:active:" + (user?.id || "")); } catch { return null; }
   });
+  // Notification deep link: ?channel_id=… opens that conversation.
+  const [searchParams] = useSearchParams();
+  const linkedChannel = searchParams.get("channel_id");
+  useEffect(() => {
+    if (!linkedChannel) return;
+    setActiveId(linkedChannel);
+    setMobileChat(true);
+  }, [linkedChannel]);
   const [people, setPeople] = useState<UserProfile[]>([]);
   const [peopleQuery, setPeopleQuery] = useState("");
   const [search, setSearch] = useState("");
