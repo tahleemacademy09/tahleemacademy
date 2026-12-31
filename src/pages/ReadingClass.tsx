@@ -1,5 +1,5 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { BookOpen, Copy, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -23,6 +23,7 @@ const saveCode = (id: string, code: string) => { try { localStorage.setItem(keyF
 export default function ReadingClass({ staff = false, onBack }: { staff?: boolean; onBack?: () => void } = {}) {
   const { t, dir, language } = useLanguage();
   const { joinClass, inCall, activeSubject } = useLiveClass();
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const lang = language === "ar" ? "ar" : "en";
   const now = useNow(15000);
@@ -186,6 +187,13 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
     if (linkError || !data) {
       setJoinBusy(false);
       setJoinMsg(linkError?.message ?? t("The class room isn't ready yet.", "الفصل غير جاهز بعد."));
+      return;
+    }
+    // Programme students have no Tahleem account. They enter the teacher's live
+    // room (same LiveKit room) through the guest page, using their registered name.
+    if (!staff) {
+      setJoinBusy(false);
+      navigate(`${data}?name=${encodeURIComponent(regStatus?.full_name ?? "")}`);
       return;
     }
     // Keep the existing Ramadan registration check above, but enter through
