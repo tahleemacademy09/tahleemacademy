@@ -9,7 +9,7 @@ import {
   BookOpen, Menu, X, CreditCard, LogIn, UserPlus,
   ChevronRight, ChevronDown, Star, FileText, GraduationCap, Mic,
   Video, CheckCircle2, ArrowRight, Globe, Home,
-  Info, Phone, Clock, Shield, AlertCircle
+  Info, Phone, Clock, Shield, AlertCircle, Moon
 } from "lucide-react";
 
 const G    = "#064E3B";
@@ -20,6 +20,7 @@ const NAV_LINKS = [
   { to: "/",        label: "Home",    icon: <Home size={18} /> },
   { to: "/courses", label: "Courses", icon: <BookOpen size={18} /> },
   { to: "/pricing", label: "Pricing", icon: <CreditCard size={18} /> },
+  { to: "/ramadan", label: "Ramadan Program", icon: <Moon size={18} /> },
   { to: "/about",   label: "About",   icon: <Info size={18} /> },
   { to: "/contact", label: "Contact", icon: <Phone size={18} /> },
 ];
