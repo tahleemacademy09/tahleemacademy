@@ -48,7 +48,7 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
         {(onBack || onSettings) && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingInline: 14 }}>
             <div>{onBack && <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold"><ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}</button>}</div>
-            {onSettings && <button type="button" onClick={onSettings} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-bold text-white"><Settings size={16} />{ar ? "إعدادات" : "Settings"}</button>}
+            {onSettings && <button type="button" onClick={onSettings} aria-label={ar ? "إعدادات الفصل" : "Class settings"} title={ar ? "إعدادات الفصل" : "Class settings"} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white"><Settings size={19} /></button>}
           </div>
         )}
         <h1 style={{ fontFamily: SERIF, fontSize: 23, fontWeight: 700, margin: "12px 20px 0" }}>{title}</h1>
