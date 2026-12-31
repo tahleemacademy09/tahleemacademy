@@ -54,14 +54,15 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
 
   useEffect(() => {
     const registrationId = room?.current_reg_id;
-    if (!registrationId) { setOnlineIds([]); return; }
+    if (!registrationId) { setPresence({}); return; }
     const channel = supabase.channel("reading-class-presence-" + cohortId, { config: { presence: { key: registrationId } } });
     const sync = () => {
       const state = channel.presenceState() as Record<string, Array<{ online?: boolean; seen_at?: string }>>;
       const next: Record<string, { state: "online" | "away" | "offline"; seen_at?: string }> = {};
       for (const participant of room?.participants ?? []) {
         const metas = state[participant.id] ?? [];
-        const latest = metas.map(meta => meta.seen_at).filter(Boolean).sort().at(-1);
+        const timestamps = metas.map(meta => meta.seen_at).filter((value): value is string => Boolean(value)).sort();
+        const latest = timestamps[timestamps.length - 1];
         const fresh = !!latest && Date.now() - new Date(latest).getTime() < 45000;
         next[participant.id] = !metas.length ? { state: "offline" } : fresh && !document.hidden ? { state: "online", seen_at: latest } : { state: "away", seen_at: latest };
       }
