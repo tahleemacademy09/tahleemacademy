@@ -26,7 +26,8 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
   const [lib, setLib] = useState<Library>({ syllabus: [], materials: [], recordings: [] });
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("syllabus");
-  const view: Tab = locked ? "chat" : tab;
+  const view: Tab = tab;
+  const [unread, setUnread] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     if (locked) return;
@@ -80,20 +81,20 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
         {joinMsg && <p role="alert" style={{ color: "#fecaca", fontSize: 13, margin: "8px 16px 0" }}>{joinMsg}</p>}
         <div role="tablist" style={{ display: "flex", marginTop: 10, overflowX: "auto" }}>
           {tabs.map(([id, label, Icon]) => (
-            <button key={id} type="button" role="tab" aria-selected={view === id} disabled={locked && id !== "chat"} onClick={() => { setTab(id); setOpen(null); }}
-              style={{ flex: "1 0 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "10px 8px", background: "none", border: 0, borderBottom: `3px solid ${view === id ? "#fff" : "transparent"}`, color: view === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 13, fontWeight: 700 }}>
-              {locked && id !== "chat" ? <Lock size={13} /> : <Icon size={15} />} {label}
+            <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => { setTab(id); setOpen(null); }}
+              style={{ flex: "1 1 20%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, padding: "10px 3px 9px", background: "none", border: 0, borderBottom: `3px solid ${view === id ? "#fff" : "transparent"}`, color: view === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 11, lineHeight: 1.2, fontWeight: 700 }}>
+              <span>{locked && id !== "chat" ? <Lock size={12} /> : <Icon size={15} />}{id === "chat" && unread > 0 && <b style={{ marginLeft: 4, borderRadius: 20, background: "#dc2626", color: "#fff", padding: "1px 5px", fontSize: 10 }}>{unread > 99 ? "99+" : unread}</b>}</span><span>{label}</span>
             </button>
           ))}
         </div>
       </header>
 
       <div role="tabpanel" style={{ flex: 1, minHeight: 0, overflowY: view === "chat" ? "hidden" : "auto", width: "100%", maxWidth: 672, margin: "0 auto", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-        {locked && <p style={{ flexShrink: 0, textAlign: "center", fontSize: 12, color: "#6b7280" }}>{ar ? "يُفتح المنهج والدروس والمواد والتسجيلات عند انتهاء العد التنازلي." : "Syllabus, lessons, materials and recordings open when the countdown ends."}</p>}
-        {view === "chat" && <RoomChat cohortId={cohortId} code={code} ar={ar} />}
+        {locked && view !== "chat" && <p style={{ flexShrink: 0, textAlign: "center", padding: 24, borderRadius: 16, background: "#fffdf7", color: "#52605a", fontSize: 13 }}><Lock size={20} style={{ margin: "0 auto 8px" }} />{ar ? "هذا القسم مقفل مؤقتًا. سيظهر المحتوى عند انتهاء العد التنازلي." : "This section is locked for now. Its content will appear when the countdown ends."}</p>}
+        {view === "chat" && <RoomChat cohortId={cohortId} code={code} ar={ar} active={view === "chat"} onUnreadChange={setUnread} />}
         {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-        {view !== "chat" && !cards.length && <p style={{ textAlign: "center", color: "#6b7280", padding: 32, fontSize: 14 }}>{ar ? "لم تُضف مواد بعد." : "Nothing added yet."}</p>}
-        {cards.map((c, i) => {
+        {!locked && view !== "chat" && !cards.length && <p style={{ textAlign: "center", color: "#6b7280", padding: 32, fontSize: 14 }}>{ar ? "لم تُضف مواد بعد." : "Nothing added yet."}</p>}
+        {!locked && cards.map((c, i) => {
           const [fg, bg, border] = HUES[i % HUES.length];
           return (
             <div key={c.id} style={{ flexShrink: 0, display: "flex", gap: 12, alignItems: "flex-start" }}>
