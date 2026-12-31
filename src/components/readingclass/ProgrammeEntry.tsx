@@ -1,39 +1,32 @@
 /** Public entry to the pre-Ramadan programme: a welcome screen, then a separate register / sign-in screen. */
-import { CSSProperties, FormEvent, ReactNode, useEffect, useState } from "react";
+import { CSSProperties, FormEvent, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Hash, Loader2, Mail, Phone, User } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
-import ClassCountdown from "@/components/readingclass/ClassCountdown";
+import { useNow } from "@/components/readingclass/ClassCountdown";
+import { countdownParts } from "@/lib/readingClass";
 
 const GOLD = "#C9A84C";
 const DEEP = "#0f2d1f";
+const CREAM = "#F8F3E6";
+const MUTED = "#5f6b62";
 const GREEN = "#064E3B";
 const SERIF = "'Playfair Display','Cormorant Garamond',Georgia,serif";
 const ARABIC = "'Amiri','Scheherazade New',serif";
-const PATTERN = `url("data:image/svg+xml,%3Csvg width='88' height='88' viewBox='0 0 88 88' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23C9A84C' stroke-width='.8'%3E%3Crect x='22' y='22' width='44' height='44'/%3E%3Crect x='22' y='22' width='44' height='44' transform='rotate(45 44 44)'/%3E%3Ccircle cx='44' cy='44' r='10'/%3E%3Cpath d='M0 44h13M75 44h13M44 0v13M44 75v13'/%3E%3C/g%3E%3C/svg%3E")`;
-
 const CSS = `
 @keyframes rpRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@keyframes rpGlow{0%,100%{opacity:.55}50%{opacity:1}}
 .rp-rise{animation:rpRise .8s cubic-bezier(.2,.7,.2,1) both}
-.rp-glow{animation:rpGlow 5s ease-in-out infinite}
 .rp-btn{width:100%;min-height:56px;border:0;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:700;cursor:pointer;transition:transform .15s}
 .rp-btn:active{transform:scale(.985)}
 .rp-btn:disabled{opacity:.6}
 .rp-field{width:100%;min-height:52px;border:1.5px solid #E5E0D8;border-radius:14px;background:#FAFAF8;padding:0 14px;font-size:15px;color:#1a1a1a;outline:none;transition:border-color .2s,box-shadow .2s}
 .rp-field:focus{border-color:${GOLD};background:#fff;box-shadow:0 0 0 4px rgba(201,168,76,.15)}
+@media (max-height:640px){.rp-extra{display:none}}
 .rp-btn:focus-visible,.rp-link:focus-visible{outline:2px solid ${GOLD};outline-offset:3px}
-@media (prefers-reduced-motion:reduce){.rp-rise,.rp-glow{animation:none}}
+@media (prefers-reduced-motion:reduce){.rp-rise{animation:none}}
 `;
 
 const delay = (s: number): CSSProperties => ({ animationDelay: `${s}s` });
 const linkStyle: CSSProperties = { background: "none", border: 0, cursor: "pointer", fontSize: 14, fontWeight: 600, padding: 10 };
-
-const Crescent = ({ size = 56 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-    <path fill={GOLD} d="M40 6a27 27 0 1 0 18 40A22 22 0 0 1 40 6Z" />
-    <path fill="#F4E3B0" className="rp-glow" d="m48 18 2.4 6.6L57 27l-6.600 2.400L48 36l-2.400-6.600L39 27l6.600-2.400Z" />
-  </svg>
-);
 
 type Welcome = {
   title: string; now: number; open: boolean; full: boolean; placesLeft: number | null;
@@ -41,71 +34,84 @@ type Welcome = {
   onRegister: () => void; onSignIn: () => void;
 };
 
-export function ProgrammeWelcome({ title, now, open, full, placesLeft, deadlineMs, startMs, live, onRegister, onSignIn }: Welcome) {
+export function ProgrammeWelcome({ title, open, full, placesLeft, deadlineMs, startMs, live, onRegister, onSignIn }: Welcome) {
   const { t, dir } = useLanguage();
-  const left = deadlineMs ? Math.max(0, deadlineMs - now) : 0;
-  const d = Math.floor(left / 86_400_000), h = Math.floor((left % 86_400_000) / 3_600_000), m = Math.floor((left % 3_600_000) / 60_000);
-  const labels: [string, string, string, string] = [t("Days", "أيام"), t("Hours", "ساعات"), t("Min", "دقائق"), t("Sec", "ثوان")];
+  const now = useNow();
+  const box = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(66);
+  // Measure the navbar so the page fills exactly the rest of the screen.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    const measure = () => box.current && setTop(box.current.getBoundingClientRect().top + window.scrollY);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  const closes = countdownParts(Math.max(0, (deadlineMs ?? 0) - now));
+  const start = startMs !== null && startMs > now ? countdownParts(startMs - now) : null;
+  const units = [t("Days", "أيام"), t("Hours", "ساعات"), t("Min", "دقائق"), t("Sec", "ثوان")];
 
   return (
-    <div dir={dir} style={{ position: "relative", overflow: "hidden", minHeight: "calc(100dvh - 66px)", background: `radial-gradient(120% 70% at 50% 0%,#17503a 0%,${DEEP} 55%,#071a12 100%)`, color: "#fff" }}>
+    <div ref={box} dir={dir} style={{ height: `calc(100dvh - ${top}px)`, overflowY: "auto", background: CREAM, color: DEEP }}>
       <style>{CSS}</style>
-      <div aria-hidden="true" style={{ position: "absolute", inset: 0, backgroundImage: PATTERN, opacity: 0.07 }} />
-      <div style={{ position: "relative", maxWidth: 480, margin: "0 auto", padding: "36px 22px 40px", textAlign: "center" }}>
-        <div className="rp-rise"><Crescent /></div>
-        <p className="rp-rise" lang="ar" dir="rtl" style={{ ...delay(0.15), fontFamily: ARABIC, fontSize: 27, lineHeight: 1.9, color: "#F4E3B0", margin: "14px 0 0" }}>
+      <div className="rp-rise" style={{ maxWidth: 440, minHeight: "100%", margin: "0 auto", padding: "1.8dvh 22px", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "space-evenly", gap: "1.2dvh", textAlign: "center" }}>
+        <p lang="ar" dir="rtl" style={{ fontFamily: ARABIC, fontSize: "clamp(18px,3dvh,25px)", lineHeight: 1.7, color: "#8a6a1f", margin: 0 }}>
           السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللهِ وَبَرَكَاتُهُ
         </p>
-        <h1 className="rp-rise" style={{ ...delay(0.3), fontFamily: SERIF, fontSize: 32, lineHeight: 1.2, fontWeight: 700, margin: "14px 0 0" }}>
-          {t("Welcome. You have taken a bold step.", "أهلًا بك. لقد خطوت خطوة مباركة.")}
-        </h1>
-        <p className="rp-rise" style={{ ...delay(0.45), fontSize: 15, lineHeight: 1.7, color: "rgba(255,255,255,.82)", margin: "14px 0 0" }}>
-          {t("Your journey with the Qur'an begins here, before Ramadan arrives. You do not need to be perfect. You only need to begin, one letter at a time.",
-             "رحلتك مع القرآن تبدأ هنا قبل قدوم رمضان. لا يُشترط أن تكون متقنًا، يكفي أن تبدأ، حرفًا حرفًا.")}
-        </p>
 
-        <figure className="rp-rise" style={{ ...delay(0.6), margin: "26px 0 0", padding: "18px 16px", borderTop: "1px solid rgba(201,168,76,.35)", borderBottom: "1px solid rgba(201,168,76,.35)" }}>
-          <blockquote lang="ar" dir="rtl" style={{ fontFamily: ARABIC, fontSize: 21, lineHeight: 2, margin: 0 }}>
+        <div>
+          <h1 style={{ fontFamily: SERIF, fontSize: "clamp(22px,3.9dvh,32px)", lineHeight: 1.2, fontWeight: 700, margin: 0 }}>
+            {t("Draw closer to the Qur’an this Ramadan", "اقترب من القرآن في رمضان")}
+          </h1>
+          <p className="rp-extra" style={{ fontSize: "clamp(12.5px,1.85dvh,15px)", lineHeight: 1.55, color: MUTED, margin: "1dvh 0 0" }}>
+            {t("Begin gently, one letter at a time, at your own pace.", "ابدأ بهدوء، حرفًا حرفًا، على قدر استطاعتك.")}
+          </p>
+        </div>
+
+        <figure style={{ margin: 0, padding: "1.2dvh 0", borderBlock: "1px solid rgba(201,168,76,.45)" }}>
+          <blockquote lang="ar" dir="rtl" style={{ fontFamily: ARABIC, fontSize: "clamp(16px,2.5dvh,21px)", lineHeight: 1.8, margin: 0 }}>
             «وَالَّذِي يَقْرَأُ الْقُرْآنَ وَيَتَتَعْتَعُ فِيهِ وَهُوَ عَلَيْهِ شَاقٌّ لَهُ أَجْرَانِ»
           </blockquote>
-          <figcaption style={{ fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,.72)", marginTop: 8 }}>
-            {t("The one who struggles to read the Qur'an, finding it difficult, has two rewards. (Ṣaḥīḥ Muslim 798)", "صحيح مسلم ٧٩٨")}
+          <figcaption style={{ fontSize: "clamp(11.5px,1.6dvh,13px)", lineHeight: 1.45, color: MUTED, marginTop: 4 }}>
+            {t("Whoever reads the Qur’an with difficulty, struggling, has two rewards. (Muslim 798)", "صحيح مسلم ٧٩٨")}
           </figcaption>
         </figure>
 
-        <div className="rp-rise" style={{ ...delay(0.75), marginTop: 26 }}>
-          <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: ".18em", textTransform: "uppercase", color: GOLD, margin: "0 0 4px" }}>{title}</p>
+        <div>
+          <p style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".14em", textTransform: "uppercase", color: "#8a6a1f", margin: "0 0 .8dvh" }}>{title}</p>
           {live ? (
-            <p style={{ fontSize: 17, fontWeight: 700 }}>{t("Class is live now", "الحصة مباشرة الآن")}</p>
-          ) : startMs !== null && startMs > now ? (
+            <p style={{ fontWeight: 700, margin: 0 }}>{t("Class is live now", "الحصة مباشرة الآن")}</p>
+          ) : start && (
             <>
-              <p style={{ fontSize: 14, margin: "0 0 10px", color: "rgba(255,255,255,.8)" }}>{t("Classes begin in", "تبدأ الحصص بعد")}</p>
-              <ClassCountdown targetMs={startMs} labels={labels} />
+              <p style={{ fontSize: 13, margin: "0 0 .8dvh", color: MUTED }}>{t("Classes begin in", "تبدأ الحصص بعد")}</p>
+              <div dir="ltr" role="timer" style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 8 }}>
+                {[start.d, start.h, start.m, start.s].map((v, i) => (
+                  <div key={i} style={{ background: "#FFFDF7", border: "1px solid #E9DFC4", borderRadius: 14, padding: "0.9dvh 2px" }}>
+                    <div style={{ fontFamily: SERIF, fontSize: "clamp(18px,3dvh,26px)", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{String(v).padStart(2, "0")}</div>
+                    <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: MUTED }}>{units[i]}</div>
+                  </div>
+                ))}
+              </div>
             </>
-          ) : null}
+          )}
           {open && (
-            <p style={{ fontSize: 13, marginTop: 12, color: "rgba(255,255,255,.75)" }}>
-              {placesLeft !== null && <strong style={{ color: "#F4E3B0" }}>{t(`${placesLeft} places left`, `بقي ${placesLeft} مقعدًا`)}</strong>}
-              {left > 0 && <> · {t(`registration closes in ${d}d ${h}h ${m}m`, `يغلق التسجيل بعد ${d} يوم ${h} ساعة ${m} دقيقة`)}</>}
+            <p style={{ fontSize: 12, margin: "1dvh 0 0", color: MUTED }}>
+              {placesLeft !== null && <strong style={{ color: GREEN }}>{t(`${placesLeft} places left`, `بقي ${placesLeft} مقعدًا`)}</strong>}
+              {deadlineMs && deadlineMs > now && <> · {t(`registration closes in ${closes.d}d ${closes.h}h ${closes.m}m`, `يغلق التسجيل بعد ${closes.d} يوم ${closes.h} ساعة ${closes.m} دقيقة`)}</>}
             </p>
           )}
         </div>
 
-        <div className="rp-rise" style={{ ...delay(0.9), marginTop: 22 }}>
-          {open ? (
-            <>
-              <button type="button" className="rp-btn" onClick={onRegister} style={{ background: "linear-gradient(135deg,#E3C36B,#C9922A)", color: "#1c1303", boxShadow: "0 10px 30px rgba(201,146,42,.35)" }}>
-                {t("Register / Sign up", "سجّل الآن")} <ArrowRight size={19} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} />
-              </button>
-              <button type="button" className="rp-link" onClick={onSignIn} style={{ ...linkStyle, marginTop: 8, color: "rgba(255,255,255,.85)" }}>
-                {t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}
-              </button>
-            </>
-          ) : (
-            <>
-              <p style={{ marginBottom: 12, color: "#F4E3B0", fontWeight: 600 }}>{full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")}</p>
-              <button type="button" className="rp-btn" onClick={onSignIn} style={{ background: "#F4E3B0", color: DEEP }}>{t("Sign in", "تسجيل الدخول")}</button>
-            </>
+        <div>
+          {!open && <p style={{ margin: "0 0 1dvh", color: "#92400E", fontWeight: 600 }}>{full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")}</p>}
+          <button type="button" className="rp-btn" onClick={open ? onRegister : onSignIn} style={{ minHeight: "clamp(46px,6.4dvh,56px)", background: GREEN, color: "#FFF8E7", boxShadow: "0 8px 22px rgba(6,78,59,.22)" }}>
+            {open ? t("Register / Sign up", "سجّل الآن") : t("Sign in", "تسجيل الدخول")}
+          </button>
+          {open && (
+            <button type="button" className="rp-link" onClick={onSignIn} style={{ ...linkStyle, padding: "1dvh 10px 0", color: GREEN }}>
+              {t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}
+            </button>
           )}
         </div>
       </div>
@@ -143,24 +149,21 @@ export function ProgrammeAccess({ mode, open, full, busy, form, setForm, login, 
   const alert = (msg: string) => msg && <p role="alert" style={{ margin: 0, padding: "10px 12px", borderRadius: 12, background: "#FEF2F2", color: "#991B1B", fontSize: 13 }}>{msg}</p>;
 
   return (
-    <div dir={dir} style={{ minHeight: "calc(100dvh - 66px)", background: "#FDFCF9", paddingBottom: 40 }}>
+    <div dir={dir} style={{ minHeight: "calc(100dvh - 66px)", background: CREAM, paddingBottom: 40 }}>
       <style>{CSS}</style>
-      <header style={{ position: "relative", background: `linear-gradient(160deg,#042E22,${GREEN})`, color: "#fff", textAlign: "center", padding: "18px 20px 64px" }}>
-        <div aria-hidden="true" style={{ position: "absolute", inset: 0, backgroundImage: PATTERN, opacity: 0.08 }} />
+      <header style={{ color: DEEP, textAlign: "center", padding: "12px 20px 20px" }}>
         <div style={{ position: "relative", maxWidth: 440, margin: "0 auto" }}>
           <div style={{ textAlign: "start" }}>
-            <button type="button" className="rp-link" onClick={onBack} style={{ ...linkStyle, color: "#F4E3B0", display: "inline-flex", alignItems: "center", gap: 6, paddingInline: 0 }}>
+            <button type="button" className="rp-link" onClick={onBack} style={{ ...linkStyle, color: GREEN, display: "inline-flex", alignItems: "center", gap: 6, paddingInline: 0 }}>
               <ArrowLeft size={17} style={{ transform: dir === "rtl" ? "scaleX(-1)" : undefined }} /> {t("Back", "رجوع")}
             </button>
           </div>
-          <Crescent size={40} />
-          <p lang="ar" dir="rtl" style={{ fontFamily: ARABIC, fontSize: 21, color: "#F4E3B0", margin: "6px 0 0" }}>بِسْمِ اللهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
           <h1 style={{ fontFamily: SERIF, fontSize: 25, fontWeight: 700, margin: "8px 0 4px" }}>{mode === "register" ? t("Reserve your place", "احجز مقعدك") : t("Welcome back", "مرحبًا بعودتك")}</h1>
-          <p style={{ fontSize: 13.5, color: "rgba(255,255,255,.78)", margin: 0 }}>{t("Pre-Ramadan Qur'an reading programme", "برنامج قراءة القرآن قبل رمضان")}</p>
+          <p style={{ fontSize: 13.5, color: MUTED, margin: 0 }}>{t("Pre-Ramadan Qur'an reading programme", "برنامج قراءة القرآن قبل رمضان")}</p>
         </div>
       </header>
 
-      <div className="rp-rise" style={{ position: "relative", maxWidth: 440, margin: "-40px auto 0", padding: "0 16px" }}>
+      <div className="rp-rise" style={{ position: "relative", maxWidth: 440, margin: "0 auto", padding: "0 16px" }}>
         <div style={{ background: "#fff", borderRadius: 22, border: "1px solid #EEE9DF", boxShadow: "0 18px 40px rgba(15,45,31,.12)", padding: 18 }}>
           <div role="tablist" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, padding: 4, borderRadius: 14, background: "#F3F1EC", marginBottom: 18 }}>
             {(["register", "signin"] as const).map((m) => (
