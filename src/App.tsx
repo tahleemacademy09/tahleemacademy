@@ -565,8 +565,8 @@ function AppStateRestorer() {
   const navigate = useNavigate();
   const location = useLocation();
   const { inCall, hasConnected } = useLiveClass();
-  const previousRouteRef = useRef<{ pathname: string; search: string } | null>(null);
-  const lastRouteRef = useRef<{ pathname: string; search: string } | null>(null);
+  const routeStackRef = useRef<Array<{ pathname: string; search: string; hash: string }>>([]);
+  const lastRouteRef = useRef<{ pathname: string; search: string; hash: string } | null>(null);
   const ignoreNextRouteRef = useRef(false);
 
   useEffect(() => {
@@ -581,10 +581,21 @@ function AppStateRestorer() {
       ignoreNextRouteRef.current = false;
       return;
     }
-    const current = { pathname: location.pathname, search: location.search };
+    const current = { pathname: location.pathname, search: location.search, hash: location.hash };
     const last = lastRouteRef.current;
-    if (last && (last.pathname !== current.pathname || last.search !== current.search)) {
-      previousRouteRef.current = last;
+    if (!last) {
+      routeStackRef.current = [current];
+    } else if (last.pathname !== current.pathname || last.search !== current.search || last.hash !== current.hash) {
+      // Keep the full in-app route trail. A single "previous route" loses the
+      // user's place after one Back press, especially in multi-step workflows.
+      const stack = routeStackRef.current;
+      const isBackToKnownRoute = stack.length > 1 && stack[stack.length - 2].pathname === current.pathname
+        && stack[stack.length - 2].search === current.search && stack[stack.length - 2].hash === current.hash;
+      if (isBackToKnownRoute) stack.pop();
+      else {
+        stack.push(current);
+        if (stack.length > 100) stack.splice(0, stack.length - 100);
+      }
     }
     lastRouteRef.current = current;
   }, [location.pathname, location.search, location.key]);
@@ -608,12 +619,15 @@ function AppStateRestorer() {
 
       // If the native history index is unavailable/zero, return to the
       // previous in-app route rather than forcing the user to a role dashboard.
-      const previous = previousRouteRef.current;
       const path = location.pathname;
-      if (previous && (previous.pathname !== path || previous.search !== location.search)) {
+      const stack = routeStackRef.current;
+      const current = stack[stack.length - 1];
+      const previous = stack.length > 1 ? stack[stack.length - 2] : null;
+      if (previous && (!current || previous.pathname !== path || previous.search !== location.search || previous.hash !== location.hash)) {
         ignoreNextRouteRef.current = true;
-        previousRouteRef.current = null;
-        navigate(previous.pathname + previous.search, { replace: true });
+        stack.pop();
+        const destination = previous.pathname + previous.search + previous.hash;
+        navigate(destination, { replace: true });
         return;
       }
 
