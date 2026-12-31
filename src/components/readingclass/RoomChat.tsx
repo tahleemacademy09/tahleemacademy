@@ -1,16 +1,22 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Lock, Send, Trash2, Unlock } from "lucide-react";
+import { Info, Lock, Reply, Send, Trash2, Unlock, X, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
-type Msg = { id: string; admin: boolean; mine: boolean; name: string; code: string | null; body: string; at: string };
-type Room = { locked: boolean; admin: boolean; messages: Msg[] };
+type Msg = { id: string; admin: boolean; mine: boolean; name: string; code: string | null; body: string; at: string; reply_to_id?: string | null; reply_name?: string | null; reply_body?: string | null };
+type Participant = { id: string; user_id: string | null; name: string; code: string };
+type Room = { locked: boolean; admin: boolean; current_reg_id?: string | null; messages: Msg[]; participants: Participant[] };
 
 export default function RoomChat({ cohortId, code, ar, active = true, onUnreadChange }: { cohortId: string; code: string; ar: boolean; active?: boolean; onUnreadChange?: (count: number) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reply, setReply] = useState<Msg | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [onlineIds, setOnlineIds] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<number | null>(null);
   const readAt = useRef(0);
   const initialized = useRef(false);
   const readKey = "reading-chat-read:" + cohortId + ":" + (code || "staff");
@@ -28,7 +34,8 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
       readAt.current = Math.max(readAt.current, ...messages.map((m) => new Date(m.at).getTime()));
       try { localStorage.setItem(readKey, String(readAt.current)); } catch { /* storage unavailable */ }
     }
-    setRoom(data); return true;
+    setRoom(data as Room);
+    return true;
   }, [cohortId, code, active, onUnreadChange, readKey]);
 
   useEffect(() => {
@@ -37,6 +44,26 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
     return () => clearInterval(id);
   }, [call]);
 
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let alive = true;
+    const connect = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!alive || !data.user) return;
+      const key = data.user.id;
+      channel = supabase.channel("reading-class-presence-" + cohortId, { config: { presence: { key } } });
+      channel.on("presence", { event: "sync" }, () => {
+        if (!channel) return;
+        setOnlineIds(Object.keys(channel.presenceState()));
+      });
+      channel.subscribe(async (status) => {
+        if (status === "SUBSCRIBED" && channel) await channel.track({ online: true, seen_at: new Date().toISOString() });
+      });
+    };
+    void connect();
+    return () => { alive = false; if (channel) void supabase.removeChannel(channel); };
+  }, [cohortId]);
+
   const lastId = room?.messages[room.messages.length - 1]?.id;
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lastId]);
 
@@ -44,36 +71,81 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
     e.preventDefault();
     if (!text.trim() || busy) return;
     setBusy(true); setError("");
-    if (await call({ p_body: text })) setText("");
+    const ok = await call({ p_body: text, p_reply_to: reply?.id ?? null });
+    if (ok) { setText(""); setReply(null); }
     setBusy(false);
   };
 
+  const remove = async (id: string) => {
+    setDeleteId(null);
+    await call({ p_delete: id });
+  };
   const closed = !!room?.locked && !room.admin;
+  const participants = room?.participants ?? [];
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      {room?.admin && (
-        <button type="button" onClick={() => void call({ p_lock: !room.locked })} className="flex min-h-9 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white text-xs font-bold text-emerald-900">
-          {room.locked ? <><Unlock size={14} /> {ar ? "فتح المحادثة" : "Open chat"}</> : <><Lock size={14} /> {ar ? "إغلاق المحادثة" : "Close chat"}</>}
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        {room?.admin ? (
+          <button type="button" onClick={() => void call({ p_lock: !room.locked })} className="flex min-h-9 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-emerald-900">
+            {room.locked ? <><Unlock size={14} /> {ar ? "فتح المحادثة" : "Open chat"}</> : <><Lock size={14} /> {ar ? "إغلاق المحادثة" : "Close chat"}</>}
+          </button>
+        ) : <span className="text-xs font-semibold text-gray-500">{participants.length} {ar ? "مشاركًا" : "class members"}</span>}
+        <button type="button" onClick={() => setInfoOpen((v) => !v)} aria-label={ar ? "معلومات المشاركين" : "Chat information"} className={"grid h-9 w-9 place-items-center rounded-full border " + (infoOpen ? "border-emerald-800 bg-emerald-50 text-emerald-900" : "border-gray-200 bg-white text-gray-600")}>
+          {infoOpen ? <X size={17} /> : <Info size={18} />}
         </button>
+      </div>
+
+      {infoOpen && (
+        <section className="shrink-0 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm">
+          <div className="mb-2 flex items-center gap-2 text-sm font-extrabold text-emerald-950"><Users size={16} />{ar ? "المسجلون والجاهزون للفصل" : "Registered and ready for class"}</div>
+          <div className="max-h-44 space-y-2 overflow-y-auto">
+            {participants.map((p) => {
+              const online = !!p.user_id && onlineIds.includes(p.user_id);
+              return <div key={p.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate font-semibold text-gray-800">{p.name}<small className="ms-2 text-[10px] font-normal text-gray-400">{p.code}</small></span>
+                <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-gray-500"><i className={"h-2.5 w-2.5 rounded-full " + (online ? "bg-emerald-500" : "bg-gray-400")} />{online ? (ar ? "متصل" : "Online") : (ar ? "غير متصل" : "Offline")}</span>
+              </div>;
+            })}
+            {!participants.length && <p className="py-3 text-center text-xs text-gray-500">{ar ? "لا يوجد مسجلون مؤكدون بعد." : "No confirmed class members yet."}</p>}
+          </div>
+        </section>
       )}
-      <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+
+      <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-0.5">
         {room && !room.messages.length && <p className="p-6 text-center text-sm text-gray-500">{ar ? "ابدأ بالسلام." : "Say salām to start."}</p>}
         {room?.messages.map((m) => (
-          <div key={m.id} className={`flex ${m.mine ? "justify-end" : "justify-start"}`}>
-            <div className={`max-w-[85%] rounded-2xl border px-3 py-2 ${m.mine ? "border-emerald-200 bg-emerald-50" : "border-gray-200 bg-white"}`}>
+          <div key={m.id} className={"flex " + (m.mine ? "justify-end" : "justify-start")}>
+            <div
+              className={"max-w-[88%] rounded-2xl border px-3 py-2 transition-transform " + (m.mine ? "border-emerald-200 bg-emerald-50" : "border-gray-200 bg-white")}
+              onTouchStart={(e) => { touchStart.current = e.touches[0]?.clientX ?? null; }}
+              onTouchEnd={(e) => {
+                const end = e.changedTouches[0]?.clientX;
+                if (m.mine && touchStart.current !== null && end !== undefined && touchStart.current - end > 55) setDeleteId(m.id);
+                touchStart.current = null;
+              }}
+            >
               <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-emerald-900">
                 <bdi>{m.name}</bdi>
                 {m.admin ? <span className="rounded-full bg-amber-500 px-2 text-[10px] font-extrabold text-white">{ar ? "المشرف" : "Admin"}</span>
                   : <span dir="ltr" className="font-mono text-[10px] text-gray-500">{m.code}</span>}
-                {room.admin && <button type="button" aria-label={ar ? "حذف" : "Delete message"} onClick={() => void call({ p_delete: m.id })} className="ms-1 p-1 text-rose-600"><Trash2 size={12} /></button>}
               </p>
+              {m.reply_body && <div className="mb-1 mt-1 rounded-lg border-s-2 border-emerald-500 bg-black/5 px-2 py-1 text-[11px] text-gray-600"><b>{m.reply_name || (ar ? "رسالة مقتبسة" : "Replied message")}</b><p className="line-clamp-2">{m.reply_body}</p></div>}
               <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-gray-800">{m.body}</p>
-              <p className="text-end text-[10px] text-gray-400">{new Date(m.at).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit" })}</p>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <p className="text-[10px] text-gray-400">{new Date(m.at).toLocaleTimeString("en-NG", { hour: "numeric", minute: "2-digit" })}</p>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setReply(m)} aria-label={ar ? "رد" : "Reply"} className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800"><Reply size={13} />{ar ? "رد" : "Reply"}</button>
+                  {(m.mine || room.admin) && <button type="button" onClick={() => setDeleteId(m.id)} aria-label={ar ? "حذف الرسالة" : "Delete message"} className="p-1 text-rose-600"><Trash2 size={13} /></button>}
+                </div>
+              </div>
+              {deleteId === m.id && <div className="mt-2 flex items-center justify-end gap-2 rounded-lg bg-rose-50 p-2 text-xs"><span className="me-auto text-rose-800">{ar ? "حذف هذه الرسالة؟" : "Delete this message?"}</span><button type="button" onClick={() => setDeleteId(null)} className="font-semibold text-gray-600">{ar ? "إلغاء" : "Cancel"}</button><button type="button" onClick={() => void remove(m.id)} className="font-extrabold text-rose-700">{ar ? "حذف" : "Delete"}</button></div>}
             </div>
           </div>
         ))}
       </div>
       {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
+      {reply && <div className="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs"><Reply size={14} className="text-emerald-800" /><div className="min-w-0 flex-1"><b>{ar ? "الرد على" : "Replying to"} {reply.name}</b><p className="truncate text-gray-600">{reply.body}</p></div><button type="button" onClick={() => setReply(null)} aria-label="Cancel reply"><X size={15} /></button></div>}
       <form onSubmit={send} className="flex shrink-0 gap-2">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={closed} aria-label={ar ? "رسالة" : "Message"}
           placeholder={closed ? (ar ? "المحادثة مغلقة" : "Chat is closed") : ar ? "اكتب رسالة" : "Write a message"}
