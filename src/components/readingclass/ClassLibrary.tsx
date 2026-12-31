@@ -1,89 +1,110 @@
-import { useEffect, useState } from "react";
-import { BookOpen, CalendarDays, Clock3, FileText, PlayCircle } from "lucide-react";
+import { ReactNode, useEffect, useState } from "react";
+import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, FileText, Loader2, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { fmtLagos, fmtLocal } from "@/lib/readingClass";
+import { fmtLagos } from "@/lib/readingClass";
 
 type Item = { id: string; title: string; note?: string | null; url?: string | null };
-type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
+type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number };
 type Library = Record<"syllabus" | "materials" | "recordings", Item[]>;
-type Tab = "syllabus" | "materials" | "recordings" | "schedule";
+type Tab = "syllabus" | "lessons" | "materials" | "recordings";
 
-const tabs: { id: Tab; label: string; Icon: typeof BookOpen }[] = [
-  { id: "syllabus", label: "Syllabus", Icon: BookOpen },
-  { id: "materials", label: "Materials", Icon: FileText },
-  { id: "recordings", label: "Recordings", Icon: PlayCircle },
-  { id: "schedule", label: "Schedule", Icon: CalendarDays },
-];
+// Card colours match the subject pages: [text, background, border]
+const HUES = [["#1d4ed8", "#eff6ff", "#bfdbfe"], ["#15803d", "#f0fdf4", "#bbf7d0"], ["#7c3aed", "#faf5ff", "#e9d5ff"], ["#c2410c", "#fff7ed", "#fed7aa"], ["#be123c", "#fff1f2", "#fecdd3"], ["#065f46", "#ecfdf5", "#a7f3d0"]];
+const SERIF = "'Playfair Display',Georgia,serif";
 
-export default function ClassLibrary({ cohortId, code, sessions = [], states = [], lang = "en", onJoin, canJoin, joinMsg = "" }: {
-  cohortId: string; code: string; sessions?: Session[]; states?: string[]; lang?: string;
-  onJoin?: (session: Session) => void; canJoin?: (session: Session, state: string) => boolean; joinMsg?: string;
+export default function ClassLibrary({ cohortId, code, title, titleAr, sessions, states, lang = "en", onJoin, joining, joinMsg = "", teacherHere, onBack, footer }: {
+  cohortId: string; code: string; title: string; titleAr?: string | null; sessions: Session[]; states: string[]; lang?: string;
+  onJoin: () => void; joining: boolean; joinMsg?: string; teacherHere?: boolean; onBack?: () => void; footer?: ReactNode;
 }) {
-  const [lib, setLib] = useState<Library | null>(null);
+  const ar = lang === "ar";
+  const [lib, setLib] = useState<Library>({ syllabus: [], materials: [], recordings: [] });
   const [error, setError] = useState("");
-  const [active, setActive] = useState<Tab>("syllabus");
+  const [tab, setTab] = useState<Tab>("syllabus");
+  const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     void (supabase as any).rpc("get_reading_class_library", { p_cohort_id: cohortId, p_code: code })
-      .then(({ data, error }: any) => (error ? setError(error.message) : setLib(data)));
+      .then(({ data, error }: any) => (error ? setError(error.message) : data && setLib(data)));
   }, [cohortId, code]);
-  if (error) return <p role="alert" className="text-sm text-rose-700">{error}</p>;
-  if (!lib) return <div className="h-20 animate-pulse rounded-2xl bg-emerald-50" />;
+
   const href = (u: string) => (u.startsWith("http") ? u : supabase.storage.from("subject-materials").getPublicUrl(u).data.publicUrl);
-  const items = active === "schedule" ? [] : lib[active];
-  const currentIndex = sessions.findIndex((s, i) => canJoin?.(s, states[i] || "upcoming"));
-  const currentSession = currentIndex >= 0 ? sessions[currentIndex] : null;
+  const done = states.filter((s) => s === "done").length;
+  const tabs: [Tab, string, typeof BookOpen][] = [
+    ["syllabus", ar ? "المنهج" : "Syllabus", CalendarDays], ["lessons", ar ? "الدروس" : "Lessons", BookOpen],
+    ["materials", ar ? "المواد" : "Materials", FileText], ["recordings", ar ? "التسجيلات" : "Recordings", Video],
+  ];
+
+  // Admin-written syllabus wins; otherwise the class sessions are the syllabus.
+  const cards = tab === "syllabus" && lib.syllabus.length
+    ? lib.syllabus.map((x) => ({ id: x.id, title: x.title, sub: "", body: x.note, url: x.url }))
+    : tab === "syllabus"
+      ? sessions.map((s) => ({ id: s.id, title: (ar && s.title_ar) || s.title, sub: (ar ? "الحصة " : "Class ") + s.session_number, body: (ar && s.topic_ar) || s.topic, url: null }))
+      : tab === "lessons"
+        ? sessions.map((s, i) => ({ id: s.id, title: (ar && s.title_ar) || s.title, sub: `${fmtLagos(s.starts_at, ar ? "ar" : "en")} · ${s.duration_minutes} min${states[i] === "done" ? " · ✓" : ""}`, body: (ar && s.topic_ar) || s.topic, url: null }))
+        : lib[tab].map((x) => ({ id: x.id, title: x.title, sub: "", body: x.note?.trim().startsWith("<") ? "" : x.note, url: x.url }));
+
   return (
-    <section className="overflow-hidden rounded-2xl border border-emerald-900/10 bg-white shadow-sm">
-      <header className="relative overflow-hidden bg-emerald-950 px-4 pb-5 pt-5 text-center text-white">
-        <p className="text-xs font-semibold tracking-wide text-emerald-100">{lang === "ar" ? "أكاديمية التعليم" : "TAHLEEM ACADEMY"}</p>
-        <h2 className="mt-2 text-2xl font-black">{lang === "ar" ? "دورة القراءة القرآنية" : "Quran Reading Class"}</h2>
-        <p className="mt-1 text-xs text-emerald-100/80">{lang === "ar" ? "تعلّم القراءة خطوة بخطوة" : "Learn to read the Qur’an step by step"}</p>
-        {currentSession ? (
-          <button type="button" onClick={() => onJoin?.(currentSession)} className="mx-auto mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-7 text-sm font-black text-emerald-950 shadow-lg shadow-amber-500/20">
-            <PlayCircle size={17}/>{lang === "ar" ? "انضم إلى الحصة" : "Join Class"}
-          </button>
-        ) : (
-          <div className="mx-auto mt-4 inline-flex min-h-10 items-center rounded-xl bg-white/10 px-5 text-xs font-semibold text-emerald-50">
-            {lang === "ar" ? "ستظهر أزرار الانضمام عند فتح الحصة" : "The Join Class button appears when the session opens"}
+    <div dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", minHeight: "100%" }}>
+      <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 14 }}>
+        {onBack && (
+          <div style={{ textAlign: "start", paddingInline: 14 }}>
+            <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold">
+              <ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}
+            </button>
           </div>
         )}
-        {currentSession && <p className="mt-2 text-[11px] text-emerald-100">{lang === "ar" ? (currentSession.title_ar || currentSession.title) : currentSession.title}</p>}
+        <h1 style={{ fontFamily: SERIF, fontSize: 23, fontWeight: 700, margin: "12px 20px 0" }}>{title}</h1>
+        {titleAr && <p dir="rtl" style={{ fontFamily: "'Amiri',serif", color: "#C9A84C", fontSize: 18, margin: "4px 20px 0" }}>{titleAr}</p>}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, marginTop: 14 }}>
+          <div style={{ width: 150, height: 6, borderRadius: 9, background: "rgba(255,255,255,.2)" }}>
+            <div style={{ width: `${sessions.length ? (done / sessions.length) * 100 : 0}%`, height: "100%", borderRadius: 9, background: "#C9A84C" }} />
+          </div>
+          <span style={{ fontSize: 13, opacity: 0.8 }}>{done}/{sessions.length}</span>
+        </div>
+        {teacherHere && <p role="status" style={{ margin: "12px 0 0", fontSize: 13, fontWeight: 700, color: "#86efac" }}>● {ar ? "المعلم في الحصة الآن" : "Your teacher is in class now"}</p>}
+        <button type="button" onClick={onJoin} disabled={joining} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-2xl px-9 text-base font-bold disabled:opacity-60" style={{ background: "#C9A84C", color: "#0f2d1f", boxShadow: "0 8px 24px rgba(201,168,76,.35)" }}>
+          {joining ? <Loader2 size={18} className="animate-spin" /> : <Video size={18} />} {ar ? "الحصة" : "Class"}
+        </button>
+        {joinMsg && <p role="alert" style={{ color: "#fecaca", fontSize: 13, margin: "8px 16px 0" }}>{joinMsg}</p>}
+        <div role="tablist" style={{ display: "flex", marginTop: 16, overflowX: "auto" }}>
+          {tabs.map(([id, label, Icon]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setOpen(null); }}
+              style={{ flex: "1 0 auto", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, padding: "12px 10px", background: "none", border: 0, borderBottom: `3px solid ${tab === id ? "#fff" : "transparent"}`, color: tab === id ? "#fff" : "rgba(255,255,255,.6)", fontSize: 13, fontWeight: 700 }}>
+              <Icon size={15} /> {label}
+            </button>
+          ))}
+        </div>
       </header>
-      <div className="grid grid-cols-4 border-b border-emerald-100 bg-emerald-950 text-white" role="tablist" aria-label="Class resources and schedule">
-        {tabs.map(({ id, label, Icon }) => (
-          <button key={id} type="button" role="tab" aria-selected={active === id} onClick={() => setActive(id)}
-            className={`flex min-h-14 flex-col items-center justify-center gap-1 border-b-[3px] px-1 py-2 text-[10px] font-bold sm:flex-row sm:text-xs ${active === id ? "border-amber-300 bg-white/10 text-white" : "border-transparent text-white/65"}`}>
-            <Icon size={16} /> <span>{label}</span>{id !== "schedule" && <span className="rounded-full bg-white/15 px-1.5 text-[10px]">{lib[id].length}</span>}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" className="space-y-2 p-3">
-        {active === "schedule" ? (
-          <>
-            <p className="px-1 pb-1 text-xs text-gray-500">{lang === "ar" ? "الأوقات بتوقيت لاغوس (WAT)، ويظهر توقيتك المحلي أسفلها." : "Times shown in Lagos time (WAT); your local time is underneath."}</p>
-            {sessions.length ? sessions.map((s, i) => {
-              const st = states[i] || "upcoming";
-              const palette = ["border-blue-200 bg-blue-50/70", "border-emerald-200 bg-emerald-50/70", "border-violet-200 bg-violet-50/70", "border-amber-200 bg-amber-50/70", "border-rose-200 bg-rose-50/70"];
-              const statusStyle = st === "live" ? "bg-rose-100 text-rose-700" : st === "next" ? "bg-emerald-100 text-emerald-800" : st === "done" ? "bg-gray-100 text-gray-600" : "bg-amber-100 text-amber-800";
-              const statusLabel = st === "live" ? (lang === "ar" ? "مباشر" : "Live") : st === "next" ? (lang === "ar" ? "التالية" : "Next") : st === "done" ? (lang === "ar" ? "انتهت" : "Done") : (lang === "ar" ? "قادمة" : "Upcoming");
-              return <article key={s.id} className={`rounded-2xl border p-3 shadow-sm ${palette[i % palette.length]} ${st === "done" ? "opacity-60" : ""} ${st === "next" || st === "live" ? "ring-1 ring-emerald-600" : ""}`}>
-                <div className="flex items-start justify-between gap-2"><div className="min-w-0"><div className="text-[10px] font-black uppercase tracking-wide text-emerald-800">{lang === "ar" ? "الحصة" : "Session"} {s.session_number}</div><h3 className="text-sm font-bold text-gray-900">{lang === "ar" ? (s.title_ar || s.title) : s.title}</h3>{(s.topic || s.topic_ar) && <p className="mt-1 text-xs text-gray-600">{lang === "ar" ? (s.topic_ar || s.topic || "") : (s.topic || s.topic_ar || "")}</p>}</div><span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-black ${statusStyle}`}>{statusLabel}</span></div>
-                <div className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-gray-800"><Clock3 size={13}/>{fmtLagos(s.starts_at, lang === "ar" ? "ar" : "en")} · {s.duration_minutes} {lang === "ar" ? "دقيقة" : "min"}</div><div className="text-[11px] text-gray-500">{fmtLocal(s.starts_at)}</div>
-                {canJoin?.(s, st) && <button type="button" onClick={() => onJoin?.(s)} className="mt-2 min-h-9 rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white">{lang === "ar" ? "انضم إلى الحصة" : "Join class"}</button>}
-              </article>;
-            }) : <div className="rounded-xl bg-gray-50 px-4 py-8 text-center"><CalendarDays className="mx-auto mb-2 text-emerald-800" size={24}/><p className="text-sm font-semibold text-gray-700">{lang === "ar" ? "لم يُعلن الجدول بعد." : "The class schedule will appear here."}</p></div>}
-            {joinMsg && <p role="alert" className="px-1 text-sm text-rose-700">{joinMsg}</p>}
-          </>
-        ) : items.length ? items.map((item, index) => (
-          <article key={item.id} className="flex gap-3 rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-xs font-black text-white">{index + 1}</div>
-            <div className="min-w-0 flex-1"><h3 className="text-sm font-bold text-emerald-950">{item.title}</h3>
-              {item.note && !item.note.trim().startsWith("<") && <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-gray-600">{item.note}</p>}
-              {item.url && (active !== "recordings" || item.url.startsWith("http") ? <a className="mt-2 inline-flex min-h-8 items-center rounded-lg bg-emerald-800 px-3 text-xs font-bold text-white" href={href(item.url)} target="_blank" rel="noopener noreferrer">Open {active === "syllabus" ? "syllabus" : active === "materials" ? "material" : "recording"}</a> : <p className="mt-2 text-xs text-gray-500">Sign in to your Tahleem account to watch this recording.</p>)}
+
+      <div role="tabpanel" style={{ maxWidth: 672, margin: "0 auto", padding: 14, display: "grid", gap: 10 }}>
+        {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+        {!cards.length && <p style={{ textAlign: "center", color: "#6b7280", padding: 32, fontSize: 14 }}>{ar ? "لم تُضف مواد بعد." : "Nothing added yet."}</p>}
+        {cards.map((c, i) => {
+          const [fg, bg, border] = HUES[i % HUES.length];
+          return (
+            <div key={c.id} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+              <span style={{ width: 38, height: 38, flexShrink: 0, borderRadius: "50%", background: fg, color: "#fff", display: "grid", placeItems: "center", fontSize: 12, fontWeight: 800, marginTop: 8 }}>{i + 1}</span>
+              <article style={{ flex: 1, minWidth: 0, background: bg, border: `1px solid ${border}`, borderRadius: 18, padding: "12px 14px" }}>
+                <button type="button" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)} style={{ display: "flex", width: "100%", gap: 8, alignItems: "center", background: "none", border: 0, textAlign: "start", color: fg, padding: 0 }}>
+                  <span style={{ flex: 1 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 800 }}>{c.title}</span>
+                    {c.sub && <span style={{ display: "block", fontSize: 12, opacity: 0.75 }}>{c.sub}</span>}
+                  </span>
+                  <ChevronDown size={18} style={{ transform: open === c.id ? "rotate(180deg)" : undefined }} />
+                </button>
+                {open === c.id && (
+                  <div style={{ marginTop: 8, fontSize: 13, color: "#374151", whiteSpace: "pre-line" }}>
+                    {c.body}
+                    {c.url && (tab !== "recordings" || c.url.startsWith("http")
+                      ? <a href={href(c.url)} target="_blank" rel="noopener noreferrer" style={{ display: "block", marginTop: 8, fontWeight: 800, color: fg }}>{ar ? "فتح" : "Open"}</a>
+                      : <span style={{ display: "block", marginTop: 8 }}>Sign in to your Tahleem account to watch this recording.</span>)}
+                  </div>
+                )}
+              </article>
             </div>
-          </article>
-        )) : <div className="rounded-xl bg-gray-50 px-4 py-8 text-center"><BookOpen className="mx-auto mb-2 text-emerald-800" size={24}/><p className="text-sm font-semibold text-gray-700">Nothing added yet.</p><p className="mt-1 text-xs text-gray-500">New class updates will appear here.</p></div>}
+          );
+        })}
+        {footer}
       </div>
-    </section>
+    </div>
   );
 }
