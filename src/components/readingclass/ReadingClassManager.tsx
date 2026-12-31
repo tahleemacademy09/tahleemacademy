@@ -6,6 +6,7 @@ import SubjectRecordings from "@/components/classroom/SubjectRecordings";
 import SubjectAssignments from "@/components/classroom/SubjectAssignments";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useToast } from "@/hooks/use-toast";
 import { CLASS_TZ, generateSessions } from "@/lib/readingClass";
 
 type Cohort = { id: string; title: string; title_ar?: string | null; description?: string | null; description_ar?: string | null; status: string; capacity: number | null; registration_deadline: string | null; auto_approve: boolean; starts_on: string | null; subject_id: string | null };
@@ -28,6 +29,7 @@ const lagosParts = (iso: string) => {
 
 export default function ReadingClassManager({ settingsOnly = false, onClose }: { settingsOnly?: boolean; onClose?: () => void } = {}) {
   const { t, dir } = useLanguage();
+  const { toast } = useToast();
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
   const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "registrations" | "syllabus" | "materials" | "recordings" | "assignments">("settings");
@@ -101,6 +103,16 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
   };
   useEffect(() => { void loadCohorts(); }, []);
   useEffect(() => { void loadDetail(cohortId); }, [cohortId]);
+  useEffect(() => {
+    if (!cohortId) return;
+    const channel = supabase.channel("ramadan-reading-registrations-" + cohortId)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "reading_class_registrations", filter: "cohort_id=eq." + cohortId }, (payload) => {
+        const row = payload.new as any;
+        void loadDetail(cohortId);
+        toast({ title: "New Ramadan reading class registration", description: (row?.full_name || "A student") + " has registered. Open Settings to review and confirm." });
+      }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [cohortId, toast]);
 
   const run = async (fn: () => Promise<{ error: any } | void>, ok: string) => {
     setBusy(true); setMsg("");
@@ -294,6 +306,32 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
               </div>
             </div>
             <p className="text-[11px] text-gray-500">{t("Closing registration does not remove approved students or their learning progress. Draft hides the programme from students.", "إغلاق التسجيل لا يحذف الطلاب المقبولين أو تقدمهم التعليمي. المسودة تخفي البرنامج عن الطلاب.")}</p>
+            <div className="border-t border-emerald-900/10 pt-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div><h3 className="text-sm font-extrabold text-gray-900">{t("Registered students", "الطلاب المسجلون")}</h3><p className="text-[11px] text-gray-500">{t("Review applications, track exercise completion and confirm students.", "راجع الطلبات وتابع إكمال التمارين وأكد الطلاب.")}</p></div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-black text-emerald-900">{regs.length}</span>
+              </div>
+              <div className="mb-2 grid grid-cols-3 gap-2 text-center">
+                <div className="rounded-lg bg-amber-50 p-2"><div className="text-lg font-black text-amber-800">{regs.filter(r => r.status === "pending").length}</div><div className="text-[10px] font-bold text-amber-900">{t("Pending", "قيد المراجعة")}</div></div>
+                <div className="rounded-lg bg-emerald-50 p-2"><div className="text-lg font-black text-emerald-800">{regs.filter(r => r.status === "approved").length}</div><div className="text-[10px] font-bold text-emerald-900">{t("Confirmed", "مؤكد")}</div></div>
+                <div className="rounded-lg bg-gray-100 p-2"><div className="text-lg font-black text-gray-800">{regs.length}</div><div className="text-[10px] font-bold text-gray-700">{t("Total", "الإجمالي")}</div></div>
+              </div>
+              {regs.length === 0 ? <p className="rounded-lg bg-gray-50 p-4 text-center text-xs text-gray-500">{t("No students have registered yet.", "لم يسجل أي طالب بعد.")}</p> : regs.map((r) => {
+                const pct = Math.min(100, Math.round((Number(r.stage || 0) / 6) * 100));
+                return <div key={r.id} className="mb-2 rounded-xl border border-gray-100 bg-gray-50 p-3">
+                  <div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="truncate text-xs font-extrabold text-gray-900">{r.full_name}</p><p className="text-[11px] text-gray-600">{r.phone}{r.email ? " · " + r.email : ""}</p><p className="text-[11px] text-gray-500">{LEVELS[r.level] ?? r.level} · {SLOTS[r.preferred_slot ?? ""] ?? t("No preferred time", "لا يوجد وقت مفضل")}</p></div>
+                    <span className={ "shrink-0 rounded-full px-2 py-1 text-[10px] font-extrabold " + (r.status === "approved" ? "bg-emerald-100 text-emerald-800" : r.status === "rejected" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800")}>{r.status === "approved" ? t("Confirmed", "مؤكد") : r.status === "rejected" ? t("Rejected", "مرفوض") : t("Pending", "قيد المراجعة")}</span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-[10px] font-bold text-gray-600"><span>{t("Registration progress", "تقدم التسجيل")} · {r.stage}/6</span><span>{pct}%</span></div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-gray-200"><div className="h-full rounded-full bg-emerald-600" style={{ width: pct + "%" }} /></div>
+                  {r.notes && <p className="mt-2 text-[11px] text-gray-600">{t("Notes:", "ملاحظات:")} {r.notes}</p>}
+                  <div className="mt-2 flex flex-wrap gap-2"><a href={"https://wa.me/" + r.phone.replace(/\\D/g, "")} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center rounded-lg bg-emerald-100 px-3 text-[11px] font-bold text-emerald-900">{t("WhatsApp", "واتساب")}</a>
+                    {r.status !== "approved" && <button disabled={busy} onClick={() => void setRegStatus(r.id, "approved")} className="min-h-8 rounded-lg bg-emerald-800 px-3 text-[11px] font-bold text-white disabled:opacity-50">{t("Confirm student", "تأكيد الطالب")}</button>}
+                    {r.status !== "rejected" && <button disabled={busy} onClick={() => void setRegStatus(r.id, "rejected")} className="min-h-8 rounded-lg bg-gray-200 px-3 text-[11px] font-bold text-gray-800 disabled:opacity-50">{t("Reject", "رفض")}</button>}
+                  </div>
+                </div>;
+              })}
+            </div>
           </section>}
           {activeSection === "schedule" && <section className={card}>
             <h2 className="text-sm font-extrabold text-gray-900">{t("Generate the schedule", "إنشاء الجدول")}</h2>
