@@ -18,7 +18,8 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoMessage, setInfoMessage] = useState<Msg | null>(null);
-  const [onlineIds, setOnlineIds] = useState<string[]>([]);
+  const [presence, setPresence] = useState<Record<string, { state: "online" | "away" | "offline"; seen_at?: string }>>({});
+  const [showParticipants, setShowParticipants] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -55,12 +56,39 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
     const registrationId = room?.current_reg_id;
     if (!registrationId) { setOnlineIds([]); return; }
     const channel = supabase.channel("reading-class-presence-" + cohortId, { config: { presence: { key: registrationId } } });
-    channel.on("presence", { event: "sync" }, () => setOnlineIds(Object.keys(channel.presenceState())));
+    const sync = () => {
+      const state = channel.presenceState() as Record<string, Array<{ online?: boolean; seen_at?: string }>>;
+      const next: Record<string, { state: "online" | "away" | "offline"; seen_at?: string }> = {};
+      for (const participant of room?.participants ?? []) {
+        const metas = state[participant.id] ?? [];
+        const latest = metas.map(meta => meta.seen_at).filter(Boolean).sort().at(-1);
+        const fresh = !!latest && Date.now() - new Date(latest).getTime() < 45000;
+        next[participant.id] = !metas.length ? { state: "offline" } : fresh && !document.hidden ? { state: "online", seen_at: latest } : { state: "away", seen_at: latest };
+      }
+      setPresence(next);
+    };
+    channel.on("presence", { event: "sync" }, sync);
+    channel.on("presence", { event: "join" }, sync);
+    channel.on("presence", { event: "leave" }, sync);
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
+    const track = async () => {
+      await channel.track({ registration_id: registrationId, online: !document.hidden, seen_at: new Date().toISOString() });
+      sync();
+    };
     channel.subscribe(async status => {
-      if (status === "SUBSCRIBED") await channel.track({ registration_id: registrationId, online: true, seen_at: new Date().toISOString() });
+      if (status === "SUBSCRIBED") {
+        await track();
+        heartbeat = setInterval(() => { void track(); }, 20000);
+      }
     });
-    return () => { void supabase.removeChannel(channel); };
-  }, [cohortId, room?.current_reg_id]);
+    const visibility = () => { void track(); };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      if (heartbeat) clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", visibility);
+      void supabase.removeChannel(channel);
+    };
+  }, [cohortId, room?.current_reg_id, room?.participants]);
 
   const lastId = room?.messages[room.messages.length - 1]?.id;
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lastId, active]);
@@ -91,11 +119,30 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   return (
     <div className="flex h-full min-h-0 flex-col gap-2" onClick={() => setMenuId(null)}>
       <div className="flex shrink-0 items-center justify-between gap-2">
-        {room?.admin ? <button type="button" onClick={() => void call({ p_lock: !room.locked })} className="flex min-h-9 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-emerald-900">
-          {room.locked ? <><Unlock size={14}/>{ar ? "فتح المحادثة" : "Open chat"}</> : <><Lock size={14}/>{ar ? "إغلاق المحادثة" : "Close chat"}</>}
-        </button> : <span className="text-xs font-semibold text-gray-500">{participants.length} {ar ? "مشاركًا" : "class members"}</span>}
-        <button type="button" onClick={() => { setInfoOpen(v => !v); setInfoMessage(null); }} aria-label={ar ? "معلومات قراءة الرسائل" : "Message read information"} className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white text-gray-600"><Info size={18}/></button>
+        <button type="button" onClick={() => setShowParticipants(v => !v)} className="flex min-h-9 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700">
+          <Users size={14}/>{participants.length} {ar ? "مشاركًا" : "class members"}
+          <span className="text-emerald-700">· {participants.filter(p => presence[p.id]?.state === "online").length} {ar ? "متصل" : "online"}</span>
+        </button>
+        <div className="flex items-center gap-2">
+          {room?.admin && <button type="button" onClick={() => void call({ p_lock: !room.locked })} className="flex h-9 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-emerald-900">
+            {room.locked ? <><Unlock size={14}/>{ar ? "فتح" : "Open"}</> : <><Lock size={14}/>{ar ? "إغلاق" : "Close"}</>}
+          </button>}
+          <button type="button" onClick={() => { setInfoOpen(v => !v); setInfoMessage(null); }} aria-label={ar ? "معلومات قراءة الرسائل" : "Message read information"} className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white text-gray-600"><Info size={18}/></button>
+        </div>
       </div>
+      {showParticipants && <section className="shrink-0 rounded-xl border border-gray-200 bg-white p-2">
+        <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-gray-500"><span>{ar ? "حالة المشاركين" : "PARTICIPANT STATUS"}</span><span>{participants.length}</span></div>
+        <div className="max-h-36 space-y-1 overflow-y-auto">
+          {[...participants].sort((a,b) => ({online:0,away:1,offline:2}[presence[a.id]?.state ?? "offline"] - ({online:0,away:1,offline:2}[presence[b.id]?.state ?? "offline"]))).map(p => {
+            const status = presence[p.id]?.state ?? "offline";
+            return <div key={p.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5">
+              <span className={"h-2 w-2 shrink-0 rounded-full " + (status === "online" ? "bg-emerald-500" : status === "away" ? "bg-amber-700" : "bg-gray-400")}/>
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-gray-700">{p.name}</span>
+              <span className={"text-[10px] font-bold " + (status === "online" ? "text-emerald-700" : status === "away" ? "text-amber-800" : "text-gray-400")}>{status === "online" ? (ar ? "متصل" : "Online") : status === "away" ? (ar ? "بعيد" : "Away") : (ar ? "غير متصل" : "Offline")}</span>
+            </div>;
+          })}
+        </div>
+      </section>}
 
       {infoOpen && <section className="shrink-0 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm">
         <div className="mb-2 flex items-center justify-between gap-2"><b className="text-sm text-emerald-950">{infoMessage ? (ar ? "من قرأ الرسالة" : "Message readers") : (ar ? "اختر رسالة لمعرفة من قرأها" : "Select a message to see who read it")}</b><button type="button" onClick={() => { setInfoOpen(false); setInfoMessage(null); }}><X size={15}/></button></div>
