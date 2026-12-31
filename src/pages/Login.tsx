@@ -179,14 +179,29 @@ const Login = () => {
     }
 
     setResetLoading(true);
-    // We intentionally ignore the error to prevent email enumeration:
-    // showing different responses for registered vs unregistered emails
-    // lets attackers discover which accounts exist. Always show success.
-    await supabase.auth.resetPasswordForEmail(resetEmail, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    setResetLoading(false);
-    setResetSent(true);
+    try {
+      // Always return password-reset links to the canonical production domain.
+      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
+        redirectTo: "https://tahleemacademy.com/reset-password",
+      });
+      if (error) throw error;
+      setResetSent(true);
+      setResetCooldown(60);
+      const interval = setInterval(() => {
+        setResetCooldown(prev => {
+          if (prev <= 1) { clearInterval(interval); return 0; }
+          return prev - 1;
+        });
+      }, 1000);
+    } catch (err: any) {
+      toast({
+        title: t("Unable to send reset email", "تعذّر إرسال رابط إعادة التعيين"),
+        description: err?.message || t("Please try again.", "يرجى المحاولة مرة أخرى."),
+        variant: "destructive",
+      });
+    } finally {
+      setResetLoading(false);
+    }
 
     // Rate-limit: 60-second cooldown before another request can be sent
     setResetCooldown(60);
