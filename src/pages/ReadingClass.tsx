@@ -253,6 +253,16 @@ export default function ReadingClass() {
           )}
         </div>
       </section>}
+      {!regStatus && !journeyActive && (
+        <a href="#reading-class-registration" className="group flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-white p-4 shadow-sm transition hover:border-amber-500 hover:shadow-md">
+          <span className="min-w-0">
+            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-amber-700">{t("Your next step", "خطوتك التالية")}</span>
+            <span className="mt-1 block text-base font-black text-emerald-950">{t("Register for the Ramadan programme", "سجّل في برنامج رمضان")}</span>
+            <span className="mt-1 block text-xs text-gray-500">{t("Create your registration or sign in to continue.", "أنشئ تسجيلك أو سجّل الدخول للمتابعة.")}</span>
+          </span>
+          <span className="shrink-0 rounded-xl bg-emerald-900 px-4 py-3 text-sm font-extrabold text-white">{t("Register / Sign up", "التسجيل / إنشاء حساب")}</span>
+        </a>
+      )}
 
       {journeyActive && (
         <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
@@ -284,7 +294,7 @@ export default function ReadingClass() {
         </section>
       ) : (
         <>
-          <section className="space-y-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
+          <section id="reading-class-registration" className="space-y-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
           <div className="space-y-2">
             <button type="button" aria-expanded={showProcess} onClick={() => setShowProcess((v) => !v)}
               className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-left text-sm font-bold text-emerald-900">
