@@ -32,7 +32,7 @@ export default function ReadingClassManager({ settingsOnly = false, onClose }: {
   const { toast } = useToast();
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
-  const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "registrations" | "syllabus" | "materials" | "recordings" | "assignments">("settings");
+  const [activeSection, setActiveSection] = useState<"settings" | "schedule" | "registrations" | "syllabus" | "materials" | "recordings" | "assignments">(() => (new URLSearchParams(window.location.search).get("open") === "registrations" ? "registrations" : "settings"));
   const [sessions, setSessions] = useState<Session[]>([]);
   const [regs, setRegs] = useState<Reg[]>([]);
   const [busy, setBusy] = useState(false);
