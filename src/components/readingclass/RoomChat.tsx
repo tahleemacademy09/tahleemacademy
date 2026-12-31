@@ -159,7 +159,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
             onContextMenu={e => { e.preventDefault(); setSelectedMessageId(m.id); setMenuId(m.id); }}
             onTouchStart={() => startHold(m.id)} onTouchEnd={stopHold} onTouchMove={stopHold}
             onMouseDown={() => startHold(m.id)} onMouseUp={stopHold} onMouseLeave={stopHold}
-            onClick={e => e.stopPropagation()}>
+            onClick={e => { e.stopPropagation(); if (didLongPress.current) { didLongPress.current = false; return; } setSelectedMessageId(null); setInfoOpen(false); setInfoMessage(null); setMenuId(null); }}>
             <p className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-emerald-900"><bdi>{m.name}</bdi>{m.admin ? <span className="rounded-full bg-amber-500 px-2 text-[10px] font-extrabold text-white">{ar ? "المشرف" : "Admin"}</span> : <span dir="ltr" className="font-mono text-[10px] text-gray-500">{m.code}</span>}</p>
             {m.reply_body && <div className="mb-1 mt-1 rounded-lg border-s-2 border-emerald-500 bg-black/5 px-2 py-1 text-[11px] text-gray-600"><b>{m.reply_name || (ar ? "رسالة مقتبسة" : "Replied message")}</b><p className="line-clamp-2">{m.reply_body}</p></div>}
             <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-gray-800">{m.body}{m.edited_at && <small className="ms-1 text-[10px] text-gray-400">({ar ? "تم التعديل" : "edited"})</small>}</p>
