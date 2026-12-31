@@ -9,7 +9,7 @@ import LetterJourney from "@/components/readingclass/LetterJourney";
 import ClassLibrary from "@/components/readingclass/ClassLibrary";
 import { JOIN_OPENS_MIN_BEFORE, fmtLagos, fmtLocal, sessionStates } from "@/lib/readingClass";
 
-type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null };
+type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null; starts_on: string | null };
 type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
 
 const input = "h-11 w-full rounded-xl border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus:border-emerald-600";
@@ -45,7 +45,7 @@ export default function ReadingClass() {
   useEffect(() => {
     (async () => {
       const { data: c, error: ce } = await (supabase as any).from("reading_class_cohorts")
-        .select("id,title,title_ar,description,description_ar,status,capacity,subject_id").neq("status", "draft")
+        .select("id,title,title_ar,description,description_ar,status,capacity,subject_id,starts_on").neq("status", "draft")
         .order("starts_on", { ascending: false }).limit(1).maybeSingle();
       if (ce) setError(ce.message);
       if (c) {
@@ -69,6 +69,21 @@ export default function ReadingClass() {
   const focusIdx = states.findIndex((s) => s === "live" || s === "next");
   const focus = focusIdx >= 0 ? sessions[focusIdx] : null;
   const live = focus && states[focusIdx] === "live";
+
+  // The admin's cohort start date is the authoritative programme start date.
+  // Reuse the first scheduled session's Lagos-time clock time, but never let
+  // a stale/mismatched session date override the date configured in Settings.
+  const classStartMs = cohort?.starts_on
+    ? (() => {
+        const firstSession = sessions[0];
+        const time = firstSession
+          ? new Intl.DateTimeFormat("en-GB", {
+              timeZone: "Africa/Lagos", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+            }).format(new Date(firstSession.starts_at))
+          : "00:00";
+        return new Date(`${cohort.starts_on}T${time}:00+01:00`).getTime();
+      })()
+    : (focus ? new Date(focus.starts_at).getTime() : null);
 
   const deadlineMs = seats?.deadline ? new Date(seats.deadline).getTime() : null;
   const full = !!seats && seats.taken >= seats.capacity;
@@ -224,12 +239,12 @@ export default function ReadingClass() {
             </button>
           ) : live ? (
             <p className="flex items-center justify-center gap-2 rounded-2xl bg-rose-500/90 py-4 text-lg font-black"><Radio size={20} /> {t("Class is live now", "الحصة مباشرة الآن")}</p>
-          ) : focus ? (
+          ) : classStartMs !== null ? (
             <>
               <p className="mb-2 text-center text-sm font-semibold text-emerald-100">
-                {focusIdx === 0 ? t("Classes start in", "تبدأ الحصص بعد") : t(`Session ${focus.session_number} starts in`, `الحصة ${focus.session_number} تبدأ بعد`)}
+                {t("Classes start in", "تبدأ الحصص بعد")}
               </p>
-              <ClassCountdown targetMs={new Date(focus.starts_at).getTime()} labels={labels} />
+              <ClassCountdown targetMs={classStartMs} labels={labels} />
             </>
           ) : sessions.length ? (
             <p className="py-3 text-center font-bold">{t("This class has finished. Jazākum Allāhu khayran!", "انتهت الدورة. جزاكم الله خيرًا!")}</p>
