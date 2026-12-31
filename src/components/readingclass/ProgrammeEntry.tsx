@@ -111,6 +111,9 @@ export function ProgrammeWelcome({ title, open, full, placesLeft, totalPlaces, d
                   </div>
                 ))}
               </div>
+              <p lang="ar" dir="rtl" style={{ fontFamily: ARABIC, fontSize: 11, lineHeight: 1.3, color: "#8a6a1f", margin: "4px 0 0" }}>
+                اللهم بلغنا رمضان
+              </p>
             </>
           )}
           {open && (
