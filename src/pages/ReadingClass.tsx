@@ -65,36 +65,24 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
     })();
   }, []);
 
-  // Resume the Ramadan registration automatically for an already signed-in
-  // Tahleem user. A student only needs the separate Ramadan ID sign-in after
-  // explicitly signing out of the programme or when no linked registration exists.
+  // Ramadan students have their own programme sign-in. Keep that access
+  // independently of the normal Tahleem student login, and restore it from
+  // the saved Ramadan access code until the student explicitly signs out.
   useEffect(() => {
-    if (!cohort || authLoading) return;
+    if (!cohort) return;
     let cancelled = false;
     const restore = async () => {
-      if (user) {
-        const { data, error: restoreError } = await (supabase as any).rpc(
-          "get_my_reading_class_registration", { p_cohort_id: cohort.id }
-        );
-        if (cancelled) return;
-        if (!restoreError && data?.[0]) {
-          const mine = data[0];
-          saveCode(cohort.id, mine.access_code);
-          setCode(mine.access_code);
-          setRegStatus({ full_name: mine.full_name, status: mine.status, reg_no: mine.reg_no, stage: mine.stage });
-          if (params.get("step")) setParams({}, { replace: true });
-          return;
-        }
-      }
       const saved = readCode(cohort.id);
       if (!saved || cancelled) return;
       setCode(saved);
-      const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: cohort.id, p_code: saved });
+      const { data: r } = await (supabase as any).rpc("check_reading_class_registration", {
+        p_cohort_id: cohort.id, p_code: saved
+      });
       if (!cancelled && r?.[0]) setRegStatus(r[0]);
     };
     void restore();
     return () => { cancelled = true; };
-  }, [cohort?.id, user?.id, authLoading]);
+  }, [cohort?.id]);
 
   // Show "teacher is in class" to students who have the page open.
   useEffect(() => {
