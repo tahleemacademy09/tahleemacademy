@@ -77,6 +77,14 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
     return () => clearInterval(id);
   }, [cohort]);
 
+  const waitingStatus = regStatus?.status === "pending";
+  useEffect(() => {
+    if (!cohort || !code || !waitingStatus) return;
+    const id = setInterval(() => void (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: cohort.id, p_code: code })
+      .then(({ data }: any) => { if (data?.[0]) setRegStatus(data[0]); }), 20000);
+    return () => clearInterval(id);
+  }, [cohort, code, waitingStatus]);
+
   const states = useMemo(() => sessionStates(sessions, now), [sessions, now]);
   const focusIdx = states.findIndex((s) => s === "live" || s === "next");
   const focus = focusIdx >= 0 ? sessions[focusIdx] : null;
@@ -190,7 +198,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
   const teacherHere = !!teacherAt && now - new Date(teacherAt).getTime() < 90 * 60_000;
   const workspace = (extra: { onBack?: () => void; footer?: ReactNode; teacherHere?: boolean }) => (
     <ClassLibrary cohortId={cohort.id} code={code} title={cohort.title} titleAr={cohort.title_ar} sessions={sessions} states={states}
-      lang={lang} onJoin={() => void join()} joining={joinBusy} joinMsg={joinMsg} {...extra} />
+      lang={lang} startMs={classStartMs} onJoin={() => void join()} joining={joinBusy} joinMsg={joinMsg} {...extra} />
   );
   if (staff) {
     if (showProgrammeSettings) return <ReadingClassManager settingsOnly onClose={() => setShowProgrammeSettings(false)} />;
@@ -247,10 +255,10 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
         <header className="text-center">
           <p className="text-xs font-bold uppercase tracking-[.16em] text-[#8a6a1f]">{t(cohort.title, cohort.title_ar || cohort.title)}</p>
           <h1 className="mt-2 font-serif text-2xl font-bold text-emerald-950">
-            {regStatus.status === "rejected" ? t("Please contact us", "تواصل معنا") : t("You are in the waiting room", "أنت في غرفة الانتظار")}
+            {regStatus.status === "rejected" ? t("Please contact us", "تواصل معنا") : t("Registration received", "تم استلام تسجيلك")}
           </h1>
           <p className="mt-1 text-sm text-gray-600">
-            {regStatus.status === "rejected" ? t("Your registration wasn't accepted.", "لم يتم قبول التسجيل.") : t("The academy is reviewing your registration.", "الأكاديمية تراجع تسجيلك.")}
+            {regStatus.status === "rejected" ? t("Your registration wasn't accepted.", "لم يتم قبول التسجيل.") : t("Waiting for admin confirmation. You will move to the waiting room automatically.", "بانتظار تأكيد المشرف. ستنتقل إلى غرفة الانتظار تلقائيًا.")}
           </p>
         </header>
 
