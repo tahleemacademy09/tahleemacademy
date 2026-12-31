@@ -10,6 +10,7 @@ import ClassLibrary from "@/components/readingclass/ClassLibrary";
 import ReadingClassManager from "@/components/readingclass/ReadingClassManager";
 import { fmtLagos, sessionStates } from "@/lib/readingClass";
 import { useLiveClass } from "@/contexts/LiveClassContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 type Cohort = { id: string; title: string; title_ar: string | null; description: string | null; description_ar: string | null; status: string; capacity: number | null; subject_id: string | null; starts_on: string | null };
 type Session = { id: string; session_number: number; title: string; title_ar: string | null; topic: string | null; topic_ar: string | null; starts_at: string; duration_minutes: number; has_link: boolean };
@@ -21,6 +22,7 @@ const saveCode = (id: string, code: string) => { try { localStorage.setItem(keyF
 export default function ReadingClass({ staff = false, onBack }: { staff?: boolean; onBack?: () => void } = {}) {
   const { t, dir, language } = useLanguage();
   const { joinClass, inCall, activeSubject } = useLiveClass();
+  const { user, loading: authLoading } = useAuth();
   const lang = language === "ar" ? "ar" : "en";
   const now = useNow(15000);
   const [cohort, setCohort] = useState<Cohort | null>(null);
@@ -58,16 +60,41 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
         setSessions((s ?? []) as Session[]);
         const { data: st } = await (supabase as any).rpc("get_reading_class_seats", { p_cohort_id: c.id });
         setSeats(st?.[0] ?? null);
-        const saved = readCode(c.id);
-        if (saved) {
-          setCode(saved);
-          const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: c.id, p_code: saved });
-          if (r?.[0]) setRegStatus(r[0]);
-        }
       }
       setLoading(false);
     })();
   }, []);
+
+  // Resume the Ramadan registration automatically for an already signed-in
+  // Tahleem user. A student only needs the separate Ramadan ID sign-in after
+  // explicitly signing out of the programme or when no linked registration exists.
+  useEffect(() => {
+    if (!cohort || authLoading) return;
+    let cancelled = false;
+    const restore = async () => {
+      if (user) {
+        const { data, error: restoreError } = await (supabase as any).rpc(
+          "get_my_reading_class_registration", { p_cohort_id: cohort.id }
+        );
+        if (cancelled) return;
+        if (!restoreError && data?.[0]) {
+          const mine = data[0];
+          saveCode(cohort.id, mine.access_code);
+          setCode(mine.access_code);
+          setRegStatus({ full_name: mine.full_name, status: mine.status, reg_no: mine.reg_no, stage: mine.stage });
+          if (params.get("step")) setParams({}, { replace: true });
+          return;
+        }
+      }
+      const saved = readCode(cohort.id);
+      if (!saved || cancelled) return;
+      setCode(saved);
+      const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: cohort.id, p_code: saved });
+      if (!cancelled && r?.[0]) setRegStatus(r[0]);
+    };
+    void restore();
+    return () => { cancelled = true; };
+  }, [cohort?.id, user?.id, authLoading]);
 
   // Show "teacher is in class" to students who have the page open.
   useEffect(() => {
