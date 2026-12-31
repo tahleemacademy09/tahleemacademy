@@ -936,7 +936,7 @@ function StudentAssignmentList({ subjectId }: { subjectId?: string }) {
         {/* ── Header (only on the standalone page) ── */}
         {!embedded && (
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <button onClick={() => navigate("/student")} style={{ width: 36, height: 36, borderRadius: 10, border: `1px solid ${BORDER}`, background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <button onClick={() => navigate(-1)} style={{ width: 36, height: 36, borderRadius: 10, border: `1px solid ${BORDER}`, background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <ArrowLeft style={{ width: 16, height: 16, color: TXT }} />
             </button>
             <div>
