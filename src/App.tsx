@@ -36,6 +36,7 @@ import ClassRingListener from "@/components/ClassRingListener";
 import { useAppStateRestore } from "@/hooks/useAppStateRestore";
 import { usePageViewTracking } from "@/hooks/usePageViewTracking";
 import { setNavigateRef } from "@/lib/nativeApp";
+import { useNotificationNavigator } from "@/hooks/useNotificationNavigator";
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { useLocation } from "react-router-dom";
@@ -559,6 +560,7 @@ function RoutePreloader() {
 
 function AppStateRestorer() {
   useAppStateRestore();
+  useNotificationNavigator(); // push taps navigate in-app instead of reloading
 
   // Give nativeApp.ts a way to navigate through the SPA router instead of
   // doing a hard window.location.assign() for deep links / notification taps.
