@@ -15,6 +15,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   const [reply, setReply] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoMessage, setInfoMessage] = useState<Msg | null>(null);
@@ -101,7 +102,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
 
   const startHold = (id: string) => {
     if (hold.current) clearTimeout(hold.current);
-    hold.current = setTimeout(() => setMenuId(id), 550);
+    hold.current = setTimeout(() => { setSelectedMessageId(id); setMenuId(id); }, 550);
   };
   const stopHold = () => { if (hold.current) clearTimeout(hold.current); hold.current = null; };
 
@@ -128,7 +129,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
           {room?.admin && <button type="button" onClick={() => void call({ p_lock: !room.locked })} className="flex h-9 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 text-xs font-bold text-emerald-900">
             {room.locked ? <><Unlock size={14}/>{ar ? "فتح" : "Open"}</> : <><Lock size={14}/>{ar ? "إغلاق" : "Close"}</>}
           </button>}
-          <button type="button" onClick={() => { setInfoOpen(v => !v); setInfoMessage(null); }} aria-label={ar ? "معلومات قراءة الرسائل" : "Message read information"} className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white text-gray-600"><Info size={18}/></button>
+          <button type="button" disabled={!room?.messages.some(m => m.id === selectedMessageId && m.mine)} onClick={() => { const selected = room?.messages.find(m => m.id === selectedMessageId); if (selected?.mine) { setInfoMessage(selected); setInfoOpen(true); } }} aria-label={ar ? "معلومات قراءة الرسالة المحددة" : "Read information for selected message"} className="grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white text-gray-600 disabled:opacity-35"><Info size={18}/></button>
         </div>
       </div>
       {showParticipants && <section className="shrink-0 rounded-xl border border-gray-200 bg-white p-2">
@@ -145,16 +146,16 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
         </div>
       </section>}
 
-      {infoOpen && <section className="shrink-0 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm">
-        <div className="mb-2 flex items-center justify-between gap-2"><b className="text-sm text-emerald-950">{infoMessage ? (ar ? "من قرأ الرسالة" : "Message readers") : (ar ? "اختر رسالة لمعرفة من قرأها" : "Select a message to see who read it")}</b><button type="button" onClick={() => { setInfoOpen(false); setInfoMessage(null); }}><X size={15}/></button></div>
-        {infoMessage ? <><p className="mb-2 line-clamp-2 text-xs text-gray-600">{infoMessage.body}</p><p className="mb-2 text-xs font-bold text-emerald-800">{infoMessage.read_count ?? 0} {ar ? "قرأوا الرسالة" : "read the message"}</p><div className="max-h-32 space-y-1 overflow-y-auto">{(infoMessage.readers ?? []).map((r,i) => <div key={i} className="flex justify-between text-xs text-gray-600"><span>{r.name}</span><span>{new Date(r.read_at).toLocaleTimeString("en-NG",{hour:"numeric",minute:"2-digit"})}</span></div>)}</div></> : <div className="max-h-32 space-y-1 overflow-y-auto">{(room?.messages ?? []).filter(m => m.mine).map(m => <button key={m.id} type="button" onClick={() => setInfoMessage(m)} className="flex w-full justify-between gap-2 rounded-lg px-2 py-1 text-start text-xs hover:bg-emerald-50"><span className="min-w-0 truncate">{m.body}</span><b className="shrink-0 text-emerald-800">{m.read_count ?? 0} ✓</b></button>)}</div>}
+      {infoOpen && infoMessage && <section className="shrink-0 rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm">
+        <div className="mb-2 flex items-center justify-between gap-2"><b className="text-sm text-emerald-950">{ar ? "من قرأ الرسالة" : "Message readers"}</b><button type="button" onClick={() => { setInfoOpen(false); setInfoMessage(null); }}><X size={15}/></button></div>
+        <p className="mb-2 line-clamp-2 text-xs text-gray-600">{infoMessage.body}</p><p className="mb-2 text-xs font-bold text-emerald-800">{infoMessage.read_count ?? 0} {ar ? "قرأوا الرسالة" : "read the message"}</p><div className="max-h-32 space-y-1 overflow-y-auto">{(infoMessage.readers ?? []).map((r,i) => <div key={i} className="flex justify-between text-xs text-gray-600"><span>{r.name}</span><span>{new Date(r.read_at).toLocaleTimeString("en-NG",{hour:"numeric",minute:"2-digit"})}</span></div>)}</div>
       </section>}
 
       <div ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-0.5">
         {room && !room.messages.length && <p className="p-6 text-center text-sm text-gray-500">{ar ? "ابدأ بالسلام." : "Say salām to start."}</p>}
         {room?.messages.map(m => <div key={m.id} className={"flex " + (m.mine ? "justify-end" : "justify-start")}>
-          <div className={"relative max-w-[88%] rounded-2xl border px-3 py-2 " + (m.mine ? "border-emerald-200 bg-emerald-50" : "border-gray-200 bg-white")}
-            onContextMenu={e => { e.preventDefault(); setMenuId(m.id); }}
+          <div className={"relative max-w-[88%] rounded-2xl border px-3 py-2 transition " + (selectedMessageId === m.id ? "border-emerald-600 ring-2 ring-emerald-300 " : "") + (m.mine ? "border-emerald-200 bg-emerald-50" : "border-gray-200 bg-white")}
+            onContextMenu={e => { e.preventDefault(); setSelectedMessageId(m.id); setMenuId(m.id); }}
             onTouchStart={() => startHold(m.id)} onTouchEnd={stopHold} onTouchMove={stopHold}
             onMouseDown={() => startHold(m.id)} onMouseUp={stopHold} onMouseLeave={stopHold}
             onClick={e => e.stopPropagation()}>
@@ -166,7 +167,6 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
               <button type="button" onClick={() => { setReply(m); setEditing(null); setText(""); setMenuId(null); }} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs"><Reply size={13}/>{ar ? "رد" : "Reply"}</button>
               {m.mine && <button type="button" onClick={() => { setEditing(m); setReply(null); setText(m.body); setMenuId(null); box.current?.focus(); }} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs"><Pencil size={13}/>{ar ? "تعديل" : "Edit"}</button>}
               {(m.mine || room.admin) && <button type="button" onClick={() => { setDeleteId(m.id); setMenuId(null); }} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-rose-700"><Trash2 size={13}/>{ar ? "حذف" : "Delete"}</button>}
-              {m.mine && <button type="button" onClick={() => { setInfoMessage(m); setInfoOpen(true); setMenuId(null); }} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-emerald-800"><Info size={13}/>{ar ? "معلومات" : "Info"}</button>}
             </div>}
             {deleteId === m.id && <div onClick={e => e.stopPropagation()} className="mt-2 flex items-center justify-end gap-2 rounded-lg bg-rose-50 p-2 text-xs"><span className="me-auto text-rose-800">{ar ? "حذف هذه الرسالة؟" : "Delete this message?"}</span><button type="button" onClick={() => setDeleteId(null)} className="font-semibold text-gray-600">{ar ? "إلغاء" : "Cancel"}</button><button type="button" onClick={() => void remove(m.id)} className="font-extrabold text-rose-700">{ar ? "حذف" : "Delete"}</button></div>}
           </div>
