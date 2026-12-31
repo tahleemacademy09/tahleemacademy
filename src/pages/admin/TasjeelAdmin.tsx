@@ -127,6 +127,7 @@ const TrackerCard = ({ s, onReview }: { s: any; onReview: () => void }) => {
               {rec?.virtual_session_date && <p style={{ margin: "2px 0 0", fontSize: 10, color: "#6B7280" }}>Session {rec.virtual_session_date} {rec.virtual_session_time || ""}{rec.admin_approved ? " ✓" : " ⏳"}</p>}
             </div>
           </div>
+          <button type="button" onClick={e => { e.stopPropagation(); onReview(); }} style={{ width: "100%", padding: "11px 14px", border: "none", borderRadius: 10, background: G2, color: "#fff", fontSize: 12, fontWeight: 800, cursor: "pointer" }}>Review student, confirm session or assign level →</button>
           {done && (
             <p style={{ margin: 0, fontSize: 12, color: G2, fontWeight: 700 }}>
               🎓 Level: {s.level_assigned || "—"} <span style={{ color: "#9CA3AF", fontWeight: 500 }}>· {fmt(s.level_assigned_at)}</span>
