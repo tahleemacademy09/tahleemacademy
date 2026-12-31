@@ -956,6 +956,10 @@ const DashboardLayout = ({ role }: DashboardLayoutProps) => {
                           const sep = directPath.includes("?") ? "&" : "?";
                           const path = directPath.includes("autoJoin") ? directPath : `${directPath}${sep}autoJoin=true`;
                           navigate(path);
+                        } else if (directPath && (role === "admin" || /^(ramadan_|majlis_|support_ticket|contact_message)/.test(n.type || ""))) {
+                          // Actionable alerts open their page in one tap.
+                          setShowNotifPanel(false);
+                          navigate(directPath);
                         } else {
                           setSelectedNotif(n);
                         }
