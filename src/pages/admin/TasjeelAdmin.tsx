@@ -1,12 +1,13 @@
 // src/pages/admin/TasjeelAdmin.tsx
 // ═══════════════════════════════════════════════════════════════════════════
-// PIPELINE TRACKER — read-only.
+// REGISTRATION PROGRESS — read-only.
 // Shows where every new student is in the registration pipeline. It has no
 // settings, proctoring, accept-session, join-session or assign-level actions;
 // those live in New Registrations / Registration Settings.
 // Mobile-first, same look as Daily Hifdh Revision.
 // ═══════════════════════════════════════════════════════════════════════════
 import { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Loader2, Search, RefreshCw, ChevronDown } from "lucide-react";
 
@@ -25,6 +26,8 @@ const STEP_CFG: Record<string, { label: string; icon: string; color: string; bg:
 };
 const STEP_ORDER = ["enrollment", "payment", "onboarding", "exam", "review", "level_assignment", "completed"];
 const TIMELINE = ["enrollment", "payment", "onboarding", "exam", "level_assignment", "completed"];
+const STEP_PERCENT: Record<string, number> = { enrollment: 10, payment: 25, onboarding: 40, exam: 60, review: 75, level_assignment: 85, completed: 100 };
+const progressPercent = (step: string) => STEP_PERCENT[step] ?? 0;
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -42,7 +45,7 @@ const Pill = ({ label, value, color = "#374151" }: { label: string; value: any; 
   </div>
 );
 
-const TrackerCard = ({ s }: { s: any }) => {
+const TrackerCard = ({ s, onReview }: { s: any; onReview: () => void }) => {
   const [open, setOpen] = useState(false);
   const prof = s.profiles || {};
   const rec = s.recitation || null;
@@ -51,6 +54,7 @@ const TrackerCard = ({ s }: { s: any }) => {
   const cfg = STEP_CFG[s.current_step] || { label: s.current_step, icon: "?", color: "#9CA3AF", bg: "#F9FAFB" };
   const stepIdx = STEP_ORDER.indexOf(s.current_step);
   const done = s.current_step === "completed";
+  const pct = progressPercent(s.current_step);
 
   return (
     <div style={{ background: "#fff", borderRadius: 16, border: `1px solid ${BRD}`, overflow: "hidden" }}>
@@ -75,6 +79,7 @@ const TrackerCard = ({ s }: { s: any }) => {
           <span style={{ fontSize: 10, color: "#9CA3AF" }}>Registered {fmt(s.created_at)}</span>
         </div>
 
+        <div style={{ marginTop: 12 }}><div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}><span style={{ fontSize: 10, color: "#6B7280", fontWeight: 700 }}>REGISTRATION COMPLETION</span><strong style={{ fontSize: 12, color: G3 }}>{pct}%</strong></div><div style={{ height: 7, borderRadius: 10, background: "#E5E7EB", overflow: "hidden" }}><div style={{ width: pct + "%", height: "100%", background: done ? "#16A34A" : G3 }} /></div></div>
         {/* Step progress strip */}
         <div style={{ display: "flex", gap: 3, marginTop: 10 }}>
           {TIMELINE.map(sid => {
@@ -134,6 +139,7 @@ const TrackerCard = ({ s }: { s: any }) => {
 };
 
 export default function TasjeelAdmin() {
+  const navigate = useNavigate();
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -227,7 +233,7 @@ export default function TasjeelAdmin() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {filtered.map(s => <TrackerCard key={s.user_id} s={s} />)}
+          {filtered.map(s => <TrackerCard key={s.user_id} s={s} onReview={() => navigate("/admin/level-assignment")} />)}
         </div>
       )}
     </div>
