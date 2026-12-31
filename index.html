@@ -26,6 +26,13 @@
     <meta name="msapplication-TileColor" content="#1a3a2a" />
     <meta name="msapplication-TileImage" content="/icons/icon-144x144.png" />
 
+    <!-- Password recovery safety net: if Supabase falls back to the Site URL, move to the reset page -->
+    <script>
+      if (location.pathname !== '/reset-password' && /[#&]type=recovery(&|$)/.test(location.hash)) {
+        location.replace('/reset-password' + location.search + location.hash);
+      }
+    </script>
+
     <!-- ✅ Google Fonts — single consolidated request, no duplicates -->
     <script>
       // Homepage only: start the hero images + page code downloading immediately,
