@@ -39,7 +39,7 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
   const [top, setTop] = useState(72);
   useLayoutEffect(() => {
     const el = root.current;
-    if (el) setTop(Math.max(0, el.getBoundingClientRect().top + window.scrollY));
+    if (el) setTop(Math.max(0, el.getBoundingClientRect().top));
   }, []);
   useEffect(() => {
     if (locked) return;
@@ -64,7 +64,7 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
         : view === "chat" ? [] : lib[view].map((x) => ({ id: x.id, title: x.title, sub: "", body: x.note?.trim().startsWith("<") ? "" : x.note, url: x.url }));
 
   return (
-    <div ref={root} dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", height: `calc(100dvh - ${top}px)`, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+    <div ref={root} dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", position: "fixed", top, bottom: 0, left: 0, right: 0, width: "100%", display: "flex", flexDirection: "column", overflow: "hidden", overscrollBehavior: "none", zIndex: 20 }}>
       <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 3, flexShrink: 0 }}>
         {(onBack || onSettings) && (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingInline: 14 }}>
