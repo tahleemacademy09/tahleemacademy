@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, MessageCircle, CalendarDays, BookOpen, FolderOpen, Mic, ClipboardList, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, MessageCircle, CalendarDays, BookOpen, FolderOpen, Mic, ClipboardList, RefreshCw, Trash2, UserCheck } from "lucide-react";
 import SubjectSyllabus from "@/components/classroom/SubjectSyllabus";
 import SubjectMaterials from "@/components/classroom/SubjectMaterials";
 import SubjectRecordings from "@/components/classroom/SubjectRecordings";
