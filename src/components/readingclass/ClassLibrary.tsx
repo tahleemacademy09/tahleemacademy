@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, FileText, Loader2, Video } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, ChevronDown, FileText, Loader2, Video, Settings } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fmtLagos } from "@/lib/readingClass";
 
@@ -12,9 +12,9 @@ type Tab = "syllabus" | "lessons" | "materials" | "recordings";
 const HUES = [["#1d4ed8", "#eff6ff", "#bfdbfe"], ["#15803d", "#f0fdf4", "#bbf7d0"], ["#7c3aed", "#faf5ff", "#e9d5ff"], ["#c2410c", "#fff7ed", "#fed7aa"], ["#be123c", "#fff1f2", "#fecdd3"], ["#065f46", "#ecfdf5", "#a7f3d0"]];
 const SERIF = "'Playfair Display',Georgia,serif";
 
-export default function ClassLibrary({ cohortId, code, title, titleAr, sessions, states, lang = "en", onJoin, joining, joinMsg = "", teacherHere, onBack, footer }: {
+export default function ClassLibrary({ cohortId, code, title, titleAr, sessions, states, lang = "en", onJoin, joining, joinMsg = "", teacherHere, onBack, onSettings, footer }: {
   cohortId: string; code: string; title: string; titleAr?: string | null; sessions: Session[]; states: string[]; lang?: string;
-  onJoin: () => void; joining: boolean; joinMsg?: string; teacherHere?: boolean; onBack?: () => void; footer?: ReactNode;
+  onJoin: () => void; joining: boolean; joinMsg?: string; teacherHere?: boolean; onBack?: () => void; onSettings?: () => void; footer?: ReactNode;
 }) {
   const ar = lang === "ar";
   const [lib, setLib] = useState<Library>({ syllabus: [], materials: [], recordings: [] });
@@ -45,11 +45,10 @@ export default function ClassLibrary({ cohortId, code, title, titleAr, sessions,
   return (
     <div dir={ar ? "rtl" : "ltr"} style={{ background: "#f8fafc", minHeight: "100%" }}>
       <header style={{ background: "linear-gradient(160deg,#0f2d1f,#1a4731)", color: "#fff", textAlign: "center", paddingTop: 14 }}>
-        {onBack && (
-          <div style={{ textAlign: "start", paddingInline: 14 }}>
-            <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold">
-              <ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}
-            </button>
+        {(onBack || onSettings) && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, paddingInline: 14 }}>
+            <div>{onBack && <button type="button" onClick={onBack} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-bold"><ArrowLeft size={16} /> {ar ? "رجوع" : "Back"}</button>}</div>
+            {onSettings && <button type="button" onClick={onSettings} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-bold text-white"><Settings size={16} />{ar ? "إعدادات" : "Settings"}</button>}
           </div>
         )}
         <h1 style={{ fontFamily: SERIF, fontSize: 23, fontWeight: 700, margin: "12px 20px 0" }}>{title}</h1>
