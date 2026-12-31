@@ -1,18 +1,16 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap, ArrowLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 
-// Loaded only for admins, so other roles never download the tools.
-const RecitationReveal = lazy(() => import("@/components/ramadan/RecitationReveal"));
-const RecitationChecker = lazy(() => import("@/components/ramadan/RecitationChecker"));
-const RamadanJourney = lazy(() => import("@/components/ramadan/RamadanJourney"));
-const RamadanProgrammeManager = lazy(() => import("@/components/ramadan/RamadanProgrammeManager"));
-const RamadanParticipantExperience = lazy(() => import("@/components/ramadan/RamadanParticipantExperience"));
-const RamadanJourneyAdmin = lazy(() => import("@/components/ramadan/RamadanJourneyAdmin"));
-const ReadingClass = lazy(() => import("@/pages/ReadingClass"));
-const ReadingClassManager = lazy(() => import("@/components/readingclass/ReadingClassManager"));
+import RecitationReveal from "@/components/ramadan/RecitationReveal";
+import RecitationChecker from "@/components/ramadan/RecitationChecker";
+import RamadanJourney from "@/components/ramadan/RamadanJourney";
+import RamadanProgrammeManager from "@/components/ramadan/RamadanProgrammeManager";
+import RamadanJourneyAdmin from "@/components/ramadan/RamadanJourneyAdmin";
+import ReadingClass from "@/pages/ReadingClass";
+import ReadingClassManager from "@/components/readingclass/ReadingClassManager";
 
 /** Flip to true to open the Journey to every student (admins always see it). */
 const JOURNEY_PUBLIC = false;
@@ -161,7 +159,7 @@ function AdminTools() {
         </div>
       ) : view === "classroom" ? (
         <div dir={dir} className="mx-auto max-w-2xl px-2.5 pb-6 pt-2">
-          <Suspense fallback={<Spinner />}>
+          <>
             <ReadingClass staff onBack={goBack} />
             {classSettingsOpen && (
               <div className="fixed inset-0 z-[100] overflow-y-auto bg-black/40 p-2.5" role="dialog" aria-modal="true" aria-label={t("Pre-Ramadan Basic Class settings", "إعدادات دورة القراءة قبل رمضان")}>
@@ -170,7 +168,7 @@ function AdminTools() {
                 </div>
               </div>
             )}
-          </Suspense>
+          </>
         </div>
       ) : (
         <>
@@ -182,10 +180,10 @@ function AdminTools() {
               <span className="truncate text-[17px] font-bold" style={{ color: "#12372a", fontFamily: "'Playfair Display','Fraunces',Georgia,serif" }}>{t(labels[view][0], labels[view][1])}</span>
             </div>
           )}
-          <Suspense fallback={<Spinner />}>
+          <>
             {view === "journey" ? <RamadanJourney /> : view === "content" ? <RamadanJourneyAdmin />
               : view === "manager" ? <RamadanProgrammeManager /> : view === "reveal" ? <RecitationReveal /> : <RecitationChecker />}
-          </Suspense>
+          </>
         </>
       )}
     </div>
@@ -195,11 +193,11 @@ function AdminTools() {
 /** Ramadan Live — public-facing placeholder stays closed until the rebuilt programme passes testing. */
 export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
-  if (loading) return <Spinner />;
+  if (loading) return <div className="min-h-[60vh] bg-[#F8F3E6]" aria-hidden="true" />;
   if (!hasRole("admin")) {
     // Public visitors land directly on the programme countdown and its
     // dedicated registration/sign-up experience. Admin tools remain private.
-    return <Suspense fallback={<Spinner />}><ReadingClass /></Suspense>;
+    return <ReadingClass />;
   }
   return <AdminTools />;
 }
