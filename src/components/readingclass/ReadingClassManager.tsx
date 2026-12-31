@@ -26,7 +26,7 @@ const lagosParts = (iso: string) => {
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 };
 
-export default function ReadingClassManager() {
+export default function ReadingClassManager({ settingsOnly = false, onClose }: { settingsOnly?: boolean; onClose?: () => void } = {}) {
   const { t, dir } = useLanguage();
   const [cohorts, setCohorts] = useState<Cohort[]>([]);
   const [cohortId, setCohortId] = useState("");
@@ -192,9 +192,10 @@ export default function ReadingClassManager() {
 
   return (
     <div dir={dir} className="mx-auto max-w-2xl space-y-2.5 px-2.5 py-2.5">
+      {settingsOnly && <div className="flex items-center justify-between gap-3 px-1"><div><h2 className="text-lg font-black text-emerald-950">{t("Pre-Ramadan Basic Class settings", "إعدادات دورة القراءة قبل رمضان")}</h2><p className="text-xs text-gray-500">{t("Manage registration and student access.", "إدارة التسجيل ودخول الطلاب.")}</p></div>{onClose && <button type="button" onClick={onClose} className="min-h-9 rounded-lg border border-emerald-900/15 bg-white px-3 text-xs font-bold text-emerald-900">{t("Back to classroom", "العودة إلى الفصل")}</button>}</div>}
       {msg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{msg}</p>}
 
-      <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
+      {!settingsOnly && <section className="space-y-2 rounded-xl border border-emerald-900/10 bg-white p-2.5 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-gray-500">{loading ? t("Loading saved classes…", "جارٍ تحميل الدورات…") : `${cohorts.length} ${t("saved classes", "دورات محفوظة")} · ${sessions.length} ${t("sessions", "حصص")}`}</span>
           <button type="button" disabled={loading} onClick={() => void loadCohorts()} className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold text-emerald-800 disabled:opacity-50"><RefreshCw size={13} className={loading ? "animate-spin" : ""}/>{t("Refresh", "تحديث")}</button>
@@ -227,13 +228,13 @@ export default function ReadingClassManager() {
             <button className={btn} disabled={busy || !newTitle.trim()} onClick={() => void createCohort()}>{t("Create draft", "إنشاء مسودة")}</button>
           </div>
         </details>
-      </section>
+      </section>}
 
       {cohort && (
         <>
           {cohort.subject_id ? (
             <>
-              <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-emerald-900/10 bg-[#f8faf7] p-1.5 shadow-sm">
+              {!settingsOnly && <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-emerald-900/10 bg-[#f8faf7] p-1.5 shadow-sm">
                 {([
                   ["settings", ClipboardList, "Settings"],
                   ["schedule", CalendarDays, "Schedule"],
@@ -248,7 +249,7 @@ export default function ReadingClassManager() {
                     <Icon size={15} />{t(label, label)}
                   </button>
                 ))}
-              </div>
+              </div>}
               {activeSection === "syllabus" && <section className={card}><h2 className="font-black text-gray-900">{t("Syllabus & lessons", "المنهج والدروس")}</h2><SubjectSyllabus subjectId={cohort.subject_id} /></section>}
               {activeSection === "materials" && <section className={card}><h2 className="font-black text-gray-900">{t("Learning materials", "المواد التعليمية")}</h2><SubjectMaterials subjectId={cohort.subject_id} /></section>}
               {activeSection === "recordings" && <section className={card}><h2 className="font-black text-gray-900">{t("Class recordings", "تسجيلات الحصص")}</h2><SubjectRecordings subjectId={cohort.subject_id} /></section>}
