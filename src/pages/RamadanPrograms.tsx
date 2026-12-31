@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Moon, Sparkles, BookOpen, Users, Mic, Loader2, EyeOff, FileAudio, Map as MapIcon, CalendarDays, Trophy, GraduationCap, ArrowLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -195,11 +195,13 @@ function AdminTools() {
 export default function RamadanPrograms() {
   const { loading, hasRole } = useAuth();
   const [params] = useSearchParams();
+  const { key: visit } = useLocation();
   if (loading) return <div className="min-h-[60vh] bg-[#F8F3E6]" aria-hidden="true" />;
   if (!hasRole("admin")) {
     // Public visitors land directly on the programme countdown and its
     // dedicated registration/sign-up experience. Admin tools remain private.
     return <ReadingClass />;
   }
-  return <AdminTools key={params.get("open") ?? ""} />;
+  // Remount on every deep-link visit, so tapping the same alert again still works.
+  return <AdminTools key={params.get("open") ? visit : ""} />;
 }
