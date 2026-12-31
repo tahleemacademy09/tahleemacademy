@@ -47,7 +47,7 @@ export default function ReadingPushButton({ cohortId, code, ar, popup = false }:
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   // Browsers only allow the permission prompt after a tap, so we ask with our own pop-up first.
-  const [open, setOpen] = useState(() => popup && !askedRecently() && (!supported() || Notification.permission === "default"));
+  const [open, setOpen] = useState(() => popup && !askedRecently() && (!supported() || Notification.permission !== "granted"));
   const later = () => { try { localStorage.setItem(LATER, String(Date.now())); } catch { /* storage unavailable */ } setOpen(false); };
 
   useEffect(() => {
@@ -94,11 +94,16 @@ export default function ReadingPushButton({ cohortId, code, ar, popup = false }:
               ? (ar ? "فعّل الإشعارات لتصلك رسالة التأكيد والتذكير اليومي ورسائل المحادثة." : "Turn on notifications to get your confirmation, daily reminders and chat messages.")
               : (ar ? "لتصلك الإشعارات افتح هذه الصفحة في المتصفح (في آيفون: أضفها إلى الشاشة الرئيسية ثم افتحها من هناك)." : "To get notifications, open this page in your browser (on iPhone, add it to your Home Screen and open it from there).")}
           </p>
-          {canAsk && (
+          {canAsk && Notification.permission !== "denied" && (
             <button type="button" onClick={() => void enable()} disabled={busy}
               className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-900 px-4 text-sm font-bold text-[#FFF8E7] disabled:opacity-60">
-              <Bell size={16} /> {ar ? "تفعيل الإشعارات" : "Turn on notifications"}
+              <Bell size={16} /> {ar ? "تفعيل الإشعارات" : "Allow notifications"}
             </button>
+          )}
+          {canAsk && Notification.permission === "denied" && (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs font-medium text-amber-900">
+              {ar ? "لقد حظرت الإشعارات سابقًا. افتح إعدادات الموقع في المتصفح، وغيّر الإشعارات إلى سماح، ثم أعد تحميل الصفحة." : "Notifications are currently blocked. Open this website's browser permissions, change Notifications to Allow, then reload this page."}
+            </p>
           )}
           {note && <p role="alert" className="text-xs text-rose-700">{note}</p>}
           <button type="button" onClick={later} className="min-h-11 w-full text-sm font-semibold text-gray-500 underline">
