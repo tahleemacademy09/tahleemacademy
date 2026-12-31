@@ -16,6 +16,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [onlineIds, setOnlineIds] = useState<string[]>([]);
   const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
   const touchStart = useRef<number | null>(null);
   const readAt = useRef(0);
   const initialized = useRef(false);
@@ -68,6 +69,14 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
 
   const lastId = room?.messages[room.messages.length - 1]?.id;
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lastId]);
+
+  // Grow the message box with the text, like WhatsApp; it scrolls once it reaches max height.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = el.scrollHeight + 2 + "px";
+  }, [text]);
 
   const send = async (e: FormEvent) => {
     e.preventDefault();
@@ -148,11 +157,11 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
       </div>
       {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
       {reply && <div className="flex shrink-0 items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs"><Reply size={14} className="text-emerald-800" /><div className="min-w-0 flex-1"><b>{ar ? "الرد على" : "Replying to"} {reply.name}</b><p className="truncate text-gray-600">{reply.body}</p></div><button type="button" onClick={() => setReply(null)} aria-label="Cancel reply"><X size={15} /></button></div>}
-      <form onSubmit={send} className="flex shrink-0 gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={closed} aria-label={ar ? "رسالة" : "Message"}
+      <form onSubmit={send} className="flex shrink-0 items-end gap-2">
+        <textarea ref={box} rows={1} dir="auto" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={closed} aria-label={ar ? "رسالة" : "Message"}
           placeholder={closed ? (ar ? "المحادثة مغلقة" : "Chat is closed") : ar ? "اكتب رسالة" : "Write a message"}
-          className="min-h-11 min-w-0 flex-1 rounded-full border border-gray-300 bg-white px-4 text-base text-gray-900" />
-        <button type="submit" disabled={busy || closed || !text.trim()} aria-label={ar ? "إرسال" : "Send"} className="grid h-11 w-11 place-items-center rounded-full bg-emerald-900 text-white disabled:opacity-50"><Send size={17} /></button>
+          className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto rounded-3xl border border-gray-300 bg-white px-4 py-2.5 text-base leading-6 text-gray-900" />
+        <button type="submit" disabled={busy || closed || !text.trim()} aria-label={ar ? "إرسال" : "Send"} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-900 text-white disabled:opacity-50"><Send size={17} /></button>
       </form>
     </div>
   );
