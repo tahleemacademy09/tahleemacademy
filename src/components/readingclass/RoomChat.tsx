@@ -44,25 +44,27 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
     return () => clearInterval(id);
   }, [call]);
 
+  // Ramadan students use programme access codes rather than Supabase Auth.
+  // Use the verified registration UUID returned by reading_chat as the Realtime
+  // Presence key, so every approved Ramadan student can appear online.
   useEffect(() => {
-    let channel: ReturnType<typeof supabase.channel> | null = null;
-    let alive = true;
-    const connect = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!alive || !data.user) return;
-      const key = data.user.id;
-      channel = supabase.channel("reading-class-presence-" + cohortId, { config: { presence: { key } } });
-      channel.on("presence", { event: "sync" }, () => {
-        if (!channel) return;
-        setOnlineIds(Object.keys(channel.presenceState()));
-      });
-      channel.subscribe(async (status) => {
-        if (status === "SUBSCRIBED" && channel) await channel.track({ online: true, seen_at: new Date().toISOString() });
-      });
-    };
-    void connect();
-    return () => { alive = false; if (channel) void supabase.removeChannel(channel); };
-  }, [cohortId]);
+    const registrationId = room?.current_reg_id;
+    if (!registrationId) {
+      setOnlineIds([]);
+      return;
+    }
+    const key = registrationId;
+    const channel = supabase.channel("reading-class-presence-" + cohortId, { config: { presence: { key } } });
+    channel.on("presence", { event: "sync" }, () => {
+      setOnlineIds(Object.keys(channel.presenceState()));
+    });
+    channel.subscribe(async (status) => {
+      if (status === "SUBSCRIBED") {
+        await channel.track({ registration_id: registrationId, online: true, seen_at: new Date().toISOString() });
+      }
+    });
+    return () => { void supabase.removeChannel(channel); };
+  }, [cohortId, room?.current_reg_id]);
 
   const lastId = room?.messages[room.messages.length - 1]?.id;
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lastId]);
@@ -101,7 +103,7 @@ export default function RoomChat({ cohortId, code, ar, active = true, onUnreadCh
           <div className="mb-2 flex items-center gap-2 text-sm font-extrabold text-emerald-950"><Users size={16} />{ar ? "المسجلون والجاهزون للفصل" : "Registered and ready for class"}</div>
           <div className="max-h-44 space-y-2 overflow-y-auto">
             {participants.map((p) => {
-              const online = !!p.user_id && onlineIds.includes(p.user_id);
+              const online = onlineIds.includes(p.id);
               return <div key={p.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate font-semibold text-gray-800">{p.name}<small className="ms-2 text-[10px] font-normal text-gray-400">{p.code}</small></span>
                 <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold text-gray-500"><i className={"h-2.5 w-2.5 rounded-full " + (online ? "bg-emerald-500" : "bg-gray-400")} />{online ? (ar ? "متصل" : "Online") : (ar ? "غير متصل" : "Offline")}</span>
