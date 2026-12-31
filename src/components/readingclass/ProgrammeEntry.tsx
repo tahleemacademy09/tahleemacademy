@@ -125,7 +125,7 @@ export function ProgrammeWelcome({ title, open, full, placesLeft, totalPlaces, d
         </div>
 
         <div>
-          {!open && <p style={{ margin: "0 0 1dvh", color: "#92400E", fontWeight: 600 }}>{full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")}</p>}
+          {!open && <p style={{ margin: "0 0 1dvh", color: "#92400E", fontWeight: 600 }}>{full ? t("Alhamdulillah! All available places in our Ramadan Reading Programme have been filled. Jazakumullahu Khayran for your interest. Registration is now closed. May Allah reward your intention to learn His Book.", "الحمد لله، اكتمل العدد المسموح به في برنامج قراءة القرآن لرمضان. جزاكم الله خيرًا على اهتمامكم، ونَسأل الله أن يكتب لكم أجر نية تعلّم كتابه.") : t("Registration is closed.", "التسجيل مغلق.")}</p>}
           <button type="button" className="rp-btn" onClick={open ? onRegister : onSignIn} style={{ minHeight: "clamp(46px,6.4dvh,56px)", background: GREEN, color: "#FFF8E7", boxShadow: "0 8px 22px rgba(6,78,59,.22)" }}>
             {open ? t("Register / Sign up", "سجّل الآن") : t("Sign in", "تسجيل الدخول")}
           </button>
@@ -250,7 +250,7 @@ export function ProgrammeAccess({ mode, open, full, busy, form, setForm, login, 
               </p>
             </form>
           ) : (
-            <p style={{ margin: 0, textAlign: "center", color: "#92400E", fontWeight: 600 }}>{full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")}</p>
+            <p style={{ margin: 0, textAlign: "center", color: "#92400E", fontWeight: 600 }}>{full ? t("Alhamdulillah! All available places in our Ramadan Reading Programme have been filled. Jazakumullahu Khayran for your interest. Registration is now closed. May Allah reward your intention to learn His Book.", "الحمد لله، اكتمل العدد المسموح به في برنامج قراءة القرآن لرمضان. جزاكم الله خيرًا على اهتمامكم، ونَسأل الله أن يكتب لكم أجر نية تعلّم كتابه.") : t("Registration is closed.", "التسجيل مغلق.")}</p>
           )}
         </div>
       </div>
