@@ -1,11 +1,12 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { BookOpen, CheckCircle2, Clock3, Copy, Info, Loader2, LogOut, Radio, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, Copy, Loader2, LogOut, Radio } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import ClassCountdown, { useNow } from "@/components/readingclass/ClassCountdown";
 import LetterJourney from "@/components/readingclass/LetterJourney";
+import { ProgrammeAccess, ProgrammeWelcome } from "@/components/readingclass/ProgrammeEntry";
 import ClassLibrary from "@/components/readingclass/ClassLibrary";
 import { JOIN_OPENS_MIN_BEFORE, fmtLagos, fmtLocal, sessionStates } from "@/lib/readingClass";
 
@@ -39,8 +40,13 @@ export default function ReadingClass() {
   const [joinCode, setJoinCode] = useState("");
   const [joinBusy, setJoinBusy] = useState(false);
   const [showClassWorkspace, setShowClassWorkspace] = useState(false);
-  const [showProcess, setShowProcess] = useState(false);
-  const [authTab, setAuthTab] = useState<"register" | "signin">("register");
+  // ?step=register | signin keeps the phone's Back button returning to the welcome screen.
+  const [params, setParams] = useSearchParams();
+  const step = params.get("step");
+  const goStep = (next: "register" | "signin" | null, replace = false) => {
+    setError(""); setLoginMsg("");
+    setParams(next ? { step: next } : {}, { replace });
+  };
 
   useEffect(() => {
     (async () => {
@@ -116,6 +122,7 @@ export default function ReadingClass() {
     setCode(data as string);
     setRegStatus(r?.[0] ?? null);
     setBusy(false);
+    goStep(null, true);
   };
 
   const signOut = () => { if (cohort) saveCode(cohort.id, ""); setCode(""); setRegStatus(null); setLogin({ id: "", last4: "" }); };
@@ -135,6 +142,7 @@ export default function ReadingClass() {
     const { data: r } = await (supabase as any).rpc("check_reading_class_registration", { p_cohort_id: cohort.id, p_code: data });
     setRegStatus(r?.[0] ?? null);
     setBusy(false);
+    goStep(null, true);
   };
 
   const join = async (s: Session) => {
@@ -186,6 +194,19 @@ export default function ReadingClass() {
   const labels: [string, string, string, string] = [t("Days", "أيام"), t("Hours", "ساعات"), t("Min", "دقائق"), t("Sec", "ثوان")];
   const canJoin = (s: Session, st: string) => s.has_link && (st === "live" || (st === "next" && new Date(s.starts_at).getTime() - now <= JOIN_OPENS_MIN_BEFORE * 60_000));
 
+  // Visitors see the welcome first; the forms only appear after they tap a button.
+  if (!regStatus) {
+    return step === "register" || step === "signin" ? (
+      <ProgrammeAccess mode={step} open={open} full={full} busy={busy} form={form} setForm={setForm}
+        login={login} setLogin={setLogin} error={error} loginMsg={loginMsg} onRegister={register} onSignIn={signIn}
+        onMode={(m) => goStep(m, true)} onBack={() => goStep(null)} />
+    ) : (
+      <ProgrammeWelcome title={t(cohort.title, cohort.title_ar || cohort.title)} now={now} open={open} full={full}
+        placesLeft={seats ? Math.max(0, seats.capacity - seats.taken) : null} deadlineMs={deadlineMs} startMs={classStartMs}
+        live={!!live} onRegister={() => goStep("register")} onSignIn={() => goStep("signin")} />
+    );
+  }
+
   if (showClassWorkspace && passed && regStatus?.status === "approved") {
     return (
       <div dir={dir} className="fixed inset-0 z-[90] overflow-y-auto bg-[#f7f6f1]">
@@ -226,12 +247,6 @@ export default function ReadingClass() {
         </span>
         <h1 className="mt-2 text-xl font-black leading-snug">{t(cohort.title, cohort.title_ar || cohort.title)}</h1>
         {(cohort.description || cohort.description_ar) && <p className="mt-2 text-sm leading-relaxed text-white/85">{t(cohort.description || "", cohort.description_ar || cohort.description || "")}</p>}
-        {seats && cohort.status === "open" && !regStatus && (
-          <div className="mt-4 rounded-2xl bg-black/25 p-3 text-center">
-            <p className="font-black">{open ? t(`${seats.capacity - seats.taken} of ${seats.capacity} places left`, `بقي ${seats.capacity - seats.taken} من ${seats.capacity}`) : t("Registration is closed", "التسجيل مغلق")}</p>
-            {open && deadlineMs && <><p className="my-2 text-sm">{t("Registration closes in", "يُغلق التسجيل بعد")}</p><ClassCountdown targetMs={deadlineMs} labels={labels} /></>}
-          </div>
-        )}
         <div className="mt-3">
           {live && regStatus?.status === "approved" && passed ? (
             <button type="button" onClick={() => setShowClassWorkspace(true)} className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 py-4 text-lg font-black text-emerald-950 shadow-lg shadow-amber-900/20">
@@ -253,17 +268,6 @@ export default function ReadingClass() {
           )}
         </div>
       </section>}
-      {!regStatus && !journeyActive && (
-        <a href="#reading-class-registration" className="group flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-white p-4 shadow-sm transition hover:border-amber-500 hover:shadow-md">
-          <span className="min-w-0">
-            <span className="block text-[11px] font-extrabold uppercase tracking-wider text-amber-700">{t("Your next step", "خطوتك التالية")}</span>
-            <span className="mt-1 block text-base font-black text-emerald-950">{t("Register for the Ramadan programme", "سجّل في برنامج رمضان")}</span>
-            <span className="mt-1 block text-xs text-gray-500">{t("Create your registration or sign in to continue.", "أنشئ تسجيلك أو سجّل الدخول للمتابعة.")}</span>
-          </span>
-          <span className="shrink-0 rounded-xl bg-emerald-900 px-4 py-3 text-sm font-extrabold text-white">{t("Register / Sign up", "التسجيل / إنشاء حساب")}</span>
-        </a>
-      )}
-
       {journeyActive && (
         <div className="flex shrink-0 items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">
           <span className="min-w-0 truncate">{regStatus?.full_name}</span>
@@ -292,79 +296,7 @@ export default function ReadingClass() {
             </Link>
           )}
         </section>
-      ) : (
-        <>
-          <section id="reading-class-registration" className="space-y-4 rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm">
-          <div className="space-y-2">
-            <button type="button" aria-expanded={showProcess} onClick={() => setShowProcess((v) => !v)}
-              className="flex min-h-10 w-full items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-left text-sm font-bold text-emerald-900">
-              <Info size={18} />
-              <span className="flex-1">{t("How registration and joining the class work", "كيف يتم التسجيل والانضمام إلى الدورة")}</span>
-              <span aria-hidden="true">{showProcess ? "−" : "+"}</span>
-            </button>
-            {showProcess && (
-              <div className="rounded-xl border border-emerald-100 bg-white p-3 text-sm text-gray-700">
-                <ol className="list-decimal space-y-2 pl-5" dir="ltr">
-                  <li>{t("Fill in the registration form with your full name and WhatsApp number, including the country code. Choose your reading level and preferred class time. Email and notes are optional.", "املأ نموذج التسجيل باسمك الكامل ورقم الواتساب مع رمز الدولة، وحدد مستواك ووقت الحصة المناسب. البريد الإلكتروني والملاحظات اختياريان.")}</li>
-                  <li>{t("After registering, keep your student access code safe. You will need it to sign in again, together with the last four digits of your WhatsApp number.", "بعد التسجيل، احتفظ برمز دخولك. ستحتاج إليه لتسجيل الدخول مرة أخرى مع آخر أربعة أرقام من رقم الواتساب.")}</li>
-                  <li>{t("Complete the six learning and assessment stages in order. Study the letters and their connected forms, then answer the short exercises. Pass each stage to unlock the next one.", "أكمل المراحل التعليمية والاختبارات الست بالترتيب. تعلّم الحروف وأشكالها عند الاتصال، ثم أجب عن التمارين القصيرة. اجتز كل مرحلة للانتقال إلى التالية.")}</li>
-                  <li>{t("When all six stages are completed, you will reach the waiting room. The academy will review your registration and confirm your place.", "بعد إكمال المراحل الست، ستصل إلى غرفة الانتظار. ستراجع الأكاديمية تسجيلك وتؤكد مقعدك.")}</li>
-                  <li>{t("Once approved, open your class workspace to access the learning materials and class information. Join live lessons using the available class link when the session opens.", "بعد الموافقة، افتح مساحة الدورة للوصول إلى المواد التعليمية ومعلومات الحصص. انضم إلى الدروس المباشرة عبر الرابط المتاح عند فتح الحصة.")}</li>
-                </ol>
-                <p className="mt-3 rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-900">
-                  {t("Important: completing the six stages is required, but your place is confirmed only after the academy approves your registration.", "تنبيه: إكمال المراحل الست مطلوب، لكن تأكيد مقعدك يكون بعد موافقة الأكاديمية على تسجيلك.")}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="grid grid-cols-2 rounded-xl bg-gray-100 p-1" role="tablist" aria-label={t("Account access", "الوصول إلى الحساب")}>
-            <button type="button" role="tab" aria-selected={authTab === "register"} onClick={() => setAuthTab("register")}
-              className={`min-h-10 rounded-lg px-3 text-sm font-bold transition-colors ${authTab === "register" ? "bg-emerald-800 text-white shadow-sm" : "text-gray-600"}`}>
-              {t("Register", "التسجيل")}
-            </button>
-            <button type="button" role="tab" aria-selected={authTab === "signin"} onClick={() => setAuthTab("signin")}
-              className={`min-h-10 rounded-lg px-3 text-sm font-bold transition-colors ${authTab === "signin" ? "bg-emerald-800 text-white shadow-sm" : "text-gray-600"}`}>
-              {t("Sign in", "تسجيل الدخول")}
-            </button>
-          </div>
-          {authTab === "signin" ? (
-            <form onSubmit={signIn} className="space-y-3" role="tabpanel">
-              <h2 className="font-black text-gray-900">{t("Already registered? Sign in", "مسجّل من قبل؟ ادخل")}</h2>
-              <input className={input} required autoCapitalize="characters" placeholder="TAH-RAM-001" value={login.id} onChange={(e) => setLogin({ ...login, id: e.target.value })} />
-              <input className={input} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder={t("Last 4 digits of your WhatsApp number", "آخر ٤ أرقام من الواتساب")} value={login.last4} onChange={(e) => setLogin({ ...login, last4: e.target.value })} />
-              {loginMsg && <p role="alert" className="text-sm text-rose-700">{loginMsg}</p>}
-              <button className={`${btn} w-full`} disabled={busy}>{t("Sign in", "دخول")}</button>
-            </form>
-          ) : open ? (
-            <form onSubmit={register} className="space-y-3" role="tabpanel">
-              <h2 className="flex items-center gap-2 font-black text-gray-900"><Users size={18} color="#064E3B" /> {t("Register", "سجّل الآن")}</h2>
-              <input className={input} required minLength={2} placeholder={t("Full name", "الاسم الكامل")} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-              <input className={input} required inputMode="tel" placeholder={t("WhatsApp number (with country code)", "رقم الواتساب (مع رمز الدولة)")} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
-              <input className={input} type="email" placeholder={t("Email (optional)", "البريد الإلكتروني (اختياري)")} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              <select className={input} value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })}>
-                <option value="beginner">{t("I can't read Arabic yet", "لا أقرأ العربية بعد")}</option>
-                <option value="knows_letters">{t("I know the letters", "أعرف الحروف")}</option>
-                <option value="slow_reader">{t("I read slowly and want to improve", "أقرأ ببطء وأريد التحسّن")}</option>
-              </select>
-              <select className={input} value={form.preferred_slot} onChange={(e) => setForm({ ...form, preferred_slot: e.target.value })}>
-                <option value="fajr">{t("Best time: after Fajr", "الوقت الأنسب: بعد الفجر")}</option>
-                <option value="morning">{t("Best time: morning", "الوقت الأنسب: الصباح")}</option>
-                <option value="afternoon">{t("Best time: afternoon", "الوقت الأنسب: بعد الظهر")}</option>
-                <option value="evening">{t("Best time: evening", "الوقت الأنسب: المساء")}</option>
-                <option value="night">{t("Best time: night", "الوقت الأنسب: الليل")}</option>
-              </select>
-              <textarea className="min-h-20 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-emerald-600" maxLength={500} placeholder={t("Anything we should know? (optional)", "هل من ملاحظات؟ (اختياري)")} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-              {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
-              <button className={`${btn} w-full`} disabled={busy}>{busy ? <Loader2 size={16} className="animate-spin" /> : t("Register for the class", "سجّل في الدورة")}</button>
-            </form>
-          ) : (
-            <p className="rounded-xl bg-amber-50 p-3 text-center text-sm font-semibold text-amber-900">
-              {full ? t("All places are taken.", "اكتمل العدد.") : t("Registration is closed.", "التسجيل مغلق.")}
-            </p>
-          )}
-          </section>
-        </>
-      )}
+      ) : null}
 
       {journeyActive && <div className="min-h-0 flex-1 overflow-hidden"><LetterJourney stage={stage} progressKey={cohort.id + ":" + code} onPass={() => void passStage()} /></div>}
       {regStatus && error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
