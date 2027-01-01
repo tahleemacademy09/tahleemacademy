@@ -661,6 +661,8 @@ const Index = () => {
       </section>
 
       <p style={{ textAlign: "center", padding: "12px 4px 18px", fontSize: 8, lineHeight: 1.2, whiteSpace: "nowrap", color: "#8b806c", letterSpacing: "-.02em" }}>
+        Designed & developed by MUH Digitals · 08163310471 · www.muhdigitals.com
+      </p>
     </div>
   );
 };
