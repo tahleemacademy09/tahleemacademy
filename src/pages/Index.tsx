@@ -660,7 +660,7 @@ const Index = () => {
         </div>
       </section>
 
-      <p style={{ textAlign: "center", padding: "14px 16px 22px", fontSize: 11, color: "#8b806c", letterSpacing: ".02em" }}>Designed & developed by MUH Digitals · 08163310471</p>
+      <p style={{ textAlign: "center", padding: "14px 16px 22px", fontSize: 11, color: "#8b806c", letterSpacing: ".02em" }}>Designed & developed by MUH Digitals · 08163310471 · www.muhdigitals.com</p>
     </div>
   );
 };
