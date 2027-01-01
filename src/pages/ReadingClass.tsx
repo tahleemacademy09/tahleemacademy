@@ -281,7 +281,7 @@ export default function ReadingClass({ staff = false, onBack }: { staff?: boolea
 
   if (journeyActive) {
     return (
-      <div dir={dir} className="mx-auto flex h-[calc(100dvh-4.5rem)] w-full max-w-2xl flex-col gap-2 overflow-hidden bg-[#F8F3E6] p-3">
+      <div dir={dir} className="mx-auto flex h-[100dvh] w-full max-w-2xl flex-col gap-2 overflow-hidden bg-[#F8F3E6] p-3">
         <div className="flex shrink-0 items-center justify-between gap-2 text-xs text-emerald-900">
           <span className="min-w-0 truncate font-bold">{regStatus.full_name}</span>
           <span className="shrink-0 font-mono">{code3}</span>
