@@ -1,9 +1,10 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { BookOpen, Mail, Phone, MessageCircle, Globe, Home, BookOpenCheck, Info, FileText, PhoneCall } from "lucide-react";
 
 const Footer = () => {
   const { t } = useLanguage();
+  const location = useLocation();
 
   return (
     <footer style={{ background: "#0a1e14" }} className="text-white">
@@ -114,6 +115,11 @@ const Footer = () => {
           <p className="text-xs text-white/30">
             © {new Date().getFullYear()} Tahleem Academy. All Rights Reserved. Built with ❤️ for the Ummah.
           </p>
+          {location.pathname === "/" && (
+            <p style={{ marginTop: 7, fontSize: 8, lineHeight: 1.2, whiteSpace: "nowrap", opacity: 0.65, letterSpacing: "-.02em" }}>
+              Designed &amp; developed by MUH Digitals · 08163310471 · www.muhdigitals.com
+            </p>
+          )}
         </div>
       </div>
     </footer>
