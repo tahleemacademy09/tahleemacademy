@@ -36,6 +36,10 @@ interface Payment {
   paystack_reference?: string; payment_method?: string;
   type?: string;
 }
+// Existing students registered before 1 January 2027 pay ₦5,000/month.
+// Students registering on or after that date pay ₦10,000/month.
+const NEW_FEE_FROM = new Date("2027-01-01T00:00:00+01:00");
+
 interface StudentProfile {
   user_id: string; full_name: string; full_name_ar?: string;
   email?: string; level?: string; student_id?: string;
@@ -150,8 +154,18 @@ const EnrollmentPayment = () => {
             return !isPrivate || hasPrivate;
           });
 
-      setPlans(activePlans);
-      if (activePlans.length > 0) setSelectedPlan(activePlans[0]);
+      // Keep private-session pricing unchanged; apply the academy monthly rate
+      // to every standard plan based on the student's original registration date.
+      const createdAt = (profRes.data as any)?.created_at;
+      const createdAtMs = createdAt ? new Date(createdAt).getTime() : Number.NaN;
+      const isExistingStudent = Number.isFinite(createdAtMs) && createdAtMs < NEW_FEE_FROM.getTime();
+      const monthlyFee = isExistingStudent ? 5000 : 10000;
+      const pricedPlans = activePlans.map(plan =>
+        plan.name?.toLowerCase().includes("private") ? plan : { ...plan, amount: monthlyFee }
+      );
+
+      setPlans(pricedPlans);
+      if (pricedPlans.length > 0) setSelectedPlan(pricedPlans[0]);
     } finally {
       setLoading(false);
     }
@@ -272,7 +286,7 @@ const EnrollmentPayment = () => {
         amount:   amount * 100,  // kobo
         currency: selectedPlan.currency || "NGN",
         ref,
-        plan:     selectedPlan.paystack_plan_code || undefined,
+        // Do not attach a fixed Paystack plan: it could override the student-specific fee.
         metadata: {
           user_id:   user.id,
           plan_id:   selectedPlan.id,
