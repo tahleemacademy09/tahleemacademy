@@ -117,7 +117,7 @@ const Footer = () => {
           </p>
           {location.pathname === "/" && (
             <p style={{ marginTop: 7, fontSize: 8, lineHeight: 1.2, whiteSpace: "nowrap", opacity: 0.65, letterSpacing: "-.02em" }}>
-              Designed &amp; developed by MUH Digitals · 08163310471 · www.muhdigitals.com
+              Designed &amp; developed by MUH Digitals · <a href="tel:+2348163310471" style={{ color: "inherit", textDecoration: "none" }}>08163310471</a> · <a href="https://www.muhdigitals.com" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "none" }}>www.muhdigitals.com</a>
             </p>
           )}
         </div>
