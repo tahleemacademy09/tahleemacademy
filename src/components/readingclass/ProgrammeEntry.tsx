@@ -56,7 +56,7 @@ export function ProgrammeWelcome({ title, open, full, placesLeft, totalPlaces, d
   const { t, dir } = useLanguage();
   const now = useNow();
   const box = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState(66);
+  const [top, setTop] = useState(0);
   // Measure the navbar so the page fills exactly the rest of the screen.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -170,7 +170,7 @@ export function ProgrammeAccess({ mode, open, full, busy, form, setForm, login, 
   const alert = (msg: string) => msg && <p role="alert" style={{ margin: 0, padding: "10px 12px", borderRadius: 12, background: "#FEF2F2", color: "#991B1B", fontSize: 13 }}>{msg}</p>;
 
   return (
-    <div dir={dir} style={{ minHeight: "calc(100dvh - 66px)", background: CREAM, paddingBottom: 40 }}>
+    <div dir={dir} style={{ minHeight: "100dvh", background: CREAM, paddingBottom: 40 }}>
       <style>{CSS}</style>
       <header style={{ color: DEEP, textAlign: "center", padding: "12px 20px 20px" }}>
         <div style={{ position: "relative", maxWidth: 440, margin: "0 auto" }}>
